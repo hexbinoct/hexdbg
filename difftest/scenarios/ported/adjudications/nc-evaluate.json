@@ -3608,6 +3608,14 @@
       "right": "6",
       "verdict": "expected"
     },
+    "34e832afc8169fdb": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
+      "right": "'{System.Reflection.RuntimeMethodInfo}'",
+      "verdict": "expected"
+    },
     "351002416f380c6c": {
       "left": "'int'",
       "note": "netcoredbg does not lift the type of a null-conditional expression. `child?.i_child`, `conditional_access?.member.i` and `object_with_array?.array[1]` are typed `int` by netcoredbg and `int?` by sharpdbg. C# is unambiguous: the result of `a?.b` where b is a value type is Nullable<T>, because the expression yields null when the receiver is null. sharpdbg is right. The same defect in a second shape is recorded against nc-evalarraysindexers, where `sinull?[0]` is typed as the RECEIVER's type by netcoredbg. Both arms agree on every value; only the type is wrong, which is why diffing `type` and not just `result` earns its place.",
@@ -6495,6 +6503,14 @@
       "path": ".stops[1].evaluate.testStruct | testStruct.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "65c5e69ae37b05d2": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].namedVariables",
+      "right": "76",
+      "verdict": "expected"
     },
     "65c6d18cd8000eea": {
       "left": "True",
@@ -10416,6 +10432,14 @@
       "right": "3",
       "verdict": "expected"
     },
+    "a08e0f48952f75de": {
+      "left": "'object'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].type",
+      "right": "'System.Reflection.RuntimeMethodInfo'",
+      "verdict": "expected"
+    },
     "a097ab9f16254391": {
       "left": "'{int[3]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -11343,6 +11367,14 @@
       "path": ".stops[13].evaluate.test_decimal??A_string.ToString().message",
       "right": "\"Operator '??' cannot be applied to operands of type 'decimal' and 'string'\"",
       "verdict": "gap"
+    },
+    "b0655fa93b950463": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].namedVariables",
+      "right": "76",
+      "verdict": "expected"
     },
     "b088524caa44147a": {
       "left": "False",
@@ -12799,6 +12831,14 @@
       "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[7:Target].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "c5efdda27ab9f2b8": {
+      "left": "'object'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].type",
+      "right": "'System.Reflection.RuntimeMethodInfo'",
+      "verdict": "expected"
     },
     "c62c6333f3cf3bb2": {
       "left": "False",
@@ -15887,6 +15927,14 @@
       "path": ".stops[7].scopes[0:Locals].variables",
       "right": "argVar, mainVar, localVar",
       "verdict": "gap"
+    },
+    "f987add0f167118b": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].value",
+      "right": "'{System.Reflection.RuntimeMethodInfo}'",
+      "verdict": "expected"
     },
     "f9a7d1ca7f8d7599": {
       "left": "False",

@@ -15,8 +15,9 @@
 //   attach -- the same debuggee with `attach`, started by the test and attached by pid.
 //   funceval -- difftest's FuncEval corpus with `funcEval: "onRequest"`: a static whose type
 //            initializer has not run is a lazy node, expanding it runs it, `repl` asks too;
-//            calls, escalation and rendering offered and made; and (step 5) a string set and
-//            a property's setter run through setExpression and setVariable.
+//            calls, escalation and rendering offered and made; (step 5) a string set and
+//            a property's setter run through setExpression and setVariable; and conditional
+//            breakpoints whose conditions make a call (one holds and stops, one does not).
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -611,9 +612,27 @@ async function funcEvalSession(check) {
   const readBack = await session.customRequest("evaluate", { expression: "Writes.Sample.Name", frameId: top.id, context: "watch" });
   check("the setter's write is the program's", readBack.result === "\"set vs\"", readBack);
 
+  // A breakpoint condition is the user's own request (decided 2026-10-20): under `onRequest`
+  // a condition that needs a call -- a P/Invoke -- makes it. One that holds stops, with
+  // nothing said on the breakpoint; one that does not lets the program run on.
+  vscode.debug.addBreakpoints([
+    breakpointAt(source, lineOf(source, "[funceval] later="), "Calls.Abs(-7) == 7"),
+    breakpointAt(source, lineOf(source, "ReadAfterTheStop();"), "Calls.Abs(-7) == 8"),
+  ]);
+  await sleep(1000);
+  const beforeConditional = ext.traffic.length;
+  const conditional = await andStop(session, "continue", { threadId: stop.threadId }, "the conditional stop", 30000);
+  const at = (await topFrame(session, conditional.threadId))[0];
+  check("a condition that makes a call stops where it holds", conditional.reason === "breakpoint" && at.line === lineOf(source, "[funceval] later=") + 1, { conditional, at });
+  const said = ext.traffic
+    .slice(beforeConditional)
+    .filter((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "breakpoint" && ((t.m.body || {}).breakpoint || {}).message);
+  check("the condition was read, not refused", said.length === 0, said.map((t) => t.m.body));
+
   const beforeContinue = ext.traffic.length;
-  await session.customRequest("continue", { threadId: stop.threadId });
+  await session.customRequest("continue", { threadId: conditional.threadId });
   await waitForEnd(beforeContinue);
+  check("a condition that makes a call and does not hold does not stop", stopsAfter(beforeContinue).length === 0, stopsAfter(beforeContinue));
   const printed = outputAfter(from);
   check("the program ran to its end with the debugger's initializers in place", /after probe=42/.test(printed) && /later=7/.test(printed) && /\[funceval\] done/.test(printed), printed);
   check("each initializer ran once", (printed.match(/Probe initializer ran/g) || []).length === 1, printed);

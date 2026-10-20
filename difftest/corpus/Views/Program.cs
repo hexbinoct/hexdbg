@@ -75,8 +75,8 @@ public static class Program
         {
             wrapped.Enqueue(i); // BREAK: enqueue
         }
-        wrapped.Dequeue();
-        wrapped.Dequeue();
+        wrapped.Dequeue(); // BREAK: dequeue1
+        wrapped.Dequeue(); // BREAK: dequeue2
         wrapped.Dequeue();
         wrapped.Enqueue(5); // BREAK: wrapped5
         wrapped.Enqueue(6);

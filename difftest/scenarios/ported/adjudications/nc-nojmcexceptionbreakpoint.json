@@ -104,6 +104,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "01369abe0d6fc3f9": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "013ecc3b41dd5914": {
       "left": "26 members; only here: Static members",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers no 'Static members' node on System.Exception where netcoredbg does, and the cause is const fields. netcoredbg's node holds exactly two entries -- EXCEPTION_COMPLUS (-532462766) and InnerExceptionPrefix (\" ---> \") -- and both are declared const, not static readonly. hexdbg's static walk skips fdLiteral deliberately: a const has no storage, it is a metadata constant the compiler inlined into every call site, and there is no static field in the running program to read. System.Exception happens to declare nothing else static, so skipping the literals leaves the node empty and hexdbg then omits it entirely, which is why the divergence shows up as a missing member rather than as a differing count inside the node.\n\nTwo defensible readings and the choice is open. A const IS a static member of the type in C#, a user may reasonably want to see it, and hexdbg already reads literal values out of metadata (FieldProps::constant) so it could show them. Against that: everything else under 'Static members' is storage that can change as the program runs, and a const never can, so listing them together tells a reader less than it looks.\n\nRecorded as a gap on hexdbg rather than expected, because netcoredbg shows a member we do not and that is a real difference to a reader -- but this is PRE-EXISTING and not M2b's. It became visible now only because M2b added property rows, which changed the surrounding counts and re-opened the entries that used to cover it. Left as a decision for a person, the way the 16 stale rules were.",
@@ -222,6 +230,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[48].scopes[0:Locals].variables[3:e2].children",
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
+      "verdict": "gap"
+    },
+    "02998b78957e5f4c": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "02d42defec74787a": {
@@ -407,6 +423,14 @@
       "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
+    },
+    "04c63225b8fd7d3c": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
     },
     "04f0eb1822da5e30": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
@@ -664,6 +688,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "07d36e18d6dd01b7": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "07e2b79ab5391148": {
       "left": "11",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -848,6 +880,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "0a08a99c8419447c": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[21].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "0a1333d2dfb22ff3": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -887,6 +927,14 @@
       "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[2:_data].value",
       "right": "'null'",
       "verdict": "gap"
+    },
+    "0acd007434e20cf0": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "0ad5b6ade9aa3192": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
@@ -1134,6 +1182,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[29].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "0e89c169ca05e4c2": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "0ea2a0bc1e7f96c0": {
@@ -1480,6 +1536,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "12eb72ebf10bd572": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "12f0b3eca1973c27": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Exception.Data: the call its getter needs (the FCall Exception.IsImmutableAgileException) is made now, and the interpretation goes on to `_data ??= new ListDictionaryInternal()` -- a store into the debuggee's exception, which the interpreter refuses (section 8 question 1: an evaluation never writes). So the row moved from 'no IL body' to 'an evaluation does not write to the debuggee'. netcoredbg shows the dictionary its func-eval of the whole getter allocated and stored into the program's exception (the #238 class). Running a getter that writes, whole, is step 3's question (EVALUATOR.md section 8 question 10), not this slice's. gap on hexdbg.",
@@ -1638,6 +1702,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[18:Data].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "143a84a8f773d4c4": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "143ee03c19140f20": {
@@ -1808,6 +1880,14 @@
       "right": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main(string[] args)'",
       "verdict": "expected"
     },
+    "160b0385cb068e3c": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "1636c9ab527994f4": {
       "left": "'{sbyte[48]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -1870,6 +1950,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[48].scopes[0:Locals].variables[2:e1].namedVariables",
       "right": "25",
+      "verdict": "gap"
+    },
+    "17b4a61bc20ea789": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "17ea2dd0a3c5ed28": {
@@ -1942,6 +2030,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[19:InnerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "192dee55264caf9e": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[2:_data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "192f14bc88da3f11": {
@@ -2480,6 +2576,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "1fb8fc401c27efdb": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "1fc01afec36d9730": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -2960,6 +3064,14 @@
       "right": "\"<not read: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
       "verdict": "expected"
     },
+    "259722831ca8324a": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "25bc502ed7edfd7f": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -3070,6 +3182,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "26cfafec6a43d9c4": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "26eca8da849bd02d": {
@@ -3374,6 +3494,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[1].scopes[0:Locals].variables[0:$exception].namedVariables",
       "right": "25",
+      "verdict": "gap"
+    },
+    "2a99838bb776a690": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "2adcd25a264421d0": {
@@ -3736,6 +3864,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "2f838244e00c428a": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "2f879c531ca43d8b": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 210\"'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. The evaluation stops at a method only a call could run -- an FCall, a JIT placeholder, a body the runtime provides. The first slice runs type initializers only; calls are the second slice (EVALUATOR.md section 8 question 10), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -3944,6 +4080,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "31e74dac07565c41": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "31f343fc25c3e4c2": {
       "left": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main()'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
@@ -3967,6 +4111,14 @@
       "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
+    },
+    "3245d611832899e3": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
     },
     "32515032cf432df1": {
       "left": "'string'",
@@ -4247,6 +4399,14 @@
       "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
+    },
+    "34ccf93ed3a366e8": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
     },
     "34db067017f9d72c": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
@@ -4544,6 +4704,14 @@
       "right": "[]",
       "verdict": "expected"
     },
+    "38c86f3030431a0c": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[2:e1].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "38e9229c994a7022": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -4647,6 +4815,14 @@
       "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
+    },
+    "3a0d1aeb5b6579ed": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
     },
     "3a11ac4458f73dba": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
@@ -4784,6 +4960,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "3b834b02471f6087": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "3b8755762d193972": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -4862,6 +5046,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[11:_stackTrace].value",
       "right": "'sbyte[48]'",
+      "verdict": "gap"
+    },
+    "3d352687ce7e33e6": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[24:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "3d922df2bf031721": {
@@ -4975,6 +5167,14 @@
       "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[24:SerializationStackTraceString].value",
       "right": "\"<not evaluated: this needs a call to 'System.Diagnostics.StackTrace..ctor' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "3f3161cca842761f": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
     },
     "3f4424c7da5a2dab": {
       "left": "<absent>",
@@ -5216,6 +5416,14 @@
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
       "verdict": "gap"
     },
+    "41e1896dde599e14": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "41ed1a2a0a46c314": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. The evaluation stops at a method only a call could run -- an FCall, a JIT placeholder, a body the runtime provides. The first slice runs type initializers only; calls are the second slice (EVALUATOR.md section 8 question 10), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -5296,6 +5504,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "4238143d4ff9db6a": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "42410d6f26d8f7fc": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -5336,6 +5552,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "431bb3ee8375188a": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "433ad5a79ca34f1e": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
@@ -5359,6 +5583,14 @@
       "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "439debb7d550f610": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
     },
     "43ac690919cb2090": {
       "left": "'IntPtr'",
@@ -5864,6 +6096,14 @@
       "right": "'<unavailable: an evaluation does not write to the debuggee; the interpreter reached a field store>'",
       "verdict": "gap"
     },
+    "48b7ea711c0c00cb": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "48dbb01cd63796b7": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -6015,6 +6255,14 @@
       "path": ".stops[38].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
       "verdict": "gap"
+    },
+    "4a4b395ca87e4c0d": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[8:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "4a57614d25295a31": {
       "left": "32 members; only here: Message (System.ArgumentException), Message (System.Exception)",
@@ -6672,6 +6920,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "52f2a403faeb1648": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[2:e1].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "531be7129e1da5e7": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.inside_user_code.throw_Exception_NullReferenceException_with_catch() in Program.cs:line 49\"'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. The evaluation stops at a method only a call could run -- an FCall, a JIT placeholder, a body the runtime provides. The first slice runs type initializers only; calls are the second slice (EVALUATOR.md section 8 question 10), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -6878,6 +7134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[3:_innerException].namedVariables",
       "right": "25",
+      "verdict": "gap"
+    },
+    "56ac1f4a173c9575": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "56b95a3ecd173262": {
@@ -7608,6 +7872,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "5f63f36517e54d18": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "5f98c1bc4a022ebd": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27\"'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -8184,6 +8456,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "689114e678dd2054": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "689199467b6e84c3": {
       "left": "<absent>",
       "note": "exceptionInfo.details.innerException is optional; netcoredbg omits it when there is no inner exception and sharpdbg sends an empty array. Both legal.",
@@ -8448,6 +8728,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "6ba7ffdb67512e97": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[24:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "6bb4acc8d5ac4601": {
       "left": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main()'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
@@ -8686,6 +8974,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[3:_innerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6ea968d69b31c68e": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
+    "6eaf368e5c69931f": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "6ec7dd67bf23fc47": {
@@ -9168,6 +9472,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "73f1370363bada14": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "743ecbd66a336b17": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -9175,6 +9487,14 @@
       "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[0:_exceptionMethod].type",
       "right": "'System.Reflection.MethodBase'",
       "verdict": "gap"
+    },
+    "746a342576526262": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[8:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "74b3a05834cfc419": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.outside_user_code.throw_NullReferenceException() in Program.cs:line 64\"'",
@@ -9551,6 +9871,14 @@
       "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
+    },
+    "795d5f5a6d98e2ff": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
     },
     "7966cc3c17b17081": {
       "left": "1",
@@ -10040,12 +10368,28 @@
       "right": "[]",
       "verdict": "expected"
     },
+    "7f8a4a6087899308": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "7f93a2095fcbaf70": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[0:_exceptionMethod].value",
       "right": "'null'",
+      "verdict": "gap"
+    },
+    "7fa5e05511726692": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "7fa5f76bf3a70985": {
@@ -10600,6 +10944,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "87ae10b02bd50015": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "87bc594d7cfde3fd": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -10622,6 +10974,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[3:_innerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "881ed943a5a1fb8a": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "887f8ae4e42291d5": {
@@ -11040,6 +11400,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "8d9eb715d13d8000": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "8dd8d6e88d04d298": {
       "left": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main()'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
@@ -11344,6 +11712,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "9117df013f4bf65d": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[8:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "9133c55f04d489ce": {
       "left": "26",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: The child count that the missing 'Static members' node accounts for: netcoredbg 26 against hexdbg 25 on System.Exception, and 32 against 31 where the exception type adds members of its own. Same cause as the membership entry recorded on the .children path of these same objects -- netcoredbg lists const fields under Static members (EXCEPTION_COMPLUS, InnerExceptionPrefix) and hexdbg skips fdLiteral because a const has no storage in the running program, which leaves the node empty and therefore omitted. Exactly one member of difference, which is what the counts say. Recorded separately from the membership entry only because difftest keys on the path; it is one finding, and the .children note is the one that carries the reasoning.",
@@ -11390,6 +11766,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
       "right": "'System.Collections.IDictionary'",
+      "verdict": "gap"
+    },
+    "91649f3b872cc92a": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "918244c7b7853f57": {
@@ -11743,6 +12127,14 @@
       "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "959b1c122b370d49": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "95a6041d59b833a5": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
@@ -12424,6 +12816,14 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "9e1600a48abdb7d9": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "9e272fcaf6148936": {
       "left": "26 members; only here: Static members",
       "note": "hexdbg offers no 'Static members' node on System.Exception where netcoredbg does, and the cause is const fields. netcoredbg's node holds exactly two entries -- EXCEPTION_COMPLUS (-532462766) and InnerExceptionPrefix (\" ---> \") -- and both are declared const, not static readonly. hexdbg's static walk skips fdLiteral deliberately: a const has no storage, it is a metadata constant the compiler inlined into every call site, and there is no static field in the running program to read. System.Exception happens to declare nothing else static, so skipping the literals leaves the node empty and hexdbg then omits it entirely, which is why the divergence shows up as a missing member rather than as a differing count inside the node.\n\nTwo defensible readings and the choice is open. A const IS a static member of the type in C#, a user may reasonably want to see it, and hexdbg already reads literal values out of metadata (FieldProps::constant) so it could show them. Against that: everything else under 'Static members' is storage that can change as the program runs, and a const never can, so listing them together tells a reader less than it looks.\n\nRecorded as a gap on hexdbg rather than expected, because netcoredbg shows a member we do not and that is a real difference to a reader -- but this is PRE-EXISTING and not M2b's. It became visible now only because M2b added property rows, which changed the surrounding counts and re-opened the entries that used to cover it. Left as a decision for a person, the way the 16 stale rules were.",
@@ -12438,6 +12838,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[46].frames[0:VSCodeTestNoJMCExceptionBreakpoint.Program.Main()].name",
       "right": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "9e608202c4f3892e": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[8:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "9e6f195f57f8ab4a": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
       "verdict": "expected"
     },
     "9e86d50bb04a7df9": {
@@ -12680,6 +13096,14 @@
       "right": "\"Exception thrown: 'System.ArgumentOutOfRangeException' in VSCodeTestNoJMCExceptionBreakpoint.dll: 'Message3'\\n Inner exceptions found, see $exception in variables window for more details.\\n Innermost exception: System.Exception\"",
       "verdict": "gap"
     },
+    "a1741d6815f238a3": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[21].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "a1cd7a4f7795a19f": {
       "left": "76",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -12920,6 +13344,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "a455709d73a15329": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[21].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "a47ba5f59bc9d0f8": {
       "left": "32 members; only here: Static members",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers no 'Static members' node on the exception where netcoredbg does, and the cause is const fields. netcoredbg's node holds EXCEPTION_COMPLUS and InnerExceptionPrefix, both declared const rather than static readonly. hexdbg's static walk skips fdLiteral deliberately: a const has no storage, it is a metadata constant the compiler inlined into every call site, and there is no static field in the running program to read. These exception types declare nothing else static, so skipping the literals leaves the node empty and hexdbg omits it, which is why this reads as a missing member rather than a differing count inside the node.\n\nBoth readings are defensible and the choice is open: a const IS a static member in C# and hexdbg already reads literal values out of metadata (FieldProps::constant), but everything else under 'Static members' is storage that can change as the program runs and a const never can. Recorded gap on hexdbg because netcoredbg shows a member we do not, and PRE-EXISTING rather than M2b's -- it became visible only because M2b changed the surrounding member list. Left as a decision for a person, the way the 16 stale rules were.",
@@ -13135,6 +13567,14 @@
       "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[18:Data].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "a6baf0bdc234d8cb": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[8:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
     },
     "a6c706a7f4da7ad7": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.outside_user_code.throw_NullReferenceException() in Program.cs:line 64\"'",
@@ -13472,6 +13912,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "aaa3dce6623da103": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "aaab39d15290def0": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: listing the tree is implicit, so a property row whose interpreted getter reaches such a call is a lazy row naming it, where it used to read '<unavailable: ... has no IL body ...>'. Here: Exception.Data, whose getter (`_data ??= CreateDataContainer()`) asks the FCall Exception.IsImmutableAgileException. Expanding the row makes the call -- and then the getter stores into the exception, which the interpreter refuses (the expansion's own class). The offer is the mode's contract, so expected; that the offer cannot deliver on this getter is recorded on the expansion.",
@@ -13503,6 +13951,14 @@
       "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[29:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
+    },
+    "aac20c295b2ed9e5": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "aae108c9cfe75546": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
@@ -13559,6 +14015,14 @@
       "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
+    },
+    "ab2a6e8fec67dcbf": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
     },
     "ab324b58aef700b2": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
@@ -14288,6 +14752,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "b6866da91c92142e": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "b6986a2d9b9aa2f5": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -14928,6 +15400,14 @@
       "right": "\"<unavailable: 'System.Exception.get_TargetSite' writes to the program (a store to 'System.Exception._exceptionMethod'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
       "verdict": "gap"
     },
+    "bcbf6870e8885ef3": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "bcd5e79788324b5d": {
       "left": "26",
       "note": "The child count that the missing 'Static members' node accounts for: netcoredbg 26 against hexdbg 25 on System.Exception, and 32 against 31 where the exception type adds members of its own. Same cause as the membership entry recorded on the .children path of these same objects -- netcoredbg lists const fields under Static members (EXCEPTION_COMPLUS, InnerExceptionPrefix) and hexdbg skips fdLiteral because a const has no storage in the running program, which leaves the node empty and therefore omitted. Exactly one member of difference, which is what the counts say. Recorded separately from the membership entry only because difftest keys on the path; it is one finding, and the .children note is the one that carries the reasoning.",
@@ -15392,6 +15872,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "c28cc8035a1981d1": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
+      "verdict": "expected"
+    },
     "c2b1959713e75c84": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -15598,6 +16086,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[21].exceptionInfo.details.innerException",
       "right": "[]",
+      "verdict": "expected"
+    },
+    "c534d0f8ba6661bf": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
       "verdict": "expected"
     },
     "c5578ffbab8d2223": {
@@ -16624,6 +17120,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "d3b1c8cc81a0e67c": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "d3bea7d284ad3734": {
       "left": "26 members; only here: Static members",
       "note": "hexdbg offers no 'Static members' node on System.Exception where netcoredbg does, and the cause is const fields. netcoredbg's node holds exactly two entries -- EXCEPTION_COMPLUS (-532462766) and InnerExceptionPrefix (\" ---> \") -- and both are declared const, not static readonly. hexdbg's static walk skips fdLiteral deliberately: a const has no storage, it is a metadata constant the compiler inlined into every call site, and there is no static field in the running program to read. System.Exception happens to declare nothing else static, so skipping the literals leaves the node empty and hexdbg then omits it entirely, which is why the divergence shows up as a missing member rather than as a differing count inside the node.\n\nTwo defensible readings and the choice is open. A const IS a static member of the type in C#, a user may reasonably want to see it, and hexdbg already reads literal values out of metadata (FieldProps::constant) so it could show them. Against that: everything else under 'Static members' is storage that can change as the program runs, and a const never can, so listing them together tells a reader less than it looks.\n\nRecorded as a gap on hexdbg rather than expected, because netcoredbg shows a member we do not and that is a real difference to a reader -- but this is PRE-EXISTING and not M2b's. It became visible now only because M2b added property rows, which changed the surrounding counts and re-opened the entries that used to cover it. Left as a decision for a person, the way the 16 stale rules were.",
@@ -16775,6 +17279,14 @@
       "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[3:_innerException].value",
       "right": "'System.Exception: Message1\\n   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 210'",
       "verdict": "gap"
+    },
+    "d5e0813d0ecb1bab": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "d5fce3ad90df7192": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 213\"'",
@@ -17087,6 +17599,14 @@
       "path": ".breakpoints[9].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "d9b9e3af8f42ee75": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
     },
     "d9c4912e82be71bc": {
       "left": "'string'",
@@ -17440,6 +17960,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "de945c1387d0f668": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "dea8fb7c421a195f": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -17672,6 +18200,14 @@
       "right": "48",
       "verdict": "expected"
     },
+    "e15c622e65814344": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "e184a7edd9108869": {
       "left": "1",
       "note": "netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
@@ -17775,6 +18311,14 @@
       "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[20:TargetSite].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
+    },
+    "e2846e34f50afa16": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "e286f14574c68a5e": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
@@ -17992,6 +18536,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "e54dfc35f13948b1": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "e578a690bacbd1a3": {
       "left": "1 items",
       "note": "sharpdbg reports no inner exceptions: at bp_test_14 (NullReferenceException wrapping the Exception 'Message1') and bp_test_15 (ArgumentOutOfRangeException wrapping both) its details.innerException is an empty array and its description has no inner-exception line, where netcoredbg and hexdbg list the chain with each type and message. The upstream test asserts exactly this (TestInnerException). Gap on sharpdbg.",
@@ -18038,6 +18590,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "e5f3fcc576df27e4": {
+      "left": "'System.Collections.IDictionary'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
+      "right": "'System.Collections.ListDictionaryInternal'",
       "verdict": "expected"
     },
     "e61bf4ed8b4d99c6": {
@@ -18480,6 +19040,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "ec345dbef16e92c3": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "ec38add9ca775787": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -18598,6 +19166,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<not evaluated: this needs a call to 'System.Exception.GetExceptionMethodFromStackTrace' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "eda1fd1b6ddae0c8": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
       "verdict": "expected"
     },
     "edb88cc6fc367e94": {
@@ -18968,6 +19544,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "f2a88392e7cef42a": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "f2bbaece1fa4d66a": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "netcoredbg's own property func-evals have written to these private fields, and hexdbg reads them as the program actually has them: null. Not a hexdbg gap - the opposite - and recorded here because the value difference is evidence rather than a defect.\n\nThe already-recorded form of this is the delegate note in nc-evaluate: \"in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.\" M2b makes the same thing visible on System.Exception, on _exceptionMethod (written by TargetSite), _data (written by Data, which also ALLOCATES a ListDictionaryInternal to have something to return) and _source (written by Source).\n\nTwo details this run adds that are worth keeping.\n\nThe effect ACCUMULATES ACROSS STOPS. In graphs, netcoredbg's own capture shows _source as null and Source as \"Graphs\" in the same tree, because the field row is serialised before the property row that writes it. In nc-exceptionbreakpoint, where the suite stops repeatedly on the same exception object, netcoredbg's _source already reads \"VSCodeTestExceptionBreakpoint\" when the field row is captured - the write from an earlier stop is still there. So a debugger doing this does not merely report a computed value, it leaves the object changed for everything that looks at it afterwards, including the user.\n\nThe type rows carry the same evidence independently: netcoredbg reports the RUNTIME type of the object its func-eval put there (RuntimeMethodInfo, ListDictionaryInternal) where hexdbg reports the field's DECLARED type (MethodBase, IDictionary, object), which is what a null field has. Recorded on the same note because it is one cause seen in two columns, not two findings.\n\nThis is netcoredbg#238, which we filed. Verdict gap, on the hexdbg pairing, value-fingerprinted so it re-opens if either arm's answer moves.",
@@ -18991,6 +19575,14 @@
       "path": ".stops[21].scopes[0:Locals].variables[0:$exception].value",
       "right": "'System.NullReferenceException: Object reference not set to an instance of an object.\\n   at VSCodeTestNoJMCExceptionBreakpoint.outside_user_code.throw_Exception_NullReferenceException_with_catch() in Program.cs:line 81'",
       "verdict": "gap"
+    },
+    "f2fb16610089232c": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
     },
     "f35ed216df3afe38": {
       "left": "32",
@@ -19294,6 +19886,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[11:_xptrs].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "f6705e75eb1860f4": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
       "verdict": "expected"
     },
     "f67434631f6f2d41": {
@@ -19736,6 +20336,14 @@
       "right": "\"Exception thrown: 'System.ArgumentOutOfRangeException' in VSCodeTestNoJMCExceptionBreakpoint.dll: 'Message3'\\n Inner exceptions found, see $exception in variables window for more details.\\n Innermost exception: System.Exception\"",
       "verdict": "gap"
     },
+    "fb79a65c109ac3ea": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "fbf709a4b7fa8116": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 213\"'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A listing's rows after the first that needs a call: one call is recorded a round, and since 36a5e49 the rows after it name the nearest enclosing call they need too, as a leaf call's rows always did, instead of showing the raw wall (Unsafe.AsPointer, Monitor's lock). So the row is OFFERED as a lazy node naming that call -- the StackTrace constructor for StackTrace and SerializationStackTraceString, Exception.GetExceptionMethodFromStackTrace for Source (which reads TargetSite), the generated SR property behind the lock for Message -- and expanding it makes it. An implicit read never runs program code in this mode; the oracles always do. Each arm right for its own mode: expected. (An offer cannot promise: Source's expansion ends at TargetSite's store, the writing-call refusal.)",
@@ -19776,12 +20384,28 @@
       "right": "'System.NullReferenceException: Object reference not set to an instance of an object.\\n   at VSCodeTestNoJMCExceptionBreakpoint.inside_user_code.throw_Exception_NullReferenceException_with_catch() in Program.cs:line 49'",
       "verdict": "gap"
     },
+    "fc1c2eaa7a8c9688": {
+      "left": "'null'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "expected"
+    },
     "fc209fc6af6cbbd7": {
       "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
       "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg. ITEM 12 NAMED THE STATIC: it is 'System.SR.s_usingResourceKeys' on 'System.SR', and the refusal now says so. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12). The claim this note has made since it was written is therefore the runtime's own answer rather than this engine's inference.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
       "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
+      "verdict": "gap"
+    },
+    "fc3b06d65c8f58fd": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[24:Data].value",
+      "right": "'Count = 0'",
       "verdict": "gap"
     },
     "fc65d40a35cedc9f": {

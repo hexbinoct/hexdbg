@@ -108,7 +108,11 @@ values the way the editor does, under `onRequest` (a set is the user's own reque
 `setExpression` of a string literal on `Writes.Sample.Text` (the string made in the program,
 the response its read-back), and a `setVariable` on the `Name` row of `Writes.Sample` -- a
 property whose setter prefixes `set ` -- answering `"set vs"`, which a watch then reads back.
-101 checks.
+101 checks. Since the user's decision on breakpoint conditions (2026-10-20: a condition is the
+user's own request, so under `onRequest` it may make calls) it also sets two conditional
+breakpoints whose conditions make a P/Invoke, `Calls.Abs(-7) == 7` and `== 8`: the first
+stops on its line with nothing said on the breakpoint (the condition was read, not refused),
+the second lets the program run to its end. 104 checks.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a

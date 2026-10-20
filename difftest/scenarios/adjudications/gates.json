@@ -64,6 +64,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "26929ed7cc65d27f": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[5].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
     "368dc1388a8ebab6": {
       "left": "'0'",
       "note": "netcoredbg has neither hit counts nor logpoints: it advertises neither supportsHitConditionalBreakpoints nor supportsLogPoints and ignores both fields, so every hitCondition breakpoint stops on every hit whose condition passes (bigadd at i=0,100,...,900 against hexdbg's third passing hit, i=200; enqueue at all four i) and the logpoint at wrapped5 stops instead of writing its line. Gap on netcoredbg, ROADMAP 4A's first two rows. hexdbg counts only hits whose condition passed, resets the count when the document's set is re-sent (enqueue hit==2 stops at i=2 and again at i=4), writes the logpoint with each {expression} rendered or refused in place, and stops on an unreadable hit condition with the message it gave at set time.",
@@ -96,12 +104,28 @@
       "right": "1",
       "verdict": "gap"
     },
+    "5d0a6c87d7426173": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "5f53d521092c7a09": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".breakpoints[3].message",
       "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "6656d09bf67e948f": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].message",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "693c43d00d8fd4d0": {
@@ -120,6 +144,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "73e8dc28e6426b1a": {
+      "left": "17 members; only here: bigadd, push1",
+      "note": "Hit counts and logpoints, on both arms of this pairing. netcoredbg supports neither (it advertises neither capability and ignores both fields): bigadd stops ten times, enqueue four, wrapped5 stops instead of logging, push1 stops. sharpdbg supports hitCondition and not logMessage, and its hit count has two defects visible here: it increments the count on every hit before the condition is evaluated (ManagedDebugger_EventHandlers.cs: HitCount++ then EvaluateHitCondition then the condition), so bigadd's 'third hit with i % 100 == 0' becomes 'the third hit, i=2, and only if i % 100 == 0' and never stops, where hexdbg stops at i=200; and a hit condition it cannot parse is int.TryParse false, so push1 ('every other') never stops and nothing tells the user. Its reset on a re-send matches hexdbg (enqueue at i=2 and i=4). Gap on both. Since 2026-10-20 dequeue1/dequeue2 carry the condition wrapped.Contains(1), a call: both arms stop at dequeue1 and not at dequeue2, as hexdbg does, so it is in both memberships and not a difference.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "4 members; enqueue, enqueue, dequeue1, wrapped5",
+      "verdict": "gap"
+    },
     "763e9b81a8adb54f": {
       "left": "'{System.Collections.Generic.List<string>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -127,6 +159,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[1:words].value",
       "right": "'Count = 2'",
       "verdict": "gap"
+    },
+    "7ad6862571865698": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[4].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
     },
     "807ce123d5f7ac72": {
       "left": "<absent>",
@@ -144,6 +184,30 @@
       "right": "True",
       "verdict": "expected"
     },
+    "98820ed69bce3091": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9a4fbcfcd6ec1554": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9a524c348a5411ba": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "netcoredbg ignores hitCondition (it does not advertise supportsHitConditionalBreakpoints), so the line takes its setBreakpoints answer as a plain pending breakpoint; hexdbg cannot read 'every other' as a hit condition, binds the breakpoint anyway, and says so on the breakpoint, in the set answer and again on the stop -- never gating silently. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].message",
+      "right": "\"The hit condition 'every other' could not be read: 'every other' is not a hit condition this debugger supports: expected N, == N, >= N, > N, < N, <= N or % N, with N a whole number\"",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
@@ -151,6 +215,14 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "b5387ff4cd491196": {
+      "left": "17 members; only here: wrapped5",
+      "note": "netcoredbg has neither hit counts nor logpoints: it advertises neither supportsHitConditionalBreakpoints nor supportsLogPoints and ignores both fields, so every hitCondition breakpoint stops on every hit whose condition passes (bigadd at i=0,100,...,900 against hexdbg's third passing hit, i=200; enqueue at all four i) and the logpoint at wrapped5 stops instead of writing its line. Gap on netcoredbg, ROADMAP 4A's first two rows. hexdbg counts only hits whose condition passed, resets the count when the document's set is re-sent (enqueue hit==2 stops at i=2 and again at i=4), writes the logpoint with each {expression} rendered or refused in place, and stops on an unreadable hit condition with the message it gave at set time. Since 2026-10-20 (the user's decision: a condition is the user's own request) dequeue1 and dequeue2 carry the condition wrapped.Contains(1), a call hexdbg makes in the program under onRequest: every arm stops at dequeue1 (the queue still holds 1) and none at dequeue2 -- the agreement is the decision's -- and the logpoint's has5={wrapped.Contains(5)} hole is made too (has5=false); the membership differs only by the hit-count and logpoint rows above.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops",
+      "right": "5 members; bigadd, enqueue, enqueue, dequeue1, push1",
+      "verdict": "gap"
     },
     "bb2cbbbe6c1cf354": {
       "left": "<absent>",
