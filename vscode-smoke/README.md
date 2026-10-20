@@ -33,7 +33,7 @@ renamed the macOS executable from `Contents/MacOS/Electron` to `Code`, and 2.x s
 spawns the old name (`spawn .../Electron ENOENT`, measured 2026-09-25 on the first Mac
 run). 3.x wants Node 22.
 
-The result is the exit code, one line on the console (`[hexdbg smoke] 92/92 checks
+The result is the exit code, one line on the console (`[hexdbg smoke] 97/97 checks
 passed`), and three files in `out/`:
 
 - `report.json`: every check with its evidence, every response with `success: false`, any
@@ -96,6 +96,12 @@ the program and answers `7`. 90 checks. Since step 3 (escalation, 2026-10-19) it
 `Escalation.Outer(holder)`, which stops at a lock the interpreter will not take alone: the lazy
 node names the nearest enclosing call that takes only program values, `Escalation.Locked` (not
 the `Outer` the watch named), and the expansion makes it and answers `40`. 92 checks.
+Since step 4 (rendering, 2026-10-20) it also lists `Rendering.Sample` in a watch (a Debug
+Console evaluation runs its type's initializer first): a `ToString` override the interpreter
+answers alone shows as `{plain one}`; one behind a lock is a lazy row naming
+`FuncEval.Locked.ToString`, whose expansion makes it (`{locked 3}`); a `[DebuggerTypeProxy]`
+object lists its raw members and a lazy `Proxy View` row, whose expansion makes the proxy and
+lists its member `Doubled` (10). 97 checks.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a

@@ -553,6 +553,37 @@ async function funcEvalSession(check) {
     check("expanding the row answers it", value.length === 1 && value[0].value === "\"holder\"", value);
   }
 
+  // Step 4, rendering: a listing is never a request, so a value whose presentation needs a
+  // call -- a `ToString` override behind a lock -- is a lazy row naming it, while one the
+  // interpreter answers alone is shown; a `[DebuggerTypeProxy]` is offered as a `Proxy View`
+  // row beside the raw members, and expanding it makes the proxy. (A Debug Console
+  // evaluation runs `Rendering`'s initializer first; the watch, another spelling, is not a
+  // request.)
+  await session.customRequest("evaluate", { expression: "Rendering.Sample", frameId: top.id, context: "repl" });
+  const sample = await session.customRequest("evaluate", { expression: "Rendering.Sample ", frameId: top.id, context: "watch" });
+  const shown = sample.variablesReference ? (await session.customRequest("variables", { variablesReference: sample.variablesReference })).variables : [];
+  const plain = shown.find((v) => v.name === "Plain");
+  const locked = shown.find((v) => v.name === "Locked");
+  check("a ToString the interpreter answers is shown in braces", plain && plain.value === "{plain one}", shown);
+  check(
+    "a ToString that needs a call is a lazy row naming it",
+    locked && locked.presentationHint && locked.presentationHint.lazy === true && /needs a call to 'FuncEval\.Locked\.ToString'/.test(locked.value),
+    shown
+  );
+  if (locked && locked.variablesReference) {
+    const value = (await session.customRequest("variables", { variablesReference: locked.variablesReference })).variables;
+    check("expanding it makes the call and shows the text", value.length === 1 && value[0].value === "{locked 3}", value);
+  }
+  const proxied = shown.find((v) => v.name === "Proxied");
+  const raw = proxied ? (await session.customRequest("variables", { variablesReference: proxied.variablesReference })).variables : [];
+  const offer = raw.find((v) => v.name === "Proxy View");
+  check("a type proxy is offered beside the raw members", raw.some((v) => v.name === "Real" && v.value === "5") && offer && offer.presentationHint && offer.presentationHint.lazy === true, raw);
+  if (offer && offer.variablesReference) {
+    const proxy = (await session.customRequest("variables", { variablesReference: offer.variablesReference })).variables;
+    const view = proxy.length === 1 && proxy[0].variablesReference ? (await session.customRequest("variables", { variablesReference: proxy[0].variablesReference })).variables : [];
+    check("expanding it makes the proxy, whose members are the view", view.length === 1 && view[0].name === "Doubled" && view[0].value === "10", { proxy, view });
+  }
+
   const beforeContinue = ext.traffic.length;
   await session.customRequest("continue", { threadId: stop.threadId });
   await waitForEnd(beforeContinue);

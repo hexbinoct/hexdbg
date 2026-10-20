@@ -88,6 +88,14 @@
       "right": "'1001'",
       "verdict": "gap"
     },
+    "0169972347342e9f": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testSByte.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "0180045902dbca7a": {
       "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -150,6 +158,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varShort = testDouble.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "02ff3a3576f6e1fd": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[30:varClass].value",
+      "right": "'{112}'",
       "verdict": "gap"
     },
     "03886abbc457ade9": {
@@ -616,6 +632,14 @@
       "right": "\"'1.ToString()' is not assignable\"",
       "verdict": "expected"
     },
+    "0b69e545b35a5d3d": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testFloat.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "0b90ab4d062cb144": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -712,6 +736,14 @@
       "right": "'206'",
       "verdict": "gap"
     },
+    "0cf057ecd073bfd3": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast2}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[31:varClass2].value",
+      "right": "'{312}'",
+      "verdict": "gap"
+    },
     "0d017d994550d6ad": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -790,6 +822,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.litDouble.result",
       "right": "'2010.1'",
+      "verdict": "gap"
+    },
+    "0ed79c7100ad0704": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[30:varClass].value",
+      "right": "'{12}'",
       "verdict": "gap"
     },
     "0eeb38ab02ec6836": {
@@ -1008,6 +1048,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "1340391b3ce5994a": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[15:testClass].value",
+      "right": "'{12}'",
+      "verdict": "gap"
+    },
     "13574d7813bf87ce": {
       "left": "'12'",
       "note": "netcoredbg performed an earlier set in this scenario that hexdbg refused (a user-defined implicit conversion operator, or a string), so from that point the two debuggees hold different values and later reads differ. The cause is the refusal, recorded under its own note; this is its consequence. Gap on hexdbg.",
@@ -1152,6 +1200,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "1653826031a703fa": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[48:litClass].value",
+      "right": "'{212}'",
+      "verdict": "gap"
+    },
     "1657b69a3121d206": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -1240,6 +1296,14 @@
       "right": "'10'",
       "verdict": "gap"
     },
+    "1810284540c7dfde": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast3}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[32:varStruct3].value",
+      "right": "'{0}'",
+      "verdict": "gap"
+    },
     "186ae2805782a786": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -1262,6 +1326,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varBool = testBool.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "18b8f9001986c3a0": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast2}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass2 = testClass.readback.value",
+      "right": "'{312}'",
       "verdict": "gap"
     },
     "18d25e56adc7f3d8": {
@@ -2424,6 +2496,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "2d962ffb6cbcba8f": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testDecimal.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "2d9d226be41d4cc8": {
       "left": "'12622'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -2728,6 +2808,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "33ad6d77c5bc8ff1": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testUShort.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "33c7f27bf79f448f": {
       "left": "'-5'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -2790,6 +2878,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].scopes[0:Locals].variables[17:varByte].value",
       "right": "'101'",
+      "verdict": "gap"
+    },
+    "34ac65b6affb5479": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 310.1f.readback.value",
+      "right": "'{212}'",
       "verdict": "gap"
     },
     "34b5d574362d0977": {
@@ -3168,6 +3264,22 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "3ca36e42e603bb1c": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[15:testClass].value",
+      "right": "'{12}'",
+      "verdict": "gap"
+    },
+    "3cfcacf9f839e0ed": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[30:varClass].value",
+      "right": "'{12}'",
+      "verdict": "gap"
+    },
     "3d02123504c78b92": {
       "left": "<absent>",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -3320,6 +3432,14 @@
       "right": "'false'",
       "verdict": "gap"
     },
+    "3fea3ebc4b14ea4f": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testInt.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "3fedb93ede3043dd": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -3366,6 +3486,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litClass = 310.1m.value",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4118cffacb1eb367": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 'A'.readback.value",
+      "right": "'{212}'",
       "verdict": "gap"
     },
     "4137b9988d0e2d05": {
@@ -4632,6 +4760,14 @@
       "right": "\"cannot convert '305ul' to 'int'\"",
       "verdict": "gap"
     },
+    "54bd90f6022f1144": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast2}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[31:varClass2].value",
+      "right": "'{312}'",
+      "verdict": "gap"
+    },
     "54f0b74398d2633d": {
       "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -4910,6 +5046,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litULong = 308f.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "5b191786dbe57a37": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testShort.readback.value",
+      "right": "'{112}'",
       "verdict": "gap"
     },
     "5b334ba15eb6e90e": {
@@ -5272,6 +5416,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "622042d5b5c2c201": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testClass.value",
+      "right": "'{12}'",
+      "verdict": "gap"
+    },
     "6233e098cebad14a": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -5536,6 +5688,14 @@
       "right": "\"cannot convert 'true' to 'byte'\"",
       "verdict": "gap"
     },
+    "66faa269f5dd82ea": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 310.1d.readback.value",
+      "right": "'{212}'",
+      "verdict": "gap"
+    },
     "671c29b4b22e8926": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -5574,6 +5734,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varBool = testShort.message",
       "right": "\"cannot convert 'short' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "6842232a2c934bfa": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = \"string\".readback.value",
+      "right": "'{212}'",
       "verdict": "gap"
     },
     "68b92a0fd8674d9d": {
@@ -5646,6 +5814,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varInt = testClass.success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "6a638769347316f1": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = true.readback.value",
+      "right": "'{212}'",
       "verdict": "gap"
     },
     "6aee75d582c4c98c": {
@@ -6158,6 +6334,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:litByte = 'A'.message",
       "right": "\"cannot convert ''A'' to 'byte'\"",
+      "verdict": "gap"
+    },
+    "73e42eb630e833e5": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testUInt.readback.value",
+      "right": "'{112}'",
       "verdict": "gap"
     },
     "74009bd895ec6116": {
@@ -7200,6 +7384,14 @@
       "right": "'-105'",
       "verdict": "gap"
     },
+    "8309576b127da816": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testChar.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "8343cb20d6eb5af7": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -7326,6 +7518,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varUShort = testString.message",
       "right": "\"cannot convert 'string' to 'ushort'\"",
+      "verdict": "gap"
+    },
+    "87bc5d87181cc235": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testLong.readback.value",
+      "right": "'{112}'",
       "verdict": "gap"
     },
     "87ee4f56f4d57ff9": {
@@ -7736,6 +7936,14 @@
       "right": "\"cannot convert 'long' to 'sbyte'\"",
       "verdict": "gap"
     },
+    "8e6e2e5e50e9883b": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast3}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[32:varStruct3].value",
+      "right": "'{0}'",
+      "verdict": "gap"
+    },
     "8e8a7d94c8a26652": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -7816,6 +8024,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "8f59332e54da6f82": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testULong.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "8f70dcc0d60b9647": {
       "left": "'1'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -7862,6 +8078,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varNullableDouble = 310L.readback.value",
       "right": "'null'",
+      "verdict": "gap"
+    },
+    "900ec06a0b339cbc": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testDouble.readback.value",
+      "right": "'{112}'",
       "verdict": "gap"
     },
     "90397c0ea86e50be": {
@@ -8104,6 +8328,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "9619da5c34f867b5": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testByte.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "9631a2a06e9e708f": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -8183,6 +8415,14 @@
       "path": ".stops[0].set.Locals:litDecimal = 311L.type",
       "right": "'decimal'",
       "verdict": "expected"
+    },
+    "984f575f8c48d61b": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testBool.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
     },
     "987b22b2e388f794": {
       "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
@@ -8544,6 +8784,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "9e7b3a131e47b61e": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[48:litClass].value",
+      "right": "'{212}'",
+      "verdict": "gap"
+    },
     "9ea68803b0332fa5": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -8600,6 +8848,14 @@
       "right": "'1010.1'",
       "verdict": "gap"
     },
+    "a002227d3c8150ef": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 310u.readback.value",
+      "right": "'{212}'",
+      "verdict": "gap"
+    },
     "a017134468e24443": {
       "left": "<absent>",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -8630,6 +8886,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litUShort = 205u.readback.value",
       "right": "'204'",
+      "verdict": "gap"
+    },
+    "a1191d8fff653f24": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = varClass.GetDecimal().readback.value",
+      "right": "'{112}'",
       "verdict": "gap"
     },
     "a121e2b9cee49fa3": {
@@ -9360,6 +9624,14 @@
       "right": "'2011.11'",
       "verdict": "gap"
     },
+    "ad227312cee93d6a": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 310ul.readback.value",
+      "right": "'{212}'",
+      "verdict": "gap"
+    },
     "ad95a6876352611f": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -9566,6 +9838,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:litUShort = -205.message",
       "right": "\"'-205' is outside the range of 'ushort'\"",
+      "verdict": "gap"
+    },
+    "b06cf8ea722900ae": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:testClass].value",
+      "right": "'{12}'",
       "verdict": "gap"
     },
     "b06dda30714db333": {
@@ -9968,6 +10248,14 @@
       "right": "'double'",
       "verdict": "expected"
     },
+    "b5c059144e7ed75a": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast3}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varStruct3 = 11m.readback.value",
+      "right": "'{0}'",
+      "verdict": "gap"
+    },
     "b5d137ae94f212bb": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -10230,6 +10518,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varUInt = testByte.success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "bc3dd6abb7ff924f": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[48:litClass].value",
+      "right": "'{212}'",
       "verdict": "gap"
     },
     "bc3fbcf65a6d7058": {
@@ -11224,6 +11520,14 @@
       "right": "'-103'",
       "verdict": "gap"
     },
+    "cd6060b9024629cc": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testClass.readback.value",
+      "right": "'{12}'",
+      "verdict": "gap"
+    },
     "cdb9fbceaa4ed08d": {
       "left": "'310.1'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -11278,6 +11582,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varChar = testFloat.message",
       "right": "\"cannot convert 'float' to 'char'\"",
+      "verdict": "gap"
+    },
+    "ce81969102cdbf33": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast2}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[31:varClass2].value",
+      "right": "'{312}'",
       "verdict": "gap"
     },
     "cefd7d9eea0c82c6": {
@@ -11398,6 +11710,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:litByte = 103d.message",
       "right": "\"cannot convert '103d' to 'byte'\"",
+      "verdict": "gap"
+    },
+    "d0e46a7f97f12905": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 5.readback.value",
+      "right": "'{212}'",
       "verdict": "gap"
     },
     "d1242945eb349550": {
@@ -12376,6 +12696,14 @@
       "right": "'212'",
       "verdict": "gap"
     },
+    "e1230405612ab9a1": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 310L.readback.value",
+      "right": "'{212}'",
+      "verdict": "gap"
+    },
     "e132939aff79e035": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -13184,6 +13512,14 @@
       "right": "'209.9'",
       "verdict": "gap"
     },
+    "ee8d5e6ff2ea5c23": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = testString.readback.value",
+      "right": "'{112}'",
+      "verdict": "gap"
+    },
     "ee9ee1e72add4725": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -13294,6 +13630,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varBool = testUInt.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "f0d75815d26806af": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:litClass = 310.1m.readback.value",
+      "right": "'{212}'",
       "verdict": "gap"
     },
     "f0dd9b5c30ee7cd9": {
@@ -14046,6 +14390,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varClass = testString.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "fd31c8597886cb74": {
+      "left": "'{VSCodeTestVariables.TestImplicitCast3}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[32:varStruct3].value",
+      "right": "'{0}'",
       "verdict": "gap"
     },
     "fd8c324e0b2f946a": {

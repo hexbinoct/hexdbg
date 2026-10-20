@@ -24,6 +24,22 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "09a86c1d16af636a": {
+      "left": "1 members; Raw",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:counted].children",
+      "right": "2 members; only here: Proxy View",
+      "verdict": "expected"
+    },
+    "0e1c05e8809830a0": {
+      "left": "3",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:derived].namedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
     "10f8f2c05125ef16": {
       "left": "2",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
@@ -31,6 +47,30 @@
       "path": ".stops[0].scopes[0:Locals].variables[12:mixed].namedVariables",
       "right": "1",
       "verdict": "gap"
+    },
+    "1250e233e7e5f947": {
+      "left": "7",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1620d4083cda5968": {
+      "left": "2",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "1b8f8db3f09f051f": {
+      "left": "2 members; only here: Real",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].children",
+      "right": "2 members; only here: Proxy View",
+      "verdict": "expected"
     },
     "1d837ceb5a8ab88a": {
       "left": "'{Members.Mixed}'",
@@ -48,6 +88,30 @@
       "right": "3 members; only here: A, B",
       "verdict": "gap"
     },
+    "1db43c22a73d3844": {
+      "left": "2 members; only here: Items",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].children",
+      "right": "4 members; only here: [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "2315e7775d59cd3a": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerDisplay] fragment that names a member with a body (a property's getter, a method spelt Name()) is INTERPRETED, as a property row's getter is, where before step 4 the whole display fell back to '{Ns.Type}': Display.Summed's '{Sum}' is 42, CoreLib's 'Count = {Count}' on LinkedList, SortedDictionary, SortedSet and its inner TreeSet is 'Count = N', Lazy<int>'s display reads its four properties ('ThreadSafetyMode = null' -- Mode is null once the value is created; sharpdbg prints it empty). No call is made: each answered call-free. These are sharpdbg's answers modulo its own rendering; netcoredbg honours no display. Gap on netcoredbg, as every display row before it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].value",
+      "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
+    "2870e14653b29fc5": {
+      "left": "2",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "28fbdbd7bcb317c1": {
       "left": "7 members; only here: ValueForDebugDisplay, _factory, _state, _value",
       "note": "[DebuggerTypeProxy] honoured or not: sharpdbg replaces the type's members with the proxy's and keeps the real ones under a 'Raw View' node (Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum, with Never honoured on the proxy's own HiddenOnProxy; Lazy<int> -> IsValueCreated, Value, Mode, IsValueFaulted, which is the whole reason the attribute exists). netcoredbg ignores it and lists the real members. Gap on netcoredbg. **hexdbg also lists the real members, deliberately**: a proxy's members are computed by user code, so honouring the attribute means CONSTRUCTING the proxy in the debuggee and reading it - a func-eval, which is Phase 3. These paths therefore agree with netcoredbg under the hexdbg pairing and re-open when func-eval lands.",
@@ -62,6 +126,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].children",
       "right": "1 members; ShownStatic",
+      "verdict": "gap"
+    },
+    "3ca28725656e6b0d": {
+      "left": "2 members; only here: HiddenStatic",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].children",
+      "right": "1 members; ShownStatic",
+      "verdict": "gap"
+    },
+    "3ccb1b58ce30bb1a": {
+      "left": "2",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "40ed98f841417900": {
@@ -136,6 +216,30 @@
       "right": "4 members; only here: [0], [1], [2]",
       "verdict": "gap"
     },
+    "620189075fc17500": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a setBreakpoints answer, given before anything is evaluated.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "628c4cd4963596b1": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4 (rendering): a [DebuggerDisplay] fragment naming a member with a body is interpreted, and where the interpretation refuses the nearest enclosing call that takes only program values is MADE in the program (escalation, in the listing's own replay): Display.Summed '{Sum}' 42 and CoreLib's 'Count = {Count}' (LinkedList, SortedDictionary, SortedSet) and Lazy<int>'s display answer with no call; Display.Called's '{Describe()}' is made ('\"called 5\"', quoted: a string fragment without ',nq' keeps its quotes, display.rs). sharpdbg answers the same members; netcoredbg honours no display. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.lazy.result",
+      "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
+    "65ea253422c2f817": {
+      "left": "3 members; only here: BaseHidden",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:derived].children",
+      "right": "2 members; Own, BaseShown",
+      "verdict": "gap"
+    },
     "6623f36c24a3fe6b": {
       "left": "3 members; only here: BaseHidden",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
@@ -160,6 +264,22 @@
       "right": "2 members; only here: Raw View, Sum",
       "verdict": "gap"
     },
+    "7b7411e9f167eef0": {
+      "left": "7 members; _state, _factory, _value, ValueForDebugDisplay, Mode, IsValueFaulted, IsValueCreated",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children",
+      "right": "8 members; only here: Proxy View",
+      "verdict": "expected"
+    },
+    "7b8b7269c33f472b": {
+      "left": "1",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:fielded].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "7ca7b50d2626d40c": {
       "left": "'{Members.Mixed}'",
       "note": "hexdbg honours [DebuggerDisplay] and netcoredbg honours none of the three presentation attributes (difftest/README.md \"`DebuggerDisplay`\"). Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and it still renders 'mixed 40': hiding a member hides it from the tree, not from a display that names it. Gap on netcoredbg.",
@@ -167,6 +287,30 @@
       "path": ".stops[0].evaluate.mixed.result",
       "right": "'mixed 40'",
       "verdict": "gap"
+    },
+    "7cb23185eabce985": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a setBreakpoints answer, given before anything is evaluated.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "87bfb61a20b86106": {
+      "left": "1",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:counted].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8aaf049f01d56764": {
+      "left": "1",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:angry].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "8d4c7ce84d2ed078": {
       "left": "2",
@@ -192,6 +336,22 @@
       "right": "2",
       "verdict": "gap"
     },
+    "92f93291a13f960f": {
+      "left": "1 members; X",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:angry].children",
+      "right": "2 members; only here: Proxy View",
+      "verdict": "gap"
+    },
+    "9b674f3ef77ccc42": {
+      "left": "7 members; only here: ValueForDebugDisplay, _factory, _state, _value",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children",
+      "right": "5 members; only here: Raw View, Value",
+      "verdict": "gap"
+    },
     "9c04182a9b661624": {
       "left": "'{System.Lazy<int>}'",
       "note": "[DebuggerDisplay] honoured or not, the class the display scenario records in full: netcoredbg renders '{Ns.Type}' for every annotated type. Two notes specific to these two. Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and both sharpdbg and hexdbg render 'mixed 40' from it - hiding a member does not hide it from a display. Lazy<int>'s CoreLib display renders on sharpdbg as 'ThreadSafetyMode = , IsValueCreated = True, ...': the Mode fragment comes out empty and the booleans come out as .NET's 'True' rather than the 'true' sharpdbg shows for the same value as a variable, so its fragment rendering is not the arm's own value rendering. Gap on netcoredbg.",
@@ -208,12 +368,108 @@
       "right": "True",
       "verdict": "expected"
     },
+    "ad69d7612a21260f": {
+      "left": "2 members; only here: Part",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:liftedObject].children",
+      "right": "3 members; only here: A, B",
+      "verdict": "gap"
+    },
+    "ade8d11da92a9d0a": {
+      "left": "7",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b1df95622cd99234": {
+      "left": "1",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:counted].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b475ed0c3630f88f": {
+      "left": "1 members; X",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:angry].children",
+      "right": "2 members; only here: Proxy View",
+      "verdict": "expected"
+    },
+    "b4fb8c620167a819": {
+      "left": "'{Members.Mixed}'",
+      "note": "hexdbg honours [DebuggerDisplay] and netcoredbg honours none of the three presentation attributes (difftest/README.md \"`DebuggerDisplay`\"). Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and it still renders 'mixed 40': hiding a member hides it from the tree, not from a display that names it. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.mixed.result",
+      "right": "'mixed 40'",
+      "verdict": "gap"
+    },
+    "bae6f52611231990": {
+      "left": "'{Members.Mixed}'",
+      "note": "hexdbg honours [DebuggerDisplay] and netcoredbg honours none of the three presentation attributes (difftest/README.md \"`DebuggerDisplay`\"). Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and it still renders 'mixed 40': hiding a member hides it from the tree, not from a display that names it. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].value",
+      "right": "'mixed 40'",
+      "verdict": "gap"
+    },
+    "c2ab6a45f144c1d7": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4 (rendering): a [DebuggerDisplay] fragment naming a member with a body is interpreted, and where the interpretation refuses the nearest enclosing call that takes only program values is MADE in the program (escalation, in the listing's own replay): Display.Summed '{Sum}' 42 and CoreLib's 'Count = {Count}' (LinkedList, SortedDictionary, SortedSet) and Lazy<int>'s display answer with no call; Display.Called's '{Describe()}' is made ('\"called 5\"', quoted: a string fragment without ',nq' keeps its quotes, display.rs). sharpdbg answers the same members; netcoredbg honours no display. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].value",
+      "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
     "c5ef8958ecde200c": {
       "left": "2 members; only here: HiddenStatic",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].children",
       "right": "1 members; ShownStatic",
+      "verdict": "gap"
+    },
+    "c6c98554f6b90a7b": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerDisplay] fragment that names a member with a body (a property's getter, a method spelt Name()) is INTERPRETED, as a property row's getter is, where before step 4 the whole display fell back to '{Ns.Type}': Display.Summed's '{Sum}' is 42, CoreLib's 'Count = {Count}' on LinkedList, SortedDictionary, SortedSet and its inner TreeSet is 'Count = N', Lazy<int>'s display reads its four properties ('ThreadSafetyMode = null' -- Mode is null once the value is created; sharpdbg prints it empty). No call is made: each answered call-free. These are sharpdbg's answers modulo its own rendering; netcoredbg honours no display. Gap on netcoredbg, as every display row before it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lazy.result",
+      "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
+    "cc470091bb675636": {
+      "left": "2",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:liftedObject].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
+    "d25edf67dd2ab8d9": {
+      "left": "2 members; only here: Also, Real",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].children",
+      "right": "2 members; only here: Raw View, Sum",
+      "verdict": "gap"
+    },
+    "d31e9527cbc85f12": {
+      "left": "2",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d6356e9b194cb02b": {
+      "left": "1",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:angry].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "dc1408b3daf889ea": {
@@ -224,12 +480,36 @@
       "right": "'mixed 40'",
       "verdict": "gap"
     },
+    "dd87fd0e29bd119b": {
+      "left": "1",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:fielded].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "def8f14828b289dc": {
+      "left": "1 members; only here: Real",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:fielded].children",
+      "right": "2 members; only here: Doubled, Raw View",
+      "verdict": "gap"
+    },
     "e035962e5315893e": {
       "left": "1 members; only here: Real",
       "note": "[DebuggerTypeProxy] honoured or not: sharpdbg replaces the type's members with the proxy's and keeps the real ones under a 'Raw View' node (Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum, with Never honoured on the proxy's own HiddenOnProxy; Lazy<int> -> IsValueCreated, Value, Mode, IsValueFaulted, which is the whole reason the attribute exists). netcoredbg ignores it and lists the real members. Gap on netcoredbg. **hexdbg also lists the real members, deliberately**: a proxy's members are computed by user code, so honouring the attribute means CONSTRUCTING the proxy in the debuggee and reading it - a func-eval, which is Phase 3. These paths therefore agree with netcoredbg under the hexdbg pairing and re-open when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[10:fielded].children",
       "right": "2 members; only here: Doubled, Raw View",
+      "verdict": "gap"
+    },
+    "eaddb62dbe40c7b2": {
+      "left": "3 members; only here: Hidden",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:fields].children",
+      "right": "2 members; Shown, Folded",
       "verdict": "gap"
     },
     "eae5688c4379d72f": {
@@ -240,6 +520,22 @@
       "right": "4 members; only here: [0], [1], [2]",
       "verdict": "gap"
     },
+    "ec6bf140ccf1c90b": {
+      "left": "3",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:fields].namedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "edcf91c61b19b426": {
+      "left": "1 members; only here: Raw",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:counted].children",
+      "right": "3 members; only here: Count, First, Raw View",
+      "verdict": "gap"
+    },
     "f8763d6ad0664176": {
       "left": "2 members; only here: Real",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
@@ -247,6 +543,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[12:mixed].children",
       "right": "1 members; Also",
       "verdict": "gap"
+    },
+    "fc8d9d490de3b543": {
+      "left": "1 members; Real",
+      "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:fielded].children",
+      "right": "2 members; only here: Proxy View",
+      "verdict": "expected"
     }
   },
   "rules": [

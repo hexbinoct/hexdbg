@@ -542,6 +542,116 @@ def print_walls(captures):
     return 0
 
 
+# ---------------------------------------------------------------------------
+# --rendering: func-eval's second slice, step 4 (EVALUATOR.md section 8 question 10).
+# Rendering never refused before step 4 -- a presentation that needed code fell back to
+# `{Ns.Type}` (or, for an exception's message, to `_message`) without a word -- so its
+# targets are not in any refusal sentence. They are counted by where an oracle that runs
+# the code (sharpdbg runs `ToString`, `[DebuggerDisplay]` and proxies; its `exceptionInfo`
+# reads `Message`) shows something hexdbg does not; and, on an archive dumped after step 4,
+# by what hexdbg itself now says: an offer naming a presentation's call, a `Proxy View` row,
+# a writing call refused in a value's place.
+
+DEFAULT_TEXT = re.compile(r"^\{[^{}]*\}$")
+RENDER_OFFER = re.compile(r"<not evaluated: this needs (?:a call to|calls to) '([^']+)'")
+
+
+def _tree_rows(node, prefix, out):
+    """Flatten a capture's scopes into {path: (name, value, type)}."""
+    if isinstance(node, dict):
+        if "name" in node and "value" in node:
+            path = prefix + "/" + node["name"]
+            out[path] = (node["name"], node.get("value"), node.get("type"))
+            for child in node.get("children", []) or []:
+                _tree_rows(child, path, out)
+            return
+        for key, value in node.items():
+            _tree_rows(value, prefix + "." + key, out)
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            _tree_rows(value, prefix + "[%d]" % i, out)
+
+
+def _exception_messages(stops):
+    """{marker: [message at each level]} for every stop with an `exceptionInfo`."""
+    out = {}
+    for i, stop in enumerate(stops):
+        info = stop.get("exceptionInfo") or {}
+        details, chain = info.get("details"), []
+        while isinstance(details, dict):
+            chain.append(details.get("message"))
+            inner = details.get("innerException") or []
+            details = inner[0] if inner else None
+        if info:
+            out["%s#%d" % (stop.get("marker"), i)] = chain
+    return out
+
+
+def survey_rendering(captures):
+    """(arm, kind, detail) -> [rows, scenarios]."""
+    out = collections.defaultdict(lambda: [0, set()])
+
+    def add(arm, kind, detail, scenario, n=1):
+        entry = out[(arm, kind, detail)]
+        entry[0] += n
+        entry[1].add(scenario)
+
+    for scenario_dir in sorted(glob.glob(os.path.join(captures, "*"))):
+        scenario = os.path.basename(scenario_dir)
+        sharp_path = os.path.join(scenario_dir, "sharpdbg_net10.0.json")
+        sharp = {}
+        sharp_messages = {}
+        if os.path.exists(sharp_path):
+            with open(sharp_path, encoding="utf-8") as fh:
+                stops = json.load(fh).get("stops", [])
+            for i, stop in enumerate(stops):
+                _tree_rows(stop.get("scopes"), "stop%d" % i, sharp)
+            sharp_messages = _exception_messages(stops)
+        for path in sorted(glob.glob(os.path.join(scenario_dir, "hexdbg*_net*.json"))):
+            arm = os.path.basename(path)[:-5]
+            with open(path, encoding="utf-8") as fh:
+                stops = json.load(fh).get("stops", [])
+            rows = {}
+            for i, stop in enumerate(stops):
+                _tree_rows(stop.get("scopes"), "stop%d" % i, rows)
+            for key, (name, value, type_name) in rows.items():
+                value, type_name = value or "", type_name or ""
+                other = sharp.get(key)
+                default_text = value == "{%s}" % type_name
+                if default_text and other and other[1] != value and not type_name.endswith("]"):
+                    kind = "default text, oracle summarises (exception)" if type_name.endswith("Exception") else "default text, oracle summarises"
+                    add(arm, kind, type_name, scenario)
+                offer = RENDER_OFFER.search(value)
+                # A presentation's offer keeps the value's type (a step 3 offer of a
+                # property or an evaluation has none), and a proxy's is its own row.
+                if offer and (type_name or name == "Proxy View"):
+                    add(arm, "presentation offered", offer.group(1), scenario)
+                elif name == "Proxy View" and value.startswith("<unavailable"):
+                    add(arm, "proxy not made", value[:60], scenario)
+                elif value.startswith("<not evaluated: ") and "writes to the program" in value:
+                    add(arm, "presentation refused: writes", value.split("'")[1], scenario)
+                elif not default_text and DEFAULT_TEXT.match(value) and type_name and not type_name.endswith("]") and name != "Proxy View":
+                    add(arm, "ToString shown", type_name, scenario)
+            for key, chain in _exception_messages(stops).items():
+                theirs = sharp_messages.get(key)
+                if theirs is not None and theirs[:1] != chain[:1]:
+                    add(arm, "exception message differs from sharpdbg's", "%r vs %r" % (chain[0] if chain else None, theirs[0] if theirs else None), scenario)
+    return out
+
+
+def print_rendering(captures):
+    found = survey_rendering(captures)
+    print("Func-eval's second slice, step 4: rendering in %s" % os.path.basename(captures))
+    for arm in sorted({k[0] for k in found}):
+        print("\n  %s" % arm)
+        for kind in sorted({k[1] for k in found if k[0] == arm}):
+            rows = sorted(((v[0], k[2], v[1]) for k, v in found.items() if k[0] == arm and k[1] == kind), key=lambda r: -r[0])
+            print("    %-46s %5d" % (kind, sum(r[0] for r in rows)))
+            for count, detail, scenarios in rows:
+                print("      %5d  %-70s %s" % (count, detail[:70], ",".join(sorted(scenarios))))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -551,6 +661,11 @@ def main(argv=None):
                     help="count the calls the interpreter could not make (JIT placeholders, "
                          "methods with no IL body), by method, per hexdbg arm, from the "
                          "archive's live answers: func-eval's second slice's targets")
+    ap.add_argument("--rendering", action="store_true",
+                    help="count where a value's presentation needs program code (a ToString "
+                         "override, a DebuggerDisplay member, a DebuggerTypeProxy, an "
+                         "exception's Message): rows an oracle summarises and hexdbg shows "
+                         "as {Ns.Type}, and step 4's own offers and refusals")
     ap.add_argument("--captures", default="captures-win-x64",
                     help="archive of captures to read hexdbg's live answers from. The "
                          "numbers are only as current as the archive: this survey read "
@@ -569,6 +684,8 @@ def main(argv=None):
         captures = os.path.join(ROOT, captures)
     if args.walls:
         return print_walls(captures)
+    if args.rendering:
+        return print_rendering(captures)
 
     total, exprs, off_path = collect_entries()
 

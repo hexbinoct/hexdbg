@@ -768,6 +768,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "08a4cf12e2eed2d9": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[8].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "08afdfb700d4cb4a": {
       "left": "'{string[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -1416,6 +1424,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0f454ddb50c70371": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[26].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "0f51b0738236021d": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -1702,6 +1718,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[30:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "12c8a90ccd55ca9c": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[2].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
       "verdict": "gap"
     },
     "12cb5a848b5b9be0": {
@@ -2232,6 +2256,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "17ed18e5926981f5": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[36].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "17f403039b45a1a7": {
       "left": "1",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
@@ -2696,6 +2728,14 @@
       "right": "'System.Collections.IDictionary'",
       "verdict": "gap"
     },
+    "1e4615d01bbdf2f3": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[29].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "1e4d3d91d9789721": {
       "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
       "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -3071,6 +3111,14 @@
       "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "22276e4135c6652c": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[49].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
     },
     "226203138e6a67b8": {
       "left": "26",
@@ -3494,6 +3542,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[58].scopes[0:Locals].variables[0:$exception].children[20:TargetSite].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "2654312bab0ca112": {
+      "left": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[50].exceptionInfo.description",
+      "right": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code: 'Exception of type 'System.Exception' was thrown.'\"",
       "verdict": "gap"
     },
     "2658a9894375a00b": {
@@ -4582,6 +4638,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[57].scopes[0:Locals].variables[3:e1].children[2:_data].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "32c21617fdcdc25e": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
       "verdict": "gap"
     },
     "32cc4f4560b1bb85": {
@@ -6104,6 +6168,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4153a5f5d7b4a355": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[6].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
+    },
     "415caad4ed5a464e": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -6630,6 +6702,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[29].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "464d0ef7a908d1e2": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
       "verdict": "gap"
     },
     "4693c901cd90d9af": {
@@ -8032,6 +8112,14 @@
       "right": "'System.Collections.IDictionary'",
       "verdict": "gap"
     },
+    "53d351c9ce8d6d5e": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[43].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "53d7d74b0171d31f": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -9376,12 +9464,28 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "61467a734324567a": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "61509825e9d986d3": {
       "left": "26 members; only here: Static members",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers no 'Static members' node on System.Exception where netcoredbg does, and the cause is const fields. netcoredbg's node holds exactly two entries -- EXCEPTION_COMPLUS (-532462766) and InnerExceptionPrefix (\" ---> \") -- and both are declared const, not static readonly. hexdbg's static walk skips fdLiteral deliberately: a const has no storage, it is a metadata constant the compiler inlined into every call site, and there is no static field in the running program to read. System.Exception happens to declare nothing else static, so skipping the literals leaves the node empty and hexdbg then omits it entirely, which is why the divergence shows up as a missing member rather than as a differing count inside the node.\n\nTwo defensible readings and the choice is open. A const IS a static member of the type in C#, a user may reasonably want to see it, and hexdbg already reads literal values out of metadata (FieldProps::constant) so it could show them. Against that: everything else under 'Static members' is storage that can change as the program runs, and a const never can, so listing them together tells a reader less than it looks.\n\nRecorded as a gap on hexdbg rather than expected, because netcoredbg shows a member we do not and that is a real difference to a reader -- but this is PRE-EXISTING and not M2b's. It became visible now only because M2b added property rows, which changed the surrounding counts and re-opened the entries that used to cover it. Left as a decision for a person, the way the 16 stale rules were.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[54].scopes[0:Locals].variables[0:$exception].children",
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
+      "verdict": "gap"
+    },
+    "61d51c043bcbb949": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[2].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
       "verdict": "gap"
     },
     "620189075fc17500": {
@@ -13720,6 +13824,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "8eafd93652e54567": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[6].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "8eb182a756fc39dd": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
@@ -13798,6 +13910,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[2].scopes[0:Locals].variables[0:$exception].children[18:Data].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "8f92125ba709ef08": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[4].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
       "verdict": "gap"
     },
     "8fb553080124a098": {
@@ -14054,6 +14174,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[61].scopes[0:Locals].variables[0:$exception].children[24:Data].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9296d42cc71f3a93": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
       "verdict": "gap"
     },
     "92e1114a555dfc3b": {
@@ -16392,6 +16520,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "aa65fd283990b855": {
+      "left": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[43].exceptionInfo.description",
+      "right": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
+    },
     "aa69fb298752a789": {
       "left": "'IntPtr'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
@@ -16848,6 +16984,14 @@
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
       "verdict": "gap"
     },
+    "af33815605de6840": {
+      "left": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[36].exceptionInfo.description",
+      "right": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
+    },
     "af354e0e86078dd9": {
       "left": "'string'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -16984,6 +17128,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Diagnostics.StackTrace..ctor' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "b1a41f44a7763ff9": {
+      "left": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[29].exceptionInfo.description",
+      "right": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
+    },
     "b1acda90f1b7825f": {
       "left": "76",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -17014,6 +17166,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[58].scopes[0:Locals].variables[3:e1].children[24:SerializationStackTraceString].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "b1e49e006b2b5f14": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[4].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
       "verdict": "gap"
     },
     "b23f40dc62120123": {
@@ -17111,6 +17271,14 @@
       "path": ".stops[27].exception_breakpoints[0].breakpoints",
       "right": "[{\"verified\": true}]",
       "verdict": "expected"
+    },
+    "b2fefc7258758b5f": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[42].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
     },
     "b3067b9c7787642b": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
@@ -20728,6 +20896,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "d98ae5346fe2365a": {
+      "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[8].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
+    },
     "d99621e6c9f76af3": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -20974,6 +21150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[49].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "dc474f6f4aad1f8c": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[50].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
       "verdict": "gap"
     },
     "dc81684c42da77be": {
@@ -22176,6 +22360,14 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "ea15f88ef9249295": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[49].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
     "ea2a89e4b232cffd": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -22424,6 +22616,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "ecfa5711f410c563": {
+      "left": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[26].exceptionInfo.description",
+      "right": "\"An exception of type 'System.Exception' occurred in VSCodeTestExceptionBreakpoint.dll but was not handled in user code: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
+    },
     "ecfddddd2fb75e96": {
       "left": "'\"VSCodeTestExceptionBreakpoint\"'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -22470,6 +22670,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[42].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "edb037870d1029fc": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[42].exceptionInfo.details.message",
+      "right": "\"Exception of type 'System.Exception' was thrown.\"",
       "verdict": "gap"
     },
     "edbb179f142dca10": {
