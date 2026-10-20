@@ -5,7 +5,36 @@ program as a side effect of a read (`Exception.Data`, `TargetSite`, `Dictionary.
 the netcoredbg#238 class) is made under `always`, offered as a lazy node under `onRequest`,
 never under `never`; (2) a breakpoint condition is the user's own request and may make calls
 under `onRequest` and `always` (a logpoint's holes follow it by the same reasoning, not asked
-separately). Both to be built after step 5 merges.
+separately). **Both built 2026-10-20** (the entry below).
+
+**Latest: 2026-10-20 (linux-x64): the user's two decisions built.** EVALUATOR.md section 8
+question 10 ("Built ... the user's two decisions") has the record, difftest/README.md the
+harness half. **Writing calls**: escalation takes a frame that reached a store like any other
+-- made under `always` (implicit reads too), offered under `onRequest` by name and saying it
+writes, made by the expansion or a `repl` evaluate, never under `never` (the old store refusal
+word for word); rendering the same; no "not decided" text left (257 + 54 rows -> 0). The
+program is left as the oracles leave it (`_data`, `_source`, `_exceptionMethod`,
+`_methodBase` filled) and stays alive; the `Delegate.Method` regression passes. **Conditions
+and logpoint holes** are requests under `onRequest`/`always`: `bookkeeping` hands the hit to
+`handle_event`, which runs the gates with the process in hand (`gates_with_calls`); a hit on
+another thread during a func-eval is deferred and its gates run before the process resumes
+(measured with two threads, stable); a step over a conditioned breakpoint is undisturbed.
+Per hit: 1.6 ms interpreted, **6.2-6.8 ms** with a call; a slow condition stops after the
+timeout (1.03 s at 500 ms), one long native wait after the primitive's 6.5 s bound. `cargo
+test` 311 -> **317**, warning-free. difftest: `gates` gains two conditions that make a call
+and a logpoint hole (all three oracles agree: stop at `dequeue1`, not `dequeue2`); five
+scenarios moved, recorded by class; the always arm added to **`basics`** (seventeen
+scenarios); **763 rows newly agree with netcoredbg and 415 with sharpdbg under `always`**.
+**Found:** `graphs`' unscoped `TargetSite`/`_exceptionMethod` rules had come to bless 373
+hexdbg rows -- scoped to the oracle pairings, the rows judged by class -- among them a **wrong
+answer, `IsCollectible` true** (recorded `gap`, not fixed) and three interpreter refusals.
+`test_diffing` 202, vscode-smoke **104/104** (a condition that makes a call, holding and not).
+Whole suite on the triaged tree (07:31Z-07:56Z): 40 of 41, `graphs` re-opening one row whose
+value embeds `m_handle`'s per-run pointer -- a narrow path rule -- then `graphs`, `gates`,
+`basics` live: green. Commits `9adca55` (engine), `efc71a3` (difftest, smoke), and the docs.
+**Not done:** `IsCollectible` and the three refusals; logpoint holes still render with plain
+`describe` (no `ToString`); the earlier follow-ups (op_Implicit, a struct a made call returns,
+`dictmims`' `ceq`, `DateTime.MaxValue`); the other machines re-dump.
 
 **Latest: 2026-10-20 (linux-x64): step 5 merged (`b925546`..`9030155`) and
 `captures-linux-x64` re-dumped whole on it (the always arm in sixteen scenarios): 41 of 41

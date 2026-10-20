@@ -4224,6 +4224,99 @@ vscode-smoke **101/101** (session 5 sets a string through `setExpression` and a 
 through `setVariable`, both read back; session 1's `StartsWith("B")` is made from the Debug
 Console).
 
+### The user's two decisions: writing calls, and conditions as requests (2026-10-20, linux-x64)
+
+EVALUATOR.md section 8 question 10 ("Built ... the user's two decisions"): a call the
+interpreter has proved writes to the program (`Exception.Data`, `TargetSite`/`Source`,
+`Delegate.Method`, `Dictionary.Keys`/`Values`, the sorted collections; netcoredbg#238's class)
+is made under `always`, offered by name under `onRequest` -- the offer says it writes -- and
+made by the expansion or a `repl` evaluate, never under `never` (the interpreter's old store
+refusal, word for word). A breakpoint condition, and a logpoint's holes, may make calls under
+`onRequest` and `always`, as a `repl` evaluate does; under `never` none.
+
+**Counted first** (`survey_evaluator_gaps.py --walls` on `captures-linux-x64`, the step 5
+engine's re-dump): the writing-call refusal held 257 rows in the always arm and 54 in the
+default arm; after, 0 and 0 (the default arm's 48 `Keys`/`Values` rows now offers naming the
+store).
+
+**`gates` covers decision 2** (the harness's only conditions-and-logpoints scenario): two
+breakpoints added on `corpus/Views` at `dequeue1` and `dequeue2` (marker comments on existing
+lines, no line moved), both with `condition: wrapped.Contains(1)` -- a call hexdbg makes in the
+program (`Queue<T>.Contains` reaches `Array.IndexOf`'s placeholders) -- and the logpoint gained
+`has5={wrapped.Contains(5)}`. **The oracles agree with hexdbg**: every arm stops at `dequeue1`
+(the queue still holds 1; `wrapped.Count` 4 on all) and none at `dequeue2`; hexdbg's logpoint
+writes `has5=false` (netcoredbg and sharpdbg write no logpoints, the recorded class). Before
+the decision hexdbg's condition would have been refused and stopped at both. The re-keyed
+breakpoint answers (indices 2-3 moved to 4-5) and the two `.stops` memberships were recorded
+under their existing notes, the `.stops` notes saying why `dequeue1` is in every membership.
+`func_eval_reach.py` finds no `gates` row between the modes: conditions make the same calls
+under both.
+
+**Five scenarios moved** (whole suite on `9adca55` to a scratch dump, 06:48Z-07:15Z: 36 green,
+`gates`, `graphs`, `nc-evaluate` and both exception scenarios with rows), recorded class by
+class, each arm's rows its own:
+
+- **A listing is a snapshot after its own calls** (always, and onRequest in `graphs`; `expected`; `nc-exceptionbreakpoint`
+  25, `nc-nojmcexceptionbreakpoint` 20, `nc-evaluate` 6, `graphs` 4 + 26): the listing is one
+  request run again after each call, so a backing field listed before the property whose
+  getter writes it reads the written value -- `_data` a `ListDictionaryInternal` (its runtime
+  type), `_source` `"Graphs"`, `_methodBase`, `_exceptionMethod`, `m_toString` -- where
+  netcoredbg reads the field first and writes it after. Same final state.
+- **The written `ListDictionaryInternal` presented** (always, `gap` on netcoredbg; 51, 38 and
+  3 rows): the arms agree `Data` (and `_data`, once written) holds one; hexdbg shows its
+  `[DebuggerDisplay]` (`Count = 0`), netcoredbg the type in braces -- the rendering class.
+- **Its `[DebuggerTypeProxy]` expanded** (always, `graphs`, `gap` on both): the proxy is made,
+  and its `Items` row is refused -- the getter builds an array in the interpretation, which the
+  program does not hold -- where netcoredbg lists raw members.
+- **`Source` answered through its offer** (onRequest, `graphs`, `expected`): the harness's
+  expansion is the request, and makes `get_TargetSite` and `Source` -- `"Graphs"`, netcoredbg's
+  value, where step 3 refused it as undecided. And **the same exception's later listing**
+  (`error`, `gap` on netcoredbg): that expansion created `_data`, as netcoredbg's own func-eval
+  does, so `_data`/`Data` agree as non-null and differ by presentation (display, `Proxy View`
+  offered, netcoredbg's `Item` row).
+- **The always arm added to `basics`** (`func_eval_reach.py` against the dump: 18 rows, the
+  lookup's `Raw View` `Keys`/`Values`, made now; seventeen scenarios carry the arm). Its 35
+  rows against netcoredbg are word for word the default arm's, recorded under the onRequest
+  note each matches plus why the mode cannot move it. The `Raw View` rows themselves are not
+  diffed against netcoredbg at all -- netcoredbg has no `Raw View`, and a member present on one
+  side is a membership row, not a subtree -- so `basics` and `views` show the made
+  `Keys`/`Values` (`Count = 2`) only against sharpdbg in this count.
+
+**A rule that had come to match too much, found and scoped.** `graphs` judged
+`*.children[*:TargetSite]*` and `*.children[*:_exceptionMethod]*` `expected` for every pairing
+("MethodBase reflection internals ... runtime handles"). While hexdbg refused `TargetSite` the
+subtree was 12 rows; with `TargetSite` made (always) or made by `Source`'s expansion
+(onRequest), the rules silently blessed **373** more hexdbg rows of a `RuntimeMethodInfo` --
+`rulehits` measured 8 -> 96 and 4 -> 92 (default arm), 8 -> 141 and 4 -> 68 (always) -- offers,
+refusals and one wrong answer among them. Both rules are now scoped to the two oracle
+pairings, and the hexdbg pairings' 397 rows judged by class: `m_handle`'s value a path rule
+(a MethodDesc pointer, different every run), `IntPtr`/`nint` `expected`, the array-count hint
+and the enum leaf `expected` (recorded classes), offers under onRequest `expected` (96), the
+`ToString` braces `gap` on netcoredbg (23), the snapshot `expected` (26), and **hexdbg's gaps**
+(207: values not rendered yet, past-budget offers, interpreter refusals) -- among them a
+**wrong answer, `IsCollectible` true where it is false** (5 rows, its own class, `gap`), "execution
+ran past the end of the method body", a refusal sentence that lost its start, and a shadowed
+base getter that throws `NotImplementedException`: EVALUATOR.md lists them as follow-ups.
+
+**Rows that now agree with an oracle that did not**, by path, against `captures-linux-x64`
+(`stepping`, `threads` left out): under `always` **763 with netcoredbg** (`nc-exceptionbreakpoint`
+393, `nc-nojmcexceptionbreakpoint` 299, `nc-evaluate` 54 -- every delegate's `Method` --,
+`graphs` 17) and **415 with sharpdbg** (`nc-nojmcexceptionbreakpoint` 221,
+`nc-exceptionbreakpoint` 98, `views` 52, `nc-evaluate` 18, `graphs` 14, `basics` 12 against the
+default arm's old capture); under `onRequest` **12 with netcoredbg and 10 with sharpdbg**
+(`graphs`: `Source`, `TargetSite`'s and `Data`'s types, `_source`). Newly differing paths are
+mostly new subtrees now read (a `RuntimeMethodInfo`, a proxy's rows), each judged above;
+`gates`' `dequeue1` stop is new and agrees in every arm.
+
+**Then the whole suite once, on the triaged tree** (07:31Z-07:56Z, 25 min, to a scratch dump):
+40 of 41 green; `graphs` re-opened one always row, `$exception._exceptionMethod.children`,
+whose value lists the method's members inline -- `m_handle`'s per-run pointer among them -- so
+its fingerprint changes every run. Recorded as a path rule scoped to that path and pairing
+(the snapshot class), and `graphs`, `gates` and `basics` re-run live: green. `test_diffing`
+202, all pass; vscode-smoke **104/104** (session 5 sets two conditional breakpoints whose
+conditions make a P/Invoke: one holds and stops with nothing said, one does not and the
+program runs to its end).
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

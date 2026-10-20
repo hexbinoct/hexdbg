@@ -1493,7 +1493,9 @@ netcoredbg#239.
    same evening (below, "Built 2026-10-19"); step 3 built late the same night, as escalation
    (below, "Built ... step 3"), with its one sub-case -- a call proved to write -- awaiting the
    user; step 4 (rendering) built 2026-10-20 (below, "Built ... step 4"); step 5 (writes, and
-   the struct values a made call takes) built the same day (below, "Built ... step 5").**
+   the struct values a made call takes) built the same day (below, "Built ... step 5"); the
+   user's two decisions of 2026-10-20 -- writing calls, and breakpoint conditions as requests --
+   built the same day (below, "Built ... the user's two decisions").**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -1573,6 +1575,7 @@ netcoredbg#239.
    otherwise. A condition runs at every hit, so its calls are paid at every hit: the
    timeout must stop a slow one from stalling the program's every pass, and a refusal still
    stops at the breakpoint with its message, as an unreadable condition does today.
+   **Built the same day** (below, "Built ... the user's two decisions").
 
    **Built 2026-10-19 (evening, linux-x64): steps 1 and 2, and the replay under them.**
 
@@ -1774,7 +1777,8 @@ netcoredbg#239.
    program may be made is not decided`, under `always` and `onRequest` alike, and no outer
    frame is offered. **Decided 2026-10-20 by the user (superseding "awaiting" here): yes
    under `always`, and under `onRequest` a lazy node naming the call, whose expansion (or a
-   `repl` evaluate) makes it; `never` makes none.** The question was whether `always` may make a call the
+   `repl` evaluate) makes it; `never` makes none.** Built the same day (below, "Built ... the
+   user's two decisions"): the refusal described here is gone. The question was whether `always` may make a call the
    interpreter has *proved* writes -- `Exception.Data` (`_data`), `Exception.TargetSite`
    (`_exceptionMethod`, and so `Source`), `Dictionary.Keys`/`Values` (`_keys`, `_values`),
    `SortedDictionary`'s and `SortedList`'s the same (netcoredbg#238's class). A store into an
@@ -1978,7 +1982,8 @@ netcoredbg#239.
    'FuncEval.Caching._text'), so it is not run in the program in the evaluation's place:
    whether a call that writes to the program may be made is not decided>`; in a display, in
    the fragment's place. Never a silent fallback: the user's question is visible where it
-   bites.
+   bites. *(Superseded the same day by the user's decision: a writing presentation is made
+   under `always` and offered by name under `onRequest`, below.)*
 
    **The budget** (64 calls a request) now covers a whole listing, where many values can each
    need a call. Past it nothing is truncated silently and nothing shows the wall it stopped
@@ -1989,7 +1994,8 @@ netcoredbg#239.
    made, 64-69 offered, row 69's expansion `{locked 69}`.
 
    **Conditions and logpoints** make no call and run no rendering code: they render with the
-   plain `describe`, outside any rendering scope.
+   plain `describe`, outside any rendering scope. *(Since the user's decision of the same day
+   they may make calls under `onRequest` and `always`, below; they still run no rendering code.)*
 
    *Tests.* `cargo test` 297 -> **302**, warning-free: `tests/funceval_rendering.rs` +5 --
    `always` renders each presentation (interpreted and made `ToString`, a display property
@@ -2196,6 +2202,125 @@ netcoredbg#239.
    `DateTime` 1 (`usings`' `DateTime.MaxValue`) is still `{System.DateTime}` under `always`,
    not looked into. The harness half, with every class and verdict, is difftest/README.md
    "Func-eval's second slice, step 5".
+
+   **Built 2026-10-20 (linux-x64): the user's two decisions** (`eval/memory.rs` `escalate`,
+   `funceval.rs` `writing_name`/`calls_phrase`, `session.rs` `run_gates`/`gates_with_calls`/
+   `next_held`; `tests/funceval_conditions.rs`, `corpus/FuncEval`'s `Conditions`).
+
+   *Counted first* (`survey_evaluator_gaps.py --walls` on `captures-linux-x64` as re-dumped on
+   the step 5 engine, 41 green): the writing-call refusal ("... is not decided") held **257**
+   rows in the always arm (`TargetSite` 138, `Data` 69, `Dictionary.Keys`/`Values` 24, the
+   sorted collections' 16, `Delegate.GetMethodImpl` 10) and **54** in the default arm (an
+   offer's expansion reaching it: `Keys`/`Values` 32, the sorted collections' 16, `TargetSite`
+   4, `Data` 2). After: **0** in both; the default arm's 48 `Keys`/`Values` rows are offers
+   naming the call and the store.
+
+   *Writing calls, as built.* Escalation takes a frame that reached a store into the program
+   like any other frame (the `wrote` it is handed only names the store): **`always`** makes it,
+   implicit reads included, so a listing of an exception shows `Data` (`Count = 0`, a
+   `ListDictionaryInternal`), `Source` (`"Graphs"`), `TargetSite` (`{Void Boom(Int32)}`), and a
+   delegate's `Method` a `RuntimeMethodInfo`; **`onRequest`** offers it by name and says it
+   writes -- `<not evaluated: this needs a call to 'FuncEval.Escalation.Bump' (which writes to
+   the program: a store to 'FuncEval.Holder.Field') run in the program; expand to run it>` --
+   and the expansion or a `repl` evaluate makes it; **`never`** opens no replay, so the
+   interpreter's own store refusal stands word for word as before step 3 (`'X' is not
+   evaluated: an evaluation does not write to the debuggee; the interpreter reached a field
+   store`, asserted). Rendering follows the rule (a writing `ToString` made, or offered by
+   name), and the special cases that kept the refusal visible in a value or a display fragment
+   are gone, with `WRITES_UNDECIDED`: no message claims an open question. **The state the
+   program is left in is the oracles'**: after `error.Data`, `_data` holds a
+   `ListDictionaryInternal`; after `Source`/`TargetSite`, `_source` and `_exceptionMethod` are
+   filled; after `Method`, `_methodBase` (all asserted, and diffed against netcoredbg below).
+   **The program stays alive after every made writing call** (each test reads the program
+   after); step 5's regression -- `Delegate.Method` reaching runtime-internal leaf calls that
+   killed the debuggee -- still passes, now three fresh programs each making `GetMethodImpl`
+   whole (the first read is the one that takes the leaf path; it caches `_methodBase`).
+   *A listing is a snapshot after its calls*: it is one request run again after each call, so
+   a backing field listed before the property whose getter writes it reads the written value
+   (`_data`, `_source`, `_methodBase`, `m_toString`); netcoredbg reads the field first and
+   writes it after. Same final state; recorded `expected`.
+
+   *Breakpoint conditions and logpoints, as built.* `bookkeeping` (on the controller thread,
+   after the callback has returned -- verified: `continue_on`'s callback guard passes, and the
+   `Continue` a func-eval is goes through it) no longer reads a hit's gates itself when any of
+   them has a condition or a log message and the mode is not `never`: it leaves the hit
+   (`Process::gate_work`) and `handle_event` runs the gates with the process in hand
+   (`gates_with_calls`: a temporary stop on the hitting thread, taken apart afterwards; its
+   controller is the last callback's, since a func-eval ends on its own `EvalComplete`, and that
+   is the one continued or stopped on). Each condition is evaluated as a `repl` evaluate is --
+   the replay, escalation, type initializers, the cross-thread wall, the timeout and the abort
+   -- then the hit count, then a logpoint's holes, each its own request. The order and the hit
+   counting are `run_gates`, shared with the `never` path, so hit counts are unchanged (a hit
+   the condition refuses is not counted). A condition that fails or is refused stops with its
+   message on the breakpoint, as before. Under `never` the gates are read in `bookkeeping` with
+   no call, the code path before the decision.
+   - **Another thread's hit during a func-eval** (a condition's call, or a user's evaluation):
+     its callback arrives in `during_eval`, where no call can be made inside a call, so its
+     gates are deferred (`Process::deferred_gates`; `Controller::evaluating` says a func-eval
+     is pumping) and run afterwards, before anything resumes the process -- after the hit's
+     own gates in `handle_event`, or at the next `continue` (`next_held`, after the held
+     stops). The thread is still where it hit (the freeze kept it there). A step drops them, as
+     it drops held stops. Measured with two threads released together onto one conditioned
+     line, six hits each: every run deferred some hits (8 deferrals in two runs), and each
+     thread stopped exactly at its own `k` = 0, 2, 4, six stops, stable over five repeats, in
+     both modes; a condition hit on a thread other than the one last stopped likewise.
+   - **A step over a call with a conditioned breakpoint inside it** (the condition's call made
+     on the stepping thread): where the condition does not hold, the step completes on the
+     next line -- the runtime keeps the stepper out of the evaluation -- and where it holds, the
+     breakpoint stops the step (a test).
+   - **Requests during a condition's func-eval** are postponed and are now answered after the
+     event that ran it, not only after a request (a client asking while the program runs would
+     otherwise have waited for its next request).
+   - **Per-hit cost** (`the_per_hit_cost_of_a_condition_that_makes_a_call`, 25 hits between two
+     stops of a 100-iteration loop, this box): `i % 25 == 0` under `never` 1.6 ms a hit, the same
+     under `always` 1.6 ms (the new path costs nothing where no call is made), and
+     `FuncEval.Conditions.Every(i, 25)` -- a lock, so `Every` is made in the program at every
+     hit -- **6.2-6.8 ms a hit**, about 5 ms a func-eval.
+   - **The timeout**: a condition whose call waits in 10 ms sleeps for 30 s, with
+     `funcEvalTimeoutMs` 500, stops after **1.03 s** with "... did not finish within 500 ms
+     (funcEvalTimeoutMs) and was aborted ..." on the breakpoint; the thread is where it hit and
+     the program runs on to its end. **One long uninterruptible wait is not bounded by the
+     timeout alone**: `Thread.Sleep(30000)` in the call outlived both the gentle and the rude
+     abort, and the evaluation was declared lost after 6.5 s (timeout + 2 s + 3 s, the
+     primitive's bound since the first slice); the breakpoint still stops, saying so.
+   - **Logpoints**: a hole that needs a call makes it (`every={FuncEval.Conditions.Every(Passes,
+     2)} guarded={FuncEval.Conditions.Cached.Guarded}` writes `every=false guarded=7`); under
+     `never` the hole is the refusal in braces, as before. Holes still render with the plain
+     `describe` (no `ToString`), as before.
+   - A condition whose call writes (`FuncEval.Conditions.Cached.Text == "7"`) is made under
+     `onRequest` and `always` -- the user's request -- and leaves `_text` = `"7"`; under `never`
+     it stops with the store refusal and the program is unchanged.
+
+   *Tests.* `cargo test` 311 -> **317**, warning-free: `tests/funceval_conditions.rs` +6 (a
+   condition that makes a call in each mode; the per-hit cost; a writing condition and a
+   logpoint whose holes make calls, by mode, with the program state after; the timeout; two
+   threads; a step over a conditioned breakpoint); `funceval_escalation.rs`'s writing test now
+   asserts each mode (made, offered then expanded, `repl`, `never` word for word, the program
+   alive and its state after), its exception getters made with `_data`/`_exceptionMethod`
+   filled; `funceval_rendering.rs`'s writing `ToString` made (`{cached}`) and offered;
+   `funceval_writes.rs`'s `Delegate.Method` regression made in three fresh programs;
+   `funceval_calls.rs`'s condition test by mode. `corpus/FuncEval` gains `Conditions`, appended,
+   run on a thread of its own from a module initializer only when the launch sets
+   `FUNCEVAL_CONDITIONS=1` (run inside the module initializer itself, its two threads
+   deadlocked: no other thread runs a module's code until its initializer returns).
+
+   *Found, not fixed* (the harness half has the rows): with `TargetSite` now read, a
+   `RuntimeMethodInfo`'s listing shows hexdbg **answering `IsCollectible` true where it is
+   false** (a wrong answer, both arms; `GetIsCollectible` is a QCall returning `Interop.BOOL`,
+   the read-back of its answer the likeliest cause, not verified), "execution ran past the end
+   of the method body" (`Attributes`, `ReturnTypeCustomAttributes`), a refusal sentence that
+   lost its start ("or on an object reference and a 32-bit integer"), and a shadowed base
+   getter interpreted non-virtually that throws `NotImplementedException`. Interpreter
+   follow-ups.
+
+   *difftest* (difftest/README.md, "The user's two decisions"): `gates` gains two conditions
+   that make a call and a logpoint hole that does -- all three oracles agree with hexdbg where
+   it stops; five scenarios moved, recorded class by class; the always arm added to `basics`
+   (seventeen scenarios); `graphs`' unscoped reflection-internals rules scoped to the oracle
+   pairings after they had come to bless 373 hexdbg rows. Under `always`, 763 rows newly agree
+   with netcoredbg and 415 with sharpdbg. Whole suite on the triaged tree: green (one per-run
+   row re-opened in `graphs` and was given a narrow rule; re-run live green). vscode-smoke
+   104/104. Commits `9adca55` (engine), `efc71a3` (difftest, smoke).
 
 ## 9. Kick-off checklist, 2026-09-11
 
