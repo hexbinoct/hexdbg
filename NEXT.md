@@ -1,5 +1,12 @@
 # Resume here
 
+**Latest: 2026-10-20 (linux-x64): the user's two decisions merged (`fd75ab8`..`75e1d86`) and
+`captures-linux-x64` re-dumped whole on them (the always arm in seventeen scenarios): 41 of
+41 green with nothing to triage.** Checked on the merge first: `cargo test` 317,
+warning-free, `test_diffing` all controls, vscode-smoke 104/104. The `bf0193b` generation
+kept aside. In progress: the wrong `IsCollectible` answer and the interpreter refusals found
+with it.
+
 **Decided 2026-10-20 by the user (EVALUATOR.md §8 q10):** (1) a call proved to write to the
 program as a side effect of a read (`Exception.Data`, `TargetSite`, `Dictionary.Keys`/`Values`,
 the netcoredbg#238 class) is made under `always`, offered as a lazy node under `onRequest`,
