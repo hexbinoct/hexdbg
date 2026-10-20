@@ -1,5 +1,12 @@
 # Resume here
 
+**Resume point, 2026-10-20 (cloud session paused by the user):** the branch is green through
+the user's two decisions (`cargo test` 317, linux-x64 41/41). **Unfinished:** the bug-fix pass
+for what that slice found -- including a **wrong answer** (`IsCollectible` true, really false)
+-- was stopped mid-run; its engine fix and partial triage are saved as patches in
+`wip/bugfixes-2026-10-20/` (README there says how to apply and verify). That is the first thing
+to do on resume; then the remaining items below.
+
 **Latest: 2026-10-20 (linux-x64): the user's two decisions merged (`fd75ab8`..`75e1d86`) and
 `captures-linux-x64` re-dumped whole on them (the always arm in seventeen scenarios): 41 of
 41 green with nothing to triage.** Checked on the merge first: `cargo test` 317,
