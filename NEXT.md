@@ -1,5 +1,14 @@
 # Resume here
 
+**Latest: 2026-10-20 (linux-x64): step 4 merged (`26ab18d`..`1610e4d`) and
+`captures-linux-x64` re-dumped whole on it (the always arm in 13 scenarios): 40 green and
+`stepping` caught the await-continuation race in a shape not yet recorded on this box --
+netcoredbg/net10.0 dispatched (5/6 frames) against every other arm inline -- 18 rows on its
+three pairings, recorded `flaky` under one note; the re-run had every arm inline and was
+green; 41 of 41 green from the dump. Checked on the merge first: `cargo test` 302,
+warning-free, `test_diffing` all controls, vscode-smoke 97/97. Step 5 (writes, struct
+handles) in progress.
+
 **Latest: 2026-10-20 (linux-x64): func-eval's second slice, step 4 built -- rendering.**
 EVALUATOR.md section 8 question 10 ("Built ... step 4") has the record; difftest/README.md the
 harness half. A value's presentation that needs code -- a `ToString()` override, a

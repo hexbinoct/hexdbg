@@ -16,6 +16,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "04451320b97b10a8": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "065978829dd87e0f": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -23,6 +31,14 @@
       "path": ".stops[5].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
+    },
+    "0740d1a377e6f995": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "14 items",
+      "verdict": "flaky"
     },
     "07bcc163a76acb57": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
@@ -47,6 +63,14 @@
       "path": ".stops[4].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "08d5f24a231ac55b": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "14 items",
+      "verdict": "flaky"
     },
     "08e12db15c271eaf": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
@@ -112,6 +136,14 @@
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "114088ce9702ec69": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "11bce9eeccce7769": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
@@ -119,6 +151,14 @@
       "path": ".stops[1].steps[1].evaluate.$returnValue.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "11eae6b02079330b": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "13698fc5e02cd8b5": {
       "left": "13 items",
@@ -344,6 +384,14 @@
       "right": "\"The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "35e9b32294d08e5a": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "380c8034dd044dd3": {
       "left": "5",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -375,6 +423,14 @@
       "path": ".stops[4].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
       "right": "0",
       "verdict": "expected"
+    },
+    "39032e0a000cd2c3": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "3c1f418b9086e939": {
       "left": "59",
@@ -480,6 +536,14 @@
       "right": "\"The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "4c448ab8d630aaf1": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "4d1029a0d408594e": {
       "left": "<absent>",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -584,6 +648,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5f0a4e3f6038e4a2": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "6147961af4a23a37": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
@@ -639,6 +711,14 @@
       "path": ".breakpoints[4].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "66b6e643274cd9a0": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "66febb77f86dac67": {
       "left": "<absent>",
@@ -792,6 +872,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "7f846eb9f0872f50": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "809119fb3b75cc38": {
       "left": "13 items",
       "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
@@ -919,6 +1007,14 @@
       "path": ".stops[1].steps[0].evaluate.$returnValue.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "96fbf56b3770a220": {
+      "left": "6 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
     },
     "9723974ab5cf4ecb": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
@@ -1096,6 +1192,14 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "aea601026eb04e52": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "b102208aaac28f41": {
       "left": "<absent>",
       "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
@@ -1111,6 +1215,14 @@
       "path": ".stops[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
+    },
+    "b99c892e5f7fb96a": {
+      "left": "6 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "15 items",
+      "verdict": "flaky"
     },
     "ba6f439e65b629b4": {
       "left": "False",
@@ -1208,6 +1320,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "c3a05e1e151cd251": {
+      "left": "6 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "c473723cf93a8363": {
       "left": "12 items",
       "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
@@ -1264,6 +1384,14 @@
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "cc226adfc3f3d5ef": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "cf273f8369e266cf": {
       "left": "False",
       "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
@@ -1311,6 +1439,14 @@
       "path": ".stops[4].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "d90b9cc0c9fb0fe2": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "d994cacaf1e4dd2d": {
       "left": "False",
@@ -1487,6 +1623,14 @@
       "path": ".stops[4].steps[0].frames",
       "right": "14 items",
       "verdict": "gap"
+    },
+    "f78b17daab44d017": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "f8556cc6acc025ee": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
