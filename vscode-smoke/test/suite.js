@@ -14,7 +14,9 @@
 //            threads stopping at one breakpoint, a step over an await, and a restart.
 //   attach -- the same debuggee with `attach`, started by the test and attached by pid.
 //   funceval -- difftest's FuncEval corpus with `funcEval: "onRequest"`: a static whose type
-//            initializer has not run is a lazy node, expanding it runs it, `repl` asks too.
+//            initializer has not run is a lazy node, expanding it runs it, `repl` asks too;
+//            calls, escalation and rendering offered and made; and (step 5) a string set and
+//            a property's setter run through setExpression and setVariable.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -177,8 +179,13 @@ async function linqSession(check) {
     const got = await evaluate(session, top.id, expr, ctx);
     check(`evaluate ${expr} (${ctx}) = ${want}`, got.ok && got.result === want, got);
   }
-  const refused = await evaluate(session, top.id, "people.Exists(p => p.Name.StartsWith(\"B\"))", "watch");
-  check("an unsupported expression fails with a message, not a crash", !refused.ok && /not evaluated/.test(refused.error || ""), refused);
+  // Until func-eval's step 5 this was the refusal: `"B"` is a string the interpretation built,
+  // and no call could be handed one. Now the string is made in the program for the call
+  // that takes it, so a Debug Console evaluation answers (sharpdbg's answer).
+  const made = await evaluate(session, top.id, "people.Exists(p => p.Name.StartsWith(\"B\"))", "repl");
+  check("a call taking a string literal is made with a string made in the program (repl)", made.ok && made.result === "true", made);
+  const refused = await evaluate(session, top.id, "p => p.Age", "watch");
+  check("an expression with no value fails with a message, not a crash", !refused.ok && /not evaluated/.test(refused.error || ""), refused);
 
   const stepped = await andStop(session, "next", { threadId }, "the step stop");
   check("next stops with reason step", stepped.reason === "step", stepped);
@@ -583,6 +590,26 @@ async function funcEvalSession(check) {
     const view = proxy.length === 1 && proxy[0].variablesReference ? (await session.customRequest("variables", { variablesReference: proxy[0].variablesReference })).variables : [];
     check("expanding it makes the proxy, whose members are the view", view.length === 1 && view[0].name === "Doubled" && view[0].value === "10", { proxy, view });
   }
+
+  // Step 5, writes: a set is the user's own request, so under `onRequest` what it needs run
+  // in the program runs -- a new string for a string literal (setExpression, as the Watch
+  // view's "Set Value" sends it), a property's setter (setVariable, as the Variables view's
+  // edit sends it; the setter prefixes "set "). The response is the read-back.
+  try {
+    const text = await session.customRequest("setExpression", { expression: "Writes.Sample.Text", value: "\"from vscode\"", frameId: top.id });
+    check("setExpression of a string makes it in the program", text.value === "\"from vscode\"", text);
+  } catch (e) {
+    check("setExpression of a string makes it in the program", false, String(e && e.message));
+  }
+  const written = await session.customRequest("evaluate", { expression: "Writes.Sample", frameId: top.id, context: "repl" });
+  try {
+    const set = await session.customRequest("setVariable", { variablesReference: written.variablesReference, name: "Name", value: "\"vs\"" });
+    check("setVariable on a property runs its setter", set.value === "\"set vs\"", set);
+  } catch (e) {
+    check("setVariable on a property runs its setter", false, String(e && e.message));
+  }
+  const readBack = await session.customRequest("evaluate", { expression: "Writes.Sample.Name", frameId: top.id, context: "watch" });
+  check("the setter's write is the program's", readBack.result === "\"set vs\"", readBack);
 
   const beforeContinue = ext.traffic.length;
   await session.customRequest("continue", { threadId: stop.threadId });

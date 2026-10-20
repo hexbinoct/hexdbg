@@ -240,6 +240,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "4c974875309c515a": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals/chain:Name = \"renamed\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "4d9060e87f77ab90": {
       "left": "'-1'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -408,6 +416,14 @@
       "right": "'\"head\"'",
       "verdict": "gap"
     },
+    "75eec8d393f48bf3": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:text = \"changed\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "7600996b2d726daf": {
       "left": "'42'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -511,6 +527,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children",
       "right": "3 members; only here: Raw View, [\"one\"], [\"two\"]",
       "verdict": "gap"
+    },
+    "a71b039c5068d663": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.chain.Next.Name = \"deep\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "a900f25af1e07e2b": {
       "left": "<absent>",

@@ -112,6 +112,14 @@
       "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
       "verdict": "gap"
     },
+    "037a83421ead7e55": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\" ].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "037ca09934723c42": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How a throw is reported (EVALUATOR.md section 8 question 4); the throw does not wait on a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: An indexer whose getter genuinely throws: simpleInt[11] runs the real get_Item and ints[11] throws IndexOutOfRangeException. The VALUE is right and the TRANSPORT is wrong. EVALUATOR.md section 8 question 4's settled rule follows vsdbg -- a throw is success:true with the exception and presentationHint.attributes ['failedEvaluation'], and only a refusal is success:false -- and hexdbg reports the throw in its refusal shape. This is the finding item 8a recorded on one probe reaching a dozen corpus rows, which is what M4 was always going to do: a milestone that runs real getters runs the ones that throw. It is a session change, not evaluator work. Gap on hexdbg.",
@@ -568,6 +576,14 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "0e6a2df9e433acf9": {
+      "left": "<absent>",
+      "note": "dictmims[myInts[1|4]].s under always, moved by func-eval's step 5 past its old wall to a new one. The key is a copy of a MyInt struct the interpretation read out of an array, which step 3 could hand to no call ('a copy of a struct the evaluation holds'); since step 5 it is boxed in the program (NewParameterizedObjectNoConstructor on MyInt, its field written) and ObjectEqualityComparer<MyInt>.GetHashCode, a frame with an IL body, is made with it. The interpretation then compares the found entry's key with the lookup key and stops at 'comparing a managed pointer with an object this evaluation built' -- ExecError::Invalid, which by design is never escalated. An interpreter wall the box exposed, not the box: ceq is reached with a managed pointer on one side and the interpreter's own box on the other (probably constrained. callvirt Equals on a struct that does not override it, where ECMA-335 III.2.1 boxes this; not verified). Follow-up. Both oracles answer the entry's .s. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s.message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: comparing a managed pointer with an object this evaluation built rather than one the debuggee holds\"",
+      "verdict": "gap"
+    },
     "0e990d020b201a3a": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -591,6 +607,14 @@
       "path": ".stops[0].evaluate.dictis[ i4 ].message",
       "right": "\"'dictis[ i4 ]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
+    },
+    "0ee60a7928deda88": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "0f6b22a874a452e3": {
       "left": "'System.IndexOutOfRangeException'",
@@ -752,6 +776,22 @@
       "right": "False",
       "verdict": "gap"
     },
+    "147c153a98cabe0c": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "149d2cfcd54ba829": {
+      "left": "<absent>",
+      "note": "A throw reached by escalation (always), newly reached by func-eval's step 5: dictsi[\"five\"] (the literal key now made in the program for the call that takes it) and dictmims[myInts[5]] (the struct key copy now boxed in the program for ObjectEqualityComparer.GetHashCode) look up an absent key, and the lookup throws KeyNotFoundException, the oracles' outcome; hexdbg presents a throw in its refusal transport (success:false naming the exception, section 8 question 4), netcoredbg as success:true with the exception object. gap on hexdbg, the recorded transport class.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[5]].message",
+      "right": "\"'dictmims[myInts[5]]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
+      "verdict": "gap"
+    },
     "15ae52e366675a90": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field.",
@@ -823,6 +863,14 @@
       "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "17a768f6ed6e9f5d": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "17ae31c29a256c4e": {
       "left": "<absent>",
@@ -1304,6 +1352,14 @@
       "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
+    "22dda1068726faa2": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\" ].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "22f34e6681c38c53": {
       "left": "True",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1391,6 +1447,14 @@
       "path": ".stops[0].evaluate.lists[i7].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "25790e1c540e6b82": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\"].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "25f9f26d6d2d31aa": {
       "left": "True",
@@ -1495,6 +1559,14 @@
       "path": ".stops[0].evaluate.slist[\"one\" ].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "29db9b5cb58a3885": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\"].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "2a106254803cb48c": {
       "left": "True",
@@ -1783,6 +1855,14 @@
       "path": ".stops[0].evaluate.slist[\"four\"].message",
       "right": "'\\'slist[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
+    },
+    "30eee22f02b5dc78": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "30ff63ce6b8f3efc": {
       "left": "<absent>",
@@ -2168,6 +2248,14 @@
       "right": "\"'slist[str[2 + 2]]' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented\"",
       "verdict": "gap"
     },
+    "3a8dd00fe48a06b7": {
+      "left": "<absent>",
+      "note": "dictmims[myInts[1|4]].s under always, moved by func-eval's step 5 past its old wall to a new one. The key is a copy of a MyInt struct the interpretation read out of an array, which step 3 could hand to no call ('a copy of a struct the evaluation holds'); since step 5 it is boxed in the program (NewParameterizedObjectNoConstructor on MyInt, its field written) and ObjectEqualityComparer<MyInt>.GetHashCode, a frame with an IL body, is made with it. The interpretation then compares the found entry's key with the lookup key and stops at 'comparing a managed pointer with an object this evaluation built' -- ExecError::Invalid, which by design is never escalated. An interpreter wall the box exposed, not the box: ceq is reached with a managed pointer on one side and the interpreter's own box on the other (probably constrained. callvirt Equals on a struct that does not override it, where ECMA-335 III.2.1 boxes this; not verified). Follow-up. Both oracles answer the entry's .s. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s.message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: comparing a managed pointer with an object this evaluation built rather than one the debuggee holds\"",
+      "verdict": "gap"
+    },
     "3a9b4bdf7ac20e85": {
       "left": "'error: 0xADDR'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: dictis[str[4]] and lists[str[4]], an int-indexed collection given a string. Under onRequest Program.str read null and hexdbg refused on that; under always the initializer runs and the binder reaches the real fault, C#'s CS1503 ('argument 1: cannot convert from 'string' to 'int''), sharpdbg's words; netcoredbg answers error: 0xADDR. The recorded no-diagnostic class ('An index of the wrong type'). gap on netcoredbg.",
@@ -2424,6 +2512,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "3f0f6b9124ee1c84": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "3f11734391f20c73": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
@@ -2520,6 +2616,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "414f28d704348d26": {
+      "left": "<absent>",
+      "note": "A throw reached by escalation (always), newly reached by func-eval's step 5: dictsi[\"five\"] (the literal key now made in the program for the call that takes it) and dictmims[myInts[5]] (the struct key copy now boxed in the program for ObjectEqualityComparer.GetHashCode) look up an absent key, and the lookup throws KeyNotFoundException, the oracles' outcome; hexdbg presents a throw in its refusal transport (success:false naming the exception, section 8 question 4), netcoredbg as success:true with the exception object. gap on hexdbg, the recorded transport class.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].message",
+      "right": "'\\'dictsi[\"five\"]\\' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
     "41b8fbb1732db246": {
       "left": "'\"four\"'",
       "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the static read FAILED (CORDBG_E_CLASS_NOT_LOADED / CORDBG_E_STATIC_VAR_NOT_AVAILABLE / E_FAIL), at the expression's own static or one a CoreLib body reached while the interpreter ran it (EqualityComparer<int>.Default under a Dictionary indexer or ContainsKey; System.SR under the KeyNotFoundException message of a missing key; test_nested_3, a type never loaded). hexdbg answers success:true, an empty type, and '<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>' where it used to refuse with the HRESULT's sentence (the gap entries on that refusal stop matching as each archive is re-dumped on this engine). Both rows of a result, .result and .type, are this one cause.",
@@ -2567,6 +2671,14 @@
       "path": ".stops[0].evaluate.dictsi[\"four\"].message",
       "right": "'\\'dictsi[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
+    },
+    "4290331bca731e74": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\" ].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "4297c53f6e3ac344": {
       "left": "'int'",
@@ -3024,6 +3136,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "4d5dbd29f10cb125": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "4d884c50c36fcc79": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field.",
@@ -3432,6 +3552,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "57d0a5181b244a07": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\" ].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "58474f364eb1e87b": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
@@ -3439,6 +3567,14 @@
       "path": ".stops[0].evaluate.twoDimInt[i1, i2+i4].message",
       "right": "\"'twoDimInt[i1, i2+i4]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
       "verdict": "gap"
+    },
+    "58c638ad4f9e7cfc": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\"].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "58cf1d13cfcd09f1": {
       "left": "'\"four\"'",
@@ -3992,6 +4128,14 @@
       "right": "\"'dictmims[myInts[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
+    "6809e4a691327ac9": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\" ].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "6820e830866f0446": {
       "left": "True",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4240,6 +4384,14 @@
       "right": "\"'dictmsmi[myStrings[1]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
+    "6e35d7ec287269c3": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "6e9565f1fb974bc7": {
       "left": "'System.Collections.Generic.KeyNotFoundException'",
       "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the static read FAILED (CORDBG_E_CLASS_NOT_LOADED / CORDBG_E_STATIC_VAR_NOT_AVAILABLE / E_FAIL), at the expression's own static or one a CoreLib body reached while the interpreter ran it (EqualityComparer<int>.Default under a Dictionary indexer or ContainsKey; System.SR under the KeyNotFoundException message of a missing key; test_nested_3, a type never loaded). hexdbg answers success:true, an empty type, and '<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>' where it used to refuse with the HRESULT's sentence (the gap entries on that refusal stop matching as each archive is re-dumped on this engine). Both rows of a result, .result and .type, are this one cause.",
@@ -4271,6 +4423,14 @@
       "path": ".stops[0].evaluate.slist[str[ 2 ]].result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "6f35c676b5293187": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "6f5692eabcc52e43": {
       "left": "'1'",
@@ -4359,6 +4519,14 @@
       "path": ".stops[0].evaluate.dictmims[\"a string\"].message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "718992b6b0c0dc2f": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "719f7e63b81c26c0": {
       "left": "'int'",
@@ -4470,6 +4638,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].children[0:ints].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "7478587b163637e1": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\"].type",
+      "right": "''",
       "verdict": "expected"
     },
     "7483d4cd70db8764": {
@@ -5040,6 +5216,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "81d2f6f70b9de7a6": {
+      "left": "<absent>",
+      "note": "dictmims[myInts[1|4]].s under always, moved by func-eval's step 5 past its old wall to a new one. The key is a copy of a MyInt struct the interpretation read out of an array, which step 3 could hand to no call ('a copy of a struct the evaluation holds'); since step 5 it is boxed in the program (NewParameterizedObjectNoConstructor on MyInt, its field written) and ObjectEqualityComparer<MyInt>.GetHashCode, a frame with an IL body, is made with it. The interpretation then compares the found entry's key with the lookup key and stops at 'comparing a managed pointer with an object this evaluation built' -- ExecError::Invalid, which by design is never escalated. An interpreter wall the box exposed, not the box: ceq is reached with a managed pointer on one side and the interpreter's own box on the other (probably constrained. callvirt Equals on a struct that does not override it, where ECMA-335 III.2.1 boxes this; not verified). Follow-up. Both oracles answer the entry's .s. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s .message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: comparing a managed pointer with an object this evaluation built rather than one the debuggee holds\"",
+      "verdict": "gap"
+    },
     "81f1721879a0acbf": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
@@ -5120,6 +5304,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "85034fd752d88d56": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\"].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "851a6fb5647e7b68": {
       "left": "'102'",
       "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
@@ -5192,6 +5384,14 @@
       "right": "\"'dictmims[myInts[4]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
+    "87eb40fff34a9e48": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "883fd1bb26e21fc0": {
       "left": "'\"three\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5216,6 +5416,14 @@
       "right": "\"<not evaluated: this may need the type initializer of 'VSCodeTestEvalArraysIndexers.Program' to run first; expand to run it>\"",
       "verdict": "expected"
     },
+    "88a71e87e54d193a": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "88f6d992d6067b88": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5238,6 +5446,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.multiArray[1,1].result",
       "right": "'error: CIL execution failed at IL_0003 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "8962450afc5a8519": {
+      "left": "<absent>",
+      "note": "dictmims[myInts[1|4]].s under always, moved by func-eval's step 5 past its old wall to a new one. The key is a copy of a MyInt struct the interpretation read out of an array, which step 3 could hand to no call ('a copy of a struct the evaluation holds'); since step 5 it is boxed in the program (NewParameterizedObjectNoConstructor on MyInt, its field written) and ObjectEqualityComparer<MyInt>.GetHashCode, a frame with an IL body, is made with it. The interpretation then compares the found entry's key with the lookup key and stops at 'comparing a managed pointer with an object this evaluation built' -- ExecError::Invalid, which by design is never escalated. An interpreter wall the box exposed, not the box: ceq is reached with a managed pointer on one side and the interpreter's own box on the other (probably constrained. callvirt Equals on a struct that does not override it, where ECMA-335 III.2.1 boxes this; not verified). Follow-up. Both oracles answer the entry's .s. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[1]].s.message",
+      "right": "\"'dictmims[myInts[1]]' is not evaluated: comparing a managed pointer with an object this evaluation built rather than one the debuggee holds\"",
       "verdict": "gap"
     },
     "89d00245895128fd": {
@@ -5752,6 +5968,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "94a1beb356333d14": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "94ad4b496da585b3": {
       "left": "'4'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6232,6 +6456,14 @@
       "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
       "verdict": "gap"
     },
+    "a22be8f3d937d681": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\" ].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "a240bedfde55b6bb": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6335,6 +6567,14 @@
       "path": ".stops[0].evaluate.slist[str[2]].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "a402f2b5fd01ba2c": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\" ].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "a450a03527786f25": {
       "left": "<absent>",
@@ -6560,6 +6800,14 @@
       "right": "'\\'slist[ \"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
+    "a9ee8883f004165a": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\"].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "aa2882b6e8ab1462": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6687,6 +6935,14 @@
       "path": ".stops[0].evaluate.siq[0].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "adae1e944c8edb87": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\"].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "adaee15fa9d05198": {
       "left": "<absent>",
@@ -6863,6 +7119,14 @@
       "path": ".stops[0].evaluate.dictsi[ \"four\"].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "b5902c9f00836175": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "b592b3ab4ff0c69d": {
       "left": "'error: 0xADDR'",
@@ -7086,6 +7350,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1+i4,1].result",
       "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvalArraysIndexers.TwoDimInt.get_Item' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "bb039eb2d0a7a34d": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\"].type",
+      "right": "''",
       "verdict": "expected"
     },
     "bb0dda5b6e85e41b": {
@@ -7648,6 +7920,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c7c7c48d51c5296c": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "c7eaa6502eecd6d3": {
       "left": "<absent>",
       "note": "A missing dictionary key, after EVALUATOR.md section 8 admitted Unsafe.IsNullRef (2026-09-24, Windows, decided by the user). Dictionary.FindValue does not find 5 (or i7) and returns ref Unsafe.NullRef<TValue>() -- which is NOT a throwing placeholder: its body is AsRef<T>((void*)0) and it runs, leaving the zero pointer NativeInt(0) (HEXDBG_EVAL_TRACE shows NullRef -> AsRef [NativeInt(0)]). The indexer's IsNullRef is answered true on exactly that, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the runtime has not loaded, which is a refusal by section 8 question 3 (read the storage, never run the initializer). Before this the row refused at Unsafe.AsPointer inside IsNullRef. Both oracles say the evaluation throws KeyNotFoundException (netcoredbg as success:true with the exception as the value, sharpdbg as 'error: Evaluation threw'); hexdbg is on that road and stops before it can name the exception. The found-key spellings (dictis[4], dictis[i1+i2] and the rest) now answer \"four\"/\"three\" and agree with both oracles, which is why they are not here. gap on hexdbg.",
@@ -8184,6 +8464,14 @@
       "right": "\"'dictis[ i1+i2]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
+    "d798690a84bcb174": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\" ].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "d7d150910ee44ce4": {
       "left": "'4'",
       "note": "funcEval onRequest (this arm's mode, 2026-10-19 evening): a refusal GROWN BY the root's own section 8 question 3 doubt is offered instead of refused. Program.str (nc-evalarraysindexers) and test_static_class1_t.cl (nc-evaluate) are statics of types whose initializer has not run at the stop; they read null, and an index or member on them was refused 'Object reference not set to an instance of an object. 'str' is a static field of ..., which declares a static constructor, and its storage reads as the default ... hexdbg reads static storage as it is and will not run a type initializer to find out' -- the item-11 hedge, whose last clause is false in this mode, where hexdbg does run it on request. The read is one initializer away, so it is offered the way a refused static is ('<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>'); expanding runs the initializer and evaluates again, and the always arm answers these rows outright (dictsi[str[2]] 2, indexAsString[2, str[2]] 4, dictsi[str[2 + 2]] 4, agreeing with both oracles). A refusal for any other reason stays a refusal, whatever the evaluation read on the way. Each arm right for its own mode: expected. Supersedes, for these rows, the 35-row item-11 gap entries keyed on the hedge's text.",
@@ -8248,6 +8536,14 @@
       "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
       "verdict": "gap"
     },
+    "d9aca2406e7f0148": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "daa54af40d296375": {
       "left": "'{System.ArgumentOutOfRangeException}'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -8271,6 +8567,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].namedVariables",
       "right": "2",
       "verdict": "gap"
+    },
+    "dae61256337116ce": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\" ].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "daeca3f277f45f48": {
       "left": "'4'",
@@ -8639,6 +8943,14 @@
       "path": ".stops[0].evaluate.dictsi[str[2 ]].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "e43041a96d29bcc7": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.Compare' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "e4553e11b55b8820": {
       "left": "'System.Collections.Generic.KeyNotFoundException'",
@@ -9080,6 +9392,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f0e08b9c83daf4bd": {
+      "left": "<absent>",
+      "note": "dictmims[myInts[1|4]].s under always, moved by func-eval's step 5 past its old wall to a new one. The key is a copy of a MyInt struct the interpretation read out of an array, which step 3 could hand to no call ('a copy of a struct the evaluation holds'); since step 5 it is boxed in the program (NewParameterizedObjectNoConstructor on MyInt, its field written) and ObjectEqualityComparer<MyInt>.GetHashCode, a frame with an IL body, is made with it. The interpretation then compares the found entry's key with the lookup key and stops at 'comparing a managed pointer with an object this evaluation built' -- ExecError::Invalid, which by design is never escalated. An interpreter wall the box exposed, not the box: ceq is reached with a managed pointer on one side and the interpreter's own box on the other (probably constrained. callvirt Equals on a struct that does not override it, where ECMA-335 III.2.1 boxes this; not verified). Follow-up. Both oracles answer the entry's .s. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s .message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: comparing a managed pointer with an object this evaluation built rather than one the debuggee holds\"",
+      "verdict": "gap"
+    },
     "f11275a7a0c08dab": {
       "left": "'string'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: Dictionary<MyInt,MyString> lookups (dictmims[...]). Under onRequest the lookup stopped at the comparer's static (EqualityComparer<MyInt>.Default) and was offered lazily; under always that type initializer runs, and the interpreted lookup then reaches RuntimeHelpers.TryGetHashCode, a body the runtime provides rather than compiles. Running it would be a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), so hexdbg refuses and names the method where both oracles answer the value (or the KeyNotFoundException for a missing key). The same cause as the onRequest pairing's 'A lookup that reaches a CoreLib method the runtime provides' class, reached by more rows now. gap on hexdbg.",
@@ -9183,6 +9503,14 @@
       "path": ".stops[0].evaluate.dictis[str[4]].success",
       "right": "True",
       "verdict": "gap"
+    },
+    "f36fe35756093fe6": {
+      "left": "'4'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key is a string literal, a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so dictsi[\"one\"] and slist[\"one\"] in every spelling are no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode, CompareInfo.Compare); a watch is never a request. Its expansion, and the always arm, answer the oracles' values (1, 4; dictsi[\"five\"] throws KeyNotFoundException).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "f3ce82a1a4f427de": {
       "left": "<absent>",

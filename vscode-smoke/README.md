@@ -48,9 +48,11 @@ passed`), and three files in `out/`:
 line of a multi-line statement stops on its first line, with the right source path and
 `Main` on top; locals are listed and `people` (a `List<Person>`) expands to its elements;
 `evaluate` answers in the `watch`, `hover` and `repl` contexts (a local, `nums.Count`,
-`people[1].Name`, arithmetic, `nums.Last(n => n > 4)` and the lambdas over objects); an
-unsupported expression fails with a message rather than a crash; `next` moves past the
-statement; `continue` runs to `exited`/`terminated`.
+`people[1].Name`, arithmetic, `nums.Last(n => n > 4)` and the lambdas over objects); a Debug
+Console `people.Exists(p => p.Name.StartsWith("B"))` answers `true` (since func-eval's step 5,
+2026-10-20: the literal `"B"` is made in the program for the call that takes it -- until then
+this was the session's refusal); an expression with no value (`p => p.Age`) fails with a message
+rather than a crash; `next` moves past the statement; `continue` runs to `exited`/`terminated`.
 
 **Session 2, `debuggee/`** (this folder's own program, one straight road past every stop):
 a conditional breakpoint (`i == 3`) stops once, with `i` and `total` right;
@@ -101,7 +103,12 @@ Console evaluation runs its type's initializer first): a `ToString` override the
 answers alone shows as `{plain one}`; one behind a lock is a lazy row naming
 `FuncEval.Locked.ToString`, whose expansion makes it (`{locked 3}`); a `[DebuggerTypeProxy]`
 object lists its raw members and a lazy `Proxy View` row, whose expansion makes the proxy and
-lists its member `Doubled` (10). 97 checks.
+lists its member `Doubled` (10). 97 checks. Since step 5 (writes, 2026-10-20) it also sets
+values the way the editor does, under `onRequest` (a set is the user's own request): a
+`setExpression` of a string literal on `Writes.Sample.Text` (the string made in the program,
+the response its read-back), and a `setVariable` on the `Name` row of `Writes.Sample` -- a
+property whose setter prefixes `set ` -- answering `"set vs"`, which a watch then reads back.
+101 checks.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a

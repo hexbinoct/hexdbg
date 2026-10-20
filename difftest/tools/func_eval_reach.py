@@ -12,7 +12,8 @@ the `hexdbg-always/net10.0` arm is declared only where this finds rows that are 
 (2026-10-19: comparer, usings, nc-evaluate, nc-evalarraysindexers, nc-exceptionbreakpoint,
 nc-nojmcexceptionbreakpoint; the same night, with the second slice's calls, graphs and linq;
 with step 3's escalation, nc-extensionmethods; with step 4's rendering, display, members,
-shapes and views).
+shapes and views; with step 5's struct values and strings for made calls, collections,
+generics and nc-variables).
 Re-run it when func-eval grows (EVALUATOR.md section 8 question 10's steps 3-5) and add the
 arm where new rows appear. ARCHIVE must be dumped on the same engine as the run: the default
 arm moves too (an offer where a refusal was).

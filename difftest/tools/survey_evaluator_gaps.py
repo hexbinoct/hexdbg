@@ -652,6 +652,92 @@ def print_rendering(captures):
     return 0
 
 
+# ---------------------------------------------------------------------------
+# --writes: func-eval's second slice, step 5 (EVALUATOR.md section 8 question 10). Its
+# targets are (1) the set rows hexdbg refuses because a write needs program code -- a
+# property's setter, a new string (NewString) -- read off every `set` step's response; (2) the
+# refusals that name an argument no call could be handed because the interpretation built
+# it -- a string, a copy of a struct -- or because it is a struct in place, which step 3 had
+# no handle for; and (3) the struct presentations step 4 left at `{Ns.Type}` (`--rendering`
+# counts those by type).
+
+SET_CLASSES = (
+    ("string assignment (NewString)", re.compile(r"assigning a string needs a new string object in the debuggee")),
+    ("property setter", re.compile(r"is a property, and assigning to it runs its setter")),
+    ("setter refused or threw", re.compile(r"is not set: its setter '([^']+)' threw|is assigned by its setter")),
+    ("whole-struct assignment", re.compile(r"is a struct; assign its fields individually")),
+    ("conversion needs an evaluator", re.compile(r"needs an expression evaluator")),
+    ("not assignable", re.compile(r"is not assignable")),
+    ("cannot convert", re.compile(r"^cannot convert")),
+    ("out of range", re.compile(r"is outside the range")),
+)
+
+ARGUMENT_WALLS = (
+    ("string the evaluation built", re.compile(r"(?:its (?:receiver|argument \d+)) is a string this evaluation built")),
+    ("struct copy the evaluation holds", re.compile(r"(?:its (?:receiver|argument \d+)) is a copy of a struct the evaluation holds")),
+    ("struct held in place", re.compile(r"(?:its (?:receiver|argument \d+)) is a struct the program holds in place")),
+)
+
+
+def survey_writes(captures):
+    """(arm, kind, detail) -> [rows, scenarios]."""
+    out = collections.defaultdict(lambda: [0, set()])
+
+    def add(arm, kind, detail, scenario):
+        entry = out[(arm, kind, detail)]
+        entry[0] += 1
+        entry[1].add(scenario)
+
+    def strings(node):
+        if isinstance(node, dict):
+            for v in node.values():
+                yield from strings(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from strings(v)
+        elif isinstance(node, str):
+            yield node
+
+    for path in sorted(glob.glob(os.path.join(captures, "*", "hexdbg*_net*.json"))):
+        scenario = os.path.basename(os.path.dirname(path))
+        arm = os.path.basename(path)[:-5]
+        with open(path, encoding="utf-8") as fh:
+            stops = json.load(fh).get("stops", [])
+        for stop in stops:
+            for step, answer in (stop.get("set") or {}).items():
+                if answer.get("success"):
+                    add(arm, "set: succeeded", "", scenario)
+                    continue
+                message = answer.get("message") or ""
+                for kind, pattern in SET_CLASSES:
+                    if pattern.search(message):
+                        add(arm, "set refused: " + kind, "", scenario)
+                        break
+                else:
+                    add(arm, "set refused: other", message[:70], scenario)
+        for text in strings(stops):
+            for kind, pattern in ARGUMENT_WALLS:
+                if pattern.search(text):
+                    add(arm, "argument: " + kind, "", scenario)
+                    break
+    return out
+
+
+def print_writes(captures):
+    found = survey_writes(captures)
+    print("Func-eval's second slice, step 5: writes and built arguments in %s" % os.path.basename(captures))
+    print("(set rows: one per set step; arguments: every evaluate result and tree value naming the wall)")
+    for arm in sorted({k[0] for k in found}):
+        print("\n  %s" % arm)
+        for kind in sorted({k[1] for k in found if k[0] == arm}):
+            rows = sorted(((v[0], k[2], v[1]) for k, v in found.items() if k[0] == arm and k[1] == kind), key=lambda r: -r[0])
+            print("    %-46s %5d   %s" % (kind, sum(r[0] for r in rows), ",".join(sorted(set().union(*(r[2] for r in rows))))))
+            for count, detail, scenarios in rows:
+                if detail:
+                    print("      %5d  %-70s %s" % (count, detail[:70], ",".join(sorted(scenarios))))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -666,6 +752,11 @@ def main(argv=None):
                          "override, a DebuggerDisplay member, a DebuggerTypeProxy, an "
                          "exception's Message): rows an oracle summarises and hexdbg shows "
                          "as {Ns.Type}, and step 4's own offers and refusals")
+    ap.add_argument("--writes", action="store_true",
+                    help="count what step 5 targets: set rows refused because a write needs "
+                         "program code (a setter, a new string), and refusals naming an "
+                         "argument no call could be handed (a built string, a struct copy, a "
+                         "struct in place), per hexdbg arm")
     ap.add_argument("--captures", default="captures-win-x64",
                     help="archive of captures to read hexdbg's live answers from. The "
                          "numbers are only as current as the archive: this survey read "
@@ -686,6 +777,8 @@ def main(argv=None):
         return print_walls(captures)
     if args.rendering:
         return print_rendering(captures)
+    if args.writes:
+        return print_writes(captures)
 
     total, exprs, off_path = collect_entries()
 

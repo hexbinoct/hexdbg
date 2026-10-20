@@ -8,6 +8,14 @@
       "right": "\"error: Argument 3: cannot convert from 'int' to 'string'\"",
       "verdict": "gap"
     },
+    "01d1033755d8b034": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_p_s1 = \"changed_string444\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "03156dba04fb22c6": {
       "left": "'6666'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -144,6 +152,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "0d6b3338bc4759d3": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_s1 = \"changed_string333\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "0ddece5302405548": {
       "left": "'\"changed_string11\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -175,6 +191,14 @@
       "path": ".stops[2].set.ttt.p_s1 = \"changed_string2\".success",
       "right": "False",
       "verdict": "gap"
+    },
+    "0fb8cf1a63e6d8fe": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.static_p_s1 = \"changed4\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "0fccb46860b9e704": {
       "left": "<absent>",
@@ -432,6 +456,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "226c620012a5fa46": {
+      "left": "'\"changed4\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_p_s1 = \"changed_string444\".value",
+      "right": "'\"changed_string444\"'",
+      "verdict": "gap"
+    },
     "2286f590bb0d665a": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -535,6 +567,14 @@
       "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').success",
       "right": "True",
       "verdict": "gap"
+    },
+    "29f52e2838968c9d": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.static_s1 = \"changed3\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "2cc9568f4f2b0cbc": {
       "left": "<absent>",
@@ -880,6 +920,14 @@
       "right": "\"Request 'setExpression' is not supported.\"",
       "verdict": "gap"
     },
+    "421683b91d377971": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:s1 = \"changed_string11\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "427eff32e6d9a934": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -968,6 +1016,14 @@
       "right": "'345'",
       "verdict": "expected"
     },
+    "46a666bec1740bb8": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:s1 = \"changed_string111\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "46bf2ecc4a8e2537": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -1046,6 +1102,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test3<char>(101,'a','a').success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "4d001d1290294740": {
+      "left": "'\"changed_string222\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.ttt.p_s1 = \"changed_string2\".value",
+      "right": "'\"changed_string2\"'",
       "verdict": "gap"
     },
     "4d727618d2def997": {
@@ -1135,6 +1199,14 @@
       "path": ".stops[1].set.Locals/this/Static members:static_p_s1 = \"changed_string444\".readback.value",
       "right": "'\"test_string4\"'",
       "verdict": "gap"
+    },
+    "51cd3a16a0fba1d9": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_s1 = \"changed_string33\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "51ea2d0c3de18e9b": {
       "left": "'\"changed_string1\"'",
@@ -1496,6 +1568,14 @@
       "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
       "verdict": "gap"
     },
+    "6babd6cc01faa82b": {
+      "left": "'\"test_string2\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.p_s1 = \"changed2\".value",
+      "right": "'\"changed2\"'",
+      "verdict": "gap"
+    },
     "6bfea8a8772b0c0d": {
       "left": "'55'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -1615,6 +1695,14 @@
       "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\".success",
       "right": "False",
       "verdict": "gap"
+    },
+    "716883fea3f38d0c": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.ttt.p_s1 = \"changed_string2\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "7208cb1f219e01a0": {
       "left": "<absent>",
@@ -1880,6 +1968,14 @@
       "right": "\"error: Argument 3: cannot convert from 'char' to 'bool'\"",
       "verdict": "gap"
     },
+    "8478dac8b99fe188": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_p_s1 = \"changed_string44\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "849aa1e786606c96": {
       "left": "<absent>",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field. New here because M3b made TestGeneric<int,string>.static_i1 resolvable as a set target (a generic type name is a static prefix now), and the assignment goes through -- the readback agrees at 777 and 888.",
@@ -2048,6 +2144,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "8f2e2cd75e3c96a4": {
+      "left": "'\"changed_string2\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\".value",
+      "right": "'\"changed_string22\"'",
+      "verdict": "gap"
+    },
     "9066216be862be8d": {
       "left": "'error: 0xADDR'",
       "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
@@ -2055,6 +2159,14 @@
       "path": ".stops[1].evaluate.test44<bool,char,string>('a',true,\"string\", 41).message",
       "right": "'\\'test44<bool,char,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
       "verdict": "gap"
+    },
+    "908ceba967e464ad": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "90f6ed19ced2fa10": {
       "left": "'error: 0xADDR'",
@@ -2111,6 +2223,14 @@
       "path": ".stops[1].set.Locals/this:s1 = \"changed_string111\".readback.value",
       "right": "'\"test_string1\"'",
       "verdict": "gap"
+    },
+    "961d51488d61f684": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:p_s1 = \"changed_string222\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "96d7043171fb8c98": {
       "left": "'\"changed_string111\"'",
@@ -2200,6 +2320,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "9cc4d25dd1b6291b": {
+      "left": "'\"test_string4\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.static_p_s1 = \"changed4\".value",
+      "right": "'\"changed4\"'",
+      "verdict": "gap"
+    },
     "9ccb742bd96de576": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -2263,6 +2391,14 @@
       "path": ".stops[1].evaluate.test44<bool,char,string>('a',true,\"string\", 41).result",
       "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'char'; Argument 4: cannot convert from 'int' to 'T'\"",
       "verdict": "gap"
+    },
+    "9ea458cbecbdaf4f": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_s1 = \"changed_string4\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "9efa39cc3511a6d8": {
       "left": "<absent>",
@@ -2544,12 +2680,28 @@
       "right": "'string'",
       "verdict": "expected"
     },
+    "b0a6957a9bb9c25a": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_s1 = \"changed_string3\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "b17661ab2e0715d1": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.static_test44<bool,char,string>('a',true,\"string\", 41).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b244fefe62176032": {
+      "left": "'\"changed_string44\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_s1 = \"changed_string4\".value",
+      "right": "'\"changed_string4\"'",
       "verdict": "gap"
     },
     "b2aaaa727c915340": {
@@ -2904,6 +3056,14 @@
       "right": "\"error: Argument 1: cannot convert from 'int' to 'char'\"",
       "verdict": "gap"
     },
+    "c92efa9f8e7e1dc3": {
+      "left": "'\"changed2\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:p_s1 = \"changed_string222\".value",
+      "right": "'\"changed_string222\"'",
+      "verdict": "gap"
+    },
     "c94efa110af7463a": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
@@ -3088,6 +3248,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "d2a0219a9b18506e": {
+      "left": "'\"changed_string444\"'",
+      "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_p_s1 = \"changed_string44\".value",
+      "right": "'\"changed_string44\"'",
+      "verdict": "gap"
+    },
     "d3039b3e578027d0": {
       "left": "'\"changed_string33\"'",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
@@ -3095,6 +3263,14 @@
       "path": ".stops[2].set.Locals/ttt/Static members:static_s1 = \"changed_string33\".readback.value",
       "right": "'\"test_string3\"'",
       "verdict": "gap"
+    },
+    "d338b36a6b5ceee1": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.s1 = \"changed1\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "d3c9cee639399253": {
       "left": "'\"changed4\"'",
@@ -3248,6 +3424,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "e36219700184f361": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].set.p_s1 = \"changed2\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "e409cde56c8ccb91": {
       "left": "'\"changed_string44\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -3279,6 +3463,14 @@
       "path": ".stops[1].set.static_p_s1 = \"changed4\".value",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "e5b47dde4b575f87": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.ttt.s1 = \"changed_string1\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "e600f7840507e6d4": {
       "left": "'error: 0xADDR'",

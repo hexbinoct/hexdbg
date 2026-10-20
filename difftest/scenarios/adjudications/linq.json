@@ -248,12 +248,28 @@
       "right": "\"'nums.Any(n => n > 8)' is not evaluated: comparing a an object reference with a a type handle\"",
       "verdict": "gap"
     },
+    "0ad1aa333c254cd3": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
+      "right": "\"'nums.All(n => n > 0)' is not evaluated: comparing an object reference with a type handle\"",
+      "verdict": "gap"
+    },
     "0b70973f1dae7268": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "0b97b7b65dc56228": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.First(n => n > 4).message",
+      "right": "\"'nums.First(n => n > 4)' is not evaluated: comparing an object reference with a type handle\"",
       "verdict": "gap"
     },
     "0bd42d94280674a8": {
@@ -902,6 +918,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Contains(9).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "2eee28a37d6e8626": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "A lambda over a string literal answered under always, by func-eval's step 5: \"B\" is made in the program (NewStringWithLength) for the call that takes it (CompareInfo.IsPrefix, the innermost frame that can be made with it), and people.Exists(p => p.Name.StartsWith(\"B\")) answers true -- sharpdbg's answer. netcoredbg cannot parse a lambda ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "2f8ef8c9ebae7788": {
@@ -1896,6 +1920,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "5dc1a9c4b9cc478c": {
+      "left": "<absent>",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: \"B\" is a string the interpretation built, which step 3 could hand to no call ('its argument 1 is a string this evaluation built'); since step 5 the request makes it in the program when the call that takes it is made, and the innermost frame that takes it (CompareInfo.IsPrefix) is offered by name -- the lambda makes every frame further out one no call can stand in for. A watch is never a request; the expansion and the always arm answer true, sharpdbg's answer. netcoredbg cannot parse a lambda.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.IsPrefix' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "5e1db1279b24b27b": {
       "left": "True",
       "note": "youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
@@ -1926,6 +1958,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
       "right": "\"'nums.All(n => n > 0)' is not evaluated: comparing a an object reference with a a type handle\"",
+      "verdict": "gap"
+    },
+    "614bb909f5951271": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).message",
+      "right": "\"'toSort.Sort((a, b) => a.Length / (b.Length - b.Length))' is not evaluated: comparing an object reference with a type handle\"",
+      "verdict": "gap"
+    },
+    "615b618dc242873f": {
+      "left": "<absent>",
+      "note": "A lambda over a string literal answered under always, by func-eval's step 5: \"B\" is made in the program (NewStringWithLength) for the call that takes it (CompareInfo.IsPrefix, the innermost frame that can be made with it), and people.Exists(p => p.Name.StartsWith(\"B\")) answers true -- sharpdbg's answer. netcoredbg cannot parse a lambda ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "61bb7bdd07179417": {
@@ -2128,6 +2176,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "6da48765eb6a5833": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().message",
+      "right": "\"'nums.Sum()' is not evaluated: comparing an object reference with a type handle\"",
+      "verdict": "gap"
+    },
     "6db09cdad471d3f9": {
       "left": "False",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -2158,6 +2214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.First(n => n > 4).message",
       "right": "\"'nums.First(n => n > 4)' is not evaluated: reading a field through an unmanaged pointer is not implemented\"",
+      "verdict": "gap"
+    },
+    "6e5dafcb4b5c8084": {
+      "left": "False",
+      "note": "A lambda over a string literal answered under always, by func-eval's step 5: \"B\" is made in the program (NewStringWithLength) for the call that takes it (CompareInfo.IsPrefix, the innermost frame that can be made with it), and people.Exists(p => p.Name.StartsWith(\"B\")) answers true -- sharpdbg's answer. netcoredbg cannot parse a lambda ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).success",
+      "right": "True",
       "verdict": "gap"
     },
     "6eeed02d0442eb3c": {
@@ -2287,6 +2351,14 @@
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "75410537fde79114": {
+      "left": "False",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: \"B\" is a string the interpretation built, which step 3 could hand to no call ('its argument 1 is a string this evaluation built'); since step 5 the request makes it in the program when the call that takes it is made, and the innermost frame that takes it (CompareInfo.IsPrefix) is offered by name -- the lambda makes every frame further out one no call can stand in for. A watch is never a request; the expansion and the always arm answer true, sharpdbg's answer. netcoredbg cannot parse a lambda.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).success",
+      "right": "True",
+      "verdict": "expected"
     },
     "7551c85416674974": {
       "left": "False",
@@ -2608,6 +2680,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "8385ed0a39c4ea67": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
+      "right": "\"'words.Count(w => w.Length < 3)' is not evaluated: comparing an object reference with a type handle\"",
+      "verdict": "gap"
+    },
     "84ed3bed18edc9fe": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -2856,6 +2936,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "8f5042ad8f31d4dc": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: \"B\" is a string the interpretation built, which step 3 could hand to no call ('its argument 1 is a string this evaluation built'); since step 5 the request makes it in the program when the call that takes it is made, and the innermost frame that takes it (CompareInfo.IsPrefix) is offered by name -- the lambda makes every frame further out one no call can stand in for. A watch is never a request; the expansion and the always arm answer true, sharpdbg's answer. netcoredbg cannot parse a lambda.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "8f9f69f5240c7b65": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
@@ -2904,12 +2992,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "930339999f737bb1": {
+      "left": "<absent>",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: \"B\" is a string the interpretation built, which step 3 could hand to no call ('its argument 1 is a string this evaluation built'); since step 5 the request makes it in the program when the call that takes it is made, and the innermost frame that takes it (CompareInfo.IsPrefix) is offered by name -- the lambda makes every frame further out one no call can stand in for. A watch is never a request; the expansion and the always arm answer true, sharpdbg's answer. netcoredbg cannot parse a lambda.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "931eb36d7dc45d08": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "9352bca62d0da6cb": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Any(n => n > 8).message",
+      "right": "\"'nums.Any(n => n > 8)' is not evaluated: comparing an object reference with a type handle\"",
       "verdict": "gap"
     },
     "93534f2874cd47f6": {
@@ -3248,6 +3352,14 @@
       "right": "'2'",
       "verdict": "gap"
     },
+    "a4b7875ed589f851": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().message",
+      "right": "\"'nums.Max()' is not evaluated: comparing an object reference with a type handle\"",
+      "verdict": "gap"
+    },
     "a4c0db27285ef726": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
       "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
@@ -3446,6 +3558,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "af54e758736abbf1": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Count(n => n > 3).message",
+      "right": "\"'nums.Count(n => n > 3)' is not evaluated: comparing an object reference with a type handle\"",
       "verdict": "gap"
     },
     "b015a813cea52bb1": {
@@ -4408,6 +4528,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "e14437b8b79b2e4d": {
+      "left": "<absent>",
+      "note": "A lambda over a string literal answered under always, by func-eval's step 5: \"B\" is made in the program (NewStringWithLength) for the call that takes it (CompareInfo.IsPrefix, the innermost frame that can be made with it), and people.Exists(p => p.Name.StartsWith(\"B\")) answers true -- sharpdbg's answer. netcoredbg cannot parse a lambda ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "e15fb0eb3221a887": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -4438,6 +4566,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:nums].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e2ea8f98fbc47256": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), the Type-identity wall of func-eval's step 3 (EVALUATOR.md section 8 question 10): Object.GetType() is made whole in the program, and Enumerable's span fast path then compares the RuntimeType it returned with a typeof(...) the interpreter holds as a type handle: 'comparing an object reference with a type handle'. The same 9 rows as recorded on 2026-10-19 (the entries quoting 'comparing a an object reference with a a type handle'); the sentence lost its doubled article in fa62456 (describe() supplies the article), so the values changed and the rows re-opened. The interpreter has no way to say whether a program Type object is a type it holds -- unfinished interpreter work rather than a rule. The oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().message",
+      "right": "\"'nums.Min()' is not evaluated: comparing an object reference with a type handle\"",
       "verdict": "gap"
     },
     "e31edaa0fd9e5062": {

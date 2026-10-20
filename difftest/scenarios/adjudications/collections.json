@@ -24,6 +24,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "04b56a8a18fbdabb": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].value",
+      "right": "'Count = 1000'",
+      "verdict": "gap"
+    },
     "054b5837d9c5ce04": {
       "left": "<absent>",
       "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
@@ -40,12 +48,36 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "07149de5bea8dbae": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:jagged].children[0:[0]].indexedVariables",
+      "right": "2",
+      "verdict": "expected"
+    },
     "07b2dc8d1074ac12": {
       "left": "6",
       "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[7:span].namedVariables",
       "right": "5",
+      "verdict": "gap"
+    },
+    "096cd4f89bf41d3c": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "0ae60160f33a762d": {
+      "left": "9",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:queue].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "0e3716f1548cea25": {
@@ -80,6 +112,38 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "11cff45a517f91e2": {
+      "left": "'1'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key \"a\" is a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so the lookup is no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode on the made string); a watch is never a request. Its expansion, and the always arm, answer 1, the oracles' value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictionary[\"a\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.String.GetNonRandomizedHashCode' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "12b3c1705fe495f2": {
+      "left": "6",
+      "note": "A struct's [DebuggerTypeProxy] offered as a lazy 'Proxy View' row (onRequest), newly reached by func-eval's step 5: Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to the proxy's constructor as its live value, so the proxy is offered beside the raw members exactly as step 4 offers a class's (the expansion makes it; under always it is made: Items {int[4]}, then Raw View). The children gain the row and namedVariables is no longer promised. netcoredbg lists an Item row and no proxy. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "13248037b69d2347": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "A lambda on its own. ALL THREE ARMS REFUSE IT AND ALL THREE ARE RIGHT: C# gives a lambda no type and no value until it has a target to convert to, so there is nothing any debugger could show. The divergence is entirely in what each says. hexdbg says the language's own answer -- 'a lambda has no value of its own; it can only be passed to something that takes a delegate'. netcoredbg leaks the name of an internal type (netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed.). Recorded `expected` rather than `gap` on the hexdbg pairing, which is unusual for a row where the arms differ and is the right verdict here: the values differ only in wording, DAP does not specify the wording, and neither arm is worse at the question asked -- both correctly decline. The netcoredbg side's defect is the leaked type name, and it is recorded against the classes above where it costs a reader an answer. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.x => x.message",
+      "right": "\"'x => x' is not evaluated: a lambda has no value of its own; it can only be passed to something that takes a delegate\"",
+      "verdict": "expected"
+    },
+    "13725b9856b154ed": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:set].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
     "13e82c61acd702bf": {
       "left": "'{int[2, 3]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -87,6 +151,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[4:grid].value",
       "right": "'int[2, 3]'",
       "verdict": "gap"
+    },
+    "142ef260218f5d93": {
+      "left": "6",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:grid].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "1492ffcb7601c747": {
+      "left": "2",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:jagged].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "174a1d3d9a7a8606": {
       "left": "<absent>",
@@ -102,6 +182,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.empty.Length.result",
       "right": "'0'",
+      "verdict": "gap"
+    },
+    "1b9b818e7512039a": {
+      "left": "6",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to a made call as its live value, so under always the proxy is constructed in the program with the span and the expansion is its public member Items -- an array SpanDebugView builds in the program, {int[4]} and {char[5]} -- then Raw View, as step 4 makes a class's proxy; namedVariables is no longer promised. netcoredbg lists the raw members and an Item row; sharpdbg lists the elements themselves. The step 4 class (proxies made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "1c8c58c210d6e325": {
@@ -168,6 +256,30 @@
       "right": "True",
       "verdict": "gap"
     },
+    "24a2dbba11fb3978": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).result",
+      "right": "'991'",
+      "verdict": "gap"
+    },
+    "24b42041319e084b": {
+      "left": "6 members; only here: IsEmpty, Item, Length, Static members, _length, _reference",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to a made call as its live value, so under always the proxy is constructed in the program with the span and the expansion is its public member Items -- an array SpanDebugView builds in the program, {int[4]} and {char[5]} -- then Raw View, as step 4 makes a class's proxy; namedVariables is no longer promised. netcoredbg lists the raw members and an Item row; sharpdbg lists the elements themselves. The step 4 class (proxies made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].children",
+      "right": "2 members; only here: Items, Raw View",
+      "verdict": "gap"
+    },
+    "27c8671aed48a29b": {
+      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:dictionary].children",
+      "right": "3 members; only here: Raw View, [\"a\"], [\"b\"]",
+      "verdict": "gap"
+    },
     "291b81433f5e8b9f": {
       "left": "'error: 0xADDR'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
@@ -200,6 +312,14 @@
       "right": "'System.Collections.Generic.List<int>'",
       "verdict": "gap"
     },
+    "2eca20ab12eaf5ef": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "2f1ff11d8bc1c41c": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -208,12 +328,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "2fb95317141a0c97": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:jagged].indexedVariables",
+      "right": "2",
+      "verdict": "expected"
+    },
     "33d5a766b16bb7b0": {
       "left": "<absent>",
       "note": "A lambda on its own, where both arms are right to refuse and both say so badly. sharpdbg answers success:TRUE with the text 'error: The delegate type could not be inferred.' in `result` -- the DAP conformance bug already recorded for this arm in asynciter and nc-evaluate, arriving here through a new door: a client, and an agent especially, cannot tell that failed evaluation from a value whose contents happen to be that string. netcoredbg answers success:false, which is correct, and puts a .NET exception type name in the message: netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. So this row is one divergence carrying one defect on each side, and neither is about lambdas. gap.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.x => x.result",
       "right": "'error: The delegate type could not be inferred.'",
+      "verdict": "gap"
+    },
+    "3591345f98b2b883": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].children",
+      "right": "51 members; only here: <truncated>, [0], [10], [11], [12], [13], [14], [15], [16], [17] (+41 more)",
       "verdict": "gap"
     },
     "35cf1ed50cc172b3": {
@@ -240,6 +376,14 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
+    "3f911e6327bdcc40": {
+      "left": "6 members; only here: Item",
+      "note": "A struct's [DebuggerTypeProxy] offered as a lazy 'Proxy View' row (onRequest), newly reached by func-eval's step 5: Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to the proxy's constructor as its live value, so the proxy is offered beside the raw members exactly as step 4 offers a class's (the expansion makes it; under always it is made: Items {int[4]}, then Raw View). The children gain the row and namedVariables is no longer promised. netcoredbg lists an Item row and no proxy. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].children",
+      "right": "6 members; only here: Proxy View",
+      "verdict": "expected"
+    },
     "449a4c4a99810623": {
       "left": "<absent>",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
@@ -264,12 +408,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4c48bd3064e9349e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "4cfa5903abd02140": {
       "left": "'9'",
       "note": "REVERSE DIRECTION: sharpdbg fails where netcoredbg succeeds. Indexing a multi-dimensional array from an expression - grid[1,2] - returns 9 under netcoredbg and under sharpdbg fails with 'CIL execution failed at IL_0004 (call): TypeLoadException: The type specification does not identify a runtime type'. sharpdbg's IL interpreter cannot resolve the multi-dim array Get() call. Recorded so the direction is not forgotten: sharpdbg is not uniformly ahead on expression evaluation.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.grid[1,2].result",
       "right": "'error: CIL execution failed at IL_0004 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "4e92f59fd067807b": {
+      "left": "'{System.Collections.Generic.Queue<int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:queue].value",
+      "right": "'Count = 2'",
       "verdict": "gap"
     },
     "4fdf2026a83cf18b": {
@@ -320,6 +480,22 @@
       "right": "'string[300]'",
       "verdict": "gap"
     },
+    "57724a8c8ebe0db4": {
+      "left": "13 members; only here: Capacity, Comparer, Count, EffectiveComparer, System.Collections.Generic.ICollection<T>.IsReadOnly, _buckets, _comparer, _count, _entries, _fastModMultiplier (+3 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:set].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "57876f221b291987": {
+      "left": "\"error: The name 'empty.Length' does not exist in the current context\"",
+      "note": "netcoredbg cannot resolve .Length on an array local, an empty one included ('does not exist in the current context', the ROADMAP 4B finding); hexdbg answers 0 typed int. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.empty.Length.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "5980e158c7f44175": {
       "left": "51 members; only here: <truncated>, [0], [10], [11], [12], [13], [14], [15], [16], [17] (+41 more)",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
@@ -336,6 +512,14 @@
       "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
+    "5f19db0eb38f1644": {
+      "left": "'int'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: the key \"a\" is a string the interpretation built, and since step 5 the request makes it in the program (NewStringWithLength) when -- and only when -- the call that takes it is made, so the lookup is no longer refused ('its argument 1 is a string this evaluation built'). No enclosing frame can be made without the string, so the innermost one that takes it is offered by name (String.GetNonRandomizedHashCode on the made string); a watch is never a request. Its expansion, and the always arm, answer 1, the oracles' value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictionary[\"a\"].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "5ff522e0543b2673": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -351,6 +535,14 @@
       "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).success",
       "right": "True",
       "verdict": "gap"
+    },
+    "620189075fc17500": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "62da652ccafba6cc": {
       "left": "6 members; only here: Item",
@@ -375,6 +567,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[1:dictionary].namedVariables",
       "right": "1",
       "verdict": "gap"
+    },
+    "665c6e71f7928127": {
+      "left": "2",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:jagged].children[0:[0]].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "6c949e4ce7995f59": {
       "left": "6",
@@ -416,6 +616,30 @@
       "right": "True",
       "verdict": "gap"
     },
+    "7001edbc3437f04e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "70e4acf93d68bfef": {
+      "left": "'{System.Collections.Generic.Dictionary<string, int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:dictionary].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "72dc1a939f192c0c": {
+      "left": "'error: 0xADDR'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). No call can be made for it in this mode either (the refusal says why).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.span[3].message",
+      "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: 'System.Runtime.CompilerServices.Unsafe.Add' returns a reference (a managed pointer), which a func-eval cannot hand back; and 'System.Span`1.get_Item', the call it was reached from, cannot be made in the program in its place: 'System.Span`1.get_Item' returns a reference (a managed pointer), which a func-eval cannot hand back\"",
+      "verdict": "gap"
+    },
     "7776d5d4a93cc221": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
@@ -440,6 +664,22 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "79f3c9cd831d532b": {
+      "left": "6",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to a made call as its live value, so under always the proxy is constructed in the program with the span and the expansion is its public member Items -- an array SpanDebugView builds in the program, {int[4]} and {char[5]} -- then Raw View, as step 4 makes a class's proxy; namedVariables is no longer promised. netcoredbg lists the raw members and an Item row; sharpdbg lists the elements themselves. The step 4 class (proxies made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7cb23185eabce985": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "7d78ac89aa3cd4fa": {
       "left": "False",
       "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
@@ -456,6 +696,14 @@
       "right": "'991'",
       "verdict": "gap"
     },
+    "7f1a527905777a63": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:dictionary].indexedVariables",
+      "right": "2",
+      "verdict": "expected"
+    },
     "80d71ea9c14864c6": {
       "left": "<absent>",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
@@ -470,6 +718,30 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:queue].value",
       "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "81e3c8fb3d2c7464": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot resolve .Length on an array local, an empty one included ('does not exist in the current context', the ROADMAP 4B finding); hexdbg answers 0 typed int. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.empty.Length.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "84544843967a2170": {
+      "left": "28",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:dictionary].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "85cbba2cc0f3bff6": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 8, stage 1 (2026-09-23, Windows). list.FindAll(v => v > 998) now RUNS: List<T>.FindAll allocates its result List<int> and the element array in the interpreter's own heap, calls the lambda through invoke_delegate for every element, and adds the matches -- nothing is written to the debuggee. It is refused at the result boundary instead, naming the type: an object that exists nowhere in the program has no ICorDebugValue to expand, and showing its _items and _version would show state the program never wrote. Handing a built object back as the answer is stage 2 and a separate decision (EVALUATOR.md 8 q8). The row used to refuse on 'the interpreter does not allocate in the debuggee'. sharpdbg answers by func-eval, allocating the list in the debuggee; netcoredbg cannot parse the lambda. gap on hexdbg, deliberately not blessed: the reader does not get a value an oracle gives. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.FindAll(v => v > 998).message",
+      "right": "\"'list.FindAll(v => v > 998)' is not evaluated: its result is a new 'System.Collections.Generic.List<int>' that this evaluation built and the program does not have, and an object like that is not shown\"",
       "verdict": "gap"
     },
     "87919c97087e508b": {
@@ -488,12 +760,36 @@
       "right": "True",
       "verdict": "gap"
     },
+    "887253c85714dda2": {
+      "left": "'{System.Collections.Generic.HashSet<string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:set].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
     "8b923a359dd9c333": {
       "left": "<absent>",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.list.Find(v => v > 990).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "8fb9afb7d378bfdd": {
+      "left": "6",
+      "note": "A struct's [DebuggerTypeProxy] offered as a lazy 'Proxy View' row (onRequest), newly reached by func-eval's step 5: Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to the proxy's constructor as its live value, so the proxy is offered beside the raw members exactly as step 4 offers a class's (the expansion makes it; under always it is made: Items {int[4]}, then Raw View). The children gain the row and namedVariables is no longer promised. netcoredbg lists an Item row and no proxy. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "91750f4957af4bfd": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "93700fc8d61db499": {
@@ -524,6 +820,14 @@
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9cb4692af7ee9c03": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.list.Find(v => v > 990).message",
       "right": "<absent>",
       "verdict": "gap"
@@ -592,6 +896,38 @@
       "right": "\"'list.FindAll(v => v > 998)' is not evaluated: its result is a new 'System.Collections.Generic.List<int>' that this evaluation built and the program does not have, and an object like that is not shown\"",
       "verdict": "gap"
     },
+    "ad1a6e1b362eb7de": {
+      "left": "9 members; only here: Capacity, Count, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, _array, _head, _size, _tail, _version",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:queue].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "ad59cb2428b264c4": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "ad6fc71b52c0a9de": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b1ee381b10ca4ab4": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "b2ced48fc8d14bf2": {
       "left": "<absent>",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
@@ -615,6 +951,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[5:jagged].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "b996fa618dde14a1": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).result",
+      "right": "'991'",
+      "verdict": "gap"
+    },
+    "bcd0a56b02b06f21": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).type",
+      "right": "'int'",
+      "verdict": "gap"
     },
     "bd158ec54e3362b7": {
       "left": "'{System.Collections.Generic.List<int>}'",
@@ -640,6 +992,14 @@
       "right": "46",
       "verdict": "expected"
     },
+    "c46df07915dd9fde": {
+      "left": "6 members; only here: Item",
+      "note": "A struct's [DebuggerTypeProxy] offered as a lazy 'Proxy View' row (onRequest), newly reached by func-eval's step 5: Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to the proxy's constructor as its live value, so the proxy is offered beside the raw members exactly as step 4 offers a class's (the expansion makes it; under always it is made: Items {int[4]}, then Raw View). The children gain the row and namedVariables is no longer promised. netcoredbg lists an Item row and no proxy. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].children",
+      "right": "6 members; only here: Proxy View",
+      "verdict": "expected"
+    },
     "c4a301669e4a3ebd": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
@@ -656,6 +1016,14 @@
       "right": "'\\'dictionary[\"a\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
+    "c655587e7b849305": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:many].indexedVariables",
+      "right": "300",
+      "verdict": "expected"
+    },
     "c9851d15f53800ae": {
       "left": "False",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
@@ -671,6 +1039,14 @@
       "path": ".stops[0].evaluate.empty.Length.result",
       "right": "'0'",
       "verdict": "gap"
+    },
+    "c9c96366ca9edc7c": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:set].indexedVariables",
+      "right": "2",
+      "verdict": "expected"
     },
     "ca80ea9fe155633a": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -728,11 +1104,27 @@
       "right": "1",
       "verdict": "gap"
     },
+    "d13adf8ff7c94d92": {
+      "left": "48",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "46",
+      "verdict": "expected"
+    },
     "d3600d0b858721e7": {
       "left": "False",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "d425482413356fc4": {
+      "left": "False",
+      "note": "netcoredbg cannot resolve .Length on an array local, an empty one included ('does not exist in the current context', the ROADMAP 4B finding); hexdbg answers 0 typed int. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.empty.Length.success",
       "right": "True",
       "verdict": "gap"
     },
@@ -742,6 +1134,38 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:jagged].children[0:[0]].value",
       "right": "'int[2]'",
+      "verdict": "gap"
+    },
+    "d6dc60f2267784a9": {
+      "left": "1",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:jagged].children[1:[1]].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "d7f1c1ce236e89eb": {
+      "left": "6 members; only here: IsEmpty, Item, Length, Static members, _length, _reference",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): Span<T> and ReadOnlySpan<T> carry [DebuggerTypeProxy(SpanDebugView<T>)], and since step 5 a struct held in place is passed to a made call as its live value, so under always the proxy is constructed in the program with the span and the expansion is its public member Items -- an array SpanDebugView builds in the program, {int[4]} and {char[5]} -- then Raw View, as step 4 makes a class's proxy; namedVariables is no longer promised. netcoredbg lists the raw members and an Item row; sharpdbg lists the elements themselves. The step 4 class (proxies made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].children",
+      "right": "2 members; only here: Items, Raw View",
+      "verdict": "gap"
+    },
+    "d96e3ad8d35057fd": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].indexedVariables",
+      "right": "1000",
+      "verdict": "expected"
+    },
+    "da758ac009647328": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).success",
+      "right": "True",
       "verdict": "gap"
     },
     "dcfd7e7dfabe508b": {
@@ -767,6 +1191,38 @@
       "path": ".stops[0].scopes[0:Locals].variables[2:set].children",
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
+    },
+    "e16e948ecc552270": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:jagged].children[1:[1]].indexedVariables",
+      "right": "1",
+      "verdict": "expected"
+    },
+    "e36a2e88bd5ec06a": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "e39b532be660a2e9": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "e5a1a82ce1d905e4": {
+      "left": "300",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:many].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "e744a8f7ae9403c0": {
       "left": "False",
@@ -808,6 +1264,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "eb5389ce1c0dffae": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:queue].indexedVariables",
+      "right": "2",
+      "verdict": "expected"
+    },
     "ec13378cede04e44": {
       "left": "6 members; only here: IsEmpty, Item, Length, Static members, _length, _reference",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
@@ -823,6 +1287,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[5:jagged].children[0:[0]].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "edf24aa0564c9a7f": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
+    "ee402310b5eab32f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "ee9c87f06f800cb0": {
       "left": "6 members; only here: IsEmpty, Item, Length, Static members, _length, _reference",
@@ -848,6 +1328,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "fa10c8c855e4fbae": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot resolve .Length on an array local, an empty one included ('does not exist in the current context', the ROADMAP 4B finding); hexdbg answers 0 typed int. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.empty.Length.result",
+      "right": "'0'",
+      "verdict": "gap"
+    },
     "fdb6fe1251e5c53d": {
       "left": "<absent>",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
@@ -855,6 +1343,14 @@
       "path": ".stops[0].evaluate.list.FindAll(v => v > 998).result",
       "right": "'Count = 1'",
       "verdict": "gap"
+    },
+    "ff9b975be81ebb2e": {
+      "left": "<absent>",
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:grid].indexedVariables",
+      "right": "6",
+      "verdict": "expected"
     }
   },
   "rules": [
