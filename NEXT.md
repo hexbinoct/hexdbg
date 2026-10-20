@@ -1,12 +1,44 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64), late night: func-eval's second slice, step 3 built -- as
+escalation -- with the writing-call refusal and the cross-thread wall.** EVALUATOR.md section 8
+question 10 ("Built ... step 3") has the record; difftest/README.md the harness half.
+**Counted first** (`survey_evaluator_gaps.py --walls`, extended): the two outright refusals the
+design named for step 3 (property via binder/chain walk, the Phase 1 indexer) answer **0**
+rows; the walls a leaf call cannot be made past answer 404 (always arm: `AsPointer` 287, the
+lock 28, stores 69, the `MethodTable*` read 10, ...) and 357 (default arm). **The rule:** `cil`
+offers every frame a refusal passes through, innermost first; the engine takes the first whose
+receiver and arguments are all program values (not an object, string -- literals included --,
+struct copy, lambda, handle or pointer the interpreter made; not `Monitor`/`Lock`; not a byref
+or struct return; a class `newobj` as `NewParameterizedObject`), records it at the ordinal the
+run had reached, and the replay answers it at entry (the calls made inside it dropped; memo,
+ordinal check, handles unchanged). Where none can be made the refusal says why the outermost
+could not. **A call the interpreter proved writes** (it reached the store: `Exception.Data`,
+`TargetSite`/`Source`, `Delegate.Method`, `Dictionary.Keys`) **is refused by name under
+`always` and `onRequest` -- awaiting the user's answer** whether `always` may make one.
+**Cross-thread:** `Debugger.NotifyOfCrossThreadDependency` refused where interpreted
+(`Task.Result` on a pending task, 28 ms), and a made call that raises it aborted on the custom
+notification: **0.54 s vs 11.0 s** without it (timeout, both aborts refused, the thread left
+elsewhere). Also: a string's length from the runtime (U+0000), `FastAllocateString` refused at
+the leaf, the call budget 16 -> 64 (an exception's listing needs 28). **Now answering:**
+`$exception.StackTrace`/`SerializationStackTraceString`/`Message`, `nums.Contains(9)`,
+`AgePer(0)` (the catching call), `WordCount(...)`, lookups that throw `KeyNotFoundException`;
+**258 rows agree with both oracles under `always`**. `cargo test` 283 -> **297**. difftest:
+eleven scenarios moved, recorded class by class (offers `expected`, a listing's later rows too; writing calls, annotated
+refusals, throws' transport, the Type-identity wall, the void operand `gap`; lambdas answered
+`gap` on netcoredbg); `func_eval_reach.py` adds the always arm to **`nc-extensionmethods`**
+(nine scenarios now). Whole suite on `e8f8a5d` (00:25Z-00:50Z, to a scratch dump): **41 of 41 green**. `test_diffing` 202, vscode-smoke **92/92**. Commits `da7359b`
+(engine), `0e28df5` (budget), `e0d7abe` (difftest), `36a5e49` (a listing's later rows offered),
+`e8f8a5d` (their triage), and the docs. **Not done:** the user's
+answer on writing calls; Type identity between a program `Type` and the interpreter's (9
+`linq` rows); typing a void operand before making it; steps 4-5; the other machines re-dump.
+
 **Latest: 2026-10-19 (linux-x64): second slice steps 1-2 merged (`bdfe03c`, `cef9494`,
 `d04430b`; a stray trace log the engine commit carried, `hexdbg/crates/engine/1`, dropped in
 the merge) and `captures-linux-x64` re-dumped whole on it: 41 of 41 green with nothing to
 triage**, the always arm now in eight scenarios (`graphs`, `linq` added). Checked on the merge
 first: `cargo test` 283, warning-free, `test_diffing` all controls, vscode-smoke 90/90. The
-`2d3fe3a` generation kept aside. Step 3 (escalation) in progress; the writing-getter case
-(`Exception.Data`, `Delegate.Method`) stays refused until the user decides it.
+`2d3fe3a` generation kept aside.
 
 **Latest: 2026-10-19 (linux-x64), night: func-eval's second slice, steps 1 and 2 built --
 the replay, JIT placeholders, and calls with no IL body.** EVALUATOR.md section 8 question 10
@@ -264,11 +296,13 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    2026-10-19 evening** (`decimal.One`, the `conv.u8` widening, the binder's string copy;
    the top entry), then (b) the second slice, getters and calls, as EVALUATOR.md
    section 8 question 10 designs it (JIT placeholders first) -- **steps 1 and 2 done
-   2026-10-19 night** (the top entry); next is step 3 as *escalation* (make the nearest
-   enclosing frame whose arguments are program values, which also covers the lock and the
-   pointer placeholders), after asking the user whether `always` may make a getter the
-   interpreter has proved writes (`Exception.Data`, `Delegate.Method`), and (c) the user's question
-   whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
+   2026-10-19 night**; ~~step 3 as *escalation*~~ **done 2026-10-19 late night** (the top
+   entry: the nearest enclosing call whose arguments are program values, which covered the
+   lock and the pointer placeholders); **waiting on the user**: whether `always` may make a
+   call the interpreter has proved writes (`Exception.Data`, `TargetSite`/`Source`,
+   `Delegate.Method`, `Dictionary.Keys` -- refused by name until then); next steps 4-5
+   (rendering, writes), the Type-identity hook and typing a void operand first; and (c) the
+   user's question whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
    same four classes (the entries name no HRESULT), then prune the old refusal entries with
    `difftest.stale` over all three archives.
 3. ~~**Harness: evaluate at step landings**~~ **done 2026-10-19** as an opt-in

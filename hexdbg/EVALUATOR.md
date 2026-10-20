@@ -1490,7 +1490,9 @@ netcoredbg#239.
    yet. With a *literal* argument it still stops at the built-string address, unchanged.
 
 10. **Func-eval, the second slice: getters and calls. Designed 2026-10-19; steps 1 and 2 built the
-   same evening (below, "Built 2026-10-19"), steps 3-5 not.**
+   same evening (below, "Built 2026-10-19"); step 3 built late the same night, as escalation
+   (below, "Built ... step 3"), with its one sub-case -- a call proved to write -- awaiting the
+   user; steps 4-5 not.**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -1696,6 +1698,178 @@ netcoredbg#239.
      ordinal rule -- a listing is where several rows' calls interleave.
    - *Writes (step 5)* need `NewString`/`CreateValue` the way calls needed them here: the
      `I8` rule for native ints and the pinning of interior pointers are already in place.
+
+   **Built 2026-10-19 (late night, linux-x64): step 3, as escalation.**
+
+   *Counted first* (`survey_evaluator_gaps.py --walls`, extended with step 3's walls, on
+   `captures-linux-x64` as re-dumped at 22:06Z on `d04430b`). **The two outright refusals the
+   design named for step 3 answer no row at all**: "it is a property or method, and those are
+   Phase 3" 0, "goes through its indexer, a property (get_Item)" 0, in either arm (M2 and M4
+   closed them; what is left behind the first is a method group named as a value or a generic
+   type named without arguments, which C# refuses too). Step 3's real targets are the walls a
+   leaf call cannot be made past. Always arm: a placeholder not made **289** (`AsPointer` 287,
+   `Unsafe.Add` 2), a no-IL call not made **34** (`Monitor.TryEnter_FastPath` 28,
+   `TryGetHashCode` on the interpreter's box 6), a store into the program **69**, a field read
+   through an unmanaged pointer (the `MethodTable*` wall) **10**, the catch rule 1,
+   `GetArrayDataReference` 1 -- 404 rows. Default arm: placeholders 288, no-IL 9, stores 50,
+   `GetArrayDataReference` 9, catch rule 1, and 93 offers (step 2's).
+
+   *The rule, as built.* `cil` offers every interpreted frame a refusal passes through to the
+   implementation (`Memory::escalate`), **innermost first**, with the frame's own instantiation
+   and the arguments it was entered with (kept at entry, `Memory::enter_frame`); the first
+   frame the engine takes is the nearest enclosing one it can make, and the refusal is left as
+   it is -- the call is made between runs, as at the leaf. Offered: a refusal (`Refused`), work
+   not done (`Unsupported`), the engine's own refusal (`Memory`). Not offered: a throw (an
+   answer), `Invalid` (this crate misreading IL, which must stay visible), `Budget` (the frame
+   running when a budget ran out says nothing about which call would answer); under the catch
+   rule only the catching frame and its callers (a frame inside the `try` would throw the same
+   exception in the program). A `newobj` on a class constructor is a frame too
+   (`Shape::NewObject`): what is made is the allocation and the constructor together,
+   `ICorDebugEval2::NewParameterizedObject`, and its answer is the new object.
+
+   **Eligible** (`DebuggeeMemory::plan_escalation`, over step 2's `plan_call`): the receiver
+   and every argument are the program's own values -- an object the program holds (or one an
+   earlier made call returned), null, or a number at a primitive or enum parameter. **Not
+   eligible, and why**: an object, array or box the interpreter built (section 8 question 8)
+   exists nowhere in the program; so does a string it built, `ldstr` literals included
+   (making one is `NewString`, step 5); a struct copy, and so every value-type receiver, which
+   arrives as a managed pointer into the interpreter's frames; a lambda the expression wrote;
+   a runtime handle; a managed pointer. A method of `Monitor` or `Lock` (a lock taken alone);
+   a method that returns a byref, or a struct (`GetResult` hands back nothing a strong handle
+   holds); `String.FastAllocateString` (an empty string for the interpreted body to fill,
+   which the interpreter cannot write into: refused at the leaf so that the call that fills
+   it is made instead -- `$exception.StackTrace` measured it). Not taken, though eligible:
+   when this round already has a call waiting (one call a round, as at the leaf), when a
+   static read waits on a type initializer (the session runs it first), and when the
+   evaluation is **settled** -- a made call failed or timed out, a replay's call was not the
+   memo's, the cross-thread wall was reached, or a writing call was refused -- since a frame
+   enclosing those would fail the same way.
+
+   *The memo carries over.* A frame is entered at the ordinal the run had reached (its mark);
+   every call made inside it in earlier runs is dropped when its answer arrives
+   (`funceval::remember_frame`), and the replay answers it at entry -- before its body runs --
+   when the memo's next entry is that frame: the same method, the same shape, the same
+   instantiation by name, the same primitives, and the same objects by the address each has
+   *now* (a made call may move them; the entry keeps strong handles on its arguments for
+   that). The ordinal check is unchanged.
+
+   *Where no frame can be made*, the last frame offered (the one the interpretation started
+   in) says so: `...; and 'X', the call it was reached from, cannot be made in the program in
+   its place: <why>`. Under `never` nothing is offered and every sentence is the old one.
+
+   **The writing call: refused by name, and the user's to decide.** A store into the
+   program's own memory (a field, a static, an element, through an unmanaged pointer) that the
+   interpreter reached is remembered; the nearest enclosing frame that would otherwise have
+   been made is then refused by name, `'X' writes to the program (a store to 'F'), so it is
+   not run in the program in the evaluation's place: whether a call that writes to the
+   program may be made is not decided`, under `always` and `onRequest` alike, and no outer
+   frame is offered. **Awaiting the user's answer**: whether `always` may make a call the
+   interpreter has *proved* writes -- `Exception.Data` (`_data`), `Exception.TargetSite`
+   (`_exceptionMethod`, and so `Source`), `Dictionary.Keys`/`Values` (`_keys`, `_values`),
+   `SortedDictionary`'s and `SortedList`'s the same (netcoredbg#238's class). A store into an
+   object an escalated `newobj` of this request made is not counted (nothing the program holds
+   reaches it). **What "proved" does not cover**: a frame made whole whose store lies *after*
+   a wall it is escalated over is not seen to write. Nearest-first makes this rare in the
+   corpus -- `TargetSite`'s wall is inside `GetExceptionMethodFromStackTrace`, which is made,
+   and the store after it is then reached and refused -- but it is not excluded.
+
+   *The cross-thread dependency.* `Debugger.NotifyOfCrossThreadDependency`, which CoreLib
+   calls before it waits on another thread: interpreted, the call is refused where it is
+   reached, in Visual Studio's words ("the function evaluation requires all threads to run")
+   and finally (`FuncEval.Cached.Never.Result`, 28 ms, nothing run); made in the program, the
+   session enables `ICorDebugProcess3::SetEnableCustomNotification` for
+   `Debugger+CrossThreadDependencyNotification` during every evaluation (netcoredbg's
+   `EvalWaiter`, MIT) and aborts on the notification. **Measured**
+   (`tests/funceval_crossthread.rs`, `Escalation.ResultAfterLock(Cached.Never)`: a lock, so
+   the method is made whole, then `Task.Result` on a task nothing completes): aborted in
+   **0.54 s**, the thread back where it stopped; with the notification ignored, **11.0 s**
+   -- the timeout, then a gentle and a rude abort both refused for a thread blocked in the
+   runtime's wait, and the thread left elsewhere (the stop's locals gone).
+
+   *What the formerly refused classes answer now* (under `always`; `onRequest` offers the
+   call named below, and its expansion answers the same):
+   - **`Exception.StackTrace`, `SerializationStackTraceString`** (the `Unsafe.AsPointer`
+     wall, 287 rows): answered, agreeing with both oracles. `new StackTrace(this, true)` is
+     made whole (`NewParameterizedObject`: its arguments are the program's exception and a
+     bool), a `StringBuilder` likewise, the `SR` resource properties behind `Monitor`'s lock,
+     `ShowInStackTrace`, then `StackTrace.ToString(format, sb)` -- and the getter's own
+     concatenation is interpreted. Two things this needed: `String.FastAllocateString`
+     refused at the leaf (made alone it handed back an empty string for the interpreted body
+     to fill), and a string's `_stringLength` read from the runtime (`GetLength`), since the
+     text stops at U+0000 -- an older bug, found here on that all-zero string, which read as
+     length 0 and threw `ArgumentOutOfRangeException` where the program would not.
+     **The request's call budget went from 16 to 64**: an exception's listing measured 28
+     calls in 357 ms; at 16 its last rows stopped mid-way at whatever wall the budget left
+     them on.
+   - **`Exception.Message`** behind `SR`'s lock: answered (`Exception of type ... was
+     thrown.`), agreeing with both oracles.
+   - **`Exception.Data`, `TargetSite`, `Source`, `Delegate.Method`; `Dictionary.Keys` and
+     `Values` and the sorted collections' the same**: refused by name as writing calls
+     (above). Nearest-first is what *proves* most of these: `TargetSite`'s wall is inside
+     `GetExceptionMethodFromStackTrace`, which is made, and the interpreter then reaches the
+     `_exceptionMethod` store; `Delegate.Method`'s is inside `FindMethodHandle`, then the
+     `_methodBase` store in `GetMethodImpl`.
+   - **The lock** (`Monitor.TryEnter_FastPath`, 28 rows): every one in the corpus was `SR`'s
+     resource lookup building an exception's message; the generated `SR` property (static, no
+     arguments) is made, and the lookups now throw what the program throws --
+     `dict[7]`, `dictis[5]`: `KeyNotFoundException`, agreeing with both oracles by value
+     (hexdbg's refusal transport, section 8 question 4).
+   - **The catch rule**: `youngest.AgePer(0)` and `Calls.Caught()` make the catching call and
+     answer the program's own handler's value (-1).
+   - **`List<int>.Contains`** (`GetArrayDataReference`, a byref return): `Array.IndexOf<int>`
+     made, `nums.Contains(9)` true, agreeing with both oracles. The LINQ lambdas over
+     strings: `people.FindIndex(p => p.Initial == 'C')` 2 (`String.get_Chars` made),
+     `people.Exists(p => p.Name.StartsWith(p.Home.City))` false -- both sharpdbg's answers;
+     netcoredbg cannot parse a lambda.
+   - **User calls**: `s.WordCount(...)` (an extension method that reaches a JIT placeholder)
+     answers in all nine spellings, agreeing with both oracles; `TestVoidReturn()` "has no
+     value", as netcoredbg.
+   - **Still refused, now saying why no enclosing call could be made**: a string literal
+     argument (`dict["c"]`, `byName["unit"]`, `indexAsString[..., "x"]`: making one is
+     `NewString`, step 5), a struct key copied for `TryGetHashCode` (`dictmims`), a struct
+     receiver held in place (`point.ToString()`), a lambda the expression wrote, `Span`'s
+     byref `get_Item`.
+   - **A new wall the escalation exposed** (9 rows, `linq`): `Object.GetType()` is now made
+     whole, and `Enumerable`'s span fast path compares the `RuntimeType` it returns with a
+     `typeof(...)` the interpreter holds as a type handle -- "comparing an object reference
+     with a type handle". Type identity between a program `Type` and the interpreter's is a
+     hook the interpreter does not have; follow-up, not done.
+   - **A side effect C# would not have had** (`1 + TestVoidReturn()`): the binder evaluates
+     an operator's operands before typing them, so the void call is made (it prints) and the
+     expression refused only then; under `onRequest` it is offered. Follow-up: type a void
+     operand first.
+   The outright refusals (property via the binder or the chain walk, the Phase 1 indexer)
+   answer no corpus row and are unchanged: what reaches them is a method group or a generic
+   type named without its arguments, which C# refuses as well.
+
+   *A listing's later rows.* One call is recorded a round, so in an `onRequest` listing the
+   first row that needs an escalated call takes the round; the rows after it now **name** the
+   nearest enclosing call they need all the same (the leaf calls' rows always did) and are
+   offered, instead of showing the raw wall; once a frame is taken or named, no outer one is
+   offered (`36a5e49`, measured on `$exception`'s `StackTrace`, `Source`, `Message` rows).
+
+   *Tests.* `cargo test` 283 -> **297**: cil +5 (`tests/interpret.rs`: the nearest frame
+   taken and answered at entry, an ineligible frame passed over, nothing offered without a
+   mark or for a throw, a store settles, the catch floor), funceval unit +1 (a frame's answer
+   replaces the calls inside it), `tests/funceval_escalation.rs` +7 (nearest call; the offer
+   names it; every row of a listing offered; an ineligible call refused by name and `never` word for word; the writing call
+   refused in both modes with the program unchanged; the cross-thread wall interpreted; the
+   exception getters), `tests/funceval_crossthread.rs` +1 (the measurement above);
+   `tests/funceval_calls.rs` updated where step 3 now answers (`nums.Contains`, `dictis[5]`,
+   `Calls.Caught()`). `corpus/FuncEval` gains `Escalation`, `Box`, `Cache`, `Cached`,
+   appended. vscode-smoke 90 -> **92** (the escalated offer and its expansion through VS
+   Code).
+
+   *difftest* (difftest/README.md has the classes): eleven scenarios moved, each class recorded
+   once per arm; `func_eval_reach.py` adds the always arm to `nc-extensionmethods` (nine
+   scenarios). **258 rows now agree with both oracles under `always`** against the 22:06Z
+   archive (the exception scenarios 200, `nc-extensionmethods` 36, `graphs` 12, `linq` 8,
+   `nc-evaluate` 2). Whole suite on `e8f8a5d`: 41 of 41 green.
+
+   **What step 3 leaves, for the next pass:** the user's answer on writing calls; type identity
+   between a `Type` the program returned and one the interpreter holds (9 `linq` rows); typing
+   a void operand before its call is made; a string or a struct the interpretation built as an
+   argument (`NewString`/`CreateValue`, step 5's machinery); rendering (step 4).
 
 ## 9. Kick-off checklist, 2026-09-11
 
