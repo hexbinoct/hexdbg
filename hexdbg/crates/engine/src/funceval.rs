@@ -64,9 +64,16 @@ thread_local! {
     /// The request's replay (section 8 question 10), while the session has one open.
     static REPLAY: RefCell<Option<Replay>> = const { RefCell::new(None) };
     /// How many [`with_calls`] scopes are open: a call is recorded for a func-eval only
-    /// inside one, so a value a listing *renders* (a `DebuggerDisplay` fragment, a
-    /// collection view) never becomes one -- that is step 4 of the design, not built.
+    /// inside one. Rendering opens one only for the code it runs on purpose (step 4: a
+    /// `ToString()` override, a `DebuggerDisplay` member, a proxy), never around a plain
+    /// read, so a field or a collection view still never becomes a call.
     static CALLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// Whether a value is being rendered for a client (`values::variable`), where step 4
+    /// may run code for its presentation. Every other `describe` -- a type name for a
+    /// binder's message, a logpoint's text, a condition -- leaves it unset and renders
+    /// exactly as before, so none of them can interpret a `ToString` or record a call in
+    /// the middle of an evaluation.
+    static RENDERING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// What one watch collected: the type initializers its reads wanted, and the calls its
@@ -327,6 +334,10 @@ pub(crate) struct Call {
     /// Set when the call is a whole interpreted frame made in the interpretation's place
     /// (step 3, escalation) rather than a call the interpreter met at a leaf.
     pub escalation: Option<Escalation>,
+    /// A constructor made with its allocation (`NewParameterizedObject`) though no
+    /// interpreted `newobj` was escalated: a `[DebuggerTypeProxy]` the renderer constructs
+    /// (step 4). Its answer is the new object, which the program does not hold.
+    pub new_object: bool,
 }
 
 /// What a replay needs to know a frame it is about to enter is the one an earlier run
@@ -392,6 +403,9 @@ struct Entry {
     /// An escalated frame's identity: how it was entered, its instantiation and its
     /// arguments (handles kept), which a replay checks before answering the frame whole.
     frame: Option<(cil::Shape, Vec<String>, Vec<CallArg>)>,
+    /// The answer is an object this request made (a proxy), which nothing in the program
+    /// holds: a store into it is not a write to the program.
+    made_new: bool,
 }
 
 impl Entry {
@@ -541,10 +555,10 @@ pub(crate) fn take_pending() -> Option<Call> {
 }
 
 /// What a made call answered, at the next ordinal.
-pub(crate) fn remember(key: (usize, u32), argc: usize, name: String, answer: Answer) {
+pub(crate) fn remember(key: (usize, u32), argc: usize, name: String, answer: Answer, made_new: bool) {
     let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
         Some(replay) => {
-            replay.memo.push(Entry { key, argc, name, answer, frame: None });
+            replay.memo.push(Entry { key, argc, name, answer, frame: None, made_new });
             None
         }
         None => Some(answer),
@@ -626,7 +640,7 @@ pub(crate) fn made_objects() -> Vec<ComPtr<ICorDebugHandleValue>> {
                 replay
                     .memo
                     .iter()
-                    .filter(|e| matches!(e.frame, Some((cil::Shape::NewObject, _, _))))
+                    .filter(|e| e.made_new || matches!(e.frame, Some((cil::Shape::NewObject, _, _))))
                     .filter_map(|e| match &e.answer {
                         Answer::Object(h) => Some(h.clone()),
                         _ => None,
@@ -649,7 +663,7 @@ pub(crate) fn remember_frame(escalation: Escalation, key: (usize, u32), argc: us
     let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
         Some(replay) => {
             let gone: Vec<Entry> = replay.memo.drain(escalation.mark.min(replay.memo.len())..).collect();
-            replay.memo.push(Entry { key, argc, name, answer, frame: Some((escalation.shape, escalation.inst_names, args)) });
+            replay.memo.push(Entry { key, argc, name, answer, frame: Some((escalation.shape, escalation.inst_names, args)), made_new: false });
             Ok(gone)
         }
         None => Err((answer, args)),
@@ -665,6 +679,87 @@ pub(crate) fn remember_frame(escalation: Escalation, key: (usize, u32), argc: us
             release_args(&args);
         }
     }
+}
+
+// -----------------------------------------------------------------------------------------
+// Step 4: rendering. A listing renders values, and a value's presentation may need program
+// code: a `ToString()` override, a `[DebuggerDisplay]` member with a body, a
+// `[DebuggerTypeProxy]`. The code is interpreted first, exactly as a getter is, and a call
+// is made only where the interpretation refuses (escalation, as for any evaluation). The
+// listing is the request's replay: its rows' calls interleave in one ordinal sequence, one
+// call a round, and the per-request budget covers them all.
+// -----------------------------------------------------------------------------------------
+
+/// Run `f` as a rendering for a client: [`rendering`] answers true inside it, and false
+/// again inside any code `f` runs on purpose ([`rendering_code`]).
+pub(crate) fn as_rendering<T>(f: impl FnOnce() -> T) -> T {
+    let before = RENDERING.with(|r| r.replace(true));
+    let out = f();
+    RENDERING.with(|r| r.set(before));
+    out
+}
+
+/// Whether step 4 may run code for this value's presentation: a value rendered for a
+/// client, in a mode other than `never` (whose output is the engine's before step 4, byte
+/// for byte).
+pub(crate) fn rendering() -> bool {
+    RENDERING.with(|r| r.get()) && mode() != FuncEvalMode::Never
+}
+
+/// Run the code a presentation needs (an interpreted `ToString`, a getter, a proxy's
+/// construction): a read a call may serve, and not itself a rendering -- a `describe` the
+/// interpreter makes on the way (a type name for a message) must not start another.
+pub(crate) fn rendering_code<T>(f: impl FnOnce() -> T) -> T {
+    let before = RENDERING.with(|r| r.replace(false));
+    let out = with_calls(f);
+    RENDERING.with(|r| r.set(before));
+    out
+}
+
+/// What [`engine_call`] found for a call the engine itself makes (not one the interpreter
+/// met): a proxy's construction.
+pub(crate) enum EngineCall {
+    /// No replay is open for this read, or a call may not serve it: not made.
+    Closed,
+    /// Made, and answered from the memo.
+    Made(Answer),
+    /// The memo's entry at this ordinal is another call (the sentence says which).
+    Mismatch(String),
+    /// Not made yet: recorded for the session to make (or named, when another call of this
+    /// round is already waiting).
+    Wanted,
+}
+
+/// A call the renderer makes itself, through the request's replay like any other: it takes
+/// the next ordinal, is answered from the memo when an earlier round made it, and is
+/// otherwise recorded (`build`, only when no other call of this round waits) and named.
+pub(crate) fn engine_call(key: (usize, u32), argc: usize, name: &str, build: impl FnOnce() -> std::result::Result<Call, String>) -> EngineCall {
+    if !replaying() {
+        return EngineCall::Closed;
+    }
+    match next_call(key, argc, name) {
+        Next::Memo(answer) => EngineCall::Made(answer),
+        Next::Mismatch(why) => EngineCall::Mismatch(why),
+        Next::Unmade { first } => {
+            if first {
+                match build() {
+                    Ok(call) => record(call),
+                    Err(why) => return EngineCall::Mismatch(why),
+                }
+            }
+            EngineCall::Wanted
+        }
+    }
+}
+
+/// The sentence the writing-call refusal ends with (step 3), which every consumer keeps
+/// whole and shows: whether a call that writes to the program may be made is the user's
+/// open question, so a rendering never hides it behind a fallback.
+pub(crate) const WRITES_UNDECIDED: &str = "whether a call that writes to the program may be made is not decided";
+
+/// Whether a refusal is the writing call's.
+pub(crate) fn is_writing_refusal(sentence: &str) -> bool {
+    sentence.contains(WRITES_UNDECIDED)
 }
 
 /// The phrase a lazy node shows for the calls it would make.
@@ -719,7 +814,7 @@ mod tests {
         });
         assert_eq!(calls, vec!["A".to_string(), "B".to_string()]);
 
-        remember((1, 7), 0, "A".into(), Answer::Void);
+        remember((1, 7), 0, "A".into(), Answer::Void, false);
         replay_round();
         let ((), _, calls) = watch_all(|| {
             with_calls(|| {
@@ -742,7 +837,7 @@ mod tests {
         watch_all(|| with_calls(|| assert!(matches!(next_call((1, 7), 2, "A"), Next::Mismatch(_)))));
 
         // A failure is an answer too: the replay refuses at that call with it.
-        remember((1, 8), 1, "B".into(), Answer::Failed("B did not finish".into()));
+        remember((1, 8), 1, "B".into(), Answer::Failed("B did not finish".into()), false);
         replay_round();
         watch_all(|| {
             with_calls(|| {
@@ -773,7 +868,7 @@ mod tests {
                 assert!(matches!(next_call((1, 7), 0, "Before"), Next::Unmade { first: true }));
             })
         });
-        remember((1, 7), 0, "Before".into(), Answer::Void);
+        remember((1, 7), 0, "Before".into(), Answer::Void, false);
         replay_round();
         let mark = watch_all(|| {
             with_calls(|| {
@@ -785,7 +880,7 @@ mod tests {
         })
         .0;
         assert_eq!(mark, 1);
-        remember((1, 8), 0, "Inside".into(), Answer::Null);
+        remember((1, 8), 0, "Inside".into(), Answer::Null, false);
         // The next run refuses inside the frame past `Inside`, and the frame is escalated.
         let frame = Escalation { mark, shape: cil::Shape::Call, inst_names: vec!["int".into()] };
         let args = vec![CallArg::Primitive { et: 0x08, bytes: 3i32.to_le_bytes().to_vec() }];

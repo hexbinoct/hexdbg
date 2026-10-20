@@ -27,6 +27,7 @@ use crate::settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings};
 use crate::logpoint;
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
 use crate::module::{Module, Modules};
+use crate::render;
 use crate::values::{self, Node, Source, ValueTable, Variable};
 use crate::{Error, Result};
 
@@ -208,15 +209,21 @@ pub struct ExceptionInfo {
     /// in user code, about to be caught outside it) or `unhandled`.
     pub break_mode: &'static str,
     pub details: ExceptionDetails,
+    /// The stop's own one line, which `description` extends with the message: kept so the
+    /// description can be written again when the message is read at the request (step 4).
+    pub(crate) text: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct ExceptionDetails {
     pub full_type_name: String,
     pub type_name: String,
-    /// `_message`, the field; the `Message` property is not evaluated (Phase 3), so a type
-    /// that overrides the property shows the field it stored, and a default message the
-    /// getter would synthesise is absent rather than invented.
+    /// The `Message` property where the func-eval setting lets it be read when `exceptionInfo`
+    /// is asked (`render::exception_message`: interpreted, a call made under `always`), so a
+    /// type that overrides it and a null `_message` read as the program would answer; the
+    /// field `_message` otherwise -- under `never`, at the stop itself, and wherever the
+    /// property cannot be read -- which a default message is then absent from rather than
+    /// invented.
     pub message: Option<String>,
     pub inner: Option<Box<ExceptionDetails>>,
 }
@@ -630,6 +637,12 @@ impl Stopped {
                 } else {
                     values::array_element_at(&value, indices, &self.process.modules)
                 }
+            }
+            // A `[DebuggerTypeProxy]`: constructed in the program through the request's
+            // replay (step 4), so a read under it needs a call, recorded like any other.
+            Source::Proxy { parent } => {
+                let value = self.resolve(parent)?;
+                render::proxy_value(&value, &self.process.modules)
             }
         }
     }
@@ -1343,11 +1356,10 @@ impl Controller {
                 Ok(Reply::Done)
             }
             Request::ExceptionInfo { thread_id } => {
-                let s = self.stopped_mut()?;
-                match s.process.exception_info.get(&thread_id) {
-                    Some(info) if matches!(s.reason, StopReason::Exception { .. }) || s.thread_id != thread_id => Ok(Reply::ExceptionInfo(info.clone())),
-                    Some(_) | None => Err(Error::State(format!("thread {thread_id} is not stopped on an exception"))),
-                }
+                let mut s = self.take_stopped()?;
+                let r = self.exception_info(&mut s, thread_id);
+                self.put_back(s);
+                r.map(Reply::ExceptionInfo)
             }
         }
     }
@@ -1419,18 +1431,8 @@ impl Controller {
             "userUnhandled" => format!("An exception of type '{full_type_name}' occurred in {module} but was not handled in user code"),
             _ => format!("An unhandled exception of type '{full_type_name}' occurred in {module}"),
         };
-        let mut description = text.clone();
-        if let Some(message) = details.message.as_deref().filter(|m| !m.is_empty()) {
-            description.push_str(&format!(": '{message}'"));
-        }
-        if let Some(inner) = &details.inner {
-            let mut innermost = inner.as_ref();
-            while let Some(next) = &innermost.inner {
-                innermost = next;
-            }
-            description.push_str(&format!("\n Inner exceptions found, see $exception in variables window for more details.\n Innermost exception: {}", innermost.full_type_name));
-        }
-        process.exception_info.insert(tid, ExceptionInfo { exception_id: format!("CLR/{full_type_name}"), description, break_mode: mode, details });
+        let description = exception_description(&text, &details);
+        process.exception_info.insert(tid, ExceptionInfo { exception_id: format!("CLR/{full_type_name}"), description, break_mode: mode, details, text: text.clone() });
         Ok(Some(StopReason::Exception { description: text }))
     }
 
@@ -1858,12 +1860,29 @@ impl Controller {
             }
         };
         let allow = Self::allow(s, context.is_request());
+        // An implicit read under `onRequest` offers what needs a call, the result's own
+        // presentation included (step 4); `with_initializers` sets it too once a request's
+        // call budget is spent.
+        s.values.offer_calls = allow == Allow::Offer;
+        let answered = self.evaluate_at(s, idx, expression, allow);
+        s.values.offer_calls = false;
+        answered
+    }
+
+    fn evaluate_at(&mut self, s: &mut Stopped, idx: usize, expression: String, allow: Allow) -> Result<Variable> {
         let thread_id = s.frames[idx].0;
+        let source = Source::Expression { frame: idx, expression: expression.clone() };
         // The request's replay (section 8 question 10): what calls it makes in the program
         // are held until the answer below has been read, and let go with the guard.
         let _replay = funceval::ReplayGuard::open();
+        // The value is rendered inside the replay (step 4): a `ToString` override or a
+        // `[DebuggerDisplay]` member its presentation runs is part of the same request,
+        // and its calls are made (or offered) with the evaluation's own.
         let (result, noted, calls) = self.with_initializers(s, thread_id, allow, Some(&expression), Vec::new(), |s| {
-            funceval::with_calls(|| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules))
+            let evaluated = funceval::with_calls(|| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules))?;
+            let raw_frame = s.frames[idx].1.frame.clone();
+            let v = values::variable(expression.clone(), &evaluated.value, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame));
+            Ok((evaluated, v))
         });
         // The user asked for this value: reading its parts again later (expanding it) is
         // the same request, so under `onRequest` those reads may make the calls it made.
@@ -1878,16 +1897,16 @@ impl Controller {
         // might be wrong: a silently wrong number is worse than an offer.
         // `initialised_by_evidence` keeps the deep reads to the ones that can matter.
         let doubts = if allow == Allow::Offer { unrun_initializers(&noted, &s.process) } else { Vec::new() };
-        let source = Source::Expression { frame: idx, expression: expression.clone() };
         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
             Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true }
         };
         match result {
-            Ok(evaluated) => {
-                let raw_frame = s.frames[idx].1.frame.clone();
-                let mut v = values::variable(expression.clone(), &evaluated.value, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame));
+            // Offered for its presentation (step 4): the value is in hand, its rendering is
+            // a call away.
+            Ok((_, v)) if v.lazy => Ok(v),
+            Ok((evaluated, mut v)) => {
                 // Section 8 question 3's flag. It rides on the engine's `Variable` and not
                 // on the DAP response, which has no field for it.
                 v.may_be_uninitialised = evaluated.may_be_uninitialised.is_some();
@@ -1918,12 +1937,44 @@ impl Controller {
             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
             // placeholder, a method with no IL body), so it is offered; expanding the offer
             // runs the evaluation again with its calls made, as a replay.
-            Err(_) if allow == Allow::Offer && !calls.is_empty() => {
+            // So is a request's read past its call budget (`always`): offered by name, not
+            // shown with the wall the last call left it at.
+            Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
                 Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// `exceptionInfo`. What the stop recorded, and since step 4 of section 8 question 10
+    /// each message read again as the `Message` property (`render::exception_message`): a
+    /// client asks for this at every exception stop by itself, so it is an implicit read --
+    /// interpreted under `onRequest`, the call it needs made under `always`, the stored
+    /// `_message` under `never` and wherever the property cannot be read. Only on the thread
+    /// the stop is on; another thread's recorded exception is answered as recorded.
+    fn exception_info(&mut self, s: &mut Stopped, thread_id: u32) -> Result<ExceptionInfo> {
+        let mut info = match s.process.exception_info.get(&thread_id) {
+            Some(info) if matches!(s.reason, StopReason::Exception { .. }) || s.thread_id != thread_id => info.clone(),
+            Some(_) | None => return Err(Error::State(format!("thread {thread_id} is not stopped on an exception"))),
+        };
+        if s.process.func_eval.mode == FuncEvalMode::Never || thread_id != s.thread_id {
+            return Ok(info);
+        }
+        let allow = Self::allow(s, false);
+        let thread = s.thread.clone();
+        let _replay = funceval::ReplayGuard::open();
+        let (read, _, _) = self.with_initializers(s, thread_id, allow, Some("$exception.Message"), Vec::new(), |s| {
+            let exception = com_get!(thread, GetCurrentException => ICorDebugValue)?;
+            let modules = &s.process.modules;
+            Ok(exception_details_with(&exception, modules, 0, &|e| render::exception_message(e, modules)))
+        });
+        s.values.offer_calls = false;
+        if let Ok(details) = read {
+            info.description = exception_description(&info.text, &details);
+            info.details = details;
+        }
+        Ok(info)
     }
 
     fn variables(&mut self, s: &mut Stopped, reference: u32, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
@@ -1939,10 +1990,16 @@ impl Controller {
             if s.process.func_eval.mode == FuncEvalMode::OnRequest {
                 s.values.authorise(source.clone());
             }
-            let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), pending, |s| funceval::with_calls(|| s.resolve(&source)));
-            let raw_frame = s.frames[frame].1.frame.clone();
+            // Rendered inside the replay (step 4), so a presentation's calls are this
+            // request's too.
+            let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), pending, |s| {
+                let v = funceval::with_calls(|| s.resolve(&source))?;
+                let raw_frame = s.frames[frame].1.frame.clone();
+                Ok(values::variable(name.clone(), &v, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame)))
+            });
+            s.values.offer_calls = false;
             return Ok(vec![match read {
-                Ok(v) => values::variable(name, &v, source, &s.process.modules, &mut s.values, Some(&raw_frame)),
+                Ok(v) => v,
                 Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
                 Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
             }]);
@@ -1957,11 +2014,13 @@ impl Controller {
         let allow = Self::allow(s, asked);
         let thread_id = s.frames[frame].0;
         s.values.lazy_statics = allow == Allow::Offer;
+        s.values.offer_calls = allow == Allow::Offer;
         if allow == Allow::Offer {
             s.values.initialised = s.process.initialised.clone();
         }
         let (listed, _, _) = self.with_initializers(s, thread_id, allow, None, Vec::new(), |s| s.children_of(&node, start, count));
         s.values.lazy_statics = false;
+        s.values.offer_calls = false;
         listed
     }
 
@@ -2027,8 +2086,19 @@ impl Controller {
             }
             let Some(call) = call else { return (result, noted, calls) };
             if made == MAX_CALLS {
-                trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; '{}' is not made", call.name));
+                // Past the budget nothing is truncated silently: the read runs once more
+                // with the table offering what still needs a call, so every row (or the
+                // result) that waits is offered by name, and its expansion is a request of
+                // its own with a budget of its own (step 4: a listing can hold many values
+                // that each need one).
+                trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; '{}' is not made, and what still needs a call is offered", call.name));
                 call.release();
+                s.values.offer_calls = true;
+                funceval::replay_round();
+                let (result, noted, calls) = funceval::watch_all(|| f(s));
+                if let Some(call) = funceval::take_pending() {
+                    call.release();
+                }
                 return (result, noted, calls);
             }
             made += 1;
@@ -2082,7 +2152,8 @@ impl Controller {
                 let mut raw: Vec<*mut c_void> = held.iter().map(|v| v.as_raw()).collect();
                 // An escalated `newobj` (step 3) is the allocation and the constructor
                 // together, as the program's own `newobj` would have made them.
-                if call.escalation.as_ref().is_some_and(|e| e.shape == cil::Shape::NewObject) {
+                // A proxy the renderer constructs (step 4) is made the same way.
+                if call.new_object || call.escalation.as_ref().is_some_and(|e| e.shape == cil::Shape::NewObject) {
                     com_call!(eval2, NewParameterizedObject, call.function.as_raw(), types.len() as u32, types.as_mut_ptr(), raw.len() as u32, raw.as_mut_ptr())?;
                 } else {
                     com_call!(eval2, CallParameterizedFunction, call.function.as_raw(), types.len() as u32, types.as_mut_ptr(), raw.len() as u32, raw.as_mut_ptr())?;
@@ -2091,6 +2162,7 @@ impl Controller {
             })
         };
         let escalation = call.escalation.clone();
+        let made_new = call.new_object;
         let kept_args = match escalation {
             Some(_) => call.keep_args(),
             None => {
@@ -2121,7 +2193,7 @@ impl Controller {
         };
         match escalation {
             Some(escalation) => funceval::remember_frame(escalation, key, argc, name, kept_args, answer),
-            None => funceval::remember(key, argc, name, answer),
+            None => funceval::remember(key, argc, name, answer, made_new),
         }
         Ok(())
     }
@@ -2510,6 +2582,23 @@ fn dispose(value: &ComPtr<ICorDebugValue>) {
     if let Ok(handle) = value.cast::<ICorDebugHandleValue>() {
         let _ = com_call!(handle, Dispose);
     }
+}
+
+/// What the exception pane shows: the stop's line, the message, and a note naming the
+/// innermost exception when there are inner ones (vsdbg's wording, which netcoredbg uses).
+fn exception_description(text: &str, details: &ExceptionDetails) -> String {
+    let mut description = text.to_string();
+    if let Some(message) = details.message.as_deref().filter(|m| !m.is_empty()) {
+        description.push_str(&format!(": '{message}'"));
+    }
+    if let Some(inner) = &details.inner {
+        let mut innermost = inner.as_ref();
+        while let Some(next) = &innermost.inner {
+            innermost = next;
+        }
+        description.push_str(&format!("\n Inner exceptions found, see $exception in variables window for more details.\n Innermost exception: {}", innermost.full_type_name));
+    }
+    description
 }
 
 /// An exception as one line: its type and message, and its inner exception's, the way the
@@ -2958,14 +3047,19 @@ fn short_type_name(full: &str) -> String {
 /// without evaluating anything. Bounded, because an inner-exception chain can be a
 /// cycle in a corrupt heap and a debugger must not follow one forever.
 fn exception_details(exception: &ComPtr<ICorDebugValue>, modules: &Modules, depth: u32) -> ExceptionDetails {
+    exception_details_with(exception, modules, depth, &|e| values::member(e, "_message", modules, None).ok().and_then(|m| values::string_text(&m).ok().flatten()))
+}
+
+/// [`exception_details`], each level's message read by `message`.
+fn exception_details_with(exception: &ComPtr<ICorDebugValue>, modules: &Modules, depth: u32, message: &dyn Fn(&ComPtr<ICorDebugValue>) -> Option<String>) -> ExceptionDetails {
     let full_type_name = values::describe(exception, modules, None).map(|d| d.type_name).unwrap_or_else(|_| "<unknown exception>".into());
-    let message = values::member(exception, "_message", modules, None).ok().and_then(|m| values::string_text(&m).ok().flatten());
+    let text = message(exception);
     let inner = if depth < 16 {
-        values::member(exception, "_innerException", modules, None).ok().filter(|v| !values::is_null_reference(v)).map(|v| Box::new(exception_details(&v, modules, depth + 1)))
+        values::member(exception, "_innerException", modules, None).ok().filter(|v| !values::is_null_reference(v)).map(|v| Box::new(exception_details_with(&v, modules, depth + 1, message)))
     } else {
         None
     };
-    ExceptionDetails { type_name: short_type_name(&full_type_name), full_type_name, message, inner }
+    ExceptionDetails { type_name: short_type_name(&full_type_name), full_type_name, message: text, inner }
 }
 
 /// The runtime's just-my-code status for the frame's method: what `apply_jmc` set from

@@ -407,3 +407,129 @@ public static class Cached
     {
     }
 }
+
+/// <summary>
+/// Func-eval's second slice, step 4 (EVALUATOR.md section 8 question 10): rendering. A value's
+/// presentation that needs code -- a <c>ToString()</c> override, a <c>[DebuggerDisplay]</c>
+/// member with a body, a <c>[DebuggerTypeProxy]</c> -- is interpreted first, and a call is made
+/// in the program only where that refuses. Appended, so no line above moves; reached through
+/// <c>Rendering.Sample</c>, whose type initializer the program never runs.
+/// </summary>
+public static class Rendering
+{
+    public static readonly Shown Sample = new Shown();
+
+    static Rendering()
+    {
+    }
+}
+
+/// <summary>One field per presentation, so expanding <c>Rendering.Sample</c> lists them all.</summary>
+public sealed class Shown
+{
+    public Plain Plain = new Plain();
+    public Locked Locked = new Locked(3);
+    public Caching Caching = new Caching();
+    public Summed Summed = new Summed();
+    public Described Described = new Described();
+    public Proxied Proxied = new Proxied();
+    public Locked[] Many = MakeMany();
+
+    /// <summary>More values that each need a call than one request's budget (64) makes.</summary>
+    private static Locked[] MakeMany()
+    {
+        var many = new Locked[70];
+        for (var i = 0; i < many.Length; i++)
+        {
+            many[i] = new Locked(i);
+        }
+        return many;
+    }
+}
+
+/// <summary>A <c>ToString</c> the interpreter answers alone: no call. <c>{plain one}</c>.</summary>
+public sealed class Plain
+{
+    public string Name = "one";
+
+    public override string ToString() => "plain " + Name;
+}
+
+/// <summary>A <c>ToString</c> behind a lock the interpreter will not take alone: the whole
+/// override is made in the program. <c>{locked 3}</c>.</summary>
+public sealed class Locked
+{
+    public readonly int Number;
+
+    public Locked(int number)
+    {
+        Number = number;
+    }
+
+    public override string ToString()
+    {
+        lock (this)
+        {
+            return "locked " + Number.ToString();
+        }
+    }
+}
+
+/// <summary>A <c>ToString</c> that writes to the program (it caches into <c>_text</c>): refused
+/// by name, never made, in both modes that make calls.</summary>
+public sealed class Caching
+{
+    private string? _text;
+
+    public override string ToString() => _text ??= "cached";
+}
+
+/// <summary>A <c>[DebuggerDisplay]</c> whose member is a property with a body behind a lock.
+/// <c>sum 42</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("sum {Sum}")]
+public sealed class Summed
+{
+    public int A = 20;
+    public int B = 22;
+
+    public int Sum
+    {
+        get
+        {
+            lock (this)
+            {
+                return A + B;
+            }
+        }
+    }
+}
+
+/// <summary>A <c>[DebuggerDisplay]</c> naming a method the interpreter answers alone.
+/// <c>described one</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("{Describe(),nq}")]
+public sealed class Described
+{
+    public string Name = "one";
+
+    public string Describe() => "described " + Name;
+}
+
+/// <summary>A <c>[DebuggerTypeProxy]</c>: the expansion is the proxy's public members, made in
+/// the program. <c>Doubled</c> 10, then <c>Raw View</c> with <c>Real</c> 5.</summary>
+[System.Diagnostics.DebuggerTypeProxy(typeof(Proxied.View))]
+public sealed class Proxied
+{
+    public int Real = 5;
+
+    internal sealed class View
+    {
+        private readonly Proxied _proxied;
+
+        public View(Proxied proxied)
+        {
+            _proxied = proxied;
+        }
+
+        public int Doubled => _proxied.Real * 2;
+    }
+}

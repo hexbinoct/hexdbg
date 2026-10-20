@@ -1386,7 +1386,8 @@ impl Memory for DebuggeeMemory<'_> {
         if let Some(store) = wrote {
             self.settled = true;
             return err(format!(
-                "'{name}' writes to the program ({store}), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided"
+                "'{name}' writes to the program ({store}), so it is not run in the program in the evaluation's place: {}",
+                crate::funceval::WRITES_UNDECIDED
             ));
         }
         if !crate::funceval::escalation_open() {
@@ -2040,7 +2041,7 @@ impl DebuggeeMemory<'_> {
                 pins.push(strong_handle(&value, HANDLE_PINNED)?);
             }
         }
-        Ok(crate::funceval::Call { key: (module_idx, token), name, function, type_args, args, pins, escalation: None })
+        Ok(crate::funceval::Call { key: (module_idx, token), name, function, type_args, args, pins, escalation: None, new_object: false })
     }
 
     /// A memo entry, as the interpreted caller sees it.

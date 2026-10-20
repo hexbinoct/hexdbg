@@ -1,0 +1,256 @@
+//! Func-eval's second slice, step 4 (`EVALUATOR.md` section 8 question 10): rendering. A
+//! value's presentation that needs code -- a `ToString()` override, a `[DebuggerDisplay]`
+//! member with a body, a `[DebuggerTypeProxy]`, an exception's `Message` -- is interpreted
+//! first; a call is made in the program only where that refuses, and only as the setting
+//! says: `never` renders as before, `onRequest` offers the value by name (its expansion makes
+//! the call), `always` makes it. A call proved to write is refused by name in both modes.
+//!
+//! On `corpus/FuncEval`'s `Rendering` (appended for this step), `corpus/Display`,
+//! `corpus/Members` and the ported `VSCodeTestExceptionBreakpoint`.
+
+mod common;
+
+use std::sync::mpsc::Receiver;
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
+
+use common::{built, marker_line, repo_root, wait_stopped};
+use engine::{DebugEvent, Engine, Error, EvalContext, ExceptionFilter, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, Variable};
+
+/// One debuggee at a time (`gates.rs`, 2026-09-25).
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+struct Stop {
+    engine: Engine,
+    events: Receiver<DebugEvent>,
+    thread_id: u32,
+    frame_id: u32,
+    _one: MutexGuard<'static, ()>,
+}
+
+impl Stop {
+    fn launch(project: &str, mode: &str) -> (Engine, Receiver<DebugEvent>, MutexGuard<'static, ()>) {
+        let one = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let dll = built(project);
+        let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
+        engine
+            .request(Request::Launch(LaunchConfig {
+                program: dll.clone(),
+                args: vec![],
+                cwd: Some(dll.parent().unwrap().to_path_buf()),
+                env: vec![],
+                stop_at_entry: false,
+                just_my_code: true,
+                step_filtering: true,
+                func_eval: FuncEvalOverrides { mode: Some(mode.into()), timeout_ms: None },
+            }))
+            .expect("launch");
+        (engine, events, one)
+    }
+
+    fn at(project: &str, marker: &str, mode: &str) -> Stop {
+        let (engine, events, one) = Stop::launch(project, mode);
+        let source = repo_root().join("difftest/corpus").join(project).join("Program.cs");
+        let breakpoint = LineBreakpoint { line: marker_line(&source, marker), ..Default::default() };
+        engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![breakpoint] }).unwrap();
+        Stop::configured(engine, events, one)
+    }
+
+    /// Stopped at the first exception thrown, under the `all` filter.
+    fn at_first_exception(project: &str, mode: &str) -> Stop {
+        let (engine, events, one) = Stop::launch(project, mode);
+        engine.request(Request::SetExceptionBreakpoints(vec![ExceptionFilter { id: "all".into(), condition: None }])).unwrap();
+        Stop::configured(engine, events, one)
+    }
+
+    fn configured(engine: Engine, events: Receiver<DebugEvent>, one: MutexGuard<'static, ()>) -> Stop {
+        engine.request(Request::ConfigurationDone).unwrap();
+        let (_, thread_id) = wait_stopped(&events, Duration::from_secs(60));
+        let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
+        Stop { engine, events, thread_id, frame_id: frames[0].id, _one: one }
+    }
+
+    fn eval(&self, expression: &str, context: EvalContext) -> Result<Variable, Error> {
+        match self.engine.request(Request::Evaluate { expression: expression.into(), frame_id: Some(self.frame_id), context }) {
+            Ok(Reply::Evaluate(v)) => Ok(v),
+            Ok(other) => panic!("unexpected reply {other:?}"),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn value(&self, expression: &str, context: EvalContext) -> Variable {
+        self.eval(expression, context).unwrap_or_else(|e| panic!("{expression}: {e}"))
+    }
+
+    fn expand(&self, reference: u32) -> Vec<Variable> {
+        assert_ne!(reference, 0, "nothing to expand");
+        match self.engine.request(Request::Variables { reference, start: 0, count: None }).unwrap() {
+            Reply::Variables(v) => v,
+            other => panic!("unexpected reply {other:?}"),
+        }
+    }
+
+    fn locals(&self) -> Vec<Variable> {
+        let Reply::Scopes(scopes) = self.engine.request(Request::Scopes { frame_id: self.frame_id }).unwrap() else { panic!() };
+        self.expand(scopes[0].reference)
+    }
+
+    fn exception_message(&self) -> (Option<String>, String) {
+        match self.engine.request(Request::ExceptionInfo { thread_id: self.thread_id }).unwrap() {
+            Reply::ExceptionInfo(info) => (info.details.message, info.description),
+            other => panic!("unexpected reply {other:?}"),
+        }
+    }
+}
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        let _ = self.engine.request(Request::Disconnect { terminate: true });
+        let _ = &self.events;
+    }
+}
+
+fn row<'a>(rows: &'a [Variable], name: &str) -> &'a Variable {
+    rows.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no row {name}: {:?}", rows.iter().map(|v| (&v.name, &v.value)).collect::<Vec<_>>()))
+}
+
+const CACHING_WRITES: &str = "<not evaluated: 'FuncEval.Caching.ToString' writes to the program (a store to 'FuncEval.Caching._text'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>";
+
+/// `always`: every presentation that needs code gets it -- a `ToString` the interpreter
+/// answers alone, one behind a lock made whole in the program, a `[DebuggerDisplay]`
+/// property behind a lock, a display method, a proxy constructed in the program (its public
+/// members, then `Raw View`) -- and the `ToString` that writes is refused by name, the
+/// program unchanged.
+#[test]
+fn always_renders_each_presentation_making_the_calls_it_needs() {
+    let s = Stop::at("FuncEval", "funceval", "always");
+    let sample = s.value("FuncEval.Rendering.Sample", EvalContext::Watch);
+    let rows = s.expand(sample.reference);
+    assert_eq!(row(&rows, "Plain").value, "{plain one}");
+    assert_eq!(row(&rows, "Locked").value, "{locked 3}");
+    assert_eq!(row(&rows, "Caching").value, CACHING_WRITES);
+    assert_eq!(row(&rows, "Summed").value, "sum 42");
+    assert_eq!(row(&rows, "Described").value, "described one");
+    let proxied = row(&rows, "Proxied");
+    assert_eq!((proxied.value.as_str(), proxied.named), ("{FuncEval.Proxied}", None));
+    let view = s.expand(proxied.reference);
+    assert_eq!(view.iter().map(|v| (v.name.as_str(), v.value.as_str())).collect::<Vec<_>>(), [("Doubled", "10"), ("Raw View", "")]);
+    let raw = s.expand(row(&view, "Raw View").reference);
+    assert_eq!(row(&raw, "Real").value, "5");
+    // The same presentations as an evaluation's result.
+    assert_eq!(s.value("FuncEval.Rendering.Sample.Locked", EvalContext::Hover).value, "{locked 3}");
+    assert_eq!(s.value("FuncEval.Rendering.Sample.Caching._text", EvalContext::Watch).value, "null", "the program was written");
+}
+
+/// `onRequest`: an implicit listing interprets what it can (`Plain`, `Described`) and offers
+/// by name what needs a call -- the `ToString` behind a lock, the display property behind a
+/// lock, the proxy's construction as a `Proxy View` row beside the raw members -- and each
+/// expansion makes it. The writing `ToString` is refused by name here too.
+#[test]
+fn on_request_offers_by_name_each_presentation_that_needs_a_call() {
+    let s = Stop::at("FuncEval", "funceval", "onRequest");
+    // The user's request runs the type initializer; the listing below, a watch of another
+    // spelling (a trailing space), is implicit.
+    s.value("FuncEval.Rendering.Sample", EvalContext::Repl);
+    let sample = s.value("FuncEval.Rendering.Sample ", EvalContext::Watch);
+    let rows = s.expand(sample.reference);
+    assert_eq!(row(&rows, "Plain").value, "{plain one}");
+    assert_eq!(row(&rows, "Described").value, "described one");
+    assert_eq!(row(&rows, "Caching").value, CACHING_WRITES);
+    let locked = row(&rows, "Locked");
+    assert!(locked.lazy, "{locked:?}");
+    assert_eq!(locked.value, "<not evaluated: this needs a call to 'FuncEval.Locked.ToString' run in the program; expand to run it>");
+    assert_eq!(locked.type_name, "FuncEval.Locked");
+    let summed = row(&rows, "Summed");
+    assert!(summed.lazy && summed.value.contains("'FuncEval.Summed.get_Sum'"), "{summed:?}");
+    assert_eq!(s.expand(locked.reference)[0].value, "{locked 3}");
+    assert_eq!(s.expand(summed.reference)[0].value, "sum 42");
+    // The proxy: the raw members as before, and the offer.
+    let proxied = s.expand(row(&rows, "Proxied").reference);
+    assert_eq!(row(&proxied, "Real").value, "5");
+    let offer = row(&proxied, "Proxy View");
+    assert!(offer.lazy && offer.value.contains("'FuncEval.Proxied.View..ctor'"), "{offer:?}");
+    let made = s.expand(offer.reference);
+    assert_eq!(made.len(), 1);
+    assert_eq!(s.expand(made[0].reference).iter().map(|v| (v.name.as_str(), v.value.as_str())).collect::<Vec<_>>(), [("Doubled", "10")]);
+}
+
+/// The per-request call budget (64) over a listing of 70 values that each need one: the
+/// first 64 are made, and the six past it are offered by name -- not shown with the wall
+/// they stopped on, and not dropped. Each offer's expansion is a request with a budget of
+/// its own.
+#[test]
+fn past_the_call_budget_every_row_is_still_offered_by_name() {
+    let s = Stop::at("FuncEval", "funceval", "always");
+    let many = s.value("FuncEval.Rendering.Sample.Many", EvalContext::Watch);
+    let rows = s.expand(many.reference);
+    assert_eq!(rows.len(), 70);
+    for (i, r) in rows.iter().enumerate().take(64) {
+        assert_eq!((r.value.clone(), r.lazy), (format!("{{locked {i}}}"), false), "[{i}]");
+    }
+    for r in &rows[64..] {
+        assert!(r.lazy && r.value == "<not evaluated: this needs a call to 'FuncEval.Locked.ToString' run in the program; expand to run it>", "{r:?}");
+    }
+    assert_eq!(s.expand(rows[69].reference)[0].value, "{locked 69}");
+}
+
+/// `never` is the engine before step 4, word for word: a `[DebuggerDisplay]` member with a
+/// body abandons the display, a proxy is not constructed (no `Proxy View`, the count
+/// promised), and nothing else changes. `onRequest` interprets the display's members
+/// (`corpus/Display`'s `{Sum}` answers with no call, `{Describe()}` is offered for the call
+/// its interpolation needs) and offers the proxy it would have to construct; `always`
+/// constructs it.
+#[test]
+fn never_renders_as_before_and_the_other_modes_interpret_first() {
+    let s = Stop::at("Display", "display", "never");
+    let locals = s.locals();
+    assert_eq!(row(&locals, "computed").value, "{Display.Summed}");
+    assert_eq!(row(&locals, "called").value, "{Display.Called}");
+    drop(s);
+    let s = Stop::at("Display", "display", "onRequest");
+    let locals = s.locals();
+    assert_eq!(row(&locals, "computed").value, "42");
+    // `$"called {Value}"` reaches the interpolation handler's walls: the method is offered,
+    // and made on expansion. A string fragment without `,nq` is quoted (`display.rs`).
+    let called = row(&locals, "called");
+    assert_eq!(called.value, "<not evaluated: this needs a call to 'Display.Called.Describe' run in the program; expand to run it>");
+    assert_eq!(s.expand(called.reference)[0].value, "\"called 5\"");
+    drop(s);
+
+    let s = Stop::at("Members", "members", "never");
+    let counted = row(&s.locals(), "counted").clone();
+    assert_eq!(counted.named, Some(1));
+    assert_eq!(s.expand(counted.reference).iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["Raw"]);
+    drop(s);
+    let s = Stop::at("Members", "members", "onRequest");
+    let counted = row(&s.locals(), "counted").clone();
+    let rows = s.expand(counted.reference);
+    assert_eq!(rows.iter().map(|v| (v.name.as_str(), v.lazy)).collect::<Vec<_>>(), [("Raw", false), ("Proxy View", true)]);
+    drop(s);
+    let s = Stop::at("Members", "members", "always");
+    let counted = row(&s.locals(), "counted").clone();
+    let rows = s.expand(counted.reference);
+    assert_eq!(rows.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["Count", "First", "Raw View"]);
+    // A proxy whose constructor throws: the raw members, and why there is no view.
+    let angry = row(&s.locals(), "angry").clone();
+    let rows = s.expand(angry.reference);
+    let why = row(&rows, "Proxy View");
+    assert!(why.value.contains("threw System.InvalidOperationException"), "{why:?}");
+}
+
+/// `exceptionInfo`'s message is the `Message` property where the setting lets it be read: a
+/// `new Exception()` stores no `_message`, and the getter's own default needs `SR`'s resource
+/// lookup, which takes a lock -- so only `always` answers it (the call made), as sharpdbg
+/// does; `onRequest`, an implicit read, keeps the stored field, and so does `never`.
+#[test]
+fn an_exception_message_is_its_message_property_under_always() {
+    for (mode, expected) in [("never", None), ("onRequest", None), ("always", Some("Exception of type 'System.Exception' was thrown."))] {
+        let s = Stop::at_first_exception("ported/VSCodeTestExceptionBreakpoint", mode);
+        let (message, description) = s.exception_message();
+        assert_eq!(message.as_deref(), expected, "{mode}");
+        match expected {
+            Some(m) => assert!(description.ends_with(&format!(": '{m}'")), "{mode}: {description}"),
+            None => assert!(description.ends_with("in VSCodeTestExceptionBreakpoint.dll"), "{mode}: {description}"),
+        }
+    }
+}

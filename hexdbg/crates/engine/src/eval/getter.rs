@@ -195,18 +195,49 @@ fn run(
         Asked::ByName => format!("'{qualified}' is not evaluated: "),
         Asked::AsRow => String::new(),
     };
+    match interpret(found.module_idx, found.getter, &found.class_inst, receiver, modules, frame, &lead, "getter")? {
+        Got::Live(value) => Ok(value),
+        Got::Computed { value, type_name, .. } => Err(Error::Synthetic { value, type_name }),
+    }
+}
 
+/// What an interpreted method answered: a value the program holds, or one this evaluation
+/// computed -- its rendering and type (the fields `Error::Synthetic` carries), and for a
+/// string, the text itself (a `DebuggerDisplay` fragment under `,nq` and a `ToString`
+/// result want it unquoted).
+pub(crate) enum Got {
+    Live(ComPtr<ICorDebugValue>),
+    Computed { value: String, type_name: String, text: Option<String> },
+}
+
+/// Interpret one parameterless method -- a getter, a `ToString` override, a method a
+/// `[DebuggerDisplay]` names -- on `receiver` (none for a static), and hand back what it
+/// left on the stack. `lead` starts every refusal; `what` names the method's kind in them
+/// ("the getter threw ...").
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn interpret(
+    module_idx: usize,
+    token: u32,
+    class_inst: &[ComPtr<ICorDebugType>],
+    receiver: Option<ComPtr<ICorDebugValue>>,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    lead: &str,
+    what: &str,
+) -> Result<Got> {
+    let module = modules.get(module_idx).ok_or_else(|| Error::State("module went away".into()))?;
+    let props = module.metadata.method_props(token)?;
     let mut memory = DebuggeeMemory::new(modules, frame);
     let arguments = match &receiver {
         Some(value) => vec![Value::Obj(memory.intern(value))],
         None => Vec::new(),
     };
-    let method = super::memory::method_id(found.module_idx, found.getter);
+    let method = super::memory::method_id(module_idx, token);
     // The receiver's type arguments, which is §8 question 2's first source and the whole
     // of what a getter declared by a generic type needs: `get_p_i1` on
     // `TestGeneric<int, string>` reads `<p_i1>k__BackingField` through a TypeSpec that
     // says `!0`, and this is what `!0` means.
-    let instantiation = memory.instantiation(&found.class_inst, &[]);
+    let instantiation = memory.instantiation(class_inst, &[]);
 
     let mut interpreter = Interpreter::new(Budget::default());
     let outcome = interpreter.run(&mut memory, method, instantiation, arguments);
@@ -214,18 +245,18 @@ fn run(
     let value = match outcome {
         Ok(Some(value)) => value,
         Ok(None) => {
-            return Err(Error::Message(format!("{lead}the getter returned no value")));
+            return Err(Error::Message(format!("{lead}the {what} returned no value")));
         }
         // A refusal and a throw are different answers (§8 question 4), and both are
         // different from "the evaluator has not been built that far". Each keeps its own
         // sentence, qualified with what was being read, because a message that says only
         // that something failed is the failure difftest/README.md records as the worst one.
         Err(ExecError::Thrown { type_name, .. }) => {
-            let what = type_name.unwrap_or_else(|| "an exception".into());
-            return Err(Error::Message(format!("{lead}the getter threw {what}")));
+            let thrown = type_name.unwrap_or_else(|| "an exception".into());
+            return Err(Error::Message(format!("{lead}the {what} threw {thrown}")));
         }
-        Err(ExecError::Budget(what)) => {
-            return Err(Error::Message(format!("{lead}the getter ran out of {what}")));
+        Err(ExecError::Budget(budget)) => {
+            return Err(Error::Message(format!("{lead}the {what} ran out of {budget}")));
         }
         // Everything else -- an opcode we have not built, a rule we keep, a token we do not
         // resolve -- is about the *getter's body*, so the sentence names the property and
@@ -246,10 +277,10 @@ fn run(
     // The *declared* return type, not the stack type. `byte`, `bool` and `char` all arrive
     // as `I32` because that is what III.1.1 puts on the stack, and only the signature says
     // which of them this was. A `T` is read at what `T` is on this receiver.
-    let type_generics: Vec<String> = if found.class_inst.is_empty() {
+    let type_generics: Vec<String> = if class_inst.is_empty() {
         module.metadata.generic_param_names(props.class).unwrap_or_default()
     } else {
-        found.class_inst.iter().map(|t| types::type_name(t, modules).unwrap_or_else(|_| "?".to_string())).collect()
+        class_inst.iter().map(|t| types::type_name(t, modules).unwrap_or_else(|_| "?".to_string())).collect()
     };
     let declared = types::method_return_type_name(&module.metadata, &props.signature, &type_generics, &[]);
 
@@ -257,32 +288,40 @@ fn run(
         // A reference: hand back the live handle, so it expands like any other value and a
         // client sees no difference between a property and a field.
         Value::Obj(r) => match memory.value_of(r) {
-            Some(live) => Ok(live.clone()),
-            None => Err(Error::Synthetic { value: "null".into(), type_name: declared }),
+            Some(live) => Ok(Got::Live(live.clone())),
+            None => Ok(Got::Computed { value: "null".into(), type_name: declared, text: None }),
         },
         // A string the interpreter built rather than one the debuggee holds: `Person.Full`
         // is `$"{First} {Last}"`, whose getter ends at `String.Concat`, and M3's intrinsic
         // answers that in our process. There is no `ICorDebugValue` for it and there must
         // not be -- making one is an allocation -- so it is rendered as a synthetic, the
         // same path `array.Length` takes.
-        Value::Str(text) => Err(super::synthetic(&super::primitive::CsValue::String(text))),
+        Value::Str(text) => Ok(computed(&super::primitive::CsValue::String(text.clone()), Some(text))),
         other => {
             if let Some(cs) = narrow(&other, &declared) {
-                return Err(super::synthetic(&cs));
+                return Ok(computed(&cs, None));
             }
             // A struct the interpreter computed: the two BCL structs this engine spells
             // itself, and no other -- a general value type has children, which a synthetic
             // cannot carry, so `Min`/`Max`/`ValueRef` stay a listed gap.
             if let Some(d) = memory.decimal_of(&other) {
-                return Err(super::synthetic(&super::primitive::CsValue::Decimal(d)));
+                return Ok(computed(&super::primitive::CsValue::Decimal(d), None));
             }
             if memory.nullable_is_null(&other) == Some(true) {
-                return Err(Error::Synthetic { value: "null".into(), type_name: declared });
+                return Ok(Got::Computed { value: "null".into(), type_name: declared, text: None });
             }
             Err(Error::Unsupported(format!(
                 "{lead}its value is of type '{declared}', which is not rendered yet"
             )))
         }
+    }
+}
+
+/// A computed value as the value layer renders a read one (`eval::synthetic`).
+fn computed(value: &super::primitive::CsValue, text: Option<String>) -> Got {
+    match super::synthetic(value) {
+        Error::Synthetic { value, type_name } => Got::Computed { value, type_name, text },
+        other => Got::Computed { value: other.to_string(), type_name: String::new(), text },
     }
 }
 
@@ -420,4 +459,103 @@ pub fn read_listed(
     receiver: Option<ComPtr<ICorDebugValue>>,
 ) -> Result<ComPtr<ICorDebugValue>> {
     run(&listed.found, modules, frame, receiver, Asked::AsRow)
+}
+
+// ------------------------------------------------- what a value's presentation runs
+
+/// A parameterless instance member a `[DebuggerDisplay]` fragment names -- a property's
+/// getter, or with `call` a method spelt `Name()` -- found in the value's type hierarchy,
+/// generic bases included (the walk `values::has_accessor_named` makes, for the reason it
+/// gives), and interpreted on the value. `None` when the type has no such member.
+pub(crate) fn display_member(
+    value: &ComPtr<ICorDebugValue>,
+    name: &str,
+    call: bool,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Option<Result<Got>> {
+    let peeled = values::peel(value).ok()?;
+    for (t, _, module_idx, td) in values::hierarchy(&peeled.ty, modules).ok()? {
+        let module = modules.get(module_idx)?;
+        let inst = types::type_parameters(&t).ok()?;
+        let token = if call {
+            parameterless_method(module, td, name, &inst, |_| true)
+        } else {
+            find_on_type_def(module, module_idx, td, name, &inst).filter(|f| !f.is_static).map(|f| f.getter)
+        };
+        let Some(token) = token else { continue };
+        if peeled.is_null {
+            return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
+        }
+        let what = if call { "method" } else { "getter" };
+        return Some(interpret(module_idx, token, &inst, Some(value.clone()), modules, frame, "", what));
+    }
+    None
+}
+
+/// The `ToString()` a value of this type would run, when it is a **user-visible override**:
+/// declared by the type or by a base below `System.Object` / `System.ValueType`, virtual and
+/// not `newslot` (an override, not a method that happens to share the name), instance,
+/// no parameters, returning `string`. `Object.ToString` and `ValueType.ToString` are never
+/// it: they answer the type's name, which `{Ns.Type}` already shows. That is Visual
+/// Studio's rule and sharpdbg's (`TypeOverridesToString`); netcoredbg calls no `ToString`.
+///
+/// **An exception is not rendered by its `ToString`**, which is its type, message and whole
+/// stack trace on many lines: its message is shown three times already (the `Message` row,
+/// `exceptionInfo`, the stop's description), and Visual Studio shows an exception's message,
+/// not its `ToString`. sharpdbg shows the `ToString`.
+///
+/// The most derived override is the one virtual dispatch would run. Returns its module,
+/// token and the declaring level's type arguments.
+pub(crate) fn to_string_override(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Option<(usize, u32, Vec<ComPtr<ICorDebugType>>)> {
+    let chain = values::hierarchy(ty, modules).ok()?;
+    for (_, _, module_idx, td) in &chain {
+        let module = modules.get(*module_idx)?;
+        if module.metadata.type_def_full_name(*td).ok()? == "System.Exception" {
+            return None;
+        }
+    }
+    for (t, _, module_idx, td) in chain {
+        let module = modules.get(module_idx)?;
+        let inst = types::type_parameters(&t).ok()?;
+        const MD_VIRTUAL: u32 = 0x0040;
+        const MD_NEW_SLOT: u32 = 0x0100;
+        let overrides = |attrs: u32| attrs & MD_VIRTUAL != 0 && attrs & MD_NEW_SLOT == 0;
+        if let Some(token) = parameterless_method(module, td, "ToString", &inst, overrides) {
+            let props = module.metadata.method_props(token).ok()?;
+            let returns_string = types::method_sig_shapes(&module.metadata, &props.signature).is_some_and(|(ret, _)| ret.et == ELEMENT_TYPE_STRING);
+            return returns_string.then_some((module_idx, token, inst));
+        }
+    }
+    None
+}
+
+/// A non-generic, parameterless instance method of this name declared by the type itself,
+/// whose attributes `accept` takes. `inst` must instantiate the type (section 8 question 2:
+/// never defaulted).
+fn parameterless_method(module: &Module, td: u32, name: &str, inst: &[ComPtr<ICorDebugType>], accept: impl Fn(u32) -> bool) -> Option<u32> {
+    if module.metadata.generic_param_names(td).unwrap_or_default().len() != inst.len() {
+        return None;
+    }
+    const MD_STATIC: u32 = 0x0010;
+    module.metadata.enum_methods(td).ok()?.into_iter().find(|md| {
+        let Ok(props) = module.metadata.method_props(*md) else { return false };
+        props.name == name
+            && props.attrs & MD_STATIC == 0
+            && accept(props.attrs)
+            && types::method_generic_arity(&props.signature) == 0
+            && types::method_arg_count(&props.signature) == Some(1)
+    })
+}
+
+/// Whether the type declares a property of this name whose getter is public: a proxy's
+/// expansion lists only those (`values::object_children`).
+pub(crate) fn property_is_public(module: &Module, td: u32, name: &str) -> bool {
+    const MD_MEMBER_ACCESS_MASK: u32 = 0x0007;
+    const MD_PUBLIC: u32 = 0x0006;
+    module.metadata.enum_properties(td).unwrap_or_default().into_iter().any(|pd| {
+        module.metadata.property_props(pd).is_ok_and(|p| {
+            p.name == name && p.getter.and_then(|g| module.metadata.method_props(g).ok()).is_some_and(|m| m.attrs & MD_MEMBER_ACCESS_MASK == MD_PUBLIC)
+        })
+    })
 }

@@ -19,6 +19,7 @@ mod logpoint;
 mod metadata;
 mod module;
 mod pe;
+mod render;
 mod session;
 pub mod settings;
 mod types;

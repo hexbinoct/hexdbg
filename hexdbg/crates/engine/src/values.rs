@@ -113,6 +113,10 @@ pub enum Source {
     Expression { frame: usize, expression: String },
     Member { parent: Box<Source>, name: String },
     Element { parent: Box<Source>, indices: Vec<u32> },
+    /// The `[DebuggerTypeProxy]` of the value at `parent`, constructed in the program
+    /// (`render::make_proxy`): a proxy is made again, through the request's replay, each
+    /// time a path through it is read.
+    Proxy { parent: Box<Source> },
 }
 
 impl Source {
@@ -120,7 +124,7 @@ impl Source {
     pub fn frame(&self) -> usize {
         match self {
             Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
-            Source::Member { parent, .. } | Source::Element { parent, .. } => parent.frame(),
+            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => parent.frame(),
         }
     }
 }
@@ -159,11 +163,17 @@ pub struct ValueTable {
     /// under `onRequest`: reading one's parts again -- expanding it -- is the same request,
     /// so it may run the calls the value took (section 8 question 10).
     authorised: Vec<Source>,
+    /// Offer a value whose presentation or read needs a call in the program as a lazy row,
+    /// naming the call (section 8 question 10, step 4): set by the session for an implicit
+    /// read under `onRequest`, and under `always` for the last run of a request whose call
+    /// budget is spent, so a row still waiting is offered by name rather than shown with the
+    /// wall it stopped on.
+    pub(crate) offer_calls: bool,
 }
 
 impl ValueTable {
     pub fn new(generation: u32) -> Self {
-        Self { generation, nodes: Vec::new(), lazy_statics: false, initialised: Default::default(), authorised: Vec::new() }
+        Self { generation, nodes: Vec::new(), lazy_statics: false, initialised: Default::default(), authorised: Vec::new(), offer_calls: false }
     }
 
     /// Remember that the user asked for this value.
@@ -181,7 +191,7 @@ impl ValueTable {
                 return true;
             }
             current = match s {
-                Source::Member { parent, .. } | Source::Element { parent, .. } => Some(parent),
+                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => Some(parent),
                 Source::Local { .. } | Source::Expression { .. } => None,
             };
         }
@@ -441,6 +451,12 @@ pub(crate) fn describe_nested(
             let count = instance_child_count(Some(&object), &peeled.ty, modules, 0).unwrap_or(0)
                 + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let (value, tname) = displayed(&peeled, tname, modules, frame, stack);
+            // A `[DebuggerTypeProxy]` this setting presents (step 4): what the expansion
+            // lists depends on whether the proxy is made, which is not known until it is
+            // asked for, so no count is promised.
+            if crate::render::has_proxy(&peeled, modules) {
+                return Ok(Described { value, type_name: tname, expand: Expand::Object, named: None, indexed: None });
+            }
             // An object with nothing to expand is not expandable, and a paging hint of
             // zero on a reference of zero says nothing a client can use.
             Ok(Described {
@@ -473,7 +489,12 @@ fn displayed(
 ) -> (String, String) {
     let default = format!("{{{tname}}}");
     let Some((key, Some(spec))) = display::lookup(&peeled.ty, modules) else {
-        return (default, tname);
+        // No `[DebuggerDisplay]`: a `ToString()` override, where step 4 runs code for a
+        // presentation (`render.rs`), which an attribute would have taken precedence over.
+        return match crate::render::to_string_text(&peeled.value, &peeled.ty, modules, frame) {
+            Some(text) => (text, tname),
+            None => (default, tname),
+        };
     };
     if display::re_entered(key, stack) {
         return (default, tname);
@@ -508,8 +529,35 @@ pub fn has_accessor_named(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modu
 
 /// Describe and register: the `Variable` a DAP client sees. `source` is how `v` was
 /// reached; an expandable value's node keeps it so children are fetched fresh.
+///
+/// This is where a value is rendered *for a client*, so it is the one place step 4 runs
+/// code for a presentation (`render.rs`): a `ToString()` override, a `[DebuggerDisplay]`
+/// member with a body. Interpreted first; where that needs a call, the call is recorded for
+/// the request's replay to make (`always`, or a request) -- the listing is run again with it
+/// answered -- or, where the table offers calls, the row is offered by name and its
+/// expansion is the request.
 pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Variable {
-    match describe(v, modules, frame) {
+    let (described, noted, calls) = if funceval::mode() == crate::settings::FuncEvalMode::Never {
+        (describe(v, modules, frame), Vec::new(), Vec::new())
+    } else {
+        funceval::watch_all(|| funceval::as_rendering(|| describe(v, modules, frame)))
+    };
+    // A presentation that needs a call (or a type initializer) the table may not make: the
+    // row is offered, naming the call, and expanding it runs the read again as a request.
+    let missing = noted.iter().any(|p| p.why == funceval::Why::Missing);
+    if table.offer_calls && (!calls.is_empty() || missing) {
+        let pending: Vec<funceval::Pending> = noted.into_iter().filter(|p| p.why == funceval::Why::Missing).collect();
+        let text = if calls.is_empty() {
+            let owners = funceval::missing_owner_names(&pending, modules);
+            lazy_row_text(&owners)
+        } else {
+            lazy_call_text(&calls)
+        };
+        let type_name = described.as_ref().map(|d| d.type_name.clone()).unwrap_or_default();
+        let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
+        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true };
+    }
+    match described {
         Ok(d) => {
             let reference = match d.expand {
                 Expand::No => 0,
@@ -534,6 +582,16 @@ pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Module
                 if let Some(view) = backing(&peeled, modules) {
                     return collection_children(&view, source, modules, table, frame.as_ref(), start, count);
                 }
+            }
+            // A proxy's own expansion is its public members (what Visual Studio shows).
+            if matches!(source, Source::Proxy { .. }) && !peeled.is_null {
+                let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+                return object_children(&object, &peeled.ty, source, modules, table, frame.as_ref(), 0, true);
+            }
+            // A `[DebuggerTypeProxy]` (step 4, `render.rs`): the view the type's author wrote,
+            // made in the program; the collection views above stay the primary path.
+            if let Some(spec) = crate::render::proxy_for(&peeled, modules) {
+                return proxied_children(&spec, resolved, &peeled, source, modules, table, frame.as_ref());
             }
             raw_children(&peeled, source, modules, table, frame.as_ref())
         }
@@ -566,12 +624,59 @@ fn raw_children(peeled: &Peeled, source: &Source, modules: &Modules, table: &mut
         Vec::new()
     } else {
         let object = peeled.value.cast::<ICorDebugObjectValue>()?;
-        object_children(&object, &peeled.ty, source, modules, table, frame, 0)?
+        object_children(&object, &peeled.ty, source, modules, table, frame, 0, false)?
     };
     let statics = static_field_count(&peeled.ty, modules);
     if statics > 0 {
         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
         out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false });
+    }
+    Ok(out)
+}
+
+/// An object presented through its `[DebuggerTypeProxy]`. Made: the proxy's public members,
+/// read along `Source::Proxy` paths, then `Raw View` -- the object's own members, one
+/// expansion away, as for a collection view. Not made: the raw members as before, and one
+/// more row, `Proxy View`, which is either the offer (a lazy row naming the constructor;
+/// expanding it makes the proxy) or why it was not made (its constructor threw, or the call
+/// failed). Under `always` the first round records the construction and lists the raw
+/// members with the row waiting; the session makes the call and the listing runs again.
+fn proxied_children(
+    spec: &crate::render::ProxySpec,
+    resolved: &ComPtr<ICorDebugValue>,
+    peeled: &Peeled,
+    source: &Source,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Result<Vec<Variable>> {
+    use crate::render::{Proxy, PROXY_ROW};
+    let proxy_source = Source::Proxy { parent: Box::new(source.clone()) };
+    let made = crate::render::make_proxy(spec, resolved);
+    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy };
+    let mut out;
+    match made {
+        Proxy::Made(proxy) => {
+            let proxied = peel(&proxy)?;
+            let object = proxied.value.cast::<ICorDebugObjectValue>()?;
+            out = object_children(&object, &proxied.ty, &proxy_source, modules, table, frame, 0, true)?;
+            let raw = instance_child_count(peeled.value.cast::<ICorDebugObjectValue>().ok().as_ref(), &peeled.ty, modules, 0).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
+            let reference = table.add(Node::Raw { source: source.clone(), frame: frame.cloned() });
+            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false });
+            return Ok(out);
+        }
+        Proxy::Closed => return raw_children(peeled, source, modules, table, frame),
+        Proxy::Wanted(_) | Proxy::Failed(_) => out = raw_children(peeled, source, modules, table, frame)?,
+    }
+    match made {
+        Proxy::Wanted(name) if table.offer_calls => {
+            let reference = table.add(Node::Lazy { source: proxy_source, name: PROXY_ROW.into(), pending: Vec::new() });
+            out.push(row(lazy_call_text(&[name]), reference, true));
+        }
+        // Recorded: made between this run and the next, which lists the proxy.
+        Proxy::Wanted(name) => out.push(row(format!("<not evaluated: this needs a call to '{name}' run in the program>"), 0, false)),
+        Proxy::Failed(why) => out.push(row(format!("<unavailable: {why}>"), 0, false)),
+        Proxy::Made(_) | Proxy::Closed => {}
     }
     Ok(out)
 }
@@ -1681,7 +1786,7 @@ fn lift_count(value: &ComPtr<ICorDebugValue>, modules: &Modules, depth: usize) -
 /// itself. A field marked `RootHidden` whose type has one too is legal and can cycle.
 const MAX_LIFT: usize = 4;
 
-fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>, depth: usize) -> Result<Vec<Variable>> {
+fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>, depth: usize, public_only: bool) -> Result<Vec<Variable>> {
     let mut out = Vec::new();
     let peeled_receiver = object.cast::<ICorDebugValue>()?;
     // Every row name emitted so far, across the whole hierarchy, so a property a base type
@@ -1701,6 +1806,19 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
                 continue;
             }
             shown.push(name.clone());
+            // A proxy shows its public members only (Visual Studio's rule, and sharpdbg's):
+            // its private state is how it computes the view, not the view. An
+            // auto-property's backing field is as public as the property it stands for.
+            if public_only {
+                let public = if f.name.ends_with(">k__BackingField") {
+                    crate::eval::getter::property_is_public(module, token, &name)
+                } else {
+                    f.attrs & fdFieldAccessMask == fdPublic
+                };
+                if !public {
+                    continue;
+                }
+            }
             emitted.push(name.clone());
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
@@ -1725,6 +1843,9 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
         // Running a getter is the last thing done for a type, after every field of it, so
         // the cheap rows are built even if an expensive one refuses.
         for listed in crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, false) {
+            if public_only && !crate::eval::getter::property_is_public(module, token, &listed.name) {
+                continue;
+            }
             // `System.MulticastDelegate` and `System.Delegate` both declare
             // `HasSingleTarget`, so a delegate's expansion would otherwise carry two rows
             // with the same name and no way for a reader -- or a client keying on it -- to
@@ -1789,7 +1910,7 @@ fn property_row(
         // `onRequest`: the getter, interpreted, reached a call it cannot make (a JIT
         // placeholder, a method with no IL body). Offered; expanding it reads the getter
         // again as a replay with the calls made (section 8 question 10).
-        Err(_) if table.lazy_statics && !calls.is_empty() => {
+        Err(_) if (table.lazy_statics || table.offer_calls) && !calls.is_empty() => {
             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: Vec::new() });
             Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
         }
@@ -1829,7 +1950,7 @@ fn lift(value: &ComPtr<ICorDebugValue>, source: &Source, modules: &Modules, tabl
         return Ok(None);
     }
     let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else { return Ok(None) };
-    Ok(Some(object_children(&object, &peeled.ty, source, modules, table, frame, depth + 1)?))
+    Ok(Some(object_children(&object, &peeled.ty, source, modules, table, frame, depth + 1, false)?))
 }
 
 fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {

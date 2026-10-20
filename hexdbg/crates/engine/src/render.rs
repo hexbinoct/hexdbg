@@ -1,0 +1,272 @@
+//! Rendering that runs program code: func-eval's second slice, step 4 (`EVALUATOR.md`
+//! section 8 question 10). A value's presentation may need code -- a `ToString()` override,
+//! a `[DebuggerDisplay]` member with a body (`display.rs`), a `[DebuggerTypeProxy]` -- and a
+//! `variables` listing, where these run, is never a request.
+//!
+//! **The call-free rendering stays the primary path.** The code is *interpreted* first,
+//! exactly as a property row's getter is: nothing runs in the program, and most of it
+//! answers that way. A call is made only where the interpretation refuses, by escalation
+//! (step 3) -- the nearest enclosing call whose receiver and arguments are the program's
+//! own -- and only under the setting:
+//!
+//! * `never`: none of this; the output is the engine's before step 4, byte for byte
+//!   (`funceval::rendering` is false).
+//! * `onRequest`: a value whose presentation needs a call is offered by name as a lazy row
+//!   (`values::variable`), and its expansion is the request that makes it; a proxy that
+//!   needs its construction made is a lazy `Proxy View` row beside the raw members.
+//! * `always`: made, in the listing's own replay, one call a round, within the request's
+//!   budget; past the budget every row still waiting is offered by name, as under
+//!   `onRequest`, rather than shown with whatever wall it stopped on.
+//!
+//! A call the interpreter has proved writes to the program is refused by name in both
+//! modes and the refusal is shown where the presentation would have been: whether `always`
+//! may make one is the user's open question (step 3).
+
+use icordebug::*;
+
+use crate::eval::getter::{self, Got};
+use crate::funceval::{self, Answer, CallArg, EngineCall};
+use crate::module::Modules;
+use crate::types;
+use crate::values;
+use crate::{Error, Result};
+
+/// The text a writing-call refusal is shown as, in the value column or in a display
+/// fragment's place.
+pub(crate) fn not_evaluated(refusal: &str) -> String {
+    format!("<not evaluated: {refusal}>")
+}
+
+/// A value's `ToString()` override, as the value column shows it: `{text}`, in braces as
+/// Visual Studio shows one -- a summary the debugger computed, told apart from a string
+/// (quoted) and from a `[DebuggerDisplay]` (as written). `None` keeps the default
+/// rendering: no override (`getter::to_string_override` has the rule), `never`, or an
+/// interpretation that refused for a reason of this evaluator's -- which, where a call
+/// would answer, has recorded or named that call for the session (`values::variable`
+/// offers it, or the replay makes it). A `ToString` that throws is no presentation either.
+/// The writing call is shown.
+pub(crate) fn to_string_text(
+    value: &ComPtr<ICorDebugValue>,
+    ty: &ComPtr<ICorDebugType>,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Option<String> {
+    if !funceval::rendering() {
+        return None;
+    }
+    let (module_idx, token, inst) = getter::to_string_override(ty, modules)?;
+    let read = funceval::rendering_code(|| getter::interpret(module_idx, token, &inst, Some(value.clone()), modules, frame, "", "ToString override"));
+    match read {
+        Ok(Got::Live(text)) => values::string_text(&text).ok().flatten().map(|t| format!("{{{t}}}")),
+        Ok(Got::Computed { text: Some(t), .. }) => Some(format!("{{{t}}}")),
+        Ok(Got::Computed { .. }) => None,
+        Err(e) if funceval::is_writing_refusal(&e.to_string()) => Some(not_evaluated(&e.to_string())),
+        Err(_) => None,
+    }
+}
+
+// ------------------------------------------------------------------ type proxies
+
+const PROXY_ATTRIBUTE: &str = "System.Diagnostics.DebuggerTypeProxyAttribute";
+
+/// The name of the row a proxy is offered or explained under, beside the raw members.
+pub(crate) const PROXY_ROW: &str = "Proxy View";
+
+/// A `[DebuggerTypeProxy]` that applies to a value: its constructor, ready to be made with
+/// the value as its one argument.
+pub(crate) struct ProxySpec {
+    key: (usize, u32),
+    name: String,
+    function: ComPtr<ICorDebugFunction>,
+    type_args: Vec<ComPtr<ICorDebugType>>,
+}
+
+/// The proxy a value is presented through, under a mode that presents one: the attribute
+/// on the value's type or the nearest base that declares it (`Inherited = true`), its type
+/// resolved by name in the declaring module and then in every loaded one, and a public
+/// constructor taking one argument. A generic proxy takes the declaring level's type
+/// arguments (`ICollectionDebugView<T>` on `List<T>`).
+///
+/// **A class only.** A struct the program holds in place -- a local, a field -- has no
+/// address a strong handle could hold across the constructor's call (step 3's rule), so a
+/// struct's proxy is not constructed and the struct expands raw, as before.
+pub(crate) fn proxy_for(peeled: &values::Peeled, modules: &Modules) -> Option<ProxySpec> {
+    if funceval::mode() == crate::settings::FuncEvalMode::Never || peeled.is_null {
+        return None;
+    }
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et).ok()?;
+    if et != ELEMENT_TYPE_CLASS {
+        return None;
+    }
+    for (t, _, module_idx, td) in values::hierarchy(&peeled.ty, modules).ok()? {
+        let module = modules.get(module_idx)?;
+        let Some(blob) = module.metadata.custom_attribute(td, PROXY_ATTRIBUTE) else { continue };
+        let named = proxy_type_name(&blob)?;
+        let (proxy_idx, proxy_td) = resolve_type(&named, module_idx, modules)?;
+        let proxy_module = modules.get(proxy_idx)?;
+        let arity = proxy_module.metadata.generic_param_names(proxy_td).unwrap_or_default().len();
+        let inst = types::type_parameters(&t).ok()?;
+        let type_args = if arity == 0 {
+            Vec::new()
+        } else if arity == inst.len() {
+            inst
+        } else {
+            return None;
+        };
+        const MD_STATIC: u32 = 0x0010;
+        let ctor = proxy_module.metadata.enum_methods(proxy_td).ok()?.into_iter().find(|md| {
+            proxy_module.metadata.method_props(*md).is_ok_and(|p| p.name == ".ctor" && p.attrs & MD_STATIC == 0 && types::method_arg_count(&p.signature) == Some(2))
+        })?;
+        let function = proxy_module.function(ctor).ok()?;
+        let name = format!("{}..ctor", proxy_module.metadata.type_def_full_name(proxy_td).ok()?);
+        return Some(ProxySpec { key: (proxy_idx, ctor), name, function, type_args });
+    }
+    None
+}
+
+/// Whether a value's type carries a `[DebuggerTypeProxy]` this setting presents: the cheap
+/// question `describe` asks of every object (the attribute only; [`proxy_for`] resolves it).
+pub(crate) fn has_proxy(peeled: &values::Peeled, modules: &Modules) -> bool {
+    if funceval::mode() == crate::settings::FuncEvalMode::Never || peeled.is_null {
+        return false;
+    }
+    let mut et = 0u32;
+    if com_call!(peeled.ty, GetType, &mut et).is_err() || et != ELEMENT_TYPE_CLASS {
+        return false;
+    }
+    values::hierarchy(&peeled.ty, modules)
+        .map(|chain| chain.iter().any(|(_, _, module_idx, td)| modules.get(*module_idx).is_some_and(|m| m.metadata.custom_attribute(*td, PROXY_ATTRIBUTE).is_some())))
+        .unwrap_or(false)
+}
+
+/// What constructing a value's proxy came to, in this run of the request.
+pub(crate) enum Proxy {
+    /// Made, now or in an earlier round: the proxy object, held by the request's memo.
+    Made(ComPtr<ICorDebugValue>),
+    /// Not made yet: recorded for the session to make (`always`, or the user's expansion),
+    /// or only named (`onRequest` implicitly, or another call of this round waits). The
+    /// name is the constructor's.
+    Wanted(String),
+    /// It cannot be made, or did not answer: the sentence says why.
+    Failed(String),
+    /// No replay is open for this read: nothing can be made, and nothing is offered.
+    Closed,
+}
+
+/// Construct the proxy for `value` in the program (`ICorDebugEval2::NewParameterizedObject`),
+/// through the request's replay like any other call: an earlier round's construction is
+/// answered from the memo.
+pub(crate) fn make_proxy(spec: &ProxySpec, value: &ComPtr<ICorDebugValue>) -> Proxy {
+    let made = funceval::rendering_code(|| {
+        funceval::engine_call(spec.key, 1, &spec.name, || {
+            let handle = crate::eval::memory::strong_handle(value, HANDLE_STRONG).map_err(|e| format!("the proxy '{}' could not be given the value: {e}", spec.name))?;
+            Ok(funceval::Call {
+                key: spec.key,
+                name: spec.name.clone(),
+                function: spec.function.clone(),
+                type_args: spec.type_args.clone(),
+                args: vec![CallArg::Object(handle)],
+                pins: Vec::new(),
+                escalation: None,
+                new_object: true,
+            })
+        })
+    });
+    match made {
+        EngineCall::Closed => Proxy::Closed,
+        EngineCall::Wanted => Proxy::Wanted(spec.name.clone()),
+        EngineCall::Mismatch(why) => Proxy::Failed(why),
+        EngineCall::Made(Answer::Object(handle)) => match handle.cast::<ICorDebugValue>() {
+            Ok(v) => Proxy::Made(v),
+            Err(e) => Proxy::Failed(e.to_string()),
+        },
+        EngineCall::Made(Answer::Threw { type_name, .. }) => Proxy::Failed(format!("the proxy's constructor '{}' threw {type_name}", spec.name)),
+        EngineCall::Made(Answer::Failed(why)) => Proxy::Failed(why),
+        EngineCall::Made(_) => Proxy::Failed(format!("the proxy's constructor '{}' answered no object", spec.name)),
+    }
+}
+
+/// The proxy of a value, for a path that runs through it (`Source::Proxy`): made, or the
+/// refusal a read along the path answers with.
+pub(crate) fn proxy_value(value: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+    let peeled = values::peel(value)?;
+    let Some(spec) = proxy_for(&peeled, modules) else {
+        return Err(Error::Message("the value has no [DebuggerTypeProxy] that this setting presents".into()));
+    };
+    match make_proxy(&spec, value) {
+        Proxy::Made(v) => Ok(v),
+        Proxy::Wanted(name) => Err(Error::Unsupported(format!("the proxy is made by a call to '{name}' in the program, which has not been run"))),
+        Proxy::Failed(why) => Err(Error::Message(why)),
+        Proxy::Closed => Err(Error::Unsupported("the proxy is made by a call in the program, and no call can be made for this read".into())),
+    }
+}
+
+/// The type a `DebuggerTypeProxyAttribute` blob names. Both constructors (`Type` and
+/// `string`) serialise their argument as a SerString (II.23.3): the type's name, assembly
+/// qualified when it is in another assembly.
+fn proxy_type_name(blob: &[u8]) -> Option<String> {
+    if blob.get(..2)? != [0x01, 0x00] || *blob.get(2)? == 0xFF {
+        return None;
+    }
+    let mut pos = 2usize;
+    let len = types::compressed_at(blob, &mut pos)? as usize;
+    let text = String::from_utf8_lossy(blob.get(pos..pos + len)?).into_owned();
+    // `Ns.Outer+Proxy, Assembly, Version=...`: the type is what precedes the first comma
+    // outside brackets (an open generic carries none).
+    let mut depth = 0i32;
+    let end = text
+        .char_indices()
+        .find(|(_, c)| {
+            match c {
+                '[' => depth += 1,
+                ']' => depth -= 1,
+                _ => {}
+            }
+            *c == ',' && depth == 0
+        })
+        .map_or(text.len(), |(i, _)| i);
+    Some(text[..end].trim().to_string())
+}
+
+/// A type by its reflection name (`Ns.Outer+Nested`), in the module that named it first and
+/// then in every loaded module.
+fn resolve_type(name: &str, first: usize, modules: &Modules) -> Option<(usize, u32)> {
+    let find = |module: &crate::module::Module| -> Option<u32> {
+        let mut parts = name.split('+');
+        let mut td = module.metadata.find_type_def(parts.next()?, 0)?;
+        for nested in parts {
+            td = module.metadata.find_type_def(nested, td)?;
+        }
+        Some(td)
+    };
+    if let Some(td) = modules.get(first).and_then(&find) {
+        return Some((first, td));
+    }
+    modules.iter().find_map(|(i, m)| find(m).map(|td| (i, td)))
+}
+
+// ------------------------------------------------------------- an exception's message
+
+/// An exception's message for `exceptionInfo` and the stop's description: its `Message`
+/// property, interpreted -- a type may override it (`ArgumentException` appends the
+/// parameter), and a null `_message` is the getter's own default ("Exception of type 'X'
+/// was thrown.") -- with the call escalation needs made where the session's setting makes
+/// one. Where the property cannot be read, the stored `_message`, which is what was shown
+/// before step 4 and what netcoredbg shows.
+pub(crate) fn exception_message(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<String> {
+    let stored = || values::member(exception, "_message", modules, None).ok().and_then(|m| values::string_text(&m).ok().flatten());
+    if funceval::mode() == crate::settings::FuncEvalMode::Never {
+        return stored();
+    }
+    let read = funceval::rendering_code(|| getter::display_member(exception, "Message", false, modules, None));
+    match read {
+        Some(Ok(Got::Live(text))) => match values::string_text(&text) {
+            Ok(Some(t)) => Some(t),
+            _ => stored(),
+        },
+        Some(Ok(Got::Computed { text: Some(t), .. })) => Some(t),
+        Some(Ok(Got::Computed { .. })) => None,
+        _ => stored(),
+    }
+}
