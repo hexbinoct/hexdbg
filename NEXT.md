@@ -1,5 +1,12 @@
 # Resume here
 
+**Latest: 2026-10-20 (linux-x64): step 3 merged (`0805516`..`e3e47f8`) and
+`captures-linux-x64` re-dumped whole on it: 41 of 41 green with nothing to triage**, the
+always arm in nine scenarios. Checked on the merge first: `cargo test` 297, warning-free,
+`test_diffing` all controls, vscode-smoke 92/92. The `b388592` generation kept aside. Step 4
+(rendering) in progress; the writing-call question and the breakpoint-condition question
+are the user's.
+
 **Latest: 2026-10-19 (linux-x64), late night: func-eval's second slice, step 3 built -- as
 escalation -- with the writing-call refusal and the cross-thread wall.** EVALUATOR.md section 8
 question 10 ("Built ... step 3") has the record; difftest/README.md the harness half.
