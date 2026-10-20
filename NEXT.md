@@ -7,14 +7,40 @@ never under `never`; (2) a breakpoint condition is the user's own request and ma
 under `onRequest` and `always` (a logpoint's holes follow it by the same reasoning, not asked
 separately). Both to be built after step 5 merges.
 
+**Latest: 2026-10-20 (linux-x64): func-eval's second slice, step 5 built -- writes, and
+struct values and strings for made calls.** EVALUATOR.md section 8 question 10 ("Built ... step
+5") has the record; difftest/README.md the harness half. **Writes:** `setVariable`/`setExpression`
+are the user's own act, so a property's setter (`CallParameterizedFunction`) and a new string
+(`NewStringWithLength`) run under `onRequest` and `always`; `never` keeps the old refusals word
+for word; a setter that throws refuses the set with what it threw; the response is the
+read-back. **NewString for evaluations, decided:** a string the interpretation built is made in
+the program with, and only with, the call that takes it (an allocation, not a write; not
+interned, so reference identity is the one observable difference). **Structs, measured on
+10.0.13:** `CreateValue(VALUETYPE)` is `E_INVALIDARG`, `CreateValueForType` answers a null
+reference; a box (`NewParameterizedObjectNoConstructor`, fields written) works for a method with
+an IL body and answers garbage from an FCall; a struct in place is passed live (by reference as
+`this`). So a struct's `ToString`/proxy/receiver call is offered or made. **The first whole-suite
+run found a bug** (the box reaching an FCall, a QCall's struct return read as garbage: the
+debuggee died in `nc-evaluate`'s always arm); fixed as a class (`fa62456`: a box only to a
+method with an IL body, struct returns refused on the leaf path too). `cargo test` 302 -> **311**,
+warning-free. difftest: eight scenarios moved, classes recorded (string sets, literal-key offers,
+struct presentations and proxies offered `expected`; always's answers, throws, two new walls
+`gap`); the always arm added to **`collections`, `generics`, `nc-variables`** (sixteen
+scenarios), 635 word-for-word rows recorded with no inheritance plus four own classes. Whole
+suite on `42c3477` (05:20Z-05:44Z): **41 of 41 green**. `test_diffing` 202, vscode-smoke
+**101/101**. Commits `47c23c4` (engine), `fa62456` (the fix), `42c3477` (difftest, smoke), and
+the docs. **Not done:** the user's two decisions above (writing calls, breakpoint conditions), built next; a
+user-defined conversion in a set (`op_Implicit`, 11 `nc-variables` rows); a struct a made call
+returns; `ceq` of a managed pointer with the interpreter's box (`dictmims`); `DateTime.MaxValue`
+still `{System.DateTime}` under `always`, not looked into; the other machines re-dump.
+
 **Latest: 2026-10-20 (linux-x64): step 4 merged (`26ab18d`..`1610e4d`) and
 `captures-linux-x64` re-dumped whole on it (the always arm in 13 scenarios): 40 green and
 `stepping` caught the await-continuation race in a shape not yet recorded on this box --
 netcoredbg/net10.0 dispatched (5/6 frames) against every other arm inline -- 18 rows on its
 three pairings, recorded `flaky` under one note; the re-run had every arm inline and was
 green; 41 of 41 green from the dump. Checked on the merge first: `cargo test` 302,
-warning-free, `test_diffing` all controls, vscode-smoke 97/97. Step 5 (writes, struct
-handles) in progress.
+warning-free, `test_diffing` all controls, vscode-smoke 97/97.
 
 **Latest: 2026-10-20 (linux-x64): func-eval's second slice, step 4 built -- rendering.**
 EVALUATOR.md section 8 question 10 ("Built ... step 4") has the record; difftest/README.md the
@@ -351,7 +377,10 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    `ToString` that writes shows the refusal in the value column too); ~~step 4
    (rendering)~~ **done 2026-10-20** (the top entry: `ToString` overrides, display members,
    type proxies, `exceptionInfo`'s `Message`; the always arm now in thirteen scenarios);
-   next step 5 (writes), the Type-identity hook and typing a void operand first; and (c) the
+   ~~step 5 (writes)~~ **done 2026-10-20** (the top entry: setters and new strings for a set,
+   strings and struct values for made calls; the always arm in sixteen scenarios); next the
+   Type-identity hook and typing a void operand, a user-defined conversion in a set, a struct a
+   made call returns; and (c) the
    user's question whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
    same four classes (the entries name no HRESULT), then prune the old refusal entries with
    `difftest.stale` over all three archives.

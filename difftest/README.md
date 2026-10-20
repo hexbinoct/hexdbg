@@ -4138,6 +4138,92 @@ renders none of these. The `ToString` rows differ from sharpdbg by the braces on
 scratch dump): **41 of 41 green**. `test_diffing` 202, all pass; vscode-smoke **97/97**
 (session 5 now offers a `ToString` and a proxy through VS Code, and expands both).
 
+### Func-eval's second slice, step 5: writes, and struct values for made calls (2026-10-20, linux-x64)
+
+EVALUATOR.md section 8 question 10 ("Built ... step 5"): a `setVariable`/`setExpression` is the
+user's own write, so what it needs run in the program -- a property's `set` accessor, a new
+string (`NewStringWithLength`) -- runs under `onRequest` and `always`, never under `never` (the
+old refusal, word for word); the response is the read-back. A string the interpretation built
+is made in the program for, and only with, a call that takes it (so under exactly the modes
+that make the call). A struct the program holds in place is passed to a made call as its live
+value; a struct copy the interpretation holds is boxed first -- for a method with an IL body
+only (below). So a struct's `ToString`, its `[DebuggerTypeProxy]` and a call on a struct
+receiver are offered under `onRequest` and made under `always`.
+
+**Counted before building** (`tools/survey_evaluator_gaps.py --writes`, new: set rows by why
+they were refused, and refusals naming an argument no call could be handed, per hexdbg arm, on
+`captures-linux-x64` as dumped 02:46Z on the step 4 engine): default arm 21 sets refused for a
+new string (`basics` 3, `nc-generic` 16, `nc-variables` 2), 0 for a setter, 160 succeeded; 22
+refusals naming a built string or a struct in place; always arm 26 (built strings, struct
+copies). After, on the final dump: 0 and 0 refused for a string or a setter, **181** sets
+succeed, the 298 refusals of the language unchanged; 0 argument refusals in either arm.
+
+**The first whole-suite run found an engine bug** (`47c23c4`, 04:04Z-04:28Z): 40 of 41 green,
+`nc-evaluate`'s always arm losing its last stops -- the debuggee exited while a delegate's
+`Method` was expanded. The box had let a `RuntimeMethodHandleInternal` copy reach an FCall
+(`GetMethodTable`, which answered garbage when handed a box) and a QCall returning a struct
+(read back as native garbage); the next call made with either took the program down. Fixed as
+a class in `fa62456`: a box is handed only to a method with an IL body (escalation makes the
+caller instead), and a struct return is refused on the leaf path as escalation already refused
+it. Measured, then built; EVALUATOR.md has the trace. The same commit dropped the doubled
+article from the interpreter's refusals, which re-opened `linq`'s 9 Type-identity rows (the
+values changed; re-recorded under their class, `gap`).
+
+**Moved, recorded class by class** (on `fa62456`; each arm's rows its own):
+
+- **A string set made in the program** (`basics` 3, `nc-generic` 16, `nc-variables` 2 set
+  steps): the rows that were refusals now succeed, and the response carries `type`, the
+  recorded `expected` class ("hexdbg includes the value's type ..."). `nc-generic`'s 8
+  property sets answer the assigned value where netcoredbg answers the one before it, its
+  recorded set-response lag (`gap` on netcoredbg). No corpus set runs a setter body: every
+  property the corpus sets is an auto-property, written through its backing field as before.
+- **A call taking a literal key, offered** (onRequest, `expected`; `collections`' `dictionary["a"]`,
+  `views`' `dict["c"]`/`byName["unit"]`, `nc-evalarraysindexers`' 34 `dictsi`/`slist` rows,
+  `linq`'s `StartsWith("B")`): the innermost frame that takes the string is offered by name
+  (`String.GetNonRandomizedHashCode`, `CompareInfo.Compare`/`IsPrefix`), where step 3 refused
+  with "its argument 1 is a string this evaluation built".
+- **A struct's presentation offered** (onRequest, `expected`): `Generics.Point`, `ValueTuple`
+  and `System.Guid` (`nc-variables`) `ToString`s; `Span`/`ReadOnlySpan` gain a lazy `Proxy View`
+  (`SpanDebugView<T>`).
+- **Under always** (`gap` on netcoredbg unless named): the literal-key lookups answer the
+  oracles' values; `people.Exists(p => p.Name.StartsWith("B"))` answers `true`, sharpdbg's
+  answer; two absent keys throw `KeyNotFoundException` (the recorded throw transport, `gap` on
+  hexdbg); `byName["unit"]` now stops at the struct the lookup returns ("not rendered yet",
+  `gap` on hexdbg); `dictmims[myInts[k]].s` stops at `ceq` between a managed pointer and the
+  interpreter's box (`gap` on hexdbg; an interpreter follow-up, EVALUATOR.md).
+
+**Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against the fixed
+engine's whole-suite dump: rows in the thirteen scenarios that carry it, `stepping` (the await
+race), and **`collections` (4), `generics` (11), `nc-variables` (2)**, which carry it from
+`42c3477` (sixteen scenarios). Their word-for-word rows -- 52, 15 and 568 -- are recorded under
+the onRequest note they match, each group read, plus why the mode cannot move the row (not an
+offer and nothing waiting on a call; a user-defined conversion, which no mode makes; a
+`ToString` interpretation answers alone; a refusal saying why no call can be made). Their own
+rows, four classes: **a struct's `ToString` made** (`{(2,3)}`, `{(1, one, (2,3))}`,
+`{(10, ten)}`, the zero `Guid`; sharpdbg's text in braces; `gap` on netcoredbg; `nullable_guid`
+is `Guid.NewGuid()`, so that one path is a pair-scoped rule), **a struct's proxy made**
+(`Span`'s `Items` then `Raw View`; `gap` on netcoredbg), and **the `ITuple` indexer row**
+netcoredbg lists and hexdbg does not, visible again once the tuple expands to its members
+(`gap` on hexdbg, as recorded before step 5).
+
+**Rows that now agree with an oracle that did not**, by path, against the 02:46Z archive (the
+race-prone `stepping`, `graphs` and `threads` left out): under `always` **83** with netcoredbg
+and **82** with sharpdbg (`nc-evalarraysindexers` 64, `views` 4, `linq` 4 with sharpdbg, and
+the three new arms against the default arm before), about half of them `.success`/`.message`
+shape rows; under `onRequest` **119** with netcoredbg (`nc-generic` 58 and `basics` 12 -- the
+string sets and every later read of the variables they changed -- `nc-evalarraysindexers` 34
+shape rows of the offers) and **51** with sharpdbg. sharpdbg sets nothing, so every later read
+of a value hexdbg can now change differs from it by design (`basics` 12, `nc-generic` 66,
+`nc-variables` 7 rows); the harness diffs against netcoredbg only.
+
+**Then the whole suite once, on the triaged commit** (`42c3477`, 05:20Z-05:44Z, 24 min, to a
+scratch dump): **41 of 41 green**. (`stepping` came back red once on the `fa62456` dump -- the
+await-continuation race on netcoredbg/net10.0, 5 frames where the others had 13 -- and green on
+its re-run, as the recorded `flaky` class says it may.) `test_diffing` 202, all pass;
+vscode-smoke **101/101** (session 5 sets a string through `setExpression` and a property
+through `setVariable`, both read back; session 1's `StartsWith("B")` is made from the Debug
+Console).
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

@@ -1492,7 +1492,8 @@ netcoredbg#239.
 10. **Func-eval, the second slice: getters and calls. Designed 2026-10-19; steps 1 and 2 built the
    same evening (below, "Built 2026-10-19"); step 3 built late the same night, as escalation
    (below, "Built ... step 3"), with its one sub-case -- a call proved to write -- awaiting the
-   user; step 4 (rendering) built 2026-10-20 (below, "Built ... step 4"); step 5 not.**
+   user; step 4 (rendering) built 2026-10-20 (below, "Built ... step 4"); step 5 (writes, and
+   the struct values a made call takes) built the same day (below, "Built ... step 5").**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -2014,6 +2015,187 @@ netcoredbg#239.
    struct in place -- `CreateValue`/a box, step 5's machinery); `[DebuggerDisplay]`
    fragments with arguments or operators; a proxy on a struct; the user's answer on writing
    calls, which these rows now show; step 5 (writes).
+
+   **Built 2026-10-20 (linux-x64): step 5 -- writes, and the struct values a made call takes**
+   (`session.rs` `set_variable`/`set_expression`/`write`/`call_setter`/`make_string`/`make_box`,
+   `eval/getter.rs` `setter_of`, `eval/memory.rs` planning, `funceval.rs` the pools;
+   `tests/funceval_writes.rs`).
+
+   *Counted first* (`survey_evaluator_gaps.py --writes`, new; on `captures-linux-x64` as
+   re-dumped 02:46Z-03:12Z on the step 4 engine). Default arm: set steps refused because the
+   write needs a new string **21** (`basics` 3, `nc-generic` 16, `nc-variables` 2); refused
+   because it runs a property's setter **0** -- every property the corpus sets is an
+   auto-property, whose backing field hexdbg has always written in place (which is all its
+   setter would do); 160 set steps succeed, 298 are refused for reasons of the language (cannot
+   convert, out of range, not assignable). Refusals naming an argument no call could be handed:
+   a string the interpretation built **21** (`collections`, `linq`, `nc-evalarraysindexers`,
+   `views`), a struct held in place **1** (`generics`' `point.ToString()`). Always arm: built
+   strings 20, struct copies **6** (`dictmims[myInts[k]]`). Struct presentations step 4 left at
+   `{Ns.Type}` (`--rendering`): `Generics.Point` 2, `ValueTuple` 2, `Span`/`ReadOnlySpan` 2,
+   `DateTime` 1. **Not step 5's, and not built:** 11 `nc-variables` sets netcoredbg answers
+   through a user-defined implicit conversion (`TestImplicitCast1 litClass = 'A'`, an
+   `op_Implicit` call) and 6 that need an explicit one.
+
+   *Writes: the rule.* A `setVariable` or `setExpression` is the user's explicit act, asked for
+   by name, so what it needs run in the program runs under `onRequest` as well as `always`.
+   Under `never` the handlers keep the engine's old path, so every refusal is the old sentence
+   word for word (`'X' is a property, and assigning to it runs its setter, which is a
+   func-eval`; `assigning a string needs a new string object in the debuggee
+   (ICorDebugEval::NewString, a func-eval), which is Phase 3; ...`; both asserted). Otherwise:
+   - **A property with a setter** -- a row of an object or of its `Static members`, or a
+     `setExpression` naming `obj.P`, `Type.P` (a non-generic type) or a bare `P` of `this` or
+     the frame's type -- where no field or local of that name answers first, is assigned by
+     running its `set` accessor (`CallParameterizedFunction`). The value is converted as an
+     assignment converts it: a literal by the literal rules, written into an argument value of
+     the parameter's type the runtime makes (`CreateValue`); an expression evaluated and
+     converted implicitly; a value of the parameter's own type passed as it is (an enum by its
+     bytes, a struct in place, an object by a handle; an object to an `object` or a base-class
+     parameter); a string made in the program. A struct receiver is passed in place, so the
+     setter changes the program's struct (`Writes.Sample.Spot.X = 3` reads back 30). A setter
+     that throws is the answer: `'X' is not set: its setter 'T.set_P' threw E: message`, and
+     what it wrote before throwing stays written, as in the program.
+   - **A string the program does not hold** -- a literal, or a string the evaluator computed
+     (`"a" + "b"`) -- assigned to a `string` or an `object`, is made
+     (`ICorDebugEval2::NewStringWithLength`, so an embedded NUL survives) and stored with
+     `ICorDebugReferenceValue::SetValue`; the target is read again after the making, which was
+     a `Continue`. A class target other than `object` keeps its old sentence (C# would need a
+     conversion this does not look for).
+   - **The response is the read-back**, read as a request (a getter that needs a call makes
+     it). The harness's own read-back, a separate request after the set, agrees: every set
+     step that succeeds reads back the written value (below).
+   Not built: a user-defined conversion (`op_Implicit`, above), a whole struct from a computed
+   one, a `decimal` or `Nullable` setter parameter from a literal, an interface parameter, a
+   static property of a generic type named with its arguments (`TestGeneric<int,string>.P =
+   ...`: a write resolves no written type arguments yet), an indexer's setter.
+
+   *NewString for evaluations: the decision.* A string the interpretation built (`ldstr` or a
+   concatenation) that a call to be made takes is made in the program -- **under exactly the
+   modes and requests that make the call**: with the call under `always`; under `onRequest`
+   only when the call is (the offer names the call, and its expansion makes the string, then
+   the call); never under `never`; and never on its own. Why it may be: making a string is an
+   *allocation*, not a write to program state. No object the program holds changes and nothing
+   it holds refers to the new string, so the program can observe it only through GC timing and
+   reference identity -- and identity is the one honest difference, recorded here: a made
+   string is not interned, so inside the call it is never the same object as the program's own
+   literal of the same text (`object.ReferenceEquals(s, "c")` in the callee). Step 3's escalated
+   `newobj` and step 4's proxies already allocate in the program under the same modes. One
+   string per text per request (a pool disposed with the request), as `ldstr` interns within a
+   module. The string takes a round of its own, like a call: the next round finds it in the
+   pool and records the call with it, so ordinals stay true.
+
+   **A frame that needs one is taken only where no frame further out can be made without
+   one.** Measured: nearest-first alone made `StringBuilder.Append("   at ")` inside
+   `StackTrace.ToString`, and the interpretation then reached `Append(char)`'s store into the
+   builder's chunk array -- which is *not* the made object itself (step 3's exemption covers the
+   escalated `newobj`'s own object, not what its constructor allocated) -- and refused the next
+   frame out as a writing call; `$exception.StackTrace` regressed in
+   `tests/funceval_escalation.rs` until this. So a frame that needs a string (or a box, below)
+   is deferred; an outer frame taking only program values wins, as before step 5; and at the
+   last frame offered, the innermost deferred one is taken (`System.String.
+   GetNonRandomizedHashCode` for `dict["c"]`, `CompareInfo.IsPrefix` for
+   `StartsWith("B")` inside a lambda).
+
+   *Structs: what this runtime allows (measured on 10.0.13 with a probe, kept in the session's
+   scratch, then removed).*
+   - `ICorDebugEval::CreateValue(ELEMENT_TYPE_VALUETYPE, class)`: **`E_INVALIDARG`**
+     (`0x80070057`), as `CordbEval::CreateValue` reads.
+   - `ICorDebugEval2::CreateValueForType` on a struct's `ICorDebugType` (`GetType` says
+     `VALUETYPE`): **`S_OK`, and a null *reference*** -- `GetType` `CLASS`, size 8, no
+     `ICorDebugGenericValue`. The runtime's `CordbType` keeps a struct as `E_T_CLASS` inside and
+     answers `VALUETYPE` only outward, and `CreateValueForType` makes a reference for `CLASS`. So
+     no right-side value can hold a struct's bytes, whatever the source's first reading says.
+   - **A box**: `ICorDebugEval2::NewParameterizedObjectNoConstructor` on the struct's class makes
+     one of its default (`funceval.cpp`'s `AllocateObject` on a value type's method table),
+     handed back as a strong handle whose referent is an `ICorDebugBoxValue`; its `GetObject` is
+     the struct, an `ICorDebugGenericValue` whose `SetValue` writes the bytes (read back equal),
+     and field by field through `GetFieldValue` works the same. Passed as the receiver of the
+     struct's `ToString` with `X` changed to 42, it answered `"(42,6)"`: the runtime unboxes it
+     (`BoxFuncEvalArguments`; for a value class's method `this` is unboxed). Handed to a
+     managed method as a by-value argument it arrives intact too, an `IntPtr` field included
+     (a scratch probe, 2026-10-20: one-`IntPtr`, one-`long` and two-`IntPtr` structs read out
+     of an array and boxed for a method behind a lock each answered its bytes exactly). **Handed
+     to a method with no IL body it does not**: the FCall `RuntimeMethodHandle.GetMethodTable(
+     RuntimeMethodHandleInternal)`, made with the copy boxed, answered `MethodTable*`s of 0,
+     of `0x0000019200012e` and of the handle plus `0x20` across three runs (below).
+   - **A struct in place, passed as the live value**: `CordbEval::GatherArgInfo` sends its home
+     (an address, or a register) and `funceval.cpp` passes a value class's `this` *by reference*
+     to it ("the 'this' parameter is always passed by reference"), so a mutating method mutates
+     the program's struct -- measured by the setter above.
+   *What is built.* (1) A struct the program holds in place -- a local, a field, an element, a
+   static in its box -- as the receiver or an argument of a made call, an escalated frame, a
+   setter's receiver, or a proxy's constructor argument: passed as the live value
+   (`CallArg::InPlace`) in the round that recorded it, since the next `Continue` neuters it;
+   a replay knows the frame again by the home's address and the struct's bytes (a call that
+   changed it is not the call the memo answered). (2) A *copy* of a struct the interpretation
+   holds (`Value::Struct`: an `ldelem`, an `ldfld`) is boxed first, in a round of its own, into
+   a per-request pool keyed by the copy's identity (its type and every field, objects by
+   address); its fields may be numbers, nulls, the program's objects, made strings and nested
+   copies of the same kind -- an interpreter-built object or a struct in place among them is
+   refused by name. (3) So a struct's `ToString` override (`Generics.Point`, `ValueTuple`,
+   `Guid`) and its `[DebuggerTypeProxy]` (`Span<T>`'s `SpanDebugView<T>`, whose `Items` builds an
+   array in the program) are made: offered under `onRequest`, made under `always`.
+   *Not built:* a struct a made call *returns* is refused -- on both paths since `fa62456`
+   (below): kept through a strong handle, a `RuntimeMethodHandleInternal` the QCall
+   `GetStubIfNeededInternal` returned read back a field of native garbage (`0x7f5040000fc0`
+   where the handle passed in was `0x7f5cdb528bb8`); boxing a `ref struct` copy (a `Span` in
+   place is passed live and needs no box).
+
+   *Found by the whole suite, fixed (`fa62456`).* The first whole-suite run on `47c23c4`
+   (04:04Z-04:28Z) was 40 of 41 green: `nc-evaluate`'s always arm lost its last two (another
+   run, four) stops, the program exiting with code 0 while a delegate's `Method` row was
+   expanded ("the program exited while 'System.RuntimeTypeHandle.GetRuntimeType' ran"); in
+   the same run a `Method` row read "the getter threw System.NullReferenceException". Traced
+   (a temporary argument and answer line in `make_call`): step 5's box let a
+   `RuntimeMethodHandleInternal` copy -- read by `IRuntimeMethodInfo.Value` out of the object
+   `Delegate.FindMethodHandle` returned -- reach two *leaf* calls step 3 never reached, because
+   step 3 could hand a struct copy to nothing: the FCall `GetMethodTable` (garbage, above) and
+   the QCall `GetStubIfNeededInternal`, which returns a struct and which the leaf path, unlike
+   escalation, did not refuse for it. The next call made with either garbage value
+   (`GetRuntimeType(MethodTable*)`, `IsConstructor`) took the program down. Fixed as the class:
+   (1) **a box is handed only to a method with an IL body** -- an escalated frame, a
+   presentation, a setter; a leaf call (a JIT placeholder, a method with no IL body) whose
+   argument is a struct copy is refused ("its argument N is a copy of a struct the evaluation
+   holds, and a box of one is handed only to a method with an IL body"), so escalation makes the
+   frame that called it instead -- here `RuntimeMethodHandle.GetDeclaringType(IRuntimeMethodInfo)`
+   and `RuntimeType.GetMethodBase`, which take the handle *object*; (2) the struct-return
+   refusal is one check (`struct_return`) both paths ask. A delegate's `Method` now stops where
+   step 3 stopped it, at `GetMethodImpl`'s store into `_methodBase`, refused by name, and all
+   14 stops are reached. A struct *in place* handed to a leaf call is not refused: it takes
+   another runtime path (`GatherArgInfo` sends its home; no unbox), and nothing measured it
+   wrong -- recorded, not assumed safe. Also in `fa62456`: the interpreter's refusals no longer
+   double the article ("comparing a a managed pointer"); seven sites, the precedent at its
+   `ldflda`.
+
+   *Also found, not fixed:* with the key boxed, `dictmims[myInts[1]].s` (always) gets past the
+   hash and stops at `ceq` between a managed pointer and the interpreter's own box ("comparing a
+   managed pointer with an object this evaluation built", `ExecError::Invalid`, which is never
+   escalated by design) -- most likely `constrained. callvirt Equals` on a struct that does not
+   override it, where ECMA-335 III.2.1 boxes `this` and the interpreter passes the pointer; not
+   verified. An interpreter follow-up.
+
+   *Tests.* `cargo test` 302 -> 310 -> **311**, warning-free: `tests/funceval_writes.rs` +8 (`never`
+   refuses a setter and a string word for word; a setter and a string set in both `onRequest`
+   and `always`, through `setExpression` and a row's `setVariable`, with read-back, a computed
+   string, a static setter and a conversion refused; a setter that throws; a struct in place as
+   a setter's receiver and a call's, with a string argument; a struct copy boxed for a call; a
+   struct's `ToString` by mode; a struct's proxy by mode; and, with `fa62456`, a delegate's
+   `Method` three times under `always` with the program alive after each -- it fails without
+   the fix), funceval unit +1 (a wanted string
+   takes the round), and `tests/funceval_calls.rs`'s `StartsWith("B")` now answers `true`
+   (sharpdbg's answer; step 3 asserted its refusal). `corpus/FuncEval` gains `Writes`,
+   `Written`, `Gauge` and `Spot`, appended, reached through a module initializer so every mode
+   reads them alike, and `Writes.Doubler` (a delegate), appended with the fix.
+
+   *Counted after* (`--writes` and `--rendering` on the whole-suite dump of `fa62456`): default
+   arm, set steps refused for a new string or a setter **0** (were 21), 181 succeed (were
+   160), the 298 refusals of the language unchanged; refusals naming an argument no call could
+   be handed **0** in both arms (were 22 and 26). Struct presentations: `Generics.Point` and
+   `ValueTuple` offered under `onRequest` (made on expansion and under `always`), `Span` and
+   `ReadOnlySpan` keep `{Ns.Type}` as their value (their `[DebuggerDisplay("{ToString(),raw}")]`
+   is a display fragment with a call and a format specifier, not built) but list a `Proxy View`;
+   `DateTime` 1 (`usings`' `DateTime.MaxValue`) is still `{System.DateTime}` under `always`,
+   not looked into. The harness half, with every class and verdict, is difftest/README.md
+   "Func-eval's second slice, step 5".
 
 ## 9. Kick-off checklist, 2026-09-11
 
