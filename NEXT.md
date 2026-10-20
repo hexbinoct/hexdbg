@@ -7,6 +7,11 @@ never under `never`; (2) a breakpoint condition is the user's own request and ma
 under `onRequest` and `always` (a logpoint's holes follow it by the same reasoning, not asked
 separately). Both to be built after step 5 merges.
 
+**Latest: 2026-10-20 (linux-x64): step 5 merged (`b925546`..`9030155`) and
+`captures-linux-x64` re-dumped whole on it (the always arm in sixteen scenarios): 41 of 41
+green with nothing to triage.** Checked on the merge first: `cargo test` 311, warning-free,
+`test_diffing` all controls, vscode-smoke 101/101. The `422daad` generation kept aside.
+
 **Latest: 2026-10-20 (linux-x64): func-eval's second slice, step 5 built -- writes, and
 struct values and strings for made calls.** EVALUATOR.md section 8 question 10 ("Built ... step
 5") has the record; difftest/README.md the harness half. **Writes:** `setVariable`/`setExpression`
