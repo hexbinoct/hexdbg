@@ -1846,7 +1846,7 @@ netcoredbg#239.
    first row that needs an escalated call takes the round; the rows after it now **name** the
    nearest enclosing call they need all the same (the leaf calls' rows always did) and are
    offered, instead of showing the raw wall; once a frame is taken or named, no outer one is
-   offered (`36a5e49`, measured on `$exception`'s `StackTrace`, `Source`, `Message` rows).
+   offered (`635dee5`, measured on `$exception`'s `StackTrace`, `Source`, `Message` rows).
 
    *Tests.* `cargo test` 283 -> **297**: cil +5 (`tests/interpret.rs`: the nearest frame
    taken and answered at entry, an ineligible frame passed over, nothing offered without a
@@ -1864,7 +1864,7 @@ netcoredbg#239.
    once per arm; `func_eval_reach.py` adds the always arm to `nc-extensionmethods` (nine
    scenarios). **258 rows now agree with both oracles under `always`** against the 22:06Z
    archive (the exception scenarios 200, `nc-extensionmethods` 36, `graphs` 12, `linq` 8,
-   `nc-evaluate` 2). Whole suite on `e8f8a5d`: 41 of 41 green.
+   `nc-evaluate` 2). Whole suite on `7138a58`: 41 of 41 green.
 
    **What step 3 leaves, for the next pass:** the user's answer on writing calls; type identity
    between a `Type` the program returned and one the interpreter holds (9 `linq` rows); typing

@@ -27,9 +27,9 @@ the leaf, the call budget 16 -> 64 (an exception's listing needs 28). **Now answ
 eleven scenarios moved, recorded class by class (offers `expected`, a listing's later rows too; writing calls, annotated
 refusals, throws' transport, the Type-identity wall, the void operand `gap`; lambdas answered
 `gap` on netcoredbg); `func_eval_reach.py` adds the always arm to **`nc-extensionmethods`**
-(nine scenarios now). Whole suite on `e8f8a5d` (00:25Z-00:50Z, to a scratch dump): **41 of 41 green**. `test_diffing` 202, vscode-smoke **92/92**. Commits `da7359b`
-(engine), `0e28df5` (budget), `e0d7abe` (difftest), `36a5e49` (a listing's later rows offered),
-`e8f8a5d` (their triage), and the docs. **Not done:** the user's
+(nine scenarios now). Whole suite on `7138a58` (00:25Z-00:50Z, to a scratch dump): **41 of 41 green**. `test_diffing` 202, vscode-smoke **92/92**. Commits `0805516`
+(engine), `eafaba2` (budget), `bbabaa4` (difftest), `635dee5` (a listing's later rows offered),
+`7138a58` (their triage), and the docs. **Not done:** the user's
 answer on writing calls; Type identity between a program `Type` and the interpreter's (9
 `linq` rows); typing a void operand before making it; steps 4-5; the other machines re-dump.
 

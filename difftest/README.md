@@ -4012,8 +4012,8 @@ refusals, the offers; on `captures-linux-x64` re-dumped at 22:06Z on `d04430b`):
 outright refusals the design named answer **0** rows; the walls escalation reaches, 404 rows in
 the always arm and 357 in the default arm (EVALUATOR.md has the breakdown).
 
-**Eleven scenarios moved** (whole suite on `da7359b`, 22:49Z-23:14Z, then the eleven again on
-`0e28df5`, the call budget raised, and on `36a5e49`), recorded class by class, each arm's rows its own:
+**Eleven scenarios moved** (whole suite on `0805516`, 22:49Z-23:14Z, then the eleven again on
+`eafaba2`, the call budget raised, and on `635dee5`), recorded class by class, each arm's rows its own:
 
 - **An offer for the escalated call** (onRequest, `expected`; 111 rows: `TargetSite` in both
   exception scenarios, `Delegate.Method` in `nc-evaluate`, the user's `WordCount` and
@@ -4037,7 +4037,7 @@ the always arm and 357 in the default arm (EVALUATOR.md has the breakdown).
 - **The void operand** (`1 + TestVoidReturn()`, both arms, `gap` on hexdbg): offered, or
   made (it prints) and only then refused; netcoredbg's CS0019 runs nothing.
 - **Lambdas answered** (always, `linq`, `gap` on netcoredbg; 8 rows): agreeing with sharpdbg.
-- **A listing's later rows offered too** (onRequest, `expected`; 216 rows, after `36a5e49`):
+- **A listing's later rows offered too** (onRequest, `expected`; 216 rows, after `635dee5`):
   one call is recorded a round, and the rows after the first now name theirs (the
   `StackTrace` constructor, `GetExceptionMethodFromStackTrace` for `Source`, the `SR` property
   for `Message`) instead of showing the raw wall. The harness expands a lazy row
@@ -4045,7 +4045,7 @@ the always arm and 357 in the default arm (EVALUATOR.md has the breakdown).
   or for `Source` the writing-call refusal (`gap`).
 
 **Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against the
-`da7359b` dump: rows in the eight scenarios that already carry it and in
+`0805516` dump: rows in the eight scenarios that already carry it and in
 **`nc-extensionmethods`** (`s.WordCount(...)`, 18 rows), which carries it from this commit; its
 14 word-for-word rows were recorded with no inheritance, each with why the mode cannot move it
 (not an evaluation, a collection view, a binder refusal) and the onRequest note.
@@ -4060,7 +4060,7 @@ netcoredbg, 230 with sharpdbg. Under `onRequest` nothing agrees by value -- an o
 answer -- though 34 and 38 `.success`/`.message` rows now match an oracle's shape. The old
 entries of the rows that moved are stale, left for the prune.
 
-**Then the whole suite once, on the triaged commit** (`e8f8a5d`, 00:25Z-00:50Z on 2026-10-20,
+**Then the whole suite once, on the triaged commit** (`7138a58`, 00:25Z-00:50Z on 2026-10-20,
 25 min, to a scratch dump): **41 of 41 green**. `test_diffing` 202, all pass; vscode-smoke
 **92/92** (session 5 now offers an escalated call through VS Code and expands it to 40). The
 walls survey on that dump: the always arm's answers name 217 writing calls refused by name and
