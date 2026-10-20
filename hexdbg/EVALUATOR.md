@@ -1564,6 +1564,14 @@ netcoredbg#239.
    controller's, exactly as at a user's stop. Whether a condition is "implicit" (so
    `onRequest` refuses it) or the user's own request (so it runs) is the user's question,
    not yet asked; Visual Studio runs it.
+   **Decided 2026-10-20 by the user: a breakpoint condition is the user's own request.**
+   Under `onRequest` and `always` it may make calls (the replay, escalation, the
+   cross-thread wall, the timeout and abort, all as for a `repl` evaluate); under `never` it
+   makes none, as today. Not asked separately, and taken by the same reasoning (the user
+   typed it): a logpoint's `{expr}` holes follow the condition's rule -- the user may say
+   otherwise. A condition runs at every hit, so its calls are paid at every hit: the
+   timeout must stop a slow one from stalling the program's every pass, and a refusal still
+   stops at the breakpoint with its message, as an unreadable condition does today.
 
    **Built 2026-10-19 (evening, linux-x64): steps 1 and 2, and the replay under them.**
 
@@ -1763,7 +1771,9 @@ netcoredbg#239.
    been made is then refused by name, `'X' writes to the program (a store to 'F'), so it is
    not run in the program in the evaluation's place: whether a call that writes to the
    program may be made is not decided`, under `always` and `onRequest` alike, and no outer
-   frame is offered. **Awaiting the user's answer**: whether `always` may make a call the
+   frame is offered. **Decided 2026-10-20 by the user (superseding "awaiting" here): yes
+   under `always`, and under `onRequest` a lazy node naming the call, whose expansion (or a
+   `repl` evaluate) makes it; `never` makes none.** The question was whether `always` may make a call the
    interpreter has *proved* writes -- `Exception.Data` (`_data`), `Exception.TargetSite`
    (`_exceptionMethod`, and so `Source`), `Dictionary.Keys`/`Values` (`_keys`, `_values`),
    `SortedDictionary`'s and `SortedList`'s the same (netcoredbg#238's class). A store into an

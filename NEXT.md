@@ -1,5 +1,12 @@
 # Resume here
 
+**Decided 2026-10-20 by the user (EVALUATOR.md §8 q10):** (1) a call proved to write to the
+program as a side effect of a read (`Exception.Data`, `TargetSite`, `Dictionary.Keys`/`Values`,
+the netcoredbg#238 class) is made under `always`, offered as a lazy node under `onRequest`,
+never under `never`; (2) a breakpoint condition is the user's own request and may make calls
+under `onRequest` and `always` (a logpoint's holes follow it by the same reasoning, not asked
+separately). Both to be built after step 5 merges.
+
 **Latest: 2026-10-20 (linux-x64): step 4 merged (`26ab18d`..`1610e4d`) and
 `captures-linux-x64` re-dumped whole on it (the always arm in 13 scenarios): 40 green and
 `stepping` caught the await-continuation race in a shape not yet recorded on this box --
