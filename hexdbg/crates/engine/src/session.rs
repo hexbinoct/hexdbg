@@ -2329,6 +2329,13 @@ impl Controller {
                         funceval::forget();
                         continue;
                     }
+                    // Nothing left to run, nothing recorded, and a read still waits on an
+                    // initializer that has run: once per request, the round is run again
+                    // with that read's refusal open to escalation (`funceval::spend_inits`).
+                    Ok(false) if next.is_none() && noted.iter().any(|p| p.why == Why::Missing) && funceval::spend_inits() => {
+                        rounds += 1;
+                        continue;
+                    }
                     Ok(false) => {}
                     Err(e) => {
                         if let Some(next) = next {

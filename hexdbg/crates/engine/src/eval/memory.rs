@@ -475,7 +475,7 @@ impl<'a> DebuggeeMemory<'a> {
                     return err(format!("the type '{owner}' declaring '{name}' is not loaded in the debuggee"));
                 };
                 let class = com_get!(owner_module.raw, GetClassFromToken => ICorDebugClass, td)?;
-                let ty = parameterized_type(&class);
+                let ty = parameterized_type(&class, self.modules);
                 (owner_idx, owner_module, td, ty, class)
             }
             0x1b => {
@@ -1023,7 +1023,7 @@ impl Memory for DebuggeeMemory<'_> {
                 // arguments are the running instantiation's. Anything else is left absent,
                 // and a *static* read of it refuses by name rather than defaulting (§8
                 // question 2). An instance read does not need it.
-                let ty = match parameterized_type(&class) {
+                let ty = match parameterized_type(&class, self.modules) {
                     Some(ty) => Some(ty),
                     None => {
                         let own = module.metadata.method_props(scope_token).map(|p| p.class == props.class).unwrap_or(false);
@@ -1050,7 +1050,7 @@ impl Memory for DebuggeeMemory<'_> {
             // TypeDef / TypeRef.
             0x02 | 0x01 => {
                 let (_, class) = super::instantiate::class_of_token(module, token.0, self.modules)?;
-                let ty = parameterized_type(&class)
+                let ty = parameterized_type(&class, self.modules)
                     .ok_or_else(|| MemoryError("that type is generic, and its instantiation is not known here".into()))?;
                 Ok(Resolved::Type(self.intern_type(ty)))
             }
@@ -1549,7 +1549,7 @@ impl Memory for DebuggeeMemory<'_> {
     fn virtual_target(&mut self, method: MethodId, receiver: Ref, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
         let Some(value) = self.value_of(receiver).cloned() else { return Ok((method, inst.clone())) };
         let peeled = values::peel(&value)?;
-        self.override_on_type(method, &peeled.ty, inst)
+        self.override_on_type(method, &peeled.ty, inst, true)
     }
 
     fn is_value_type(&mut self, ty: TypeId) -> R<bool> {
@@ -1563,21 +1563,42 @@ impl Memory for DebuggeeMemory<'_> {
     }
 
     fn virtual_target_of_type(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
-        let ty = self.type_at(ty)?;
-        // A primitive `ICorDebugType` has no class to walk, so `Int32.ToString()` and the
-        // rest are looked up on the boxed spelling: the class the runtime uses for that
-        // primitive. `hierarchy` needs a class-bearing type, and `GetParameterizedType`
-        // does not answer for a bare `I4`, so the walk is done by name from the keyword.
-        let mut et = 0u32;
-        com_call!(ty, GetType, &mut et)?;
-        if let Some(keyword) = types::keyword(et) {
-            if let Some(full) = super::instantiate::framework_name(keyword) {
-                if let Ok(boxed) = super::instantiate::named_type(full, self.modules) {
-                    return self.override_on_type(method, &boxed, inst);
-                }
-            }
+        let ty = self.class_bearing(ty)?;
+        self.override_on_type(method, &ty, inst, true)
+    }
+
+    /// III.2.1: what a value type itself provides for a `constrained.` call -- its own
+    /// chain only, not `System.ValueType`'s or `System.Enum`'s overrides, which it reaches
+    /// only boxed. `None` where the method is virtual and the type does not implement it.
+    fn constrained_target(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> R<Option<(MethodId, Instantiation)>> {
+        let (module, token) = self.method_module(method)?;
+        if module.metadata.method_props(token)?.attrs & MD_VIRTUAL == 0 {
+            return Ok(Some((method, inst.clone())));
         }
-        self.override_on_type(method, &ty, inst)
+        let ty = self.class_bearing(ty)?;
+        let found = self.override_on_type(method, &ty, inst, false)?;
+        Ok((found.0 != method).then_some(found))
+    }
+
+    fn same_type(&mut self, a: TypeId, b: TypeId) -> R<bool> {
+        if a == b {
+            return Ok(true);
+        }
+        let (a, b) = (self.type_at(a)?, self.type_at(b)?);
+        Ok(type_identity(&a, self.modules)? == type_identity(&b, self.modules)?)
+    }
+
+    fn runtime_type(&mut self) -> R<Option<TypeId>> {
+        match super::instantiate::named_type("System.RuntimeType", self.modules) {
+            Ok(ty) => Ok(Some(self.intern_type(ty))),
+            Err(_) => Ok(None),
+        }
+    }
+
+    fn takes_this_by_reference(&mut self, method: MethodId) -> R<bool> {
+        let (module, token) = self.method_module(method)?;
+        let class = module.metadata.method_props(token)?.class;
+        Ok(super::instantiate::is_value_type(module, class))
     }
 
     fn default_of(&mut self, ty: TypeId) -> R<Value> {
@@ -2654,17 +2675,62 @@ impl DebuggeeMemory<'_> {
         }
     }
 
+    /// A type the override walk can follow. A primitive `ICorDebugType` has no class to
+    /// walk, so `Int32.ToString()` and the rest are looked up on the boxed spelling: the
+    /// class the runtime uses for that primitive. `hierarchy` needs a class-bearing type,
+    /// and `GetParameterizedType` does not answer for a bare `I4`, so the walk is done by
+    /// name from the keyword.
+    fn class_bearing(&mut self, ty: TypeId) -> R<ComPtr<ICorDebugType>> {
+        let ty = self.type_at(ty)?;
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        if let Some(keyword) = types::keyword(et) {
+            if let Some(full) = super::instantiate::framework_name(keyword) {
+                if let Ok(boxed) = super::instantiate::named_type(full, self.modules) {
+                    return Ok(boxed);
+                }
+            }
+        }
+        Ok(ty)
+    }
+
+    /// `System.ValueType` and `System.Enum` below a value type's own chain, appended to
+    /// it: `values::hierarchy` stops short of them (a listing does not show their members),
+    /// and dispatch on a boxed value reaches their overrides.
+    fn value_type_bases(&self, ty: &ComPtr<ICorDebugType>, chain: &mut Vec<(ComPtr<ICorDebugType>, ComPtr<ICorDebugClass>, usize, u32)>) -> R<()> {
+        let mut current = match chain.last() {
+            Some((last, ..)) => com_get!(last, GetBase => ICorDebugType).ok(),
+            None => Some(ty.clone()),
+        };
+        while let Some(t) = current {
+            let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { break };
+            let Ok((module, td)) = self.modules.for_class(&class) else { break };
+            let full = module.metadata.type_def_full_name(td).unwrap_or_default();
+            if !matches!(full.as_str(), "System.ValueType" | "System.Enum") {
+                break;
+            }
+            let module_idx = self.module_index(module)?;
+            chain.push((t.clone(), class, module_idx, td));
+            current = com_get!(t, GetBase => ICorDebugType).ok();
+        }
+        Ok(())
+    }
+
     /// The most-derived override of `method` on `ty`, and the instantiation it runs under.
     /// Shared by `virtual_target` (a receiver's runtime type) and `virtual_target_of_type`
     /// (a value type named by `constrained.`).
-    fn override_on_type(&mut self, method: MethodId, ty: &ComPtr<ICorDebugType>, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
+    ///
+    /// `value_type_bases`: whether `System.ValueType` and `System.Enum` are walked too. A
+    /// boxed value dispatches to their overrides (`ValueType.Equals`/`GetHashCode`,
+    /// `Enum.ToString`), as every receiver does; a `constrained.` call asks what the value
+    /// type provides itself, without them (III.2.1). Until 2026-10-20 the walk stopped below
+    /// them, so a boxed struct or enum ran `Object`'s body.
+    fn override_on_type(&mut self, method: MethodId, ty: &ComPtr<ICorDebugType>, inst: &Instantiation, value_type_bases: bool) -> R<(MethodId, Instantiation)> {
         let (module, token) = self.method_module(method)?;
         let declared = module.metadata.method_props(token)?;
         // Only a virtual method dispatches. C# emits `callvirt` for every instance call
         // for the null check, so most of what arrives here is not virtual at all, and
         // walking the hierarchy for those would be both wasted and a chance to be wrong.
-        const MD_VIRTUAL: u32 = 0x0040;
-        const MD_NEWSLOT: u32 = 0x0020;
         if declared.attrs & MD_VIRTUAL == 0 {
             return Ok((method, inst.clone()));
         }
@@ -2676,33 +2742,77 @@ impl DebuggeeMemory<'_> {
         if declaring.flags & TD_INTERFACE != 0 {
             return self.interface_target(method, &declared, ty, inst);
         }
-        // `hierarchy` is most-derived first, so the first match is the one that runs. The
-        // walk stops at the type that *declared* the method: nothing at or above it can
-        // override it, and continuing past it would find the declaration itself.
-        for (ty, _, module_idx, td) in values::hierarchy(ty, self.modules)? {
-            let Some(candidate) = self.modules.get(module_idx) else { continue };
-            if module_idx == unpack(method).0 && td == declared.class {
-                break;
+        // **The slot, followed from the declaration down** (II.10.3), not the name looked
+        // up from the receiver: `hierarchy` is most-derived first, so the walk runs it in
+        // reverse from just below the type that declared the method (nothing at or above it
+        // can override it; a method of `System.Object` is not in the chain, so the whole
+        // chain is walked). At each level an override of the slot takes it -- `virtual`
+        // and not `newslot`, the same name and signature, or a `MethodImpl` naming the
+        // current holder of the slot (C# 9's covariant return is one: `newslot` with
+        // `.override`, under a signature of its own) -- and a `virtual newslot` method of
+        // the same name and signature *hides* it: it starts a slot of its own, which is what
+        // a `new virtual` there and every override below it occupy, so the walk stops.
+        //
+        // `mdNewSlot` is 0x0100. This read 0x0020 -- `mdFinal` -- until 2026-10-20, so a
+        // `sealed override` was skipped as if it were a hiding method and the base body ran
+        // instead (`RuntimeMethodInfo.IsCollectible` reached `MemberInfo`'s `=> true` through
+        // `RuntimeType`'s `sealed override`, and answered `true` for a method that is not
+        // collectible), and a `new virtual` was taken as an override.
+        let mut chain = values::hierarchy(ty, self.modules)?;
+        if value_type_bases {
+            self.value_type_bases(ty, &mut chain)?;
+        }
+        let top = chain
+            .iter()
+            .position(|(_, _, module_idx, td)| *module_idx == unpack(method).0 && *td == declared.class)
+            .unwrap_or(chain.len());
+        let mut found = (method, inst.clone());
+        // Who holds the slot so far, by full name (a `MethodImpl` names the method it
+        // overrides by its owner), and the signature an override of it carries.
+        let mut holders = vec![module.metadata.type_def_full_name(declared.class).unwrap_or_default()];
+        let mut signature = declared.signature.clone();
+        for (level_ty, _, module_idx, td) in chain[..top].iter().rev() {
+            let Some(candidate) = self.modules.get(*module_idx) else { continue };
+            let explicit = candidate
+                .metadata
+                .enum_method_impls(*td)
+                .unwrap_or_default()
+                .into_iter()
+                .find(|(_, decl)| overridden_by_impl(candidate, *decl, &declared.name, &holders))
+                .map(|(body, _)| body);
+            let mut taken = explicit;
+            let mut hidden = false;
+            if taken.is_none() {
+                for md in candidate.metadata.enum_methods(*td).unwrap_or_default() {
+                    let Ok(props) = candidate.metadata.method_props(md) else { continue };
+                    if props.name != declared.name || props.signature != signature || props.attrs & MD_VIRTUAL == 0 {
+                        continue;
+                    }
+                    if props.attrs & MD_NEWSLOT != 0 {
+                        hidden = true;
+                    } else {
+                        taken = Some(md);
+                    }
+                    break;
+                }
             }
-            for md in candidate.metadata.enum_methods(td).unwrap_or_default() {
-                let Ok(props) = candidate.metadata.method_props(md) else { continue };
-                if props.name != declared.name || props.signature != declared.signature {
-                    continue;
-                }
-                // Shadowing, not overriding: C#'s `new int P => ...` gets its own slot, and
-                // a `callvirt` through the base declaration does not reach it.
-                if props.attrs & MD_VIRTUAL == 0 || props.attrs & MD_NEWSLOT != 0 {
-                    continue;
-                }
+            if let Some(md) = taken {
                 // The override runs under the type that declares it, which the receiver's
                 // hierarchy hands over already instantiated: `Box<int>.ToString()` reads
                 // `Box<T>.Value` at `int`'s offset because of this line, and nothing else.
-                let class_args = types::type_parameters(&ty)?;
+                let class_args = types::type_parameters(level_ty)?;
                 let class: Vec<TypeId> = class_args.into_iter().map(|t| self.intern_type(t)).collect();
-                return Ok((method_id(module_idx, md), Instantiation { class, method: inst.method.clone() }));
+                found = (method_id(*module_idx, md), Instantiation { class, method: inst.method.clone() });
+                holders.push(candidate.metadata.type_def_full_name(*td).unwrap_or_default());
+                if let Ok(props) = candidate.metadata.method_props(md) {
+                    signature = props.signature;
+                }
+            }
+            if hidden {
+                break;
             }
         }
-        Ok((method, inst.clone()))
+        Ok(found)
     }
 
     /// The implementation of an *interface* method that a receiver's type runs.
@@ -2791,7 +2901,6 @@ impl DebuggeeMemory<'_> {
         iface_name: &str,
         declares_it: bool,
     ) -> R<Option<(MethodId, Instantiation)>> {
-        const MD_VIRTUAL: u32 = 0x0040;
         // The method's own arguments, as names, for rendering a candidate's `!!0`. A
         // generic interface method keeps them; a plain one has none.
         let method_names = self.type_names(&inst.method)?;
@@ -2840,7 +2949,7 @@ impl DebuggeeMemory<'_> {
                 // receiver's own type declares. Without this second step a derived class
                 // that overrides an implementing method without re-declaring the interface
                 // would run the base's body.
-                return self.override_on_type(method_id(module_idx, md), ty, &inst).map(Some);
+                return self.override_on_type(method_id(module_idx, md), ty, &inst, true).map(Some);
             }
         }
         Ok(None)
@@ -3140,6 +3249,78 @@ fn derives_from_delegate(module: &Module, td: u32) -> bool {
 }
 
 /// Whether a `MethodImpl` row is the explicit implementation of `name` on `iface_full`.
+/// A type's identity as the runtime keeps it -- one `RuntimeType` per type -- spelt as a
+/// key: a class or struct by its module and `TypeDef` with its arguments' keys (whether it
+/// was built as `CLASS` or `VALUETYPE` does not change which type it is, and a primitive
+/// built as its framework struct is the primitive), an array or pointer by its element's
+/// key and rank, anything else by its element type.
+fn type_identity(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> R<String> {
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et)?;
+    match et {
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE => {
+            let class = com_get!(ty, GetClass => ICorDebugClass)?;
+            let (module, td) = modules.for_class(&class)?;
+            let full = module.metadata.type_def_full_name(td)?;
+            if let Some(primitive) = types::primitive_element_type(&full) {
+                return Ok(format!("e{primitive:x}"));
+            }
+            let index = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map(|(i, _)| i).unwrap_or(usize::MAX);
+            let mut key = format!("t{index}:{td:x}");
+            for arg in types::type_parameters(ty)? {
+                key.push('<');
+                key.push_str(&type_identity(&arg, modules)?);
+                key.push('>');
+            }
+            Ok(key)
+        }
+        ELEMENT_TYPE_ARRAY | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_PTR | ELEMENT_TYPE_BYREF | ELEMENT_TYPE_FNPTR => {
+            let mut rank = 0u32;
+            let _ = com_call!(ty, GetRank, &mut rank);
+            let element = match com_get!(ty, GetFirstTypeParameter => ICorDebugType) {
+                Ok(element) => type_identity(&element, modules)?,
+                Err(_) => String::new(),
+            };
+            Ok(format!("e{et:x}r{rank}[{element}]"))
+        }
+        _ => Ok(format!("e{et:x}")),
+    }
+}
+
+/// `mdVirtual` and `mdNewSlot` (corhdr.h `CorMethodAttr`; `mdFinal` is 0x0020).
+const MD_VIRTUAL: u32 = 0x0040;
+const MD_NEWSLOT: u32 = 0x0100;
+
+/// Whether a `MethodImpl` row's declaration (a `MethodDef` or a `MemberRef`) names the
+/// method `name` of one of `holders` -- an explicit override of a class's virtual method,
+/// which is how C# 9 emits a covariant return. A `TypeSpec` parent (a generic base) is not
+/// named here, and such an override is not found this way.
+fn overridden_by_impl(module: &Module, decl: u32, name: &str, holders: &[String]) -> bool {
+    const MDT_TYPE_REF: u32 = 0x0100_0000;
+    const MDT_TYPE_DEF: u32 = 0x0200_0000;
+    const MDT_METHOD_DEF: u32 = 0x0600_0000;
+    const MDT_MEMBER_REF: u32 = 0x0A00_0000;
+    let (owner, decl_name) = match decl & 0xFF00_0000 {
+        MDT_METHOD_DEF => match module.metadata.method_props(decl) {
+            Ok(p) => (module.metadata.type_def_full_name(p.class).ok(), p.name),
+            Err(_) => return false,
+        },
+        MDT_MEMBER_REF => match module.metadata.member_ref_props(decl) {
+            Ok(p) => {
+                let owner = match p.parent & 0xFF00_0000 {
+                    MDT_TYPE_DEF => module.metadata.type_def_full_name(p.parent).ok(),
+                    MDT_TYPE_REF => module.metadata.type_ref_full_name(p.parent).ok(),
+                    _ => None,
+                };
+                (owner, p.name)
+            }
+            Err(_) => return false,
+        },
+        _ => return false,
+    };
+    decl_name == name && owner.is_some_and(|o| holders.iter().any(|h| *h == o))
+}
+
 fn explicit_impl_matches(module: &Module, body: u32, decl: u32, iface_full: &str, name: &str) -> bool {
     const MDT_TYPE_REF: u32 = 0x0100_0000;
     const MDT_TYPE_DEF: u32 = 0x0200_0000;
@@ -3302,14 +3483,27 @@ fn rendered_params(metadata: &crate::metadata::Metadata, signature: &[u8]) -> Ve
 ///
 /// `ICorDebugClass2::GetParameterizedType` needs to be told whether the type is a class or
 /// a value type, and metadata's `tdClass` flag does not distinguish the two (a struct is a
-/// `tdClass` that extends `System.ValueType`), so both are tried. A *generic* class has
-/// arguments this cannot supply and answers `None` rather than a type instantiated over
+/// `tdClass` that extends `System.ValueType`), so what it extends decides
+/// ([`super::instantiate::is_value_type`], as `instantiate` decides it). A *generic* class
+/// has arguments this cannot supply and answers `None` rather than a type instantiated over
 /// nothing -- §8 question 2: an instantiation is required, never defaulted.
-fn parameterized_type(class: &ComPtr<ICorDebugClass>) -> Option<ComPtr<ICorDebugType>> {
+///
+/// **The runtime does not check the element type it is told.** This used to try `CLASS`
+/// first and `VALUETYPE` only if that failed, and `CLASS` never fails: measured 2026-10-20,
+/// `MethodBase.InvokerArgFlags` (an enum) and `RuntimeFieldHandleInternal` (a struct), named
+/// by a `TypeDef` token, came back as `ELEMENT_TYPE_CLASS`. So every value type an IL body
+/// named by a `TypeDef` or `TypeRef` -- `newarr`, `box`, `initobj`, `constrained.`, a
+/// field's owner -- was a class to the interpreter: `new InvokerArgFlags[n]` was an array of
+/// null references, and `invokerFlags[i] |= ...` refused as "or on an object reference and
+/// a 32-bit integer".
+fn parameterized_type(class: &ComPtr<ICorDebugClass>, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
     let class2 = class.cast::<ICorDebugClass2>().ok()?;
-    com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_CLASS, 0, std::ptr::null_mut())
-        .or_else(|_| com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_VALUETYPE, 0, std::ptr::null_mut()))
-        .ok()
+    let (module, td) = modules.for_class(class).ok()?;
+    if !module.metadata.generic_param_names(td).unwrap_or_default().is_empty() {
+        return None;
+    }
+    let et = if super::instantiate::is_value_type(module, td) { ELEMENT_TYPE_VALUETYPE } else { ELEMENT_TYPE_CLASS };
+    com_get!(class2, GetParameterizedType => ICorDebugType, et, 0, std::ptr::null_mut()).ok()
 }
 
 #[cfg(test)]

@@ -510,6 +510,27 @@ struct Replay {
     boxes: Vec<(String, ComPtr<ICorDebugHandleValue>)>,
     /// A struct copy a call of this run needs boxed, which the pool does not have.
     wanted_box: Option<BoxSpec>,
+    /// The type initializers a read was waiting on have run (or had), and the read still
+    /// fails: a `Missing` note no longer closes escalation ([`spend_inits`]).
+    inits_spent: bool,
+}
+
+/// The session ran every initializer this request's reads were waiting on, and a read
+/// still fails the same way: what is missing is not an initializer's to supply. Measured
+/// 2026-10-20: `CultureInfo.s_currentThreadCulture`, a `[ThreadStatic]`, answers
+/// `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` on a thread that has never set it, before and after
+/// `CultureInfo`'s initializer runs -- the thread has no storage for it, so the program reads
+/// `null` there -- and while the note stood, escalation stayed closed, the request ended on
+/// the read's refusal, and every `DateTime.ToString()` (which reaches `CurrentCulture`) was
+/// refused. From now on in this request the read's refusal is escalated like any other.
+pub(crate) fn spend_inits() -> bool {
+    REPLAY.with(|r| {
+        r.borrow_mut().as_mut().is_some_and(|replay| {
+            let first = !replay.inits_spent;
+            replay.inits_spent = true;
+            first
+        })
+    })
 }
 
 impl Replay {
@@ -787,9 +808,10 @@ pub(crate) fn mark() -> Option<usize> {
 /// other call is waiting to be made this round (one per round, as at the leaf), and no
 /// read is waiting on a type initializer, which the session runs first.
 pub(crate) fn escalation_open() -> bool {
+    let spent = REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.inits_spent));
     replaying()
         && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| !replay.busy()))
-        && !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing)))
+        && (spent || !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing))))
 }
 
 /// Whether this round already has a call waiting to be made.

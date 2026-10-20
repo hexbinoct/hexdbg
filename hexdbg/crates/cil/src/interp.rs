@@ -482,21 +482,14 @@ impl Interpreter {
         instantiation: Instantiation,
         arguments: Vec<Value>,
     ) -> Exec<Option<Value>, M::Error> {
-        let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
-        refuse_placeholder(&body)?;
-        // Without `.locals init` the CLR does not zero them, so an unwritten local holds
-        // whatever was on the stack. The frame still runs; it is the *read* of an unwritten
-        // local that refuses, rather than inventing a zero.
-        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &arguments).map_err(ExecError::Memory)? {
-            Entered::Made(made) => return self.made(memory, made),
-            Entered::Interpret(mark) => mark,
-        };
-        let kept = mark.map(|mark| (mark, instantiation.clone(), arguments.clone()));
-        let base = self.frames.len();
-        self.push_frame(method, body, instantiation, arguments);
-        let result = self.run_top(memory);
-        self.frames.truncate(base);
-        self.escalated(memory, Shape::Call, method, kept, base, result)
+        // The entry is a `call` like any other (no dispatch: `invoke` is the `callvirt`), so
+        // it takes the same path: the intrinsic, the placeholder, and **a method with no IL
+        // to interpret** -- an `abstract` one, an FCall, a P/Invoke -- handed to
+        // `Memory::call_out` as a nested call's is. Run straight, an empty body was entered
+        // and refused as "execution ran past the end of the method body", which blamed the
+        // IL for a body that does not exist (a listing's `Attributes (System.Reflection.
+        // MethodBase)` row, 2026-10-20).
+        self.invoke_with(memory, method, instantiation, arguments, false, None, None, false)
     }
 
     /// A frame that ended in a refusal, offered to the implementation as the call to make
@@ -774,6 +767,9 @@ impl Interpreter {
             let constrained = self.constrained.take();
             if matches!(decoded.instr, Instr::Call(_) | Instr::CallVirt(_)) {
                 self.constrained = constrained;
+            }
+            if matches!(decoded.instr, Instr::Ceq | Instr::Cgt { .. } | Instr::Beq(_) | Instr::Bne(_)) {
+                self.settle_type_handles(memory)?;
             }
 
             match decoded.instr {
@@ -1666,6 +1662,19 @@ impl Interpreter {
                 }
                 Ok(from_bytes(&bytes, to))
             }
+            // **A value type's `this` at the entry.** A struct method's `this` is a pointer
+            // to the value (I.8.9.7), but the receiver an evaluation starts from -- a struct
+            // local the user expanded, whose `ToString` override renders it -- is the
+            // program's value itself, for which no pointer of the interpreter's exists, so
+            // it arrives as a reference to that value. `ldobj` through it is the copy
+            // `ldobj` through the pointer would have made (`DateTime.ToString` is
+            // `ldarg.0; ldobj DateTime; ...`, and was refused here as "ldobj through an object
+            // reference", 2026-10-20). Only a value: through a reference to an object, the
+            // instruction stays the error it is.
+            Value::Obj(r) if !r.is_null() => match memory.unbox(r).map_err(ExecError::Memory)? {
+                Value::Obj(_) => Err(ExecError::Invalid(format!("{what} through {}", Value::Obj(r).kind().describe()))),
+                value => Ok(value),
+            },
             other => Err(ExecError::Invalid(format!("{what} through {}", other.kind().describe()))),
         }
     }
@@ -2036,6 +2045,11 @@ impl Interpreter {
             }
             // A string this evaluation built is a `string`, and an `object`.
             Value::Str(_) => matches!(memory.describe_type(ty).as_str(), "string" | "object" | "System.String" | "System.Object"),
+            // A type handle is a `Type` object, whose class is `System.RuntimeType`.
+            Value::TypeHandle(_) => match memory.runtime_type().map_err(ExecError::Memory)? {
+                Some(runtime_type) => runtime_type == ty || memory.is_assignable(runtime_type, ty).map_err(ExecError::Memory)?,
+                None => return Err(ExecError::Invalid(format!("a type test on {}", value.kind().describe()))),
+            },
             other => {
                 return Err(ExecError::Invalid(format!("a type test on {}", other.kind().describe())))
             }
@@ -2201,10 +2215,45 @@ impl Interpreter {
         // declaration the token names. `Memory` answers this because only it can see the
         // receiver's runtime type -- or, for a value type named by `constrained.` or held
         // in a box we made, the type we already know.
+        // A `callvirt` whose receiver is a struct *value*: a box the program holds, which
+        // reading unboxed (`Memory::read_field` of an `object` field holding a box answers
+        // the value). The CLR dispatches on the box, so it is one again here -- in our heap,
+        // as `box` makes one -- and the override found takes it as `this` (a pointer into it
+        // for a value type's own method). Left a value, no dispatch was asked at all and
+        // `Object.GetHashCode` ran for a boxed struct whose type `ValueType.GetHashCode`
+        // answers (2026-10-20).
+        if virtual_dispatch && value_type.is_none() {
+            if let Some(Value::Struct { ty, .. }) = arguments.first() {
+                let ty = *ty;
+                let value = arguments[0].clone();
+                arguments[0] = self.allocate(Built::Box { ty, value })?;
+            }
+        }
         let declared = method;
         let (method, instantiation, body) = {
             let target = match (virtual_dispatch, arguments.first(), value_type) {
-                (_, _, Some(ty)) => Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?),
+                (_, _, Some(ty)) => match memory.constrained_target(method, ty, &instantiation).map_err(ExecError::Memory)? {
+                    Some(target) => Some(target),
+                    // III.2.1: `T` does not implement the virtual method, so the pointer
+                    // is dereferenced, the value boxed, and the `callvirt` made on the box
+                    // -- `ValueType.Equals(object)` for a struct that does not override
+                    // `Equals`, which every `EqualityComparer<T>.Default.Equals` on such a
+                    // key reaches. Passed the pointer instead, `Object.Equals` compared it
+                    // with the other operand's box (`ceq` of a managed pointer and an
+                    // object, `dictmims[myInts[1]]`, 2026-10-20).
+                    None => match arguments.first().cloned() {
+                        Some(Value::ByRef(ptr)) => {
+                            let value = self.deref(memory, &ptr)?;
+                            arguments[0] = match value {
+                                // Already a reference: nothing to box.
+                                Value::Obj(_) | Value::Str(_) | Value::Built(_) => value,
+                                value => self.allocate(Built::Box { ty, value })?,
+                            };
+                            Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?)
+                        }
+                        _ => Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?),
+                    },
+                },
                 (true, Some(Value::Obj(receiver)), None) => {
                     Some(memory.virtual_target(method, *receiver, &instantiation).map_err(ExecError::Memory)?)
                 }
@@ -2231,8 +2280,9 @@ impl Interpreter {
         // through `asked`.
         if method != declared {
             if let Some(Value::Built(h)) = arguments.first() {
-                if matches!(self.heap.get(*h as usize), Some(Built::Box { .. })) {
-                    arguments[0] = Value::ByRef(ManagedPtr::BuiltBox { obj: *h });
+                let h = *h;
+                if matches!(self.heap.get(h as usize), Some(Built::Box { .. })) && memory.takes_this_by_reference(method).map_err(ExecError::Memory)? {
+                    arguments[0] = Value::ByRef(ManagedPtr::BuiltBox { obj: h });
                 }
             }
         }
@@ -2465,7 +2515,7 @@ impl Interpreter {
             (Value::F(x), Value::F(y)) => Value::F(float_op(*x, *y, op)),
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "{op} on {} and {}, which the CLR's stack types do not mix",
+                    "'{op}' on {} and {}, which the CLR's stack types do not mix",
                     a.kind().describe(),
                     b.kind().describe()
                 )))
@@ -2508,7 +2558,7 @@ impl Interpreter {
             }
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "{op}.ovf on {} and {}, which the CLR's stack types do not mix",
+                    "'{op}.ovf' on {} and {}, which the CLR's stack types do not mix",
                     a.kind().describe(),
                     b.kind().describe()
                 )))
@@ -2547,7 +2597,7 @@ impl Interpreter {
             }
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "{op} on {} and {}",
+                    "'{op}' on {} and {}",
                     a.kind().describe(),
                     b.kind().describe()
                 )))
@@ -2590,10 +2640,31 @@ impl Interpreter {
                 })
             }
             other => {
-                return Err(ExecError::Invalid(format!("{op} on {}", other.kind().describe())))
+                return Err(ExecError::Invalid(format!("'{op}' on {}", other.kind().describe())))
             }
         };
         self.push(out);
+        Ok(())
+    }
+
+    /// Two type handles about to be compared are made one id where they name one type
+    /// (`Memory::same_type`), so the comparison below is the identity of the `RuntimeType`
+    /// each stands for. `CultureInfo.GetFormat(typeof(DateTimeFormatInfo))` compares its
+    /// argument with `typeof(NumberFormatInfo)` and `typeof(DateTimeFormatInfo)` through
+    /// `Type.op_Equality`, which every `DateTime.ToString()` reaches; it was refused as
+    /// "comparing a type handle with a type handle" (2026-10-20).
+    fn settle_type_handles<M: Memory>(&mut self, memory: &mut M) -> Exec<(), M::Error> {
+        let stack = &self.top_ref().stack;
+        let n = stack.len();
+        if n < 2 {
+            return Ok(());
+        }
+        if let (Value::TypeHandle(a), Value::TypeHandle(b)) = (&stack[n - 2], &stack[n - 1]) {
+            let (a, b) = (*a, *b);
+            if a != b && memory.same_type(a, b).map_err(ExecError::Memory)? {
+                self.top().stack[n - 1] = Value::TypeHandle(a);
+            }
+        }
         Ok(())
     }
 
@@ -2674,6 +2745,28 @@ impl Interpreter {
             },
             (Value::Built(_), Value::Obj(_) | Value::Str(_))
             | (Value::Obj(_) | Value::Str(_), Value::Built(_)) => match (how, unsigned) {
+                (Comparison::Equal, _) => false,
+                (Comparison::Greater, true) => true,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "object references can only be compared for equality".to_string(),
+                    ))
+                }
+            },
+            // Two `Type` objects the evaluation names by handle: one `RuntimeType` per type,
+            // so the same type is the same object (`settle_type_handles` made one id of
+            // two for one type). A handle is never null. Against a `Type` the program holds
+            // it stays refused: whether that object is this type's is not known here.
+            (Value::TypeHandle(x), Value::TypeHandle(y)) => match (how, unsigned) {
+                (Comparison::Equal, _) => x == y,
+                (Comparison::Greater, true) => x != y,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "object references can only be compared for equality".to_string(),
+                    ))
+                }
+            },
+            (Value::TypeHandle(_), Value::Obj(r)) | (Value::Obj(r), Value::TypeHandle(_)) if r.is_null() => match (how, unsigned) {
                 (Comparison::Equal, _) => false,
                 (Comparison::Greater, true) => true,
                 _ => {

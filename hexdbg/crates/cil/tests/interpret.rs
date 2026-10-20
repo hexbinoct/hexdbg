@@ -1853,3 +1853,61 @@ fn under_the_catch_rule_only_the_catching_frame_and_outward_are_offered() {
     assert_eq!(offered, vec![MethodId(1)], "the frame inside the try is not offered");
     assert_eq!(arena.escalated, vec![MethodId(1)]);
 }
+
+/// The entry is a `call` like any other: a method with no IL to interpret -- an `abstract`
+/// one, an FCall -- goes to `call_out`, as a nested call's does. Run straight, the empty body
+/// was entered and refused as "execution ran past the end of the method body", which a
+/// listing's `Attributes (System.Reflection.MethodBase)` row showed (2026-10-20).
+#[test]
+fn an_entry_with_no_il_is_a_call_out_not_a_run_past_its_end() {
+    let mut arena = Arena::new();
+    arena.call_out_results.push(Value::I32(6));
+    let out = run(&mut arena, body(Vec::new(), 0), vec![]);
+    assert_eq!(out, Ok(Some(Value::I32(6))));
+    assert_eq!(arena.call_outs.len(), 1);
+    assert_eq!(arena.call_outs[0].0, MethodId(1));
+}
+
+/// A refusal at an arithmetic or bitwise instruction quotes the instruction: "or on an
+/// object reference and a 32-bit integer" read as a sentence that had lost its start.
+#[test]
+fn a_refused_instruction_is_named_in_quotes() {
+    // ldc.i4.1; ldnull; or; ret
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(vec![0x17, 0x14, 0x60, 0x2A], 0), vec![]).unwrap_err();
+    assert_eq!(err, "'or' on a 32-bit integer and an object reference");
+    // ldc.i4.1; ldnull; add; ret
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(vec![0x17, 0x14, 0x58, 0x2A], 0), vec![]).unwrap_err();
+    assert!(err.starts_with("'add' on a 32-bit integer and an object reference"), "{err}");
+}
+
+/// `ceq` of two type handles is the identity of the `RuntimeType` each stands for -- one per
+/// type, so the same type is the same object -- which `Memory::same_type` answers for ids
+/// it did not intern as one. `Type.op_Equality` starts there, and every `DateTime.ToString()`
+/// reaches it through `CultureInfo.GetFormat`; it was refused as "comparing a type handle
+/// with a type handle". A handle is never null.
+#[test]
+fn two_type_handles_compare_by_the_type_they_name() {
+    let compare = |first: u32, second: u32| {
+        let mut arena = Arena::new();
+        arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(5)));
+        arena.map_token(Token(0x0100_0002), Resolved::Type(TypeId(5)));
+        arena.map_token(Token(0x0100_0003), Resolved::Type(TypeId(6)));
+        // ldtoken a; ldtoken b; ceq; ret
+        let mut il = Vec::new();
+        tok(&mut il, &[0xD0], first);
+        tok(&mut il, &[0xD0], second);
+        il.extend_from_slice(&[0xFE, 0x01, 0x2A]);
+        run(&mut arena, body(il, 0), vec![])
+    };
+    assert_eq!(compare(0x0100_0001, 0x0100_0002), Ok(Some(Value::I32(1))));
+    assert_eq!(compare(0x0100_0001, 0x0100_0003), Ok(Some(Value::I32(0))));
+    // ldtoken a; ldnull; ceq; ret
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(5)));
+    let mut il = Vec::new();
+    tok(&mut il, &[0xD0], 0x0100_0001);
+    il.extend_from_slice(&[0x14, 0xFE, 0x01, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(0))));
+}

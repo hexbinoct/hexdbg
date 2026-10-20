@@ -799,3 +799,113 @@ internal static class ConditionsInitializer
         }
     }
 }
+
+/// <summary>
+/// Virtual dispatch and value types, as the interpreter got them wrong until 2026-10-20
+/// (EVALUATOR.md section 8 question 10, "Built ... the bugs the two slices found").
+/// Appended, so no line above moves; reached through a module initializer, as
+/// <c>Writes</c> is, so every mode reads the same statics.
+///
+/// <c>KindOf(Polygonal)</c> is "polygon": <c>Polygon</c>'s <c>sealed override</c> (which the
+/// walk skipped, reading <c>mdFinal</c> as <c>mdNewSlot</c>, and answered the base's
+/// "shape"); <c>KindOf(Hidden)</c> is "shape": <c>Hider</c>'s <c>new virtual</c> starts a slot
+/// of its own, which <c>HiderLeaf</c> overrides, and a call through <c>Shape</c> reaches
+/// neither; <c>Made(Making)</c> is "covariant", a C# 9 covariant return (an override by
+/// <c>MethodImpl</c>). A listing of <c>Polygonal</c> runs the base rows' getters virtually:
+/// <c>Sides (FuncEval.Shape)</c> is 4, not the base's <c>NotImplementedException</c>.
+/// <c>Flags(2)</c> is 21: an array of an enum named by a <c>TypeDef</c>, which was an array of
+/// null references. <c>Same(a, b)</c> reaches <c>ValueType.Equals</c> through
+/// <c>constrained.</c> on a struct that does not override it (III.2.1: boxed), and
+/// <c>HashOfBoxed()</c> <c>ValueType.GetHashCode</c> on a box, which the walk never reached.
+/// </summary>
+public class Shape
+{
+    public virtual int Sides => throw new NotImplementedException();
+    public virtual string Kind => "shape";
+}
+
+public class Polygon : Shape
+{
+    public sealed override string Kind => "polygon";
+}
+
+public sealed class Square : Polygon
+{
+    public override int Sides => 4;
+}
+
+public class Hider : Shape
+{
+    public new virtual string Kind => "hider";
+}
+
+public sealed class HiderLeaf : Hider
+{
+    public override string Kind => "leaf";
+}
+
+public class Maker
+{
+    public virtual object Make() => "maker";
+}
+
+public sealed class Covariant : Maker
+{
+    public override string Make() => "covariant";
+}
+
+public struct KeyStruct
+{
+    public int Value;
+
+    public KeyStruct(int value) => Value = value;
+}
+
+public enum Hue
+{
+    Red = 1,
+    Green = 2,
+}
+
+public static class Dispatch
+{
+    public static Shape Polygonal = new Square();
+    public static Shape Hidden = new HiderLeaf();
+    public static Maker Making = new Covariant();
+    public static KeyStruct[] Keys = { new KeyStruct(7), new KeyStruct(7), new KeyStruct(8) };
+    public static object Boxed = new KeyStruct(7);
+    public static int BoxedHash = Boxed.GetHashCode();
+
+    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
+    static Dispatch()
+    {
+    }
+
+    public static string KindOf(Shape shape) => shape.Kind;
+
+    public static int SidesOf(Shape shape) => shape.Sides;
+
+    public static object Made(Maker maker) => maker.Make();
+
+    public static bool Same(KeyStruct a, KeyStruct b) => System.Collections.Generic.EqualityComparer<KeyStruct>.Default.Equals(a, b);
+
+    public static int HashOfBoxed() => Boxed.GetHashCode();
+
+    public static int Flags(int n)
+    {
+        var flags = new Hue[n];
+        flags[0] |= Hue.Red;
+        flags[n - 1] |= Hue.Green;
+        return (int)flags[0] + (int)flags[n - 1] * 10;
+    }
+
+    internal static void Touch()
+    {
+    }
+}
+
+internal static class DispatchInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize() => Dispatch.Touch();
+}

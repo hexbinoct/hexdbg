@@ -240,7 +240,14 @@ pub(crate) fn interpret(
     let instantiation = memory.instantiation(class_inst, &[]);
 
     let mut interpreter = Interpreter::new(Budget::default());
-    let outcome = interpreter.run(&mut memory, method, instantiation, arguments);
+    // `invoke`, as a `callvirt` does it, not `run`: a property read through a value is a
+    // virtual call (C# emits `callvirt`, and the runtime's func-eval dispatches a virtual
+    // method on its `this` -- funceval.cpp, `GetCallTarget(&objRef, ...)`, which is what
+    // both oracles' rows show). Run as `run` runs it, a listing's base-class row --
+    // `ReturnType (System.Reflection.MethodInfo)` on a `RuntimeMethodInfo` -- ran the base
+    // body: `throw NotImplemented.ByDesign` for a `virtual`, and "ran past the end of the
+    // method body" for an `abstract` (`MethodBase.Attributes`), whose body is empty.
+    let outcome = interpreter.invoke(&mut memory, method, instantiation, arguments, receiver.is_some());
 
     let value = match outcome {
         Ok(Some(value)) => value,

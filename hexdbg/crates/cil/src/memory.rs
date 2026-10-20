@@ -265,6 +265,32 @@ pub trait Memory {
         Ok((method, inst.clone()))
     }
 
+    /// `constrained. T callvirt M` on a value type `T` (ECMA-335 III.2.1): the method `T`
+    /// itself provides for `M` -- its own override, its implementation of an interface
+    /// method, or `M` itself where `M` is not virtual -- or `None` where `T` does not
+    /// implement a virtual `M` (a struct that does not override `Equals`). Then the
+    /// interpreter does what III.2.1 says: dereferences the pointer, boxes the value, and
+    /// makes the `callvirt` on the box, which reaches `ValueType.Equals` or `Object`'s. The
+    /// default answers as [`Memory::virtual_target_of_type`] does, always "provided".
+    fn constrained_target(
+        &mut self,
+        method: MethodId,
+        ty: TypeId,
+        inst: &Instantiation,
+    ) -> Result<Option<(MethodId, Instantiation)>, Self::Error> {
+        self.virtual_target_of_type(method, ty, inst).map(Some)
+    }
+
+    /// Whether `method` is declared by a value type, so that its `this` is a managed
+    /// pointer to the value (I.8.9.7) rather than an object reference: a box the
+    /// interpreter dispatched an override on is then passed as a pointer into it. The
+    /// methods of `System.ValueType`, `System.Enum` and `System.Object` take the box
+    /// itself. The default is `true`, which is what the interpreter assumed before this was
+    /// asked.
+    fn takes_this_by_reference(&mut self, _method: MethodId) -> Result<bool, Self::Error> {
+        Ok(true)
+    }
+
     /// Tokens are module-scoped, so the scope says which module's tables to read.
     ///
     /// `inst` is the instantiation of the body the token appears in: a `TypeSpec` or
@@ -275,6 +301,23 @@ pub trait Memory {
     /// The runtime type of an object, for `callvirt`, `isinst` and `castclass`.
     fn type_of(&mut self, obj: Ref) -> Result<TypeId, Self::Error>;
     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> Result<bool, Self::Error>;
+
+    /// Whether two type handles name one type: the identity `ceq` asks of two `Type`
+    /// objects (`typeof(A) == typeof(B)`; `Type.op_Equality` starts with
+    /// `ReferenceEquals`), since the runtime has one `RuntimeType` per type. Two ids may
+    /// stand for one type -- an implementation need not intern them -- so only it can say.
+    /// The default answers by id.
+    fn same_type(&mut self, a: TypeId, b: TypeId) -> Result<bool, Self::Error> {
+        Ok(a == b)
+    }
+
+    /// The type of the object a type handle stands for -- `System.RuntimeType`, the class of
+    /// every `Type` the runtime hands out -- for a type test on one (`left is RuntimeType`
+    /// in `Type.op_Equality`). `None` where the implementation has no such type; the test
+    /// is then refused.
+    fn runtime_type(&mut self) -> Result<Option<TypeId>, Self::Error> {
+        Ok(None)
+    }
 
     /// Whether the type is a value type -- a struct, an enum, a primitive. `constrained.`
     /// asks it to decide whether `this` is the pointer or what the pointer reaches, `box`
