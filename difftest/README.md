@@ -4158,18 +4158,18 @@ refusals naming a built string or a struct in place; always arm 26 (built string
 copies). After, on the final dump: 0 and 0 refused for a string or a setter, **181** sets
 succeed, the 298 refusals of the language unchanged; 0 argument refusals in either arm.
 
-**The first whole-suite run found an engine bug** (`47c23c4`, 04:04Z-04:28Z): 40 of 41 green,
+**The first whole-suite run found an engine bug** (`b925546`, 04:04Z-04:28Z): 40 of 41 green,
 `nc-evaluate`'s always arm losing its last stops -- the debuggee exited while a delegate's
 `Method` was expanded. The box had let a `RuntimeMethodHandleInternal` copy reach an FCall
 (`GetMethodTable`, which answered garbage when handed a box) and a QCall returning a struct
 (read back as native garbage); the next call made with either took the program down. Fixed as
-a class in `fa62456`: a box is handed only to a method with an IL body (escalation makes the
+a class in `a2060d4`: a box is handed only to a method with an IL body (escalation makes the
 caller instead), and a struct return is refused on the leaf path as escalation already refused
 it. Measured, then built; EVALUATOR.md has the trace. The same commit dropped the doubled
 article from the interpreter's refusals, which re-opened `linq`'s 9 Type-identity rows (the
 values changed; re-recorded under their class, `gap`).
 
-**Moved, recorded class by class** (on `fa62456`; each arm's rows its own):
+**Moved, recorded class by class** (on `a2060d4`; each arm's rows its own):
 
 - **A string set made in the program** (`basics` 3, `nc-generic` 16, `nc-variables` 2 set
   steps): the rows that were refusals now succeed, and the response carries `type`, the
@@ -4195,7 +4195,7 @@ values changed; re-recorded under their class, `gap`).
 **Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against the fixed
 engine's whole-suite dump: rows in the thirteen scenarios that carry it, `stepping` (the await
 race), and **`collections` (4), `generics` (11), `nc-variables` (2)**, which carry it from
-`42c3477` (sixteen scenarios). Their word-for-word rows -- 52, 15 and 568 -- are recorded under
+`d5d5206` (sixteen scenarios). Their word-for-word rows -- 52, 15 and 568 -- are recorded under
 the onRequest note they match, each group read, plus why the mode cannot move the row (not an
 offer and nothing waiting on a call; a user-defined conversion, which no mode makes; a
 `ToString` interpretation answers alone; a refusal saying why no call can be made). Their own
@@ -4216,8 +4216,8 @@ shape rows of the offers) and **51** with sharpdbg. sharpdbg sets nothing, so ev
 of a value hexdbg can now change differs from it by design (`basics` 12, `nc-generic` 66,
 `nc-variables` 7 rows); the harness diffs against netcoredbg only.
 
-**Then the whole suite once, on the triaged commit** (`42c3477`, 05:20Z-05:44Z, 24 min, to a
-scratch dump): **41 of 41 green**. (`stepping` came back red once on the `fa62456` dump -- the
+**Then the whole suite once, on the triaged commit** (`d5d5206`, 05:20Z-05:44Z, 24 min, to a
+scratch dump): **41 of 41 green**. (`stepping` came back red once on the `a2060d4` dump -- the
 await-continuation race on netcoredbg/net10.0, 5 frames where the others had 13 -- and green on
 its re-run, as the recorded `flaky` class says it may.) `test_diffing` 202, all pass;
 vscode-smoke **101/101** (session 5 sets a string through `setExpression` and a property

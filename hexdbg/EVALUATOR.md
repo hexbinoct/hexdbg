@@ -2134,13 +2134,13 @@ netcoredbg#239.
    refused by name. (3) So a struct's `ToString` override (`Generics.Point`, `ValueTuple`,
    `Guid`) and its `[DebuggerTypeProxy]` (`Span<T>`'s `SpanDebugView<T>`, whose `Items` builds an
    array in the program) are made: offered under `onRequest`, made under `always`.
-   *Not built:* a struct a made call *returns* is refused -- on both paths since `fa62456`
+   *Not built:* a struct a made call *returns* is refused -- on both paths since `a2060d4`
    (below): kept through a strong handle, a `RuntimeMethodHandleInternal` the QCall
    `GetStubIfNeededInternal` returned read back a field of native garbage (`0x7f5040000fc0`
    where the handle passed in was `0x7f5cdb528bb8`); boxing a `ref struct` copy (a `Span` in
    place is passed live and needs no box).
 
-   *Found by the whole suite, fixed (`fa62456`).* The first whole-suite run on `47c23c4`
+   *Found by the whole suite, fixed (`a2060d4`).* The first whole-suite run on `b925546`
    (04:04Z-04:28Z) was 40 of 41 green: `nc-evaluate`'s always arm lost its last two (another
    run, four) stops, the program exiting with code 0 while a delegate's `Method` row was
    expanded ("the program exited while 'System.RuntimeTypeHandle.GetRuntimeType' ran"); in
@@ -2162,7 +2162,7 @@ netcoredbg#239.
    step 3 stopped it, at `GetMethodImpl`'s store into `_methodBase`, refused by name, and all
    14 stops are reached. A struct *in place* handed to a leaf call is not refused: it takes
    another runtime path (`GatherArgInfo` sends its home; no unbox), and nothing measured it
-   wrong -- recorded, not assumed safe. Also in `fa62456`: the interpreter's refusals no longer
+   wrong -- recorded, not assumed safe. Also in `a2060d4`: the interpreter's refusals no longer
    double the article ("comparing a a managed pointer"); seven sites, the precedent at its
    `ldflda`.
 
@@ -2178,7 +2178,7 @@ netcoredbg#239.
    and `always`, through `setExpression` and a row's `setVariable`, with read-back, a computed
    string, a static setter and a conversion refused; a setter that throws; a struct in place as
    a setter's receiver and a call's, with a string argument; a struct copy boxed for a call; a
-   struct's `ToString` by mode; a struct's proxy by mode; and, with `fa62456`, a delegate's
+   struct's `ToString` by mode; a struct's proxy by mode; and, with `a2060d4`, a delegate's
    `Method` three times under `always` with the program alive after each -- it fails without
    the fix), funceval unit +1 (a wanted string
    takes the round), and `tests/funceval_calls.rs`'s `StartsWith("B")` now answers `true`
@@ -2186,7 +2186,7 @@ netcoredbg#239.
    `Written`, `Gauge` and `Spot`, appended, reached through a module initializer so every mode
    reads them alike, and `Writes.Doubler` (a delegate), appended with the fix.
 
-   *Counted after* (`--writes` and `--rendering` on the whole-suite dump of `fa62456`): default
+   *Counted after* (`--writes` and `--rendering` on the whole-suite dump of `a2060d4`): default
    arm, set steps refused for a new string or a setter **0** (were 21), 181 succeed (were
    160), the 298 refusals of the language unchanged; refusals naming an argument no call could
    be handed **0** in both arms (were 22 and 26). Struct presentations: `Generics.Point` and

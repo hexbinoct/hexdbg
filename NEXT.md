@@ -21,14 +21,14 @@ reference; a box (`NewParameterizedObjectNoConstructor`, fields written) works f
 an IL body and answers garbage from an FCall; a struct in place is passed live (by reference as
 `this`). So a struct's `ToString`/proxy/receiver call is offered or made. **The first whole-suite
 run found a bug** (the box reaching an FCall, a QCall's struct return read as garbage: the
-debuggee died in `nc-evaluate`'s always arm); fixed as a class (`fa62456`: a box only to a
+debuggee died in `nc-evaluate`'s always arm); fixed as a class (`a2060d4`: a box only to a
 method with an IL body, struct returns refused on the leaf path too). `cargo test` 302 -> **311**,
 warning-free. difftest: eight scenarios moved, classes recorded (string sets, literal-key offers,
 struct presentations and proxies offered `expected`; always's answers, throws, two new walls
 `gap`); the always arm added to **`collections`, `generics`, `nc-variables`** (sixteen
 scenarios), 635 word-for-word rows recorded with no inheritance plus four own classes. Whole
-suite on `42c3477` (05:20Z-05:44Z): **41 of 41 green**. `test_diffing` 202, vscode-smoke
-**101/101**. Commits `47c23c4` (engine), `fa62456` (the fix), `42c3477` (difftest, smoke), and
+suite on `d5d5206` (05:20Z-05:44Z): **41 of 41 green**. `test_diffing` 202, vscode-smoke
+**101/101**. Commits `b925546` (engine), `a2060d4` (the fix), `d5d5206` (difftest, smoke), and
 the docs. **Not done:** the user's two decisions above (writing calls, breakpoint conditions), built next; a
 user-defined conversion in a set (`op_Implicit`, 11 `nc-variables` rows); a struct a made call
 returns; `ceq` of a managed pointer with the interpreter's box (`dictmims`); `DateTime.MaxValue`
