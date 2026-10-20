@@ -8,3 +8,6 @@ captures-*/
 
 # --pack archives, for carrying a capture set to the other machine.
 captures-*.zip
+
+# A local link to the previous generation of an archive, for a reader still using that name.
+captures-*-prev
