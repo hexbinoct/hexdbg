@@ -250,16 +250,18 @@ fn a_struct_to_string_renders_by_mode() {
 /// copy the interpretation read; made with the copy boxed it answered `MethodTable*`s of 0 and
 /// of heap words (measured 2026-10-20, 10.0.13), and the next call made with one took the
 /// program down -- nc-evaluate's always arm lost its last stops. Refused at the leaf, the
-/// frames that take the handle object are made instead, and the read stops where step 3
-/// stopped it: `GetMethodImpl`'s store into `_methodBase`, refused by name. Asked three times,
-/// since the garbage was not the same every run, and the program answers after each.
+/// frames that take the handle object are made instead, and the read reaches
+/// `GetMethodImpl`'s store into `_methodBase` -- a call that writes, which `always` makes
+/// whole since the user's decision (2026-10-20), so `Method` answers. The first read is the
+/// one that takes the leaf path (it caches `_methodBase`), so each round is a fresh program:
+/// three, since the garbage was not the same every run, and the program answers after each.
 #[test]
 fn a_box_is_never_handed_to_a_call_with_no_il_body() {
-    let s = Stop::at("always");
     for _ in 0..3 {
-        let refused = s.eval("FuncEval.Writes.Doubler.Method", EvalContext::Repl).expect_err("a writing call");
-        let text = refused.to_string();
-        assert!(text.contains("'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase')"), "{text}");
-        assert_eq!(s.value(&format!("{SAMPLE}.Count"), EvalContext::Repl), "1", "the program is alive and unchanged");
+        let s = Stop::at("always");
+        let method = s.eval("FuncEval.Writes.Doubler.Method", EvalContext::Repl).expect("the writing call is made");
+        assert!(!method.lazy && method.type_name == "System.Reflection.RuntimeMethodInfo", "{method:?}");
+        assert_eq!(s.value(&format!("{SAMPLE}.Count"), EvalContext::Repl), "1", "the program is alive");
+        assert_ne!(s.value("FuncEval.Writes.Doubler._methodBase", EvalContext::Repl), "null", "the cache the call wrote");
     }
 }

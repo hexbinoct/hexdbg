@@ -150,35 +150,51 @@ fn a_call_that_cannot_be_made_is_refused_by_name_and_never_is_unchanged() {
     assert_eq!(s.refusal("FuncEval.Escalation.Locked(holder)", EvalContext::Repl), format!("'FuncEval.Escalation.Locked(holder)' is not evaluated: {LOCK_WALL}"));
 }
 
-/// A call the interpreter has *proved* writes to the program -- it reached the store -- is
-/// refused by name under `always` and `onRequest` alike: whether one may be made is the
-/// user's question (netcoredbg#238), not yet answered. The program is not changed. A getter
-/// that writes (`Cache.Text`, the shape of `Exception.Data`) is the same, and a getter that
-/// stops at a lock (`Cache.Guarded`) is answered by making it.
+/// A call the interpreter has *proved* writes to the program -- it reached the store -- follows
+/// the setting (decided by the user 2026-10-20, netcoredbg#238's class): `always` makes it,
+/// even for an implicit read, and the program is left as the call leaves it; `onRequest`
+/// offers it by name, saying it writes, and the expansion (or a `repl` evaluate) makes it;
+/// `never` makes none, and refuses with the interpreter's own store sentence, word for word as
+/// before step 3. The program answers after every made call.
 #[test]
-fn a_call_that_writes_to_the_program_is_refused_by_name() {
-    for mode in ["always", "onRequest"] {
-        let s = Stop::at(mode);
-        let err = s.refusal("FuncEval.Escalation.Bump(holder)", EvalContext::Repl);
-        assert!(
-            err.ends_with("'FuncEval.Escalation.Bump' writes to the program (a store to 'FuncEval.Holder.Field'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided"),
-            "{mode}: {err}"
-        );
-        assert_eq!(s.answer("holder.Field", EvalContext::Watch), "3", "{mode}: the program was written");
-    }
-
+fn a_call_that_writes_to_the_program_follows_the_setting() {
     let s = Stop::at("always");
-    let err = s.refusal("FuncEval.Cached.Instance.Text", EvalContext::Watch);
-    assert!(err.contains("'FuncEval.Cache.get_Text' writes to the program (a store to 'FuncEval.Cache._text')"), "{err}");
-    assert_eq!(s.answer("FuncEval.Cached.Instance.Guarded", EvalContext::Watch), "7");
-    // As rows of the object: the property that writes is listed and refused, the one
-    // behind the lock answered, and the cache field still empty.
+    assert_eq!(s.answer("FuncEval.Escalation.Bump(holder)", EvalContext::Watch), "4");
+    assert_eq!(s.answer("holder.Field", EvalContext::Watch), "4", "the write the call made");
+    assert_eq!(s.answer("FuncEval.Cached.Instance.Text", EvalContext::Hover), "\"7\"");
+    assert_eq!(s.answer("FuncEval.Cached.Instance._text", EvalContext::Watch), "\"7\"", "cached, as the program's own read caches");
+    assert_eq!(s.answer("local", EvalContext::Watch), "1", "the program is alive");
+    // As rows of the object, in a fresh program: the property that writes is made in the
+    // listing (an implicit read), the one behind the lock too, and the cache is then filled.
+    drop(s);
+    let s = Stop::at("always");
     let instance = s.eval("FuncEval.Cached.Instance", EvalContext::Watch).unwrap();
     let rows = s.expand(instance.reference);
     let row = |name: &str| rows.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no row {name}: {rows:?}")).value.clone();
-    assert!(row("Text").contains("writes to the program"), "{}", row("Text"));
+    assert_eq!(row("Text"), "\"7\"");
     assert_eq!(row("Guarded"), "7");
-    assert_eq!(row("_text"), "null");
+    assert_eq!(s.answer("FuncEval.Cached.Instance._text", EvalContext::Watch), "\"7\"");
+    drop(s);
+
+    let s = Stop::at("onRequest");
+    let offered = s.offer("FuncEval.Escalation.Bump(holder)");
+    assert_eq!(
+        offered.value,
+        "<not evaluated: this needs a call to 'FuncEval.Escalation.Bump' (which writes to the program: a store to 'FuncEval.Holder.Field') run in the program; expand to run it>"
+    );
+    assert_eq!(s.answer("holder.Field", EvalContext::Watch), "3", "an offer writes nothing");
+    assert_eq!(s.expand(offered.reference)[0].value, "4", "the expansion is the request");
+    assert_eq!(s.answer("holder.Field", EvalContext::Watch), "4");
+    assert_eq!(s.answer("FuncEval.Escalation.Bump(holder)", EvalContext::Repl), "5", "a repl evaluate is a request");
+    assert_eq!(s.answer("local", EvalContext::Watch), "1", "the program is alive");
+    drop(s);
+
+    let s = Stop::at("never");
+    assert_eq!(
+        s.refusal("FuncEval.Escalation.Bump(holder)", EvalContext::Repl),
+        "'FuncEval.Escalation.Bump(holder)' is not evaluated: an evaluation does not write to the debuggee; the interpreter reached a field store"
+    );
+    assert_eq!(s.answer("holder.Field", EvalContext::Watch), "3", "never: the program unchanged");
 }
 
 /// `Task.Result` on a task nothing will complete: interpreted, the wait announces itself
@@ -219,22 +235,24 @@ fn on_request_offers_every_row_of_a_listing_that_needs_a_call() {
 /// program (`NewParameterizedObject`); the frames' text is built by `StackTrace.ToString`,
 /// made too, and the getter's own concatenation interpreted. `String.FastAllocateString` is
 /// refused at the leaf so that the call that fills the string is made, not an empty one.
-/// `Source` reaches `TargetSite`, which caches into `_exceptionMethod`: the interpreter
-/// reaches that store after the call it could not make, and refuses the getter by name.
+/// `Source` reaches `TargetSite`, which caches into `_exceptionMethod`, and `Data` creates
+/// `_data`: calls that write, made under `always` (decided 2026-10-20), and the exception is
+/// left as the oracles' calls leave it -- the two fields filled. The program answers after.
 #[test]
-fn the_exception_getters_are_answered_or_refused_for_writing() {
+fn the_exception_getters_are_answered_and_the_writing_ones_made() {
     let s = Stop::in_project("Graphs", "caught", "always");
     let trace = s.answer("error.StackTrace", EvalContext::Watch);
     assert!(trace.contains("at Graphs.Program.Boom(Int32 id) in ") && trace.contains("at Graphs.Program.Main() in "), "{trace}");
     assert_eq!(s.answer("error.SerializationStackTraceString", EvalContext::Watch), trace);
-    let err = s.refusal("error.Source", EvalContext::Watch);
-    assert!(
-        err.ends_with("'System.Exception.get_TargetSite' writes to the program (a store to 'System.Exception._exceptionMethod'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided"),
-        "{err}"
-    );
-    let err = s.refusal("error.Data", EvalContext::Watch);
-    assert!(err.contains("'System.Exception.get_Data' writes to the program (a store to 'System.Exception._data')"), "{err}");
-    // Nothing was cached into the exception.
-    assert_eq!(s.answer("error._exceptionMethod", EvalContext::Watch), "null");
+    assert_eq!(s.answer("error._exceptionMethod", EvalContext::Watch), "null", "nothing written yet");
     assert_eq!(s.answer("error._data", EvalContext::Watch), "null");
+    assert_eq!(s.answer("error.Source", EvalContext::Watch), "\"Graphs\"");
+    let target = s.answer("error.TargetSite", EvalContext::Watch);
+    assert!(target.contains("Boom"), "{target}");
+    let data = s.eval("error.Data", EvalContext::Watch).unwrap();
+    assert_eq!((data.value.as_str(), data.type_name.as_str(), data.lazy), ("Count = 0", "System.Collections.ListDictionaryInternal", false), "{data:?}");
+    // What the calls left in the program: the oracles' state after the same reads.
+    assert_ne!(s.answer("error._exceptionMethod", EvalContext::Watch), "null");
+    assert_ne!(s.answer("error._data", EvalContext::Watch), "null");
+    assert_eq!(s.answer("error.Message", EvalContext::Watch), s.answer("error._message", EvalContext::Watch), "the program is alive");
 }

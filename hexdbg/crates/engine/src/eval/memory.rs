@@ -1372,15 +1372,25 @@ impl Memory for DebuggeeMemory<'_> {
     /// Step 3: the refusal is offered frame by frame, innermost first, and the first frame
     /// that can be handed to the program is recorded for the session to make whole. What
     /// makes a frame eligible is [`Self::plan_escalation`]; a frame that is not is passed
-    /// over and the next one out is asked. A frame that has been seen to store into the
-    /// program is refused by name instead -- whether a call that writes may be made is the
-    /// user's to decide, and not yet decided.
+    /// over and the next one out is asked.
+    ///
+    /// **A frame that has been seen to store into the program is taken like any other**
+    /// (decided by the user 2026-10-20, `EVALUATOR.md` section 8 question 10): a call that
+    /// writes is made under `always`, offered under `onRequest` and made by the request that
+    /// expands it, and never made under `never` -- where no replay is open, this is not
+    /// reached, and the interpreter's own store refusal stands word for word. The store is
+    /// named with the call (`funceval::writing_name`), so an offer says the call writes.
     #[allow(clippy::too_many_arguments)]
     fn escalate(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], mark: u64, refusal: &str, wrote: Option<&str>, outermost: bool) -> R<()> {
         if self.settled || !crate::funceval::replaying() {
             return Ok(());
         }
         let name = self.method_name(method);
+        // What an offer shows for this frame: the call, and the store it was seen to make.
+        let named = match wrote {
+            Some(store) => crate::funceval::writing_name(&name, store),
+            None => name.clone(),
+        };
         // A frame that cannot even be planned (a signature that does not read) is passed
         // over like an ineligible one: the refusal in hand is the better sentence.
         let plan = self.plan_escalation(shape, method, inst, args, &name).unwrap_or_else(|e| Err(e.0));
@@ -1388,7 +1398,7 @@ impl Memory for DebuggeeMemory<'_> {
             Ok(planned) => planned,
             Err(why) => {
                 crate::session::trace(|| format!("FuncEval escalation passes over '{name}': {why}"));
-                if outermost && wrote.is_none() && crate::funceval::escalation_open() {
+                if outermost && crate::funceval::escalation_open() {
                     // Step 5: no frame could be made without a string or a box the request has
                     // to make first, so the innermost that can be made with one is.
                     if let Some((frame, needs)) = self.deferred.take() {
@@ -1400,7 +1410,7 @@ impl Memory for DebuggeeMemory<'_> {
                         self.settled = true;
                         return err(format!("{refusal}; and '{name}', the call it was reached from, {NOT_IN_ITS_PLACE}: {why}"));
                     }
-                } else if outermost && wrote.is_none() && crate::funceval::call_waiting() {
+                } else if outermost && crate::funceval::call_waiting() {
                     // Another call of this round waits: the frame that needs a string or a box
                     // is named all the same, as an eligible frame is, and taken in its own round.
                     if let Some((frame, _)) = self.deferred.take() {
@@ -1421,9 +1431,9 @@ impl Memory for DebuggeeMemory<'_> {
         // `StackTrace.ToString` whole answers (measured on `$exception.StackTrace`).
         if let Some(needs) = planned.iter().find_map(Planned::prerequisite) {
             if self.deferred.is_none() {
-                self.deferred = Some((name.clone(), needs));
+                self.deferred = Some((named.clone(), needs));
             }
-            if outermost && wrote.is_none() {
+            if outermost {
                 if crate::funceval::escalation_open() {
                     let (frame, needs) = self.deferred.take().expect("set just above");
                     return self.take_with(frame, needs);
@@ -1436,13 +1446,6 @@ impl Memory for DebuggeeMemory<'_> {
             }
             return Ok(());
         }
-        if let Some(store) = wrote {
-            self.settled = true;
-            return err(format!(
-                "'{name}' writes to the program ({store}), so it is not run in the program in the evaluation's place: {}",
-                crate::funceval::WRITES_UNDECIDED
-            ));
-        }
         if !crate::funceval::escalation_open() {
             // Another call of this round is already waiting (one a round): this frame is
             // named all the same, so an `onRequest` listing offers every row that needs a
@@ -1450,7 +1453,7 @@ impl Memory for DebuggeeMemory<'_> {
             // outer frame is offered after it.
             if crate::funceval::call_waiting() {
                 self.settled = true;
-                crate::funceval::wanted(&name);
+                crate::funceval::wanted(&named);
             }
             return Ok(());
         }
@@ -1459,10 +1462,10 @@ impl Memory for DebuggeeMemory<'_> {
             Ok((names, Recorded::Call(call))) => (names, call),
             // Planned above, so not reached: a frame that needs a string or a box first is
             // deferred before it is recorded. Kept whole all the same.
-            Ok((_, Recorded::String(text))) => return self.take_with(name, Prerequisite::String(text)),
+            Ok((_, Recorded::String(text))) => return self.take_with(named, Prerequisite::String(text)),
             Ok((_, Recorded::Box(spec))) => {
                 crate::funceval::want_box(spec);
-                crate::funceval::wanted(&name);
+                crate::funceval::wanted(&named);
                 self.settled = true;
                 return Ok(());
             }
@@ -1472,8 +1475,8 @@ impl Memory for DebuggeeMemory<'_> {
             }
         };
         call.escalation = Some(crate::funceval::Escalation { mark: mark as usize, shape, inst_names });
-        crate::session::trace(|| format!("FuncEval escalation: '{name}' is to be made in place of: {refusal}"));
-        crate::funceval::wanted(&name);
+        crate::session::trace(|| format!("FuncEval escalation: '{name}' is to be made in place of: {refusal}{}", wrote.map(|w| format!(" (it writes to the program: {w})")).unwrap_or_default()));
+        crate::funceval::wanted(&named);
         crate::funceval::record(call);
         // The nearest frame is taken: no outer one is offered after it.
         self.settled = true;

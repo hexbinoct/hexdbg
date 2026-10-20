@@ -467,8 +467,9 @@ pub trait Memory {
     /// the *whole frame* to the implementation as the call to make in the program instead.
     /// It is offered innermost first, so the first frame the implementation takes is the
     /// nearest enclosing one it can make. `wrote` is set when the refusal is a store into
-    /// the program's own memory, which the implementation must not make by running the
-    /// frame that does it. `outermost` is set for the frame the interpretation started in,
+    /// the program's own memory: running the frame in the program makes that store, which
+    /// the implementation decides by its own rule (hexdbg's engine: the setting's, decided
+    /// 2026-10-20) and names in what it offers. `outermost` is set for the frame the interpretation started in,
     /// the last one offered, so a refusal no frame could take can say why the last could not.
     ///
     /// `Ok(())` leaves the refusal as it is (the frame is not taken, or it was recorded to

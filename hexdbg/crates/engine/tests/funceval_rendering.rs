@@ -114,13 +114,15 @@ fn row<'a>(rows: &'a [Variable], name: &str) -> &'a Variable {
     rows.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no row {name}: {:?}", rows.iter().map(|v| (&v.name, &v.value)).collect::<Vec<_>>()))
 }
 
-const CACHING_WRITES: &str = "<not evaluated: 'FuncEval.Caching.ToString' writes to the program (a store to 'FuncEval.Caching._text'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>";
+/// The writing `ToString` offered under `onRequest` (decided 2026-10-20): by name, saying it
+/// writes.
+const CACHING_OFFERED: &str = "<not evaluated: this needs a call to 'FuncEval.Caching.ToString' (which writes to the program: a store to 'FuncEval.Caching._text') run in the program; expand to run it>";
 
 /// `always`: every presentation that needs code gets it -- a `ToString` the interpreter
 /// answers alone, one behind a lock made whole in the program, a `[DebuggerDisplay]`
 /// property behind a lock, a display method, a proxy constructed in the program (its public
-/// members, then `Raw View`) -- and the `ToString` that writes is refused by name, the
-/// program unchanged.
+/// members, then `Raw View`) -- and the `ToString` that writes is made too (decided
+/// 2026-10-20), the program left as the call leaves it.
 #[test]
 fn always_renders_each_presentation_making_the_calls_it_needs() {
     let s = Stop::at("FuncEval", "funceval", "always");
@@ -128,7 +130,7 @@ fn always_renders_each_presentation_making_the_calls_it_needs() {
     let rows = s.expand(sample.reference);
     assert_eq!(row(&rows, "Plain").value, "{plain one}");
     assert_eq!(row(&rows, "Locked").value, "{locked 3}");
-    assert_eq!(row(&rows, "Caching").value, CACHING_WRITES);
+    assert_eq!(row(&rows, "Caching").value, "{cached}");
     assert_eq!(row(&rows, "Summed").value, "sum 42");
     assert_eq!(row(&rows, "Described").value, "described one");
     let proxied = row(&rows, "Proxied");
@@ -139,13 +141,14 @@ fn always_renders_each_presentation_making_the_calls_it_needs() {
     assert_eq!(row(&raw, "Real").value, "5");
     // The same presentations as an evaluation's result.
     assert_eq!(s.value("FuncEval.Rendering.Sample.Locked", EvalContext::Hover).value, "{locked 3}");
-    assert_eq!(s.value("FuncEval.Rendering.Sample.Caching._text", EvalContext::Watch).value, "null", "the program was written");
+    assert_eq!(s.value("FuncEval.Rendering.Sample.Caching._text", EvalContext::Watch).value, "\"cached\"", "the write the call made");
 }
 
 /// `onRequest`: an implicit listing interprets what it can (`Plain`, `Described`) and offers
 /// by name what needs a call -- the `ToString` behind a lock, the display property behind a
 /// lock, the proxy's construction as a `Proxy View` row beside the raw members -- and each
-/// expansion makes it. The writing `ToString` is refused by name here too.
+/// expansion makes it. The writing `ToString` is offered the same way, saying it writes, and
+/// nothing is written until its expansion.
 #[test]
 fn on_request_offers_by_name_each_presentation_that_needs_a_call() {
     let s = Stop::at("FuncEval", "funceval", "onRequest");
@@ -156,7 +159,11 @@ fn on_request_offers_by_name_each_presentation_that_needs_a_call() {
     let rows = s.expand(sample.reference);
     assert_eq!(row(&rows, "Plain").value, "{plain one}");
     assert_eq!(row(&rows, "Described").value, "described one");
-    assert_eq!(row(&rows, "Caching").value, CACHING_WRITES);
+    let caching = row(&rows, "Caching");
+    assert!(caching.lazy && caching.value == CACHING_OFFERED, "{caching:?}");
+    assert_eq!(s.value("FuncEval.Rendering.Sample.Caching._text", EvalContext::Watch).value, "null", "an offer writes nothing");
+    assert_eq!(s.expand(caching.reference)[0].value, "{cached}");
+    assert_eq!(s.value("FuncEval.Rendering.Sample.Caching._text", EvalContext::Watch).value, "\"cached\"", "the expansion made it");
     let locked = row(&rows, "Locked");
     assert!(locked.lazy, "{locked:?}");
     assert_eq!(locked.value, "<not evaluated: this needs a call to 'FuncEval.Locked.ToString' run in the program; expand to run it>");

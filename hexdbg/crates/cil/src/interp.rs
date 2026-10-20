@@ -275,7 +275,7 @@ pub struct Interpreter {
     heap_values: u64,
     /// The store into the program's own memory that was refused, once one has been: a
     /// frame that reached it writes to the program, and escalation (section 8 question 10,
-    /// step 3) must not make it there in the evaluation's place. See [`Memory::escalate`].
+    /// step 3) hands that to the implementation with the frame. See [`Memory::escalate`].
     wrote: Option<String>,
     /// Where an exception would have been caught (the catch rule, [`Interpreter::run_top`]):
     /// the index of the catching frame. A frame inside it is not offered for escalation,
@@ -544,8 +544,8 @@ impl Interpreter {
     }
 
     /// A store into the program's own memory, which the implementation refuses: remembered
-    /// (once, the first), because a frame that reached one writes to the program and must
-    /// not be escalated to. See [`Interpreter::escalated`].
+    /// (once, the first), because a frame that reached one writes to the program, and
+    /// escalation tells the implementation so. See [`Interpreter::escalated`].
     fn program_store<M: Memory>(&mut self, memory: &mut M, result: Result<(), M::Error>, target: StoreTarget) -> Exec<(), M::Error> {
         match result {
             Ok(()) => Ok(()),

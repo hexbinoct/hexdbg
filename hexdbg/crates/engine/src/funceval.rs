@@ -15,9 +15,11 @@
 //! question 1: the interpreter never writes the debuggee). Running the initializer is the
 //! one side effect, and it is the one the setting allows.
 //!
-//! Nothing is noted unless a watch is open, so a read outside a request (a breakpoint
-//! condition, a logpoint, both inside a callback) costs nothing and can never lead to a
-//! func-eval.
+//! Nothing is noted unless a watch is open, so a read outside a request costs nothing and
+//! can never lead to a func-eval. A breakpoint condition and a logpoint's holes are a
+//! request under `onRequest` and `always` (decided by the user 2026-10-20): the session
+//! reads them as it reads a `repl` evaluate, after the callback has returned
+//! (`Controller::gates_with_calls`); under `never` they are read with no watch, as before.
 
 use std::cell::RefCell;
 
@@ -123,7 +125,8 @@ pub(crate) fn watching() -> bool {
 
 /// Run `f` with no watch open: what it reads is nobody's request. The session uses it for
 /// the bookkeeping of an event that arrives *during* a func-eval (another thread's
-/// breakpoint condition), whose reads must not become the request's initializers.
+/// breakpoint condition under `never`; in the other modes its gates are deferred until the
+/// func-eval is over), whose reads must not become the request's initializers.
 pub(crate) fn unwatched<T>(f: impl FnOnce() -> T) -> T {
     let saved = WATCHES.with(|w| std::mem::take(&mut *w.borrow_mut()));
     let calls = CALLS.with(|c| c.replace(0));
@@ -568,8 +571,8 @@ pub(crate) enum Next {
 
 /// Whether a call reached here may be recorded for a func-eval: the session has a replay
 /// open for this request, a watch is collecting, and the read is one a call may serve
-/// ([`with_calls`]). Under `never`, in a breakpoint condition or a logpoint, and while a
-/// value is only being rendered, one of the three does not hold and the call is refused
+/// ([`with_calls`]). Under `never` (a breakpoint condition or a logpoint included), and while
+/// a value is only being rendered, one of the three does not hold and the call is refused
 /// exactly as it was before the second slice.
 pub(crate) fn replaying() -> bool {
     CALLS.with(|c| c.get() > 0) && watching() && REPLAY.with(|r| r.borrow().is_some())
@@ -939,14 +942,24 @@ pub(crate) fn engine_call(key: (usize, u32), argc: usize, name: &str, build: imp
     }
 }
 
-/// The sentence the writing-call refusal ends with (step 3), which every consumer keeps
-/// whole and shows: whether a call that writes to the program may be made is the user's
-/// open question, so a rendering never hides it behind a fallback.
-pub(crate) const WRITES_UNDECIDED: &str = "whether a call that writes to the program may be made is not decided";
+/// Between a wanted call's name and the store it was seen to make (step 3's writing call,
+/// decided by the user 2026-10-20: made under `always`, offered under `onRequest`, never
+/// under `never`). Only [`calls_phrase`] reads it.
+const WRITES_MARK: char = '\u{1f}';
 
-/// Whether a refusal is the writing call's.
-pub(crate) fn is_writing_refusal(sentence: &str) -> bool {
-    sentence.contains(WRITES_UNDECIDED)
+/// A wanted call's name, carrying the store into the program the interpretation reached
+/// inside it (`a store to 'F'`): an offer of a call that writes says so.
+pub(crate) fn writing_name(name: &str, store: &str) -> String {
+    format!("{name}{WRITES_MARK}{store}")
+}
+
+/// One wanted call as an offer names it: `'X'`, or `'X' (which writes to the program: a
+/// store to 'F')`.
+fn call_phrase(call: &str) -> String {
+    match call.split_once(WRITES_MARK) {
+        Some((name, store)) => format!("'{name}' (which writes to the program: {store})"),
+        None => format!("'{call}'"),
+    }
 }
 
 /// The phrase a lazy node shows for the calls it would make.
@@ -959,8 +972,8 @@ pub(crate) fn calls_phrase(calls: &[String]) -> String {
     }
     match names.as_slice() {
         [] => "a call".to_string(),
-        [one] => format!("a call to '{one}'"),
-        many => format!("calls to {}", many.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")),
+        [one] => format!("a call to {}", call_phrase(one)),
+        many => format!("calls to {}", many.iter().map(|n| call_phrase(n)).collect::<Vec<_>>().join(", ")),
     }
 }
 

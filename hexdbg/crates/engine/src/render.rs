@@ -18,9 +18,9 @@
 //!   budget; past the budget every row still waiting is offered by name, as under
 //!   `onRequest`, rather than shown with whatever wall it stopped on.
 //!
-//! A call the interpreter has proved writes to the program is refused by name in both
-//! modes and the refusal is shown where the presentation would have been: whether `always`
-//! may make one is the user's open question (step 3).
+//! A call the interpreter has proved writes to the program follows the same rule (decided
+//! by the user 2026-10-20): made under `always`, offered by name under `onRequest` -- the
+//! offer saying the call writes -- and never under `never`, where none of this runs.
 
 use icordebug::*;
 
@@ -31,12 +31,6 @@ use crate::types;
 use crate::values;
 use crate::{Error, Result};
 
-/// The text a writing-call refusal is shown as, in the value column or in a display
-/// fragment's place.
-pub(crate) fn not_evaluated(refusal: &str) -> String {
-    format!("<not evaluated: {refusal}>")
-}
-
 /// A value's `ToString()` override, as the value column shows it: `{text}`, in braces as
 /// Visual Studio shows one -- a summary the debugger computed, told apart from a string
 /// (quoted) and from a `[DebuggerDisplay]` (as written). `None` keeps the default
@@ -44,7 +38,7 @@ pub(crate) fn not_evaluated(refusal: &str) -> String {
 /// interpretation that refused for a reason of this evaluator's -- which, where a call
 /// would answer, has recorded or named that call for the session (`values::variable`
 /// offers it, or the replay makes it). A `ToString` that throws is no presentation either.
-/// The writing call is shown.
+/// A call that writes is made or offered like any other (decided 2026-10-20).
 pub(crate) fn to_string_text(
     value: &ComPtr<ICorDebugValue>,
     ty: &ComPtr<ICorDebugType>,
@@ -60,7 +54,6 @@ pub(crate) fn to_string_text(
         Ok(Got::Live(text)) => values::string_text(&text).ok().flatten().map(|t| format!("{{{t}}}")),
         Ok(Got::Computed { text: Some(t), .. }) => Some(format!("{{{t}}}")),
         Ok(Got::Computed { .. }) => None,
-        Err(e) if funceval::is_writing_refusal(&e.to_string()) => Some(not_evaluated(&e.to_string())),
         Err(_) => None,
     }
 }

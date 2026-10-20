@@ -700,3 +700,102 @@ public struct Spot
         }
     }
 }
+
+/// <summary>
+/// Breakpoint conditions and logpoints that make calls (EVALUATOR.md section 8 question 10,
+/// decided by the user 2026-10-20: a condition is the user's own request, and a logpoint's
+/// holes follow it). Appended, so no line above moves. It runs only when the launch sets
+/// <c>FUNCEVAL_CONDITIONS=1</c>, on a thread of its own a module initializer starts (so every
+/// other test's program is the one it was): run inside the module initializer itself, the two
+/// threads below deadlocked against it -- no other thread runs the module's code until its
+/// initializer has returned.
+/// </summary>
+public static class Conditions
+{
+    private static readonly object Gate = new object();
+
+    /// <summary>A getter that writes (<c>Text</c> caches into <c>_text</c>) and one behind a
+    /// lock (<c>Guarded</c>, 7).</summary>
+    public static readonly Cache Cached = new Cache();
+
+    public static int Passes;
+
+    /// <summary>Whether <c>i</c> is a multiple of <c>n</c>, behind a lock the interpreter will
+    /// not take alone: a condition naming it makes this call in the program.</summary>
+    public static bool Every(int i, int n)
+    {
+        lock (Gate)
+        {
+            return i % n == 0;
+        }
+    }
+
+    /// <summary>A condition that does not finish in time: it waits behind the lock, ten
+    /// milliseconds at a time (an abort is taken between two sleeps; one long sleep outlived
+    /// both aborts on this runtime, measured 2026-10-20).</summary>
+    public static bool Slow(int milliseconds)
+    {
+        lock (Gate)
+        {
+            var end = Environment.TickCount64 + milliseconds;
+            while (Environment.TickCount64 < end)
+            {
+                Thread.Sleep(10);
+            }
+            return true;
+        }
+    }
+
+    /// <summary>A call a step goes over, with a conditioned breakpoint inside.</summary>
+    private static int Negate(int n)
+    {
+        return -n; // BREAK: condinner
+    }
+
+    internal static void Run()
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            Passes = i; // BREAK: condloop
+        }
+        Passes = -1; // BREAK: condonce
+        Passes = -2; // BREAK: condlog
+        Passes = Negate(3); // BREAK: condstep
+        Passes = -3; // BREAK: condslow
+        // Two threads released together onto one conditioned line, three hits each where
+        // the condition holds and three where it does not.
+        var start = new ManualResetEventSlim(false);
+        var threads = new Thread[2];
+        for (var t = 0; t < threads.Length; t++)
+        {
+            threads[t] = new Thread(() =>
+            {
+                start.Wait();
+                for (var k = 0; k < 6; k++)
+                {
+                    Interlocked.Increment(ref Passes); // BREAK: condthreads
+                }
+            }) { Name = "cond-" + t };
+            threads[t].Start();
+        }
+        Thread.Sleep(100);
+        start.Set();
+        foreach (var thread in threads)
+        {
+            thread.Join();
+        }
+        Console.WriteLine($"[conditions] done passes={Passes} text={Cached.Text}"); // BREAK: conddone
+    }
+}
+
+internal static class ConditionsInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        if (Environment.GetEnvironmentVariable("FUNCEVAL_CONDITIONS") == "1")
+        {
+            new Thread(Conditions.Run) { Name = "conditions" }.Start();
+        }
+    }
+}

@@ -255,25 +255,34 @@ fn a_replay_whose_call_is_not_the_memos_is_refused() {
     assert_eq!(s.answer("Calls.Mismatch(holder)", EvalContext::Repl), "5");
 }
 
-/// A breakpoint condition never makes a call, in any mode (the user's open question, not
-/// this slice's): the condition fails, the breakpoint stops and says why, as it did before.
+/// A breakpoint condition is the user's own request (decided 2026-10-20): under `always` (and
+/// `onRequest`) it makes its call -- a P/Invoke here -- and the breakpoint stops with nothing
+/// to say; under `never` it makes none, and the condition fails, the breakpoint stopping and
+/// saying why, as it did before. `tests/funceval_conditions.rs` has the rest.
 #[test]
-fn a_breakpoint_condition_makes_no_call() {
-    let s = Stop::with("FuncEval", "funceval", "always", Some("Calls.Abs(-7) == 7"));
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let mut said = None;
-    loop {
-        let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting for the stop");
-        match s.events.recv_timeout(left).expect("engine event") {
-            DebugEvent::Breakpoint(status) if status.message.is_some() => said = status.message,
-            DebugEvent::Stopped { reason, .. } => {
-                assert!(matches!(reason, StopReason::Breakpoint(_)), "{reason:?}");
-                break;
+fn a_breakpoint_condition_makes_its_call_by_the_setting() {
+    for (mode, expected) in [("always", None), ("never", Some("has no IL body to interpret, and running it would be a func-eval"))] {
+        let s = Stop::with("FuncEval", "funceval", mode, Some("Calls.Abs(-7) == 7"));
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let mut said = None;
+        loop {
+            let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting for the stop");
+            match s.events.recv_timeout(left).expect("engine event") {
+                DebugEvent::Breakpoint(status) if status.message.is_some() => said = status.message,
+                DebugEvent::Stopped { reason, .. } => {
+                    assert!(matches!(reason, StopReason::Breakpoint(_)), "{reason:?}");
+                    break;
+                }
+                _ => {}
             }
-            _ => {}
+        }
+        match expected {
+            None => assert_eq!(said, None, "{mode}: the condition held"),
+            Some(wall) => {
+                let said = said.expect("the breakpoint says why it stopped");
+                assert!(said.starts_with("The condition for a breakpoint failed to execute. The condition was 'Calls.Abs(-7) == 7'."), "{said}");
+                assert!(said.contains(wall), "{said}");
+            }
         }
     }
-    let said = said.expect("the breakpoint says why it stopped");
-    assert!(said.starts_with("The condition for a breakpoint failed to execute. The condition was 'Calls.Abs(-7) == 7'."), "{said}");
-    assert!(said.contains("has no IL body to interpret, and running it would be a func-eval"), "{said}");
 }

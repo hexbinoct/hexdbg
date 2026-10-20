@@ -94,8 +94,6 @@ pub fn render(
                 Ok(text) => out.push_str(&text),
                 // Ours to fix, not the user's to read: give up on the whole display.
                 Err(Error::Unsupported(_)) => return None,
-                // A call refused by name (step 4: it writes to the program) stands as itself.
-                Err(Error::Message(m)) if m.starts_with("<not evaluated: ") => out.push_str(&m),
                 Err(e) => out.push_str(&format!("<error: {e}>")),
             },
         }
@@ -261,9 +259,6 @@ fn fragment_value(
             Some(Ok(Got::Computed { .. })) => return Err(unsupported(expr)),
             Some(Err(e)) => {
                 let sentence = e.to_string();
-                if crate::funceval::is_writing_refusal(&sentence) {
-                    return Err(Error::Message(crate::render::not_evaluated(&sentence)));
-                }
                 // The program's own answer: the member threw.
                 if sentence.starts_with("the getter threw") || sentence.starts_with("the method threw") || sentence == values::NULL_REFERENCE {
                     return Err(Error::Message(sentence));

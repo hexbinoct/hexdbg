@@ -389,6 +389,17 @@ struct Process {
     /// callback that stopped it has not been continued yet, so the thread is still where
     /// it hit. A step resumes the process, and they are dropped there (`step`).
     deferred_stops: Vec<(ComPtr<ICorDebugThread>, StopReason)>,
+    /// A breakpoint hit whose gates -- a condition, a logpoint -- may make calls in the
+    /// program (`EVALUATOR.md` section 8 question 10, decided by the user 2026-10-20: a
+    /// condition is the user's own request, and a logpoint's holes follow it). `bookkeeping`
+    /// cannot run a func-eval -- it borrows the process, and a func-eval needs the stop whole
+    /// -- so it leaves the hit here and `handle_event` runs its gates with the process in hand.
+    gate_work: Option<GateWork>,
+    /// Such hits on other threads that arrived while code ran in the program (another
+    /// condition's call, a user's evaluation): no call can be made inside a call, so their
+    /// gates run afterwards, before the process is resumed -- the thread is still where it
+    /// hit, as for `deferred_stops`, after which they come. Dropped by a step, as those are.
+    deferred_gates: Vec<GateWork>,
     /// The step the client asked for, kept across the runtime's intermediate
     /// `StepComplete`s until one lands somewhere worth reporting.
     step_plan: Option<StepPlan>,
@@ -794,7 +805,22 @@ struct Controller {
     exception_filters: ExceptionFilters,
     /// Requests that arrived while a func-eval was pumping events; answered after it.
     postponed: Vec<Msg>,
+    /// A func-eval is pumping events: a breakpoint hit whose gates may make calls cannot run
+    /// them now, and is deferred (`Process::deferred_gates`).
+    evaluating: bool,
 }
+
+/// A breakpoint hit whose gates may make calls in the program: the thread that hit it and
+/// the ids bound there, in the order `bookkeeping` found them.
+struct GateWork {
+    thread: ComPtr<ICorDebugThread>,
+    ids: Vec<u32>,
+}
+
+/// What a hit's gates (or the stops and gates held behind it) decided, with the process and
+/// the controller the next `Continue` belongs to -- a func-eval's last callback's, when one
+/// ran. `None` when the program went away while one ran.
+type Gated = Option<(Process, ComPtr<ICorDebugController>, Option<(ComPtr<ICorDebugThread>, StopReason)>)>;
 
 impl Controller {
     fn new(shim: DbgShim, msgs: Receiver<Msg>, tx: Sender<Msg>, events: Sender<DebugEvent>) -> Self {
@@ -811,6 +837,7 @@ impl Controller {
             launch_cfg: None,
             exception_filters: ExceptionFilters::default(),
             postponed: Vec::new(),
+            evaluating: false,
         }
     }
 
@@ -822,7 +849,14 @@ impl Controller {
 
     fn dispatch(&mut self, msg: Msg) {
         match msg {
-            Msg::Event(ev) => self.handle_event(ev),
+            Msg::Event(ev) => {
+                self.handle_event(ev);
+                // A request that arrived while a breakpoint condition's func-eval ran.
+                while !self.postponed.is_empty() {
+                    let next = self.postponed.remove(0);
+                    self.dispatch(next);
+                }
+            }
             Msg::Request(req, reply) => {
                 let r = self.handle_request(req);
                 let _ = reply.send(r);
@@ -897,6 +931,26 @@ impl Controller {
             process.attached.process.cast::<ICorDebugController>().ok()
         });
         let mut stop = self.bookkeeping(&mut process, &kind);
+        // A hit whose condition or logpoint may make calls (`bookkeeping` left it): its gates
+        // run here, with the process in hand; then whatever arrived on other threads while
+        // they ran code in the program, before anything resumes it.
+        let mut controller = controller;
+        if let Some(work) = process.gate_work.take() {
+            let Some(held) = controller.take().or_else(|| process.attached.process.cast::<ICorDebugController>().ok()) else {
+                self.state = State::Running(process);
+                return;
+            };
+            let Some((p, c, found)) = self.gates_with_calls(process, held, work) else { return };
+            let Some((p, c, found)) = (match found {
+                Some(found) => Some((p, c, Some(found))),
+                None => self.next_held(p, c),
+            }) else {
+                return;
+            };
+            process = p;
+            controller = Some(c);
+            stop = Ok(found);
+        }
         // One synchronisation point can arrive as several callbacks, each needing its own
         // Continue: a step that completes on a line with a breakpoint is a Breakpoint
         // callback and a StepComplete. Reporting the first and continuing for the second
@@ -1026,46 +1080,23 @@ impl Controller {
                     }
                 }
                 let ids = self.breakpoints.hit_ids(breakpoint, &process.modules);
-                let mut stop_ids = Vec::with_capacity(ids.len());
-                for id in ids {
-                    // A breakpoint we no longer own: replaced by a later setBreakpoints.
-                    let Some(gate) = self.breakpoints.gate_of(id) else { continue };
-                    // The condition first: a hit it refuses is not a hit at all, so the
-                    // hit count does not move, which is how VS Code documents the two.
-                    if let Some(cond) = &gate.condition {
-                        match condition_holds(cond, thread, &process.modules) {
-                            Ok(true) => {}
-                            Ok(false) => continue,
-                            Err(e) => {
-                                // netcoredbg's answer, and vsdbg's: a condition that
-                                // cannot be evaluated stops, and the breakpoint says
-                                // why, rather than the run silently passing a
-                                // breakpoint the user set.
-                                self.breakpoint_says(id, format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'."));
-                                stop_ids.push(id);
-                                continue;
-                            }
-                        }
+                // A condition, or a logpoint's holes, may make calls in the program under
+                // `onRequest` and `always` (decided by the user 2026-10-20). A call is a
+                // func-eval, which needs the process in hand: the hit is left for
+                // `handle_event` -- or, while a func-eval is pumping events, for after it.
+                // Under `never` nothing runs and the gates are read here, as before.
+                let gated = ids.iter().any(|id| self.breakpoints.gate_of(*id).is_some_and(|g| g.condition.is_some() || g.log_message.is_some()));
+                if gated && process.func_eval.mode != FuncEvalMode::Never {
+                    let work = GateWork { thread: thread.clone(), ids };
+                    if self.evaluating {
+                        trace(|| format!("Breakpoint gates on thread {} deferred: a func-eval is running", thread_id_of(thread)));
+                        process.deferred_gates.push(work);
+                    } else {
+                        process.gate_work = Some(work);
                     }
-                    let hits = self.breakpoints.count_hit(id);
-                    match &gate.hit {
-                        HitGate::None => {}
-                        HitGate::Some(h) if h.holds(hits) => {}
-                        HitGate::Some(_) => continue,
-                        // Said when the breakpoint was set; said again here and the
-                        // stop taken, the answer a condition that failed gets.
-                        HitGate::Invalid { .. } => {
-                            self.breakpoint_says(id, gate.hit.message().unwrap_or_default());
-                            stop_ids.push(id);
-                            continue;
-                        }
-                    }
-                    if let Some(message) = &gate.log_message {
-                        self.log_point(id, message, thread, &process.modules);
-                        continue;
-                    }
-                    stop_ids.push(id);
+                    return Ok(None);
                 }
+                let stop_ids = self.run_gates(&mut (), ids, |_, _, cond| condition_holds(cond, thread, &process.modules), |this, _, id, message| this.log_point(id, message, thread, &process.modules));
                 if !stop_ids.is_empty() {
                     return Ok(Some((thread.clone(), StopReason::Breakpoint(stop_ids))));
                 }
@@ -1130,6 +1161,155 @@ impl Controller {
     /// how a gate that could not be applied is reported, at the stop it takes instead.
     fn breakpoint_says(&self, id: u32, message: String) {
         self.emit(DebugEvent::Breakpoint(BreakpointStatus { id, verified: true, line: self.breakpoints.line_of(id), message: Some(message), source: None }));
+    }
+
+    /// The gates of one breakpoint hit, id by id: the condition first (a hit it refuses is
+    /// not a hit at all, so the hit count does not move, which is how VS Code documents the
+    /// two), then the hit count, then a logpoint's message. Answers the ids to stop for.
+    /// `holds` and `log` read the condition and write the message: with no call (`never`,
+    /// from `bookkeeping`) or with calls (`gates_with_calls`, which passes the stop as `cx`).
+    fn run_gates<C>(
+        &mut self,
+        cx: &mut C,
+        ids: Vec<u32>,
+        mut holds: impl FnMut(&mut Self, &mut C, &str) -> Result<bool>,
+        mut log: impl FnMut(&mut Self, &mut C, u32, &str),
+    ) -> Vec<u32> {
+        let mut stop_ids = Vec::with_capacity(ids.len());
+        for id in ids {
+            // A breakpoint we no longer own: replaced by a later setBreakpoints.
+            let Some(gate) = self.breakpoints.gate_of(id) else { continue };
+            if let Some(cond) = &gate.condition {
+                match holds(self, cx, cond) {
+                    Ok(true) => {}
+                    Ok(false) => continue,
+                    Err(e) => {
+                        // netcoredbg's answer, and vsdbg's: a condition that cannot be
+                        // evaluated stops, and the breakpoint says why, rather than the run
+                        // silently passing a breakpoint the user set.
+                        self.breakpoint_says(id, format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'."));
+                        stop_ids.push(id);
+                        continue;
+                    }
+                }
+            }
+            let hits = self.breakpoints.count_hit(id);
+            match &gate.hit {
+                HitGate::None => {}
+                HitGate::Some(h) if h.holds(hits) => {}
+                HitGate::Some(_) => continue,
+                // Said when the breakpoint was set; said again here and the stop taken, the
+                // answer a condition that failed gets.
+                HitGate::Invalid { .. } => {
+                    self.breakpoint_says(id, gate.hit.message().unwrap_or_default());
+                    stop_ids.push(id);
+                    continue;
+                }
+            }
+            if let Some(message) = &gate.log_message {
+                log(self, cx, id, message);
+                continue;
+            }
+            stop_ids.push(id);
+        }
+        stop_ids
+    }
+
+    /// A breakpoint hit's gates, run where a condition or a logpoint's hole may make calls
+    /// in the program (`EVALUATOR.md` section 8 question 10, decided by the user 2026-10-20:
+    /// a condition is the user's own request, and a logpoint's holes follow it). Each is
+    /// evaluated as a `repl` evaluate is -- the replay, escalation, type initializers, the
+    /// cross-thread wall, the timeout and the abort -- on the hitting thread, with the stop
+    /// in hand: the callback has returned (this runs on the controller thread, after
+    /// `bookkeeping`), so the `Continue` a func-eval is belongs to the controller, as at a
+    /// user's stop. The stop is a temporary one, taken apart again afterwards; its controller
+    /// is the last callback's (a func-eval ends on its own `EvalComplete`), which is the one
+    /// the caller then continues or stops on.
+    fn gates_with_calls(&mut self, process: Process, controller: ComPtr<ICorDebugController>, work: GateWork) -> Gated {
+        let thread_id = thread_id_of(&work.thread);
+        let mut s = Stopped {
+            process,
+            thread: work.thread.clone(),
+            thread_id,
+            controller,
+            reason: StopReason::Breakpoint(work.ids.clone()),
+            generation: self.generation,
+            frames: Vec::new(),
+            walked: HashMap::new(),
+            values: ValueTable::new(self.generation),
+            return_value: None,
+        };
+        let stop_ids = self.run_gates(&mut s, work.ids, |this, s, cond| this.condition_with_calls(s, cond), |this, s, id, message| this.log_point_with_calls(s, id, message));
+        // The program went away while a condition's call ran: `on_exit` has said so.
+        if !matches!(self.state, State::Transition) {
+            return None;
+        }
+        let (process, controller) = s.resume();
+        let stop = (!stop_ids.is_empty()).then(|| (work.thread, StopReason::Breakpoint(stop_ids)));
+        Some((process, controller, stop))
+    }
+
+    /// Whether a condition holds, evaluated with calls (`gates_with_calls`).
+    fn condition_with_calls(&mut self, s: &mut Stopped, cond: &str) -> Result<bool> {
+        let thread_id = s.thread_id;
+        let idx = *s.walk(thread_id)?.first().ok_or_else(|| Error::State("no managed frame to evaluate the condition in".into()))?;
+        let started = Instant::now();
+        let _replay = funceval::ReplayGuard::open();
+        let (held, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(cond), Vec::new(), |s| funceval::with_calls(|| condition::holds(cond, &s.frames[idx].1, &s.process.modules)));
+        trace(|| format!("Breakpoint condition '{cond}' on thread {thread_id}: {held:?} in {} us", started.elapsed().as_micros()));
+        held
+    }
+
+    /// A logpoint's hit with calls (`gates_with_calls`): each `{expr}` is its own request,
+    /// evaluated as a `repl` evaluate is and rendered as `log_point` renders it.
+    fn log_point_with_calls(&mut self, s: &mut Stopped, id: u32, message: &str) {
+        let thread_id = s.thread_id;
+        let top = s.walk(thread_id).ok().and_then(|f| f.first().copied());
+        let text = logpoint::render(message, |expr| match top {
+            None => Err("no managed frame to evaluate in".to_string()),
+            Some(idx) => {
+                let _replay = funceval::ReplayGuard::open();
+                let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
+                    let frame = &s.frames[idx].1;
+                    let value = funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules))?;
+                    values::describe(&value, &s.process.modules, Some(&frame.frame)).map(|d| d.value)
+                });
+                match read {
+                    Ok(text) => Ok(text),
+                    Err(Error::Synthetic { value, .. }) => Ok(value),
+                    Err(e) => Err(e.to_string()),
+                }
+            }
+        });
+        let (source, line) = match top {
+            Some(idx) => (s.frames[idx].1.source_path.clone(), Some(s.frames[idx].1.line).filter(|l| *l > 0)),
+            None => (None, None),
+        };
+        self.emit(DebugEvent::Log { text: format!("{text}\n"), source, line: line.or_else(|| self.breakpoints.line_of(id)) });
+    }
+
+    /// The hits held while code ran in the program, before the process is resumed: a stop
+    /// another thread reported (`deferred_stops`), then a hit whose gates could not run then
+    /// (`deferred_gates`), run now -- each thread is still where it hit, since nothing has
+    /// resumed the process since. The first that stops is answered; `None` in the third place
+    /// when none does.
+    fn next_held(&mut self, mut process: Process, mut controller: ComPtr<ICorDebugController>) -> Gated {
+        loop {
+            if !process.deferred_stops.is_empty() {
+                let held = process.deferred_stops.remove(0);
+                return Some((process, controller, Some(held)));
+            }
+            if process.deferred_gates.is_empty() {
+                return Some((process, controller, None));
+            }
+            let work = process.deferred_gates.remove(0);
+            trace(|| format!("Breakpoint gates deferred on thread {} run now", thread_id_of(&work.thread)));
+            let (p, c, stop) = self.gates_with_calls(process, controller, work)?;
+            (process, controller) = (p, c);
+            if stop.is_some() {
+                return Some((process, controller, stop));
+            }
+        }
     }
 
     /// A logpoint's hit: render its message in the stopping thread's top frame, from
@@ -1353,11 +1533,15 @@ impl Controller {
             Request::Continue => {
                 let s = self.take_stopped()?;
                 let thread_id = s.thread_id;
-                let (mut process, controller) = s.resume();
-                // Another thread's hit from the same synchronisation point: report it
-                // without resuming, since the process has not run since.
-                if !process.deferred_stops.is_empty() {
-                    let (thread, reason) = process.deferred_stops.remove(0);
+                let (process, controller) = s.resume();
+                // Another thread's hit from the same synchronisation point, or one that
+                // arrived while code ran in the program: report it without resuming, since
+                // the process has not run since -- a hit whose gates were deferred has them
+                // run first (`next_held`).
+                let Some((process, controller, held)) = self.next_held(process, controller) else {
+                    return Ok(Reply::Done);
+                };
+                if let Some((thread, reason)) = held {
                     self.emit(DebugEvent::Continued { thread_id });
                     self.stop_on(process, thread, controller, reason);
                     return Ok(Reply::Done);
@@ -1609,6 +1793,8 @@ impl Controller {
             exception_info: HashMap::new(),
             pending_stop: None,
             deferred_stops: Vec::new(),
+            gate_work: None,
+            deferred_gates: Vec::new(),
             step_plan: None,
             async_step: None,
             return_value: None,
@@ -1662,6 +1848,8 @@ impl Controller {
             exception_info: HashMap::new(),
             pending_stop: None,
             deferred_stops: Vec::new(),
+            gate_work: None,
+            deferred_gates: Vec::new(),
             step_plan: None,
             async_step: None,
             return_value: None,
@@ -1678,6 +1866,7 @@ impl Controller {
         // stepped from is no longer where it hit; reporting it after the step would name
         // a stop that has moved on. Dropped, as a client stepping one thread expects.
         s.process.deferred_stops.clear();
+        s.process.deferred_gates.clear();
         let result = (|| -> Result<(Option<ComPtr<ICorDebugStepper>>, Option<AsyncStep>, StepPlan)> {
             let thread = if thread_id == s.thread_id || thread_id == 0 {
                 s.thread.clone()
@@ -2708,6 +2897,15 @@ impl Controller {
     /// continue, and give it [`ABORT_GRACE`]. If even that does not end it the process is
     /// stopped where it is and the answer says so.
     fn func_eval(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, what: &str, setup: impl FnOnce(&ComPtr<ICorDebugEval>) -> Result<()>) -> Result<EvalOutcome> {
+        // While it pumps, a breakpoint hit whose gates would make calls is deferred
+        // (`bookkeeping`): no evaluation is started inside another.
+        let outer = std::mem::replace(&mut self.evaluating, true);
+        let outcome = self.func_eval_pumped(s, thread, what, setup);
+        self.evaluating = outer;
+        outcome
+    }
+
+    fn func_eval_pumped(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, what: &str, setup: impl FnOnce(&ComPtr<ICorDebugEval>) -> Result<()>) -> Result<EvalOutcome> {
         guard_not_in_callback()?;
         let eval = com_get!(thread, CreateEval => ICorDebugEval)?;
         setup(&eval).map_err(|e| Error::Message(format!("{what} could not be run on this thread: {e}")))?;
@@ -2836,6 +3034,10 @@ impl Controller {
     /// One event that arrived while an evaluation ran (`func_eval`).
     fn during_eval(&mut self, s: &mut Stopped, ev: Event, eval: &ComPtr<ICorDebugEval>, eval_tid: u32, skipped: &mut u32, cross_thread: &mut Option<Instant>) -> DuringEval {
         let Event { controller, kind } = ev;
+        trace(|| {
+            let name = format!("{kind:?}");
+            format!("FuncEval event during the evaluation: {}", name.split(|c: char| !c.is_alphanumeric()).next().unwrap_or(""))
+        });
         if let EventKind::ExitProcess { process } = &kind {
             self.on_exit(process);
             return DuringEval::Exited;
