@@ -13,6 +13,11 @@
 //   more  -- the same debuggee with `more`: a function breakpoint, setExpression, two
 //            threads stopping at one breakpoint, a step over an await, and a restart.
 //   attach -- the same debuggee with `attach`, started by the test and attached by pid.
+//   funceval -- difftest's FuncEval corpus with `funcEval: "onRequest"`: a static whose type
+//            initializer has not run is a lazy node, expanding it runs it, `repl` asks too;
+//            calls, escalation and rendering offered and made; (step 5) a string set and
+//            a property's setter run through setExpression and setVariable; and conditional
+//            breakpoints whose conditions make a call (one holds and stops, one does not).
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -22,6 +27,7 @@ const ext = require("../extension.js");
 const REPO = path.resolve(__dirname, "..", "..");
 const LINQ_DIR = path.join(REPO, "difftest", "corpus", "Linq");
 const SMOKE_DIR = path.join(REPO, "vscode-smoke", "debuggee");
+const FUNCEVAL_DIR = path.join(REPO, "difftest", "corpus", "FuncEval");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -174,8 +180,13 @@ async function linqSession(check) {
     const got = await evaluate(session, top.id, expr, ctx);
     check(`evaluate ${expr} (${ctx}) = ${want}`, got.ok && got.result === want, got);
   }
-  const refused = await evaluate(session, top.id, "people.Exists(p => p.Name.StartsWith(\"B\"))", "watch");
-  check("an unsupported expression fails with a message, not a crash", !refused.ok && /not evaluated/.test(refused.error || ""), refused);
+  // Until func-eval's step 5 this was the refusal: `"B"` is a string the interpretation built,
+  // and no call could be handed one. Now the string is made in the program for the call
+  // that takes it, so a Debug Console evaluation answers (sharpdbg's answer).
+  const made = await evaluate(session, top.id, "people.Exists(p => p.Name.StartsWith(\"B\"))", "repl");
+  check("a call taking a string literal is made with a string made in the program (repl)", made.ok && made.result === "true", made);
+  const refused = await evaluate(session, top.id, "p => p.Age", "watch");
+  check("an expression with no value fails with a message, not a crash", !refused.ok && /not evaluated/.test(refused.error || ""), refused);
 
   const stepped = await andStop(session, "next", { threadId }, "the step stop");
   check("next stops with reason step", stepped.reason === "step", stepped);
@@ -460,12 +471,180 @@ async function attachSession(check) {
   }
 }
 
+// ---- session 5: func-eval on request ------------------------------------------------------
+
+// difftest's FuncEval corpus under the func-eval setting's default, `onRequest`, given in
+// the launch configuration as a user would write it in launch.json (EVALUATOR.md section 8
+// question 3, 2026-10-19). A static whose type initializer has not run is offered as a lazy
+// node (`presentationHint.lazy`): a watch runs nothing, the client's `variables` request on
+// the node is the request and runs it, and a Debug Console (`repl`) evaluation asks too.
+// Every initializer in the corpus prints, so "ran nothing" is read from the program's output.
+async function funcEvalSession(check) {
+  const source = path.join(FUNCEVAL_DIR, "Program.cs");
+  const program = path.join(FUNCEVAL_DIR, "bin", "Debug", "net10.0", "FuncEval.dll");
+  check("program is built", fs.existsSync(program), program);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "// BREAK: funceval"))]);
+
+  const from = ext.traffic.length;
+  const started = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+    type: "hexdbg",
+    request: "launch",
+    name: "hexdbg smoke: funceval",
+    program,
+    args: [],
+    cwd: path.dirname(program),
+    justMyCode: true,
+    funcEval: "onRequest",
+  });
+  check("startDebugging accepted", started);
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  await sleep(2000);
+  const session = vscode.debug.activeDebugSession;
+  const top = (await topFrame(session, stop.threadId))[0];
+
+  const watched = await session.customRequest("evaluate", { expression: "Probe.Answer", frameId: top.id, context: "watch" });
+  check(
+    "a watch on an uninitialised static is a lazy node",
+    watched.presentationHint && watched.presentationHint.lazy === true && watched.variablesReference > 0 && /expand to run it/.test(watched.result),
+    watched
+  );
+  await sleep(500);
+  check("the watch ran nothing", !/Probe initializer ran/.test(outputAfter(from)), outputAfter(from));
+  const expanded = await session.customRequest("variables", { variablesReference: watched.variablesReference });
+  check(
+    "expanding the lazy node answers the value",
+    expanded.variables.length === 1 && expanded.variables[0].value === "42" && !(expanded.variables[0].presentationHint || {}).lazy,
+    expanded.variables
+  );
+  await until("the initializer's line", () => /Probe initializer ran/.test(outputAfter(from)), 10000).catch(() => null);
+  check("expanding it ran the initializer", /Probe initializer ran/.test(outputAfter(from)), outputAfter(from));
+
+  const repl = await session.customRequest("evaluate", { expression: "Later.Value", frameId: top.id, context: "repl" });
+  check("a Debug Console evaluation is a request and answers", repl.result === "7" && !(repl.presentationHint || {}).lazy, repl);
+
+  // The second slice (section 8 question 10): a value that needs a call made in the program
+  // -- here a P/Invoke, which has no IL to interpret -- is offered the same way, naming the
+  // call, and the expansion makes it and replays the evaluation with its answer.
+  const call = await session.customRequest("evaluate", { expression: "Calls.Abs(-7)", frameId: top.id, context: "watch" });
+  check(
+    "a watch that needs a call is a lazy node naming it",
+    call.presentationHint && call.presentationHint.lazy === true && call.variablesReference > 0 && /needs a call to 'FuncEval\.Calls\.Abs/.test(call.result),
+    call
+  );
+  const made = await session.customRequest("variables", { variablesReference: call.variablesReference });
+  check("expanding it makes the call and answers", made.variables.length === 1 && made.variables[0].value === "7" && !(made.variables[0].presentationHint || {}).lazy, made.variables);
+
+  // Step 3, escalation: the interpreter cannot take a lock alone, so the nearest enclosing
+  // call whose arguments are all the program's -- `Locked`, not the `Outer` the watch named
+  // -- is offered by name, and the expansion makes it and interprets the rest (4 * 10).
+  const escalated = await session.customRequest("evaluate", { expression: "Escalation.Outer(holder)", frameId: top.id, context: "watch" });
+  check(
+    "a watch stopped at a lock offers the nearest enclosing call",
+    escalated.presentationHint && escalated.presentationHint.lazy === true && /needs a call to 'FuncEval\.Escalation\.Locked'/.test(escalated.result),
+    escalated
+  );
+  const answered = await session.customRequest("variables", { variablesReference: escalated.variablesReference });
+  check("expanding it makes that call and answers", answered.variables.length === 1 && answered.variables[0].value === "40", answered.variables);
+
+  const scopes = await session.customRequest("scopes", { frameId: top.id });
+  const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
+  const holder = locals.variables.find((v) => v.name === "holder");
+  const members = holder ? (await session.customRequest("variables", { variablesReference: holder.variablesReference })).variables : [];
+  const statics = members.find((v) => v.name === "Static members");
+  const rows = statics ? (await session.customRequest("variables", { variablesReference: statics.variablesReference })).variables : [];
+  const label = rows.find((v) => v.name === "Label");
+  check("a static row that needs its initializer is lazy in the tree", label && label.presentationHint && label.presentationHint.lazy === true, rows);
+  if (label && label.variablesReference) {
+    const value = (await session.customRequest("variables", { variablesReference: label.variablesReference })).variables;
+    check("expanding the row answers it", value.length === 1 && value[0].value === "\"holder\"", value);
+  }
+
+  // Step 4, rendering: a listing is never a request, so a value whose presentation needs a
+  // call -- a `ToString` override behind a lock -- is a lazy row naming it, while one the
+  // interpreter answers alone is shown; a `[DebuggerTypeProxy]` is offered as a `Proxy View`
+  // row beside the raw members, and expanding it makes the proxy. (A Debug Console
+  // evaluation runs `Rendering`'s initializer first; the watch, another spelling, is not a
+  // request.)
+  await session.customRequest("evaluate", { expression: "Rendering.Sample", frameId: top.id, context: "repl" });
+  const sample = await session.customRequest("evaluate", { expression: "Rendering.Sample ", frameId: top.id, context: "watch" });
+  const shown = sample.variablesReference ? (await session.customRequest("variables", { variablesReference: sample.variablesReference })).variables : [];
+  const plain = shown.find((v) => v.name === "Plain");
+  const locked = shown.find((v) => v.name === "Locked");
+  check("a ToString the interpreter answers is shown in braces", plain && plain.value === "{plain one}", shown);
+  check(
+    "a ToString that needs a call is a lazy row naming it",
+    locked && locked.presentationHint && locked.presentationHint.lazy === true && /needs a call to 'FuncEval\.Locked\.ToString'/.test(locked.value),
+    shown
+  );
+  if (locked && locked.variablesReference) {
+    const value = (await session.customRequest("variables", { variablesReference: locked.variablesReference })).variables;
+    check("expanding it makes the call and shows the text", value.length === 1 && value[0].value === "{locked 3}", value);
+  }
+  const proxied = shown.find((v) => v.name === "Proxied");
+  const raw = proxied ? (await session.customRequest("variables", { variablesReference: proxied.variablesReference })).variables : [];
+  const offer = raw.find((v) => v.name === "Proxy View");
+  check("a type proxy is offered beside the raw members", raw.some((v) => v.name === "Real" && v.value === "5") && offer && offer.presentationHint && offer.presentationHint.lazy === true, raw);
+  if (offer && offer.variablesReference) {
+    const proxy = (await session.customRequest("variables", { variablesReference: offer.variablesReference })).variables;
+    const view = proxy.length === 1 && proxy[0].variablesReference ? (await session.customRequest("variables", { variablesReference: proxy[0].variablesReference })).variables : [];
+    check("expanding it makes the proxy, whose members are the view", view.length === 1 && view[0].name === "Doubled" && view[0].value === "10", { proxy, view });
+  }
+
+  // Step 5, writes: a set is the user's own request, so under `onRequest` what it needs run
+  // in the program runs -- a new string for a string literal (setExpression, as the Watch
+  // view's "Set Value" sends it), a property's setter (setVariable, as the Variables view's
+  // edit sends it; the setter prefixes "set "). The response is the read-back.
+  try {
+    const text = await session.customRequest("setExpression", { expression: "Writes.Sample.Text", value: "\"from vscode\"", frameId: top.id });
+    check("setExpression of a string makes it in the program", text.value === "\"from vscode\"", text);
+  } catch (e) {
+    check("setExpression of a string makes it in the program", false, String(e && e.message));
+  }
+  const written = await session.customRequest("evaluate", { expression: "Writes.Sample", frameId: top.id, context: "repl" });
+  try {
+    const set = await session.customRequest("setVariable", { variablesReference: written.variablesReference, name: "Name", value: "\"vs\"" });
+    check("setVariable on a property runs its setter", set.value === "\"set vs\"", set);
+  } catch (e) {
+    check("setVariable on a property runs its setter", false, String(e && e.message));
+  }
+  const readBack = await session.customRequest("evaluate", { expression: "Writes.Sample.Name", frameId: top.id, context: "watch" });
+  check("the setter's write is the program's", readBack.result === "\"set vs\"", readBack);
+
+  // A breakpoint condition is the user's own request (decided 2026-10-20): under `onRequest`
+  // a condition that needs a call -- a P/Invoke -- makes it. One that holds stops, with
+  // nothing said on the breakpoint; one that does not lets the program run on.
+  vscode.debug.addBreakpoints([
+    breakpointAt(source, lineOf(source, "[funceval] later="), "Calls.Abs(-7) == 7"),
+    breakpointAt(source, lineOf(source, "ReadAfterTheStop();"), "Calls.Abs(-7) == 8"),
+  ]);
+  await sleep(1000);
+  const beforeConditional = ext.traffic.length;
+  const conditional = await andStop(session, "continue", { threadId: stop.threadId }, "the conditional stop", 30000);
+  const at = (await topFrame(session, conditional.threadId))[0];
+  check("a condition that makes a call stops where it holds", conditional.reason === "breakpoint" && at.line === lineOf(source, "[funceval] later=") + 1, { conditional, at });
+  const said = ext.traffic
+    .slice(beforeConditional)
+    .filter((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "breakpoint" && ((t.m.body || {}).breakpoint || {}).message);
+  check("the condition was read, not refused", said.length === 0, said.map((t) => t.m.body));
+
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId: conditional.threadId });
+  await waitForEnd(beforeContinue);
+  check("a condition that makes a call and does not hold does not stop", stopsAfter(beforeContinue).length === 0, stopsAfter(beforeContinue));
+  const printed = outputAfter(from);
+  check("the program ran to its end with the debugger's initializers in place", /after probe=42/.test(printed) && /later=7/.test(printed) && /\[funceval\] done/.test(printed), printed);
+  check("each initializer ran once", (printed.match(/Probe initializer ran/g) || []).length === 1, printed);
+  check("the object made to run it was never finalized", !/Probe finalizer ran/.test(printed), printed);
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);

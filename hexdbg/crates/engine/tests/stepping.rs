@@ -12,7 +12,7 @@ mod common;
 use std::time::Duration;
 
 use common::{built, marker_line, repo_root, variables, wait_stopped};
-use engine::{Engine, Error, LaunchConfig, LineBreakpoint, Reply, Request, StepKind, StopReason, Variable};
+use engine::{EvalContext, Engine, Error, LaunchConfig, LineBreakpoint, Reply, Request, StepKind, StopReason, Variable};
 
 const WAIT: Duration = Duration::from_secs(60);
 
@@ -39,7 +39,7 @@ fn locals(engine: &Engine, frame_id: u32) -> (u32, Vec<Variable>) {
 }
 
 fn evaluate(engine: &Engine, frame_id: u32, expression: &str) -> Result<Variable, Error> {
-    match engine.request(Request::Evaluate { expression: expression.into(), frame_id: Some(frame_id) }) {
+    match engine.request(Request::Evaluate { expression: expression.into(), frame_id: Some(frame_id), context: EvalContext::Watch }) {
         Ok(Reply::Evaluate(v)) => Ok(v),
         Ok(other) => panic!("unexpected reply {other:?}"),
         Err(e) => Err(e),
@@ -68,6 +68,7 @@ fn stepping_out_reports_what_the_callee_returned() {
             // As `scenarios/stepping.json` runs: with filtering on, a step into `box.Value`
             // steps over the expression-bodied getter, and there is nothing to step out of.
             step_filtering: false,
+            func_eval: Default::default(),
         }))
         .expect("launch");
     let breakpoints = [call_add, read_property, call_local, call_lambda].map(|line| LineBreakpoint { line, ..Default::default() });

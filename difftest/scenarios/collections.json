@@ -43,6 +43,11 @@
     {
       "adapter": "hexdbg",
       "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0",
+      "func_eval": "always"
     }
   ]
 }

@@ -14,6 +14,10 @@
       "evaluate": [
         "$returnValue",
         "$returnValue * 2"
+      ],
+      "landing_evaluate": [
+        "$returnValue",
+        "$returnValue * 2"
       ]
     },
     {
@@ -23,6 +27,9 @@
         "out"
       ],
       "evaluate": [
+        "$returnValue"
+      ],
+      "landing_evaluate": [
         "$returnValue"
       ]
     },
@@ -34,6 +41,9 @@
         "out"
       ],
       "evaluate": [
+        "$returnValue"
+      ],
+      "landing_evaluate": [
         "$returnValue"
       ]
     },
@@ -58,6 +68,9 @@
         "out"
       ],
       "evaluate": [
+        "$returnValue"
+      ],
+      "landing_evaluate": [
         "$returnValue"
       ]
     }

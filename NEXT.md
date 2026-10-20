@@ -1,5 +1,355 @@
 # Resume here
 
+**Resume point, 2026-10-20 (cloud session paused by the user):** the branch is green through
+the user's two decisions (`cargo test` 317, linux-x64 41/41). **Unfinished:** the bug-fix pass
+for what that slice found -- including a **wrong answer** (`IsCollectible` true, really false)
+-- was stopped mid-run; its engine fix and partial triage are saved as patches in
+`wip/bugfixes-2026-10-20/` (README there says how to apply and verify). That is the first thing
+to do on resume; then the remaining items below.
+
+**Latest: 2026-10-20 (linux-x64): the user's two decisions merged (`fd75ab8`..`75e1d86`) and
+`captures-linux-x64` re-dumped whole on them (the always arm in seventeen scenarios): 41 of
+41 green with nothing to triage.** Checked on the merge first: `cargo test` 317,
+warning-free, `test_diffing` all controls, vscode-smoke 104/104. The `bf0193b` generation
+kept aside. In progress: the wrong `IsCollectible` answer and the interpreter refusals found
+with it.
+
+**Decided 2026-10-20 by the user (EVALUATOR.md §8 q10):** (1) a call proved to write to the
+program as a side effect of a read (`Exception.Data`, `TargetSite`, `Dictionary.Keys`/`Values`,
+the netcoredbg#238 class) is made under `always`, offered as a lazy node under `onRequest`,
+never under `never`; (2) a breakpoint condition is the user's own request and may make calls
+under `onRequest` and `always` (a logpoint's holes follow it by the same reasoning, not asked
+separately). **Both built 2026-10-20** (the entry below).
+
+**Latest: 2026-10-20 (linux-x64): the user's two decisions built.** EVALUATOR.md section 8
+question 10 ("Built ... the user's two decisions") has the record, difftest/README.md the
+harness half. **Writing calls**: escalation takes a frame that reached a store like any other
+-- made under `always` (implicit reads too), offered under `onRequest` by name and saying it
+writes, made by the expansion or a `repl` evaluate, never under `never` (the old store refusal
+word for word); rendering the same; no "not decided" text left (257 + 54 rows -> 0). The
+program is left as the oracles leave it (`_data`, `_source`, `_exceptionMethod`,
+`_methodBase` filled) and stays alive; the `Delegate.Method` regression passes. **Conditions
+and logpoint holes** are requests under `onRequest`/`always`: `bookkeeping` hands the hit to
+`handle_event`, which runs the gates with the process in hand (`gates_with_calls`); a hit on
+another thread during a func-eval is deferred and its gates run before the process resumes
+(measured with two threads, stable); a step over a conditioned breakpoint is undisturbed.
+Per hit: 1.6 ms interpreted, **6.2-6.8 ms** with a call; a slow condition stops after the
+timeout (1.03 s at 500 ms), one long native wait after the primitive's 6.5 s bound. `cargo
+test` 311 -> **317**, warning-free. difftest: `gates` gains two conditions that make a call
+and a logpoint hole (all three oracles agree: stop at `dequeue1`, not `dequeue2`); five
+scenarios moved, recorded by class; the always arm added to **`basics`** (seventeen
+scenarios); **763 rows newly agree with netcoredbg and 415 with sharpdbg under `always`**.
+**Found:** `graphs`' unscoped `TargetSite`/`_exceptionMethod` rules had come to bless 373
+hexdbg rows -- scoped to the oracle pairings, the rows judged by class -- among them a **wrong
+answer, `IsCollectible` true** (recorded `gap`, not fixed) and three interpreter refusals.
+`test_diffing` 202, vscode-smoke **104/104** (a condition that makes a call, holding and not).
+Whole suite on the triaged tree (07:31Z-07:56Z): 40 of 41, `graphs` re-opening one row whose
+value embeds `m_handle`'s per-run pointer -- a narrow path rule -- then `graphs`, `gates`,
+`basics` live: green. Commits `fd75ab8` (engine), `672a255` (difftest, smoke), and the docs.
+**Not done:** `IsCollectible` and the three refusals; logpoint holes still render with plain
+`describe` (no `ToString`); the earlier follow-ups (op_Implicit, a struct a made call returns,
+`dictmims`' `ceq`, `DateTime.MaxValue`); the other machines re-dump.
+
+**Latest: 2026-10-20 (linux-x64): step 5 merged (`b925546`..`9030155`) and
+`captures-linux-x64` re-dumped whole on it (the always arm in sixteen scenarios): 41 of 41
+green with nothing to triage.** Checked on the merge first: `cargo test` 311, warning-free,
+`test_diffing` all controls, vscode-smoke 101/101. The `422daad` generation kept aside.
+
+**Latest: 2026-10-20 (linux-x64): func-eval's second slice, step 5 built -- writes, and
+struct values and strings for made calls.** EVALUATOR.md section 8 question 10 ("Built ... step
+5") has the record; difftest/README.md the harness half. **Writes:** `setVariable`/`setExpression`
+are the user's own act, so a property's setter (`CallParameterizedFunction`) and a new string
+(`NewStringWithLength`) run under `onRequest` and `always`; `never` keeps the old refusals word
+for word; a setter that throws refuses the set with what it threw; the response is the
+read-back. **NewString for evaluations, decided:** a string the interpretation built is made in
+the program with, and only with, the call that takes it (an allocation, not a write; not
+interned, so reference identity is the one observable difference). **Structs, measured on
+10.0.13:** `CreateValue(VALUETYPE)` is `E_INVALIDARG`, `CreateValueForType` answers a null
+reference; a box (`NewParameterizedObjectNoConstructor`, fields written) works for a method with
+an IL body and answers garbage from an FCall; a struct in place is passed live (by reference as
+`this`). So a struct's `ToString`/proxy/receiver call is offered or made. **The first whole-suite
+run found a bug** (the box reaching an FCall, a QCall's struct return read as garbage: the
+debuggee died in `nc-evaluate`'s always arm); fixed as a class (`a2060d4`: a box only to a
+method with an IL body, struct returns refused on the leaf path too). `cargo test` 302 -> **311**,
+warning-free. difftest: eight scenarios moved, classes recorded (string sets, literal-key offers,
+struct presentations and proxies offered `expected`; always's answers, throws, two new walls
+`gap`); the always arm added to **`collections`, `generics`, `nc-variables`** (sixteen
+scenarios), 635 word-for-word rows recorded with no inheritance plus four own classes. Whole
+suite on `d5d5206` (05:20Z-05:44Z): **41 of 41 green**. `test_diffing` 202, vscode-smoke
+**101/101**. Commits `b925546` (engine), `a2060d4` (the fix), `d5d5206` (difftest, smoke), and
+the docs. **Not done:** the user's two decisions above (writing calls, breakpoint conditions), built next; a
+user-defined conversion in a set (`op_Implicit`, 11 `nc-variables` rows); a struct a made call
+returns; `ceq` of a managed pointer with the interpreter's box (`dictmims`); `DateTime.MaxValue`
+still `{System.DateTime}` under `always`, not looked into; the other machines re-dump.
+
+**Latest: 2026-10-20 (linux-x64): step 4 merged (`26ab18d`..`1610e4d`) and
+`captures-linux-x64` re-dumped whole on it (the always arm in 13 scenarios): 40 green and
+`stepping` caught the await-continuation race in a shape not yet recorded on this box --
+netcoredbg/net10.0 dispatched (5/6 frames) against every other arm inline -- 18 rows on its
+three pairings, recorded `flaky` under one note; the re-run had every arm inline and was
+green; 41 of 41 green from the dump. Checked on the merge first: `cargo test` 302,
+warning-free, `test_diffing` all controls, vscode-smoke 97/97.
+
+**Latest: 2026-10-20 (linux-x64): func-eval's second slice, step 4 built -- rendering.**
+EVALUATOR.md section 8 question 10 ("Built ... step 4") has the record; difftest/README.md the
+harness half. A value's presentation that needs code -- a `ToString()` override, a
+`[DebuggerDisplay]` member with a body, a `[DebuggerTypeProxy]`, an exception's `Message` in
+`exceptionInfo` -- is **interpreted first**, and a call made only where that refuses
+(escalation): `never` byte for byte as before, `onRequest` offers the row by name (lazy; its
+expansion makes the call), `always` makes it in the listing's replay. `ToString` = a
+user-visible override only (below `Object`/`ValueType`, virtual not newslot, no parameters,
+returns string; never an exception's), after `[DebuggerDisplay]`, shown `{text}` as Visual
+Studio does (sharpdbg the same rule, no braces; netcoredbg calls none). Proxy: a class with no
+collection view ahead of it; made -> public members + `Raw View`; offered -> raw members + a
+lazy `Proxy View` row. A writing call shows its refusal by name in the value's place (both
+modes). **Past the 64-call budget** every row still waiting is offered by name (70 locked
+`ToString`s: 64 made, 6 offered). **Counted first** (`survey_evaluator_gaps.py --rendering`,
+new): 39 values shown `{Ns.Type}` where sharpdbg summarises, 58 exception values (left: by
+rule), 15 `exceptionInfo` messages. `cargo test` 297 -> **302**, warning-free. difftest: seven
+scenarios moved, five classes (offers and `Proxy View` `expected`; `ToString`, display
+members, `Message` `gap` on netcoredbg); `func_eval_reach.py` adds the always arm to
+**`display`, `members`, `shapes`, `views`** (thirteen scenarios), their 158 rows recorded with
+no inheritance; **91 rows newly agree with sharpdbg under `always`, 6 under `onRequest`**.
+`test_diffing` 202, vscode-smoke **97/97**. Whole suite on `f37466b` (02:16Z-02:42Z, to a scratch dump): **41 of 41 green**. Commits `26ab18d` (engine),
+`f37466b` (difftest, smoke), and the docs. **Not done:** a struct's presentation that needs a
+call (no handle holds a struct in place: step 5's `CreateValue`/box); display fragments with
+arguments or operators; step 5 (writes); the user's answer on writing calls.
+
+**Latest: 2026-10-20 (linux-x64): step 3 merged (`0805516`..`e3e47f8`) and
+`captures-linux-x64` re-dumped whole on it: 41 of 41 green with nothing to triage**, the
+always arm in nine scenarios. Checked on the merge first: `cargo test` 297, warning-free,
+`test_diffing` all controls, vscode-smoke 92/92. The `b388592` generation kept aside. The writing-call question and the breakpoint-condition
+question are the user's.
+
+**Latest: 2026-10-19 (linux-x64), late night: func-eval's second slice, step 3 built -- as
+escalation -- with the writing-call refusal and the cross-thread wall.** EVALUATOR.md section 8
+question 10 ("Built ... step 3") has the record; difftest/README.md the harness half.
+**Counted first** (`survey_evaluator_gaps.py --walls`, extended): the two outright refusals the
+design named for step 3 (property via binder/chain walk, the Phase 1 indexer) answer **0**
+rows; the walls a leaf call cannot be made past answer 404 (always arm: `AsPointer` 287, the
+lock 28, stores 69, the `MethodTable*` read 10, ...) and 357 (default arm). **The rule:** `cil`
+offers every frame a refusal passes through, innermost first; the engine takes the first whose
+receiver and arguments are all program values (not an object, string -- literals included --,
+struct copy, lambda, handle or pointer the interpreter made; not `Monitor`/`Lock`; not a byref
+or struct return; a class `newobj` as `NewParameterizedObject`), records it at the ordinal the
+run had reached, and the replay answers it at entry (the calls made inside it dropped; memo,
+ordinal check, handles unchanged). Where none can be made the refusal says why the outermost
+could not. **A call the interpreter proved writes** (it reached the store: `Exception.Data`,
+`TargetSite`/`Source`, `Delegate.Method`, `Dictionary.Keys`) **is refused by name under
+`always` and `onRequest` -- awaiting the user's answer** whether `always` may make one.
+**Cross-thread:** `Debugger.NotifyOfCrossThreadDependency` refused where interpreted
+(`Task.Result` on a pending task, 28 ms), and a made call that raises it aborted on the custom
+notification: **0.54 s vs 11.0 s** without it (timeout, both aborts refused, the thread left
+elsewhere). Also: a string's length from the runtime (U+0000), `FastAllocateString` refused at
+the leaf, the call budget 16 -> 64 (an exception's listing needs 28). **Now answering:**
+`$exception.StackTrace`/`SerializationStackTraceString`/`Message`, `nums.Contains(9)`,
+`AgePer(0)` (the catching call), `WordCount(...)`, lookups that throw `KeyNotFoundException`;
+**258 rows agree with both oracles under `always`**. `cargo test` 283 -> **297**. difftest:
+eleven scenarios moved, recorded class by class (offers `expected`, a listing's later rows too; writing calls, annotated
+refusals, throws' transport, the Type-identity wall, the void operand `gap`; lambdas answered
+`gap` on netcoredbg); `func_eval_reach.py` adds the always arm to **`nc-extensionmethods`**
+(nine scenarios now). Whole suite on `7138a58` (00:25Z-00:50Z, to a scratch dump): **41 of 41 green**. `test_diffing` 202, vscode-smoke **92/92**. Commits `0805516`
+(engine), `eafaba2` (budget), `bbabaa4` (difftest), `635dee5` (a listing's later rows offered),
+`7138a58` (their triage), and the docs. **Not done:** the user's
+answer on writing calls; Type identity between a program `Type` and the interpreter's (9
+`linq` rows); typing a void operand before making it; steps 4-5; the other machines re-dump.
+
+**Latest: 2026-10-19 (linux-x64): second slice steps 1-2 merged (`bdfe03c`, `cef9494`,
+`d04430b`; a stray trace log the engine commit carried, `hexdbg/crates/engine/1`, dropped in
+the merge) and `captures-linux-x64` re-dumped whole on it: 41 of 41 green with nothing to
+triage**, the always arm now in eight scenarios (`graphs`, `linq` added). Checked on the merge
+first: `cargo test` 283, warning-free, `test_diffing` all controls, vscode-smoke 90/90. The
+`2d3fe3a` generation kept aside.
+
+**Latest: 2026-10-19 (linux-x64), night: func-eval's second slice, steps 1 and 2 built --
+the replay, JIT placeholders, and calls with no IL body.** EVALUATOR.md section 8 question 10
+("Built 2026-10-19") has the record and **what it changes for steps 3-5**; difftest/README.md
+the harness half. **The mechanism, as designed:** the n-th call an evaluation cannot make is
+recorded (receiver and arguments as strong handles or primitive bytes, objects a pointer
+argument points into pinned), made with `CallParameterizedFunction`, kept in a per-request
+memo by ordinal, and the evaluation replayed; a replay whose n-th call is not the memo's is
+refused naming both (measured live: `Calls.Mismatch`, a `memset` that changes what the replay
+reads). One call per round, 16 a request; an initializer run forgets the memo. Setting as the
+first slice: `never` byte for byte, `onRequest` a lazy node naming the call (and the parts of
+a value the user asked for are the same request), `always` made; conditions/logpoints and
+rendering never make one. **Counted first** (`survey_evaluator_gaps.py --walls`, new): default
+arm 310 placeholder rows, 89 no-IL-body; **297 of the 310 have a managed pointer in or out**
+(`Unsafe.AsPointer` 286) and are refused by name -- the design's "make the placeholder itself"
+holds only for `IsBitwiseEquatable`, `IsReferenceOrContainsReferences`, `GetMethodTable`.
+`Monitor.TryEnter_FastPath` is refused by name (a lock made alone stays held). Now answering:
+`System.Array.IndexOf(words, words[1])` 1, `slist[str[k]]` (CompareString, strings pinned;
+**48 rows agree with all three oracle arms** under `always`). **The lesson for step 3:** the
+leaf is usually the wrong call -- make the nearest enclosing frame whose arguments are program
+values (escalation). `cargo test` 270 -> **283** (cil +5, funceval unit +1,
+`tests/funceval_calls.rs` +7). difftest: ten scenarios moved, classes recorded (offers
+`expected`; refused-by-name, lock, `Data`'s store, `MyInt` `gap`; `TestTimeOut` `expected`);
+`func_eval_reach.py` puts the always arm in **`graphs` and `linq`** too (eight scenarios), their
+rows recorded with no inheritance. Whole suite on the triaged commit (`cef9494`, 21:10Z-21:36Z, to a scratch dump): **41 of
+41 green** (`stepping`'s race did not show this time).
+`test_diffing` 202, vscode-smoke **90/90** (a call offered and made through VS Code). Commits
+`bdfe03c` (engine), `cef9494` (difftest), and the docs. **Not done:** steps 3-5, the
+cross-thread-dependency notification, the user's question on conditions; the other machines
+get the new rows (and the graphs/linq always arm) when they re-dump.
+
+**Latest: 2026-10-19 (linux-x64): `captures-linux-x64` re-dumped whole on `87909d7` (the
+three always-arm bugs fixed), 19:41Z-20:07Z: 41 of 41 green with nothing to triage**, both
+hexdbg arms where they run (211 files). Checked on the merge first: `cargo test` 270,
+warning-free, `test_diffing` all controls. The `e82d0f8` generation kept aside as
+`captures-linux-x64-2026-10-19-e82d0f8.zip` / `-dir`.
+
+**Latest: 2026-10-19 (linux-x64), evening: the always arm's three suspected engine bugs
+were engine bugs, all fixed, each as its class.** EVALUATOR.md section 8 question 3 ("Three
+bugs the always arm found") has the record; difftest/README.md the harness half.
+(1) `decimal.One`: a struct-typed static arrives as a reference to its box
+(`rsclass.cpp`, `fIsBoxed`) and `reads_as_default` judged the reference, so no doubt was
+noted. Fixed, and the class: under `onRequest` a value *computed from* a static in the doubt
+is now offered at any depth (binder, through `this`, inside an interpreted body, a property
+getter), and a refusal grown by the root's doubt is offered like a refused static; a
+default read counts only in a type with no non-default static
+(`funceval::initialised_by_evidence`). `[DecimalConstant]` as a constant was considered and
+not done: it would have fixed one field. (2) `dictsi[str[2]]`: not `str` being null --
+`conv.u8`/`conv.u`/`conv.r.un` sign-extended an int32, so `HashHelpers.FastMod` misplaced
+every key whose hash has bit 31 set ("two", "five", "six"). (3) `str[2 + 2]`: the binder
+rebuilt the program's string as its own text; a live argument stays live now. `cargo test`
+265 -> **270** (cil `widening_an_int32_follows_the_targets_sign`, `tests/funceval_found.rs`
+x4, all failing before). difftest: the six, then the whole suite (19:10Z-19:37Z): **40 of 41
+green**, `stepping` the recorded race, green on its re-run; **61 rows now agree with all
+three oracle arms under `always`** (nc-evaluate 1, nc-evalarraysindexers 60); three classes
+recorded (doubt offered at any depth, 12, expected; refusal grown by the doubt offered, 76,
+expected; `slist[str[2 + 2]]` at `CompareString`, 8, gap). The old always-arm gap entries for
+these rows are stale, left for the prune. `test_diffing` 202, vscode-smoke **88/88**.
+
+**Latest: 2026-10-19 (linux-x64), later still: item 2(a) done -- `hexdbg-always/net10.0`, hexdbg
+in `funcEval: always` as an arm of its own, in the six scenarios the mode reaches, triaged;
+three suspected engine bugs found.** difftest/README.md has the section ("hexdbg in
+`funcEval: always`, an arm of its own").
+
+**The harness.** A hexdbg arm whose resolved mode is not the default is named
+`hexdbg-<mode>/<framework>` (`adapters.arm_name`), so its dump file, pairing and adjudications
+are its own; the default arm keeps its name and its captures (23 of 24 byte-identical to
+`captures-linux-x64` in the six, the 24th only in the `_methodPtr` pointers every run moves).
+**No inheritance between arms**: a draft let the always arm inherit the onRequest arm's
+gap/flaky verdicts for word-for-word rows; dropped, because it would judge unseen exactly the
+row the arm exists to find (one `always` should have moved and did not -- `decimal.One` is
+one). `_meta.json` records each arm's mode. An archive without the arm: `crossdiff` names it
+per scenario and in a summary and compares the rest; `--from-dump` names it and exits
+`unavailable`; `stale` lists its entries as not judged. `tools/func_eval_reach.py` says where
+a mode reaches. `test_diffing` 177 -> **202**.
+
+**Where and what.** `comparer`, `usings`, `nc-evaluate`, `nc-evalarraysindexers`,
+`nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint` (the reach tool over all 41; `graphs`,
+`stepping`, `threads` showed rows that a re-run proved are races). **122 rows the onRequest arm
+diverges on agree under `always`** (117 with both oracles; comparer 8, nc-evaluate 68,
+nc-evalarraysindexers 46), and usings' `TimeSpan.MaxValue.Ticks` gives sharpdbg's value: the
+first slice's measured value. 3,049 entries, 104 notes: word-for-word rows re-recorded class
+by class with why the slice cannot reach each class; moved rows as their own classes
+(`Monitor.TryEnter_FastPath`, `TryGetHashCode`, `CompareString` -- second-slice calls, gap on
+hexdbg; CS0176/CS1503/`Target` now reached, gap on netcoredbg; `cl.cl`'s value, expected).
+
+**Suspected engine bugs, recorded as gaps on hexdbg, not fixed (no `crates` change here;
+all three fixed since, the entry above):**
+(1) `decimal.One` is never initialised -- `mcTest3.Calc1(1.0M)` 1.0 in both modes, oracles
+2.0; `decimal.One` reads 0 under `always`, is not offered under `onRequest`, `System.Decimal`
+does declare a `.cctor` (reflection), and `HEXDBG_TRACE` shows no func-eval: the struct-typed
+static's default is not noted (`values::note_static_read` / `reads_as_default`) or is dropped
+before `run_initializers`. (2) A string-keyed lookup of a present key answers a throw:
+`dictsi[str[2]]` "threw IndexOutOfRangeException", `indexAsString[2|5|6, str[k]]` reach
+KeyNotFoundException, while keys 0, 1, 3, 4 agree with both oracles at the same stop (an
+interpreter bug the mode exposed: `str` is null until Program's initializer runs). (3)
+`dictsi[str[2 + 2]]` is refused as "a string this evaluation built" although `str[4]` is the
+program's string and `dictsi[str[4]]` answers 4. Whole suite with the arm, on the commit (18:08Z-18:34Z, 26 min, to a scratch dump): **40 of 41
+green**, `stepping` the recorded await-continuation race (netcoredbg/net10.0 dispatched, 5
+frames; 6 rows on each pairing), green on its re-run. Not done: the other three machines get
+the arm when they re-dump (until then crossdiff says it is one-sided); vscode-smoke not run (no
+DAP-surface change).
+
+**Latest: 2026-10-19 (linux-x64): both of the day's branches merged (`landing_evaluate`,
+func-eval's first slice) and `captures-linux-x64` re-dumped whole on the merged engine
+(`ed3e406`, 16:54Z-17:20Z): 41 of 41 green with nothing to triage**, hexdbg's arm recorded
+as `onRequest` in every `_meta.json`. Checked on the merge before the run: `cargo test`
+265, `test_diffing` all controls, vscode-smoke 88/88. Packed (205 files); the `108bec5`
+generation kept aside as `captures-linux-x64-2026-10-19-108bec5.zip` / `-dir`.
+
+**Latest: 2026-10-19 (cloud container, linux-x64), later: func-eval's first slice built --
+the setting, the eval primitive, and a static whose type initializer has not run as its first
+consumer.** EVALUATOR.md section 8 question 3 has the whole record ("Built 2026-10-19") and
+question 10 the design of the next slice (getters and calls: replay, not re-entry).
+
+**What exists.** `funcEval` = `never` / `onRequest` (default) / `always` and
+`funcEvalTimeoutMs` (default 5000) in a launch/attach configuration, over the per-user file
+(`$HEXDBG_SETTINGS`, `%APPDATA%\hexdbg\settings.json`, `$XDG_CONFIG_HOME` or
+`~/.config/hexdbg/settings.json`, macOS included), over the default; a bad value fails the
+launch; `Request::FuncEvalSettings` reports it with sources (`settings.rs`).
+`Controller::func_eval` (`session.rs`): eval on the frame's thread, other threads frozen,
+events pumped on the controller thread, stops inside the evaluated code skipped, frames
+re-walked after; at the timeout `Abort`, then `RudeAbort`, then give up stopped. Static reads
+note the type an initializer could answer (`funceval.rs`); `always` runs it
+(`NewParameterizedObjectNoConstructor` + `GC.SuppressFinalize`, the oracles' way) and asks
+again; `onRequest` offers a DAP lazy node (refused static, default-reading doubt, property row
+whose getter reached one) that an expansion or a `repl` evaluate runs; `never` is the old
+engine. **Measured:** other threads run during an eval unless frozen (1 -> 1 ticks frozen,
+2 -> 269 not); a gentle abort does not end a `.cctor`, `RudeAbort` does (4.0 s with a 1 s
+timeout); `GetResult` of an aborted eval is `0x131319`; `IntPtr.Zero` reads 0 once `IntPtr`'s
+class init has run. `cargo test` **265** (the base's `usings` test failed on this box before
+the change: Linux's `CLASS_NOT_LOADED` sentence; fixed). vscode-smoke **88/88** (a fifth
+session drives the lazy node through VS Code). difftest on this box: 34 of 41 green as they
+were, 110 rows in four classes recorded (lazy offers `expected` under `onRequest`, usings'
+`TimeSpan` a `gap` on netcoredbg), then the whole suite on the commit: **40 of 41 green** (`asynciter` green on a re-run after an oracle timeout under load); `nc-nojmcasyncstepping`'s 54
+netcoredbg-vs-sharpdbg rows are unrelated to hexdbg and recorded by this platform's own pass
+(the entry below). The harness
+sends the arm's mode explicitly and records it in `_meta.json`; no `always` arm yet.
+
+**Latest: 2026-10-19 (linux-x64): the first whole-suite run on a fourth platform,
+`captures-linux-x64`, 41 of 41 green.** Dumped on `108bec5`'s engine before the
+`landing_evaluate` merge (so its `stepping` has no landing rows yet), 14:2xZ-15:2xZ, CoreLib
+10.0.13, 9.0.21 for the net9.0 arm. 39 green first time, two classes, each re-run before
+judging. **`stepping`, 6 rows, `flaky`:** the await-continuation race on the hexdbg pairing,
+netcoredbg inline (12 frames, 13 at the step; arm64 has 13/14) against hexdbg dispatched
+(6/7); the re-run had both inline and was green. **`nc-nojmcasyncstepping`, 54 rows, `gap` on
+sharpdbg:** the recorded class (no `[DebuggerStepThrough]` / `[DebuggerNonUserCode]` with
+just-my-code off) in this platform's shape, its first stepIn landing on the attributed
+method's own brace (`Program.cs:54`) rather than in `Object..ctor()` (win) or
+`AsyncTaskMethodBuilder.Create()` (osx, linux-arm64); four runs, the same 54 rows. The
+whole-suite run's own capture of that scenario timed out at step 1 on the sharpdbg arm
+(30 s, while an agent's `cargo build` shared the four cores) and was replaced in the
+archive by the fourth re-run; the timeout is not recorded. Packed as
+`captures-linux-x64.zip` (205 files). `stepping` re-dumped after the merge, green, so this
+archive carries the landing rows (hexdbg 5 and 10, 8, 8, 12). The SessionStart hook
+(`.claude/hooks/session-start.sh`) checked from a fresh clone: 1 min 25 s with .NET already
+present, then `basics` green. **Not done:** crossdiff of linux-x64 against the other three
+(wait for their re-dumps on one engine, item 1).
+
+**Latest: 2026-10-19 (linux-x64, harness): item 3 below done -- a step landing evaluates
+`landing_evaluate`, so `$returnValue` reaches the archive.** A breakpoint's (or the
+scenario's) `landing_evaluate` list is asked in the top frame of every landing of its step
+script and recorded as the landing's `evaluate`, in the breakpoint stop's shape. Opt-in, not
+the breakpoint's `evaluate` reused (a step in lands where those locals do not exist), so a
+scenario that does not ask is byte-identical: `basics`, `nc-stepping`, `nc-asyncstepping`
+dumped before and after, 12 of 12 arm captures identical (one sharpdbg capture needed a
+second run past the async-void race). `stepping.json` opts its four breakpoints in:
+**hexdbg captures 5 (and `$returnValue * 2` 10), 8, 8, 12 at the step-out landings** and
+"does not exist" at every other landing. 67 new rows, three `gap` classes (neither oracle
+at any landing; hexdbg's refusal before the step out; hexdbg's values after it), green live
+and from the dump. `test_diffing` 166 -> **177**. The other archives lack these rows until
+each machine re-dumps (crossdiff skew until then; item 1 now moves them too).
+
+**Latest: 2026-10-19 (cloud container, linux-x64): the three 10-04 zips received, the
+func-eval question decided, and this box set up as a fourth machine.** The zips (205 files
+each) are unpacked in `difftest/`: Windows is from the `b96ffef` engine (15:02Z), both Unix
+archives from the morning's (11:14Z, 11:32Z), so they lack the `$returnValue` rows and item
+1 below still stands. Offline on them: win-vs-osx and win-vs-linux differ only by those 5
+`stepping` rows per arm (skew, not platform); osx-vs-linux, never crossed on this
+generation, shows 40 untriaged rows in known classes (Mac `E_FAIL` vs Linux
+`CLASS_NOT_LOADED` in `usings`, the sharpdbg await-continuation race in `stepping`, two
+`nc-evaluate` rows re-worded by `8da90f7`), to triage after the Mac re-dump rather than
+before; `difftest.stale` over the three: 0. **The container** (Ubuntu 24.04 x86_64, open
+network) took the .NET 10 SDK (10.0.402, runtime 10.0.13) and the .NET 9 runtime (9.0.21),
+netcoredbg 3.2.0-1092 by its release URL (the GitHub API is blocked here, so
+`get_netcoredbg.py` cannot list releases; the download itself works), sharpdbg at the pin,
+and the runtime source at 10.0.13. `cargo build --release` clean; `basics` green with all
+four arms; **vscode-smoke 76/76 headless under `xvfb-run`**. None of it persists past the
+container: a setup script would.
+
 **Latest: 2026-10-04 (Windows): the Windows half of the day's steps done -- re-dump, the
 platform axis on three archives, the prune (24) -- then two features: C#'s double and float
 layout, and `$returnValue` on step-out (with `$exception` in `evaluate` for free).**
@@ -56,22 +406,41 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
 
 **Next**, in order:
 
-1. **Mac, on pull**: `cargo build --release`, `cargo test` (250), re-dump whole (the `stepping`
+1. **Mac, on pull**: `cargo build --release`, `cargo test` (265), re-dump whole (the `stepping`
    rows and Locals move: `$returnValue` after each step out), crossdiff osx-vs-win from the
    Windows zip the user carries (`captures-win-x64.zip`, re-packed from the new engine), then
    Linux by `--docker`, then `difftest.stale` over the three.
-2. **The func-eval question for the user** (unchanged): refuse / simulate the initializer
-   privately / run it, perhaps only on request. It decides `TimeSpan.MaxValue` and every static
-   of an untouched type, now with three HRESULTs recorded for one rule.
-3. **Harness: evaluate at step landings** (`capture.py`'s `_run_steps`), so `$returnValue`'s values
-   reach the archive and the platform axis; every stepping scenario with an `evaluate` list gains
-   rows, a per-class triage. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the
+2. **Func-eval: the first slice is built (2026-10-19, above); next, in order:** ~~(a) a hexdbg
+   arm in `funcEval: always` (its own arm name, so its adjudications are its own) to diff the
+   answers against the oracles~~ **done 2026-10-19** as `hexdbg-always/net10.0` in six
+   scenarios (the top entry); ~~its three suspected engine bugs go first~~ **done
+   2026-10-19 evening** (`decimal.One`, the `conv.u8` widening, the binder's string copy;
+   the top entry), then (b) the second slice, getters and calls, as EVALUATOR.md
+   section 8 question 10 designs it (JIT placeholders first) -- **steps 1 and 2 done
+   2026-10-19 night**; ~~step 3 as *escalation*~~ **done 2026-10-19 late night** (the top
+   entry: the nearest enclosing call whose arguments are program values, which covered the
+   lock and the pointer placeholders); **waiting on the user**: whether `always` may make a
+   call the interpreter has proved writes (`Exception.Data`, `TargetSite`/`Source`,
+   `Delegate.Method`, `Dictionary.Keys` -- refused by name until then; since step 4 a
+   `ToString` that writes shows the refusal in the value column too); ~~step 4
+   (rendering)~~ **done 2026-10-20** (the top entry: `ToString` overrides, display members,
+   type proxies, `exceptionInfo`'s `Message`; the always arm now in thirteen scenarios);
+   ~~step 5 (writes)~~ **done 2026-10-20** (the top entry: setters and new strings for a set,
+   strings and struct values for made calls; the always arm in sixteen scenarios); next the
+   Type-identity hook and typing a void operand, a user-defined conversion in a set, a struct a
+   made call returns; and (c) the
+   user's question whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
+   same four classes (the entries name no HRESULT), then prune the old refusal entries with
+   `difftest.stale` over all three archives.
+3. ~~**Harness: evaluate at step landings**~~ **done 2026-10-19** as an opt-in
+   `landing_evaluate` (see the top entry); only `stepping` opts in. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the
    live-offset breakpoint the step-out did not), the `EnumerateChains` mid-continue bug (item 5
    of 09-25), trace-collect (§5.3), set next statement (`gotoTargets` is refused today), the §4A
    rows (`modules`/`loadedSources`, `source`, exception options, `completions`,
    `stepInTargets`), hex formatting, the two §8 questions.
-4. Housekeeping: the six dead-code warnings `cargo build` prints (`shim.rs`, `launch.rs`,
-   `types.rs`, `values.rs`, `dap.rs`) and the `phase1_chain` visibility lint; the stale *rules*
+4. Housekeeping: ~~the six dead-code warnings `cargo build` prints and the `phase1_chain`
+   visibility lint~~ **done 2026-10-19** (`cargo build` and `--release` warning-free; the two
+   `Attached` fields that own the ICorDebug and the callback kept with a field-level allow); the stale *rules*
    `difftest.stale` lists for a person (the `*.namedVariables` rule under eleven ported
    scenarios, asynciter's `*.children[*:Item]*`, shapes' one) -- read before deleting, a rule
    that matches nothing is either dead or a typo. Splitting this file (proposed, deferred by the

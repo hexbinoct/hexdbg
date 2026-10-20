@@ -1,0 +1,1207 @@
+From bfb37b01667b16834de1ae91762044b72a38400d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 20 Oct 2026 08:40:44 +0000
+Subject: [PATCH] Engine: the bugs the decisions' slice found -- dispatch,
+ value types, DateTime
+
+IsCollectible answered true (a wrong answer) because the override walk read
+mdFinal (0x0020) as mdNewSlot (0x0100): a sealed override was skipped and the
+base body ran; a new virtual was taken as an override. The walk now follows
+the slot from the declaration down, stops at a newslot that hides it, and
+finds a covariant override by MethodImpl; ValueType/Enum are walked for a
+boxed value. Also fixed, each as its class:
+
+- a listing's base-class row ran its getter without dispatch (the getter
+  entry is now invoke, as a callvirt); an entry with no IL is a call_out, not
+  "ran past the end of the method body";
+- a value type named by a TypeDef/TypeRef resolved as ELEMENT_TYPE_CLASS
+  (the runtime takes what it is told), so an enum array held null references
+  ("'or' on an object reference and a 32-bit integer"); refusals quote the
+  instruction;
+- constrained. on a struct that does not implement the method boxes it
+  (III.2.1); a struct value receiving a callvirt is boxed and dispatched;
+- DateTime under always: ldobj through a struct receiver, a [ThreadStatic]
+  with no storage no longer closes escalation for the request, two type
+  handles compare by the type they name and a type test on one is answered.
+
+Tests: cil +3, tests/funceval_dispatch.rs +8 (each fails before).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0162NBaScp8piZK6L5qfssQt
+---
+ difftest/corpus/FuncEval/Program.cs           | 110 +++++++
+ hexdbg/crates/cil/src/interp.rs               | 137 ++++++--
+ hexdbg/crates/cil/src/memory.rs               |  43 +++
+ hexdbg/crates/cil/tests/interpret.rs          |  58 ++++
+ hexdbg/crates/engine/src/eval/getter.rs       |   9 +-
+ hexdbg/crates/engine/src/eval/memory.rs       | 292 +++++++++++++++---
+ hexdbg/crates/engine/src/funceval.rs          |  24 +-
+ hexdbg/crates/engine/src/session.rs           |   7 +
+ .../crates/engine/tests/funceval_dispatch.rs  | 210 +++++++++++++
+ 9 files changed, 817 insertions(+), 73 deletions(-)
+ create mode 100644 hexdbg/crates/engine/tests/funceval_dispatch.rs
+
+diff --git a/difftest/corpus/FuncEval/Program.cs b/difftest/corpus/FuncEval/Program.cs
+index 4a25131..363861c 100644
+--- a/difftest/corpus/FuncEval/Program.cs
++++ b/difftest/corpus/FuncEval/Program.cs
+@@ -799,3 +799,113 @@ internal static class ConditionsInitializer
+         }
+     }
+ }
++
++/// <summary>
++/// Virtual dispatch and value types, as the interpreter got them wrong until 2026-10-20
++/// (EVALUATOR.md section 8 question 10, "Built ... the bugs the two slices found").
++/// Appended, so no line above moves; reached through a module initializer, as
++/// <c>Writes</c> is, so every mode reads the same statics.
++///
++/// <c>KindOf(Polygonal)</c> is "polygon": <c>Polygon</c>'s <c>sealed override</c> (which the
++/// walk skipped, reading <c>mdFinal</c> as <c>mdNewSlot</c>, and answered the base's
++/// "shape"); <c>KindOf(Hidden)</c> is "shape": <c>Hider</c>'s <c>new virtual</c> starts a slot
++/// of its own, which <c>HiderLeaf</c> overrides, and a call through <c>Shape</c> reaches
++/// neither; <c>Made(Making)</c> is "covariant", a C# 9 covariant return (an override by
++/// <c>MethodImpl</c>). A listing of <c>Polygonal</c> runs the base rows' getters virtually:
++/// <c>Sides (FuncEval.Shape)</c> is 4, not the base's <c>NotImplementedException</c>.
++/// <c>Flags(2)</c> is 21: an array of an enum named by a <c>TypeDef</c>, which was an array of
++/// null references. <c>Same(a, b)</c> reaches <c>ValueType.Equals</c> through
++/// <c>constrained.</c> on a struct that does not override it (III.2.1: boxed), and
++/// <c>HashOfBoxed()</c> <c>ValueType.GetHashCode</c> on a box, which the walk never reached.
++/// </summary>
++public class Shape
++{
++    public virtual int Sides => throw new NotImplementedException();
++    public virtual string Kind => "shape";
++}
++
++public class Polygon : Shape
++{
++    public sealed override string Kind => "polygon";
++}
++
++public sealed class Square : Polygon
++{
++    public override int Sides => 4;
++}
++
++public class Hider : Shape
++{
++    public new virtual string Kind => "hider";
++}
++
++public sealed class HiderLeaf : Hider
++{
++    public override string Kind => "leaf";
++}
++
++public class Maker
++{
++    public virtual object Make() => "maker";
++}
++
++public sealed class Covariant : Maker
++{
++    public override string Make() => "covariant";
++}
++
++public struct KeyStruct
++{
++    public int Value;
++
++    public KeyStruct(int value) => Value = value;
++}
++
++public enum Hue
++{
++    Red = 1,
++    Green = 2,
++}
++
++public static class Dispatch
++{
++    public static Shape Polygonal = new Square();
++    public static Shape Hidden = new HiderLeaf();
++    public static Maker Making = new Covariant();
++    public static KeyStruct[] Keys = { new KeyStruct(7), new KeyStruct(7), new KeyStruct(8) };
++    public static object Boxed = new KeyStruct(7);
++    public static int BoxedHash = Boxed.GetHashCode();
++
++    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
++    static Dispatch()
++    {
++    }
++
++    public static string KindOf(Shape shape) => shape.Kind;
++
++    public static int SidesOf(Shape shape) => shape.Sides;
++
++    public static object Made(Maker maker) => maker.Make();
++
++    public static bool Same(KeyStruct a, KeyStruct b) => System.Collections.Generic.EqualityComparer<KeyStruct>.Default.Equals(a, b);
++
++    public static int HashOfBoxed() => Boxed.GetHashCode();
++
++    public static int Flags(int n)
++    {
++        var flags = new Hue[n];
++        flags[0] |= Hue.Red;
++        flags[n - 1] |= Hue.Green;
++        return (int)flags[0] + (int)flags[n - 1] * 10;
++    }
++
++    internal static void Touch()
++    {
++    }
++}
++
++internal static class DispatchInitializer
++{
++    [ModuleInitializer]
++    internal static void Initialize() => Dispatch.Touch();
++}
+diff --git a/hexdbg/crates/cil/src/interp.rs b/hexdbg/crates/cil/src/interp.rs
+index f638ddb..c064e8c 100644
+--- a/hexdbg/crates/cil/src/interp.rs
++++ b/hexdbg/crates/cil/src/interp.rs
+@@ -482,21 +482,14 @@ impl Interpreter {
+         instantiation: Instantiation,
+         arguments: Vec<Value>,
+     ) -> Exec<Option<Value>, M::Error> {
+-        let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
+-        refuse_placeholder(&body)?;
+-        // Without `.locals init` the CLR does not zero them, so an unwritten local holds
+-        // whatever was on the stack. The frame still runs; it is the *read* of an unwritten
+-        // local that refuses, rather than inventing a zero.
+-        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &arguments).map_err(ExecError::Memory)? {
+-            Entered::Made(made) => return self.made(memory, made),
+-            Entered::Interpret(mark) => mark,
+-        };
+-        let kept = mark.map(|mark| (mark, instantiation.clone(), arguments.clone()));
+-        let base = self.frames.len();
+-        self.push_frame(method, body, instantiation, arguments);
+-        let result = self.run_top(memory);
+-        self.frames.truncate(base);
+-        self.escalated(memory, Shape::Call, method, kept, base, result)
++        // The entry is a `call` like any other (no dispatch: `invoke` is the `callvirt`), so
++        // it takes the same path: the intrinsic, the placeholder, and **a method with no IL
++        // to interpret** -- an `abstract` one, an FCall, a P/Invoke -- handed to
++        // `Memory::call_out` as a nested call's is. Run straight, an empty body was entered
++        // and refused as "execution ran past the end of the method body", which blamed the
++        // IL for a body that does not exist (a listing's `Attributes (System.Reflection.
++        // MethodBase)` row, 2026-10-20).
++        self.invoke_with(memory, method, instantiation, arguments, false, None, None, false)
+     }
+ 
+     /// A frame that ended in a refusal, offered to the implementation as the call to make
+@@ -775,6 +768,9 @@ impl Interpreter {
+             if matches!(decoded.instr, Instr::Call(_) | Instr::CallVirt(_)) {
+                 self.constrained = constrained;
+             }
++            if matches!(decoded.instr, Instr::Ceq | Instr::Cgt { .. } | Instr::Beq(_) | Instr::Bne(_)) {
++                self.settle_type_handles(memory)?;
++            }
+ 
+             match decoded.instr {
+                 Instr::Nop | Instr::Break => {}
+@@ -1666,6 +1662,19 @@ impl Interpreter {
+                 }
+                 Ok(from_bytes(&bytes, to))
+             }
++            // **A value type's `this` at the entry.** A struct method's `this` is a pointer
++            // to the value (I.8.9.7), but the receiver an evaluation starts from -- a struct
++            // local the user expanded, whose `ToString` override renders it -- is the
++            // program's value itself, for which no pointer of the interpreter's exists, so
++            // it arrives as a reference to that value. `ldobj` through it is the copy
++            // `ldobj` through the pointer would have made (`DateTime.ToString` is
++            // `ldarg.0; ldobj DateTime; ...`, and was refused here as "ldobj through an object
++            // reference", 2026-10-20). Only a value: through a reference to an object, the
++            // instruction stays the error it is.
++            Value::Obj(r) if !r.is_null() => match memory.unbox(r).map_err(ExecError::Memory)? {
++                Value::Obj(_) => Err(ExecError::Invalid(format!("{what} through {}", Value::Obj(r).kind().describe()))),
++                value => Ok(value),
++            },
+             other => Err(ExecError::Invalid(format!("{what} through {}", other.kind().describe()))),
+         }
+     }
+@@ -2036,6 +2045,11 @@ impl Interpreter {
+             }
+             // A string this evaluation built is a `string`, and an `object`.
+             Value::Str(_) => matches!(memory.describe_type(ty).as_str(), "string" | "object" | "System.String" | "System.Object"),
++            // A type handle is a `Type` object, whose class is `System.RuntimeType`.
++            Value::TypeHandle(_) => match memory.runtime_type().map_err(ExecError::Memory)? {
++                Some(runtime_type) => runtime_type == ty || memory.is_assignable(runtime_type, ty).map_err(ExecError::Memory)?,
++                None => return Err(ExecError::Invalid(format!("a type test on {}", value.kind().describe()))),
++            },
+             other => {
+                 return Err(ExecError::Invalid(format!("a type test on {}", other.kind().describe())))
+             }
+@@ -2201,10 +2215,45 @@ impl Interpreter {
+         // declaration the token names. `Memory` answers this because only it can see the
+         // receiver's runtime type -- or, for a value type named by `constrained.` or held
+         // in a box we made, the type we already know.
++        // A `callvirt` whose receiver is a struct *value*: a box the program holds, which
++        // reading unboxed (`Memory::read_field` of an `object` field holding a box answers
++        // the value). The CLR dispatches on the box, so it is one again here -- in our heap,
++        // as `box` makes one -- and the override found takes it as `this` (a pointer into it
++        // for a value type's own method). Left a value, no dispatch was asked at all and
++        // `Object.GetHashCode` ran for a boxed struct whose type `ValueType.GetHashCode`
++        // answers (2026-10-20).
++        if virtual_dispatch && value_type.is_none() {
++            if let Some(Value::Struct { ty, .. }) = arguments.first() {
++                let ty = *ty;
++                let value = arguments[0].clone();
++                arguments[0] = self.allocate(Built::Box { ty, value })?;
++            }
++        }
+         let declared = method;
+         let (method, instantiation, body) = {
+             let target = match (virtual_dispatch, arguments.first(), value_type) {
+-                (_, _, Some(ty)) => Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?),
++                (_, _, Some(ty)) => match memory.constrained_target(method, ty, &instantiation).map_err(ExecError::Memory)? {
++                    Some(target) => Some(target),
++                    // III.2.1: `T` does not implement the virtual method, so the pointer
++                    // is dereferenced, the value boxed, and the `callvirt` made on the box
++                    // -- `ValueType.Equals(object)` for a struct that does not override
++                    // `Equals`, which every `EqualityComparer<T>.Default.Equals` on such a
++                    // key reaches. Passed the pointer instead, `Object.Equals` compared it
++                    // with the other operand's box (`ceq` of a managed pointer and an
++                    // object, `dictmims[myInts[1]]`, 2026-10-20).
++                    None => match arguments.first().cloned() {
++                        Some(Value::ByRef(ptr)) => {
++                            let value = self.deref(memory, &ptr)?;
++                            arguments[0] = match value {
++                                // Already a reference: nothing to box.
++                                Value::Obj(_) | Value::Str(_) | Value::Built(_) => value,
++                                value => self.allocate(Built::Box { ty, value })?,
++                            };
++                            Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?)
++                        }
++                        _ => Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?),
++                    },
++                },
+                 (true, Some(Value::Obj(receiver)), None) => {
+                     Some(memory.virtual_target(method, *receiver, &instantiation).map_err(ExecError::Memory)?)
+                 }
+@@ -2231,8 +2280,9 @@ impl Interpreter {
+         // through `asked`.
+         if method != declared {
+             if let Some(Value::Built(h)) = arguments.first() {
+-                if matches!(self.heap.get(*h as usize), Some(Built::Box { .. })) {
+-                    arguments[0] = Value::ByRef(ManagedPtr::BuiltBox { obj: *h });
++                let h = *h;
++                if matches!(self.heap.get(h as usize), Some(Built::Box { .. })) && memory.takes_this_by_reference(method).map_err(ExecError::Memory)? {
++                    arguments[0] = Value::ByRef(ManagedPtr::BuiltBox { obj: h });
+                 }
+             }
+         }
+@@ -2465,7 +2515,7 @@ impl Interpreter {
+             (Value::F(x), Value::F(y)) => Value::F(float_op(*x, *y, op)),
+             _ => {
+                 return Err(ExecError::Invalid(format!(
+-                    "{op} on {} and {}, which the CLR's stack types do not mix",
++                    "'{op}' on {} and {}, which the CLR's stack types do not mix",
+                     a.kind().describe(),
+                     b.kind().describe()
+                 )))
+@@ -2508,7 +2558,7 @@ impl Interpreter {
+             }
+             _ => {
+                 return Err(ExecError::Invalid(format!(
+-                    "{op}.ovf on {} and {}, which the CLR's stack types do not mix",
++                    "'{op}.ovf' on {} and {}, which the CLR's stack types do not mix",
+                     a.kind().describe(),
+                     b.kind().describe()
+                 )))
+@@ -2547,7 +2597,7 @@ impl Interpreter {
+             }
+             _ => {
+                 return Err(ExecError::Invalid(format!(
+-                    "{op} on {} and {}",
++                    "'{op}' on {} and {}",
+                     a.kind().describe(),
+                     b.kind().describe()
+                 )))
+@@ -2590,13 +2640,34 @@ impl Interpreter {
+                 })
+             }
+             other => {
+-                return Err(ExecError::Invalid(format!("{op} on {}", other.kind().describe())))
++                return Err(ExecError::Invalid(format!("'{op}' on {}", other.kind().describe())))
+             }
+         };
+         self.push(out);
+         Ok(())
+     }
+ 
++    /// Two type handles about to be compared are made one id where they name one type
++    /// (`Memory::same_type`), so the comparison below is the identity of the `RuntimeType`
++    /// each stands for. `CultureInfo.GetFormat(typeof(DateTimeFormatInfo))` compares its
++    /// argument with `typeof(NumberFormatInfo)` and `typeof(DateTimeFormatInfo)` through
++    /// `Type.op_Equality`, which every `DateTime.ToString()` reaches; it was refused as
++    /// "comparing a type handle with a type handle" (2026-10-20).
++    fn settle_type_handles<M: Memory>(&mut self, memory: &mut M) -> Exec<(), M::Error> {
++        let stack = &self.top_ref().stack;
++        let n = stack.len();
++        if n < 2 {
++            return Ok(());
++        }
++        if let (Value::TypeHandle(a), Value::TypeHandle(b)) = (&stack[n - 2], &stack[n - 1]) {
++            let (a, b) = (*a, *b);
++            if a != b && memory.same_type(a, b).map_err(ExecError::Memory)? {
++                self.top().stack[n - 1] = Value::TypeHandle(a);
++            }
++        }
++        Ok(())
++    }
++
+     fn compare<E>(&mut self, how: Comparison, unsigned: bool) -> Exec<(), E> {
+         let result = self.compare_branch(how, unsigned)?;
+         self.push(Value::I32(result as i32));
+@@ -2682,6 +2753,28 @@ impl Interpreter {
+                     ))
+                 }
+             },
++            // Two `Type` objects the evaluation names by handle: one `RuntimeType` per type,
++            // so the same type is the same object (`settle_type_handles` made one id of
++            // two for one type). A handle is never null. Against a `Type` the program holds
++            // it stays refused: whether that object is this type's is not known here.
++            (Value::TypeHandle(x), Value::TypeHandle(y)) => match (how, unsigned) {
++                (Comparison::Equal, _) => x == y,
++                (Comparison::Greater, true) => x != y,
++                _ => {
++                    return Err(ExecError::Invalid(
++                        "object references can only be compared for equality".to_string(),
++                    ))
++                }
++            },
++            (Value::TypeHandle(_), Value::Obj(r)) | (Value::Obj(r), Value::TypeHandle(_)) if r.is_null() => match (how, unsigned) {
++                (Comparison::Equal, _) => false,
++                (Comparison::Greater, true) => true,
++                _ => {
++                    return Err(ExecError::Invalid(
++                        "object references can only be compared for equality".to_string(),
++                    ))
++                }
++            },
+             // A value this evaluation built -- a string, a box -- is never the same object
+             // as anything the debuggee holds, and never null.
+             (Value::Str(_), Value::Obj(_)) | (Value::Obj(_), Value::Str(_)) => {
+diff --git a/hexdbg/crates/cil/src/memory.rs b/hexdbg/crates/cil/src/memory.rs
+index 72fe2fa..a26ac3e 100644
+--- a/hexdbg/crates/cil/src/memory.rs
++++ b/hexdbg/crates/cil/src/memory.rs
+@@ -265,6 +265,32 @@ pub trait Memory {
+         Ok((method, inst.clone()))
+     }
+ 
++    /// `constrained. T callvirt M` on a value type `T` (ECMA-335 III.2.1): the method `T`
++    /// itself provides for `M` -- its own override, its implementation of an interface
++    /// method, or `M` itself where `M` is not virtual -- or `None` where `T` does not
++    /// implement a virtual `M` (a struct that does not override `Equals`). Then the
++    /// interpreter does what III.2.1 says: dereferences the pointer, boxes the value, and
++    /// makes the `callvirt` on the box, which reaches `ValueType.Equals` or `Object`'s. The
++    /// default answers as [`Memory::virtual_target_of_type`] does, always "provided".
++    fn constrained_target(
++        &mut self,
++        method: MethodId,
++        ty: TypeId,
++        inst: &Instantiation,
++    ) -> Result<Option<(MethodId, Instantiation)>, Self::Error> {
++        self.virtual_target_of_type(method, ty, inst).map(Some)
++    }
++
++    /// Whether `method` is declared by a value type, so that its `this` is a managed
++    /// pointer to the value (I.8.9.7) rather than an object reference: a box the
++    /// interpreter dispatched an override on is then passed as a pointer into it. The
++    /// methods of `System.ValueType`, `System.Enum` and `System.Object` take the box
++    /// itself. The default is `true`, which is what the interpreter assumed before this was
++    /// asked.
++    fn takes_this_by_reference(&mut self, _method: MethodId) -> Result<bool, Self::Error> {
++        Ok(true)
++    }
++
+     /// Tokens are module-scoped, so the scope says which module's tables to read.
+     ///
+     /// `inst` is the instantiation of the body the token appears in: a `TypeSpec` or
+@@ -276,6 +302,23 @@ pub trait Memory {
+     fn type_of(&mut self, obj: Ref) -> Result<TypeId, Self::Error>;
+     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> Result<bool, Self::Error>;
+ 
++    /// Whether two type handles name one type: the identity `ceq` asks of two `Type`
++    /// objects (`typeof(A) == typeof(B)`; `Type.op_Equality` starts with
++    /// `ReferenceEquals`), since the runtime has one `RuntimeType` per type. Two ids may
++    /// stand for one type -- an implementation need not intern them -- so only it can say.
++    /// The default answers by id.
++    fn same_type(&mut self, a: TypeId, b: TypeId) -> Result<bool, Self::Error> {
++        Ok(a == b)
++    }
++
++    /// The type of the object a type handle stands for -- `System.RuntimeType`, the class of
++    /// every `Type` the runtime hands out -- for a type test on one (`left is RuntimeType`
++    /// in `Type.op_Equality`). `None` where the implementation has no such type; the test
++    /// is then refused.
++    fn runtime_type(&mut self) -> Result<Option<TypeId>, Self::Error> {
++        Ok(None)
++    }
++
+     /// Whether the type is a value type -- a struct, an enum, a primitive. `constrained.`
+     /// asks it to decide whether `this` is the pointer or what the pointer reaches, `box`
+     /// to decide whether there is anything to box, and `typeof(T).IsValueType` asks it
+diff --git a/hexdbg/crates/cil/tests/interpret.rs b/hexdbg/crates/cil/tests/interpret.rs
+index cba1f13..cf827d2 100644
+--- a/hexdbg/crates/cil/tests/interpret.rs
++++ b/hexdbg/crates/cil/tests/interpret.rs
+@@ -1853,3 +1853,61 @@ fn under_the_catch_rule_only_the_catching_frame_and_outward_are_offered() {
+     assert_eq!(offered, vec![MethodId(1)], "the frame inside the try is not offered");
+     assert_eq!(arena.escalated, vec![MethodId(1)]);
+ }
++
++/// The entry is a `call` like any other: a method with no IL to interpret -- an `abstract`
++/// one, an FCall -- goes to `call_out`, as a nested call's does. Run straight, the empty body
++/// was entered and refused as "execution ran past the end of the method body", which a
++/// listing's `Attributes (System.Reflection.MethodBase)` row showed (2026-10-20).
++#[test]
++fn an_entry_with_no_il_is_a_call_out_not_a_run_past_its_end() {
++    let mut arena = Arena::new();
++    arena.call_out_results.push(Value::I32(6));
++    let out = run(&mut arena, body(Vec::new(), 0), vec![]);
++    assert_eq!(out, Ok(Some(Value::I32(6))));
++    assert_eq!(arena.call_outs.len(), 1);
++    assert_eq!(arena.call_outs[0].0, MethodId(1));
++}
++
++/// A refusal at an arithmetic or bitwise instruction quotes the instruction: "or on an
++/// object reference and a 32-bit integer" read as a sentence that had lost its start.
++#[test]
++fn a_refused_instruction_is_named_in_quotes() {
++    // ldc.i4.1; ldnull; or; ret
++    let mut arena = Arena::new();
++    let err = run(&mut arena, body(vec![0x17, 0x14, 0x60, 0x2A], 0), vec![]).unwrap_err();
++    assert_eq!(err, "'or' on a 32-bit integer and an object reference");
++    // ldc.i4.1; ldnull; add; ret
++    let mut arena = Arena::new();
++    let err = run(&mut arena, body(vec![0x17, 0x14, 0x58, 0x2A], 0), vec![]).unwrap_err();
++    assert!(err.starts_with("'add' on a 32-bit integer and an object reference"), "{err}");
++}
++
++/// `ceq` of two type handles is the identity of the `RuntimeType` each stands for -- one per
++/// type, so the same type is the same object -- which `Memory::same_type` answers for ids
++/// it did not intern as one. `Type.op_Equality` starts there, and every `DateTime.ToString()`
++/// reaches it through `CultureInfo.GetFormat`; it was refused as "comparing a type handle
++/// with a type handle". A handle is never null.
++#[test]
++fn two_type_handles_compare_by_the_type_they_name() {
++    let compare = |first: u32, second: u32| {
++        let mut arena = Arena::new();
++        arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(5)));
++        arena.map_token(Token(0x0100_0002), Resolved::Type(TypeId(5)));
++        arena.map_token(Token(0x0100_0003), Resolved::Type(TypeId(6)));
++        // ldtoken a; ldtoken b; ceq; ret
++        let mut il = Vec::new();
++        tok(&mut il, &[0xD0], first);
++        tok(&mut il, &[0xD0], second);
++        il.extend_from_slice(&[0xFE, 0x01, 0x2A]);
++        run(&mut arena, body(il, 0), vec![])
++    };
++    assert_eq!(compare(0x0100_0001, 0x0100_0002), Ok(Some(Value::I32(1))));
++    assert_eq!(compare(0x0100_0001, 0x0100_0003), Ok(Some(Value::I32(0))));
++    // ldtoken a; ldnull; ceq; ret
++    let mut arena = Arena::new();
++    arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(5)));
++    let mut il = Vec::new();
++    tok(&mut il, &[0xD0], 0x0100_0001);
++    il.extend_from_slice(&[0x14, 0xFE, 0x01, 0x2A]);
++    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(0))));
++}
+diff --git a/hexdbg/crates/engine/src/eval/getter.rs b/hexdbg/crates/engine/src/eval/getter.rs
+index d196896..9ae873a 100644
+--- a/hexdbg/crates/engine/src/eval/getter.rs
++++ b/hexdbg/crates/engine/src/eval/getter.rs
+@@ -240,7 +240,14 @@ pub(crate) fn interpret(
+     let instantiation = memory.instantiation(class_inst, &[]);
+ 
+     let mut interpreter = Interpreter::new(Budget::default());
+-    let outcome = interpreter.run(&mut memory, method, instantiation, arguments);
++    // `invoke`, as a `callvirt` does it, not `run`: a property read through a value is a
++    // virtual call (C# emits `callvirt`, and the runtime's func-eval dispatches a virtual
++    // method on its `this` -- funceval.cpp, `GetCallTarget(&objRef, ...)`, which is what
++    // both oracles' rows show). Run as `run` runs it, a listing's base-class row --
++    // `ReturnType (System.Reflection.MethodInfo)` on a `RuntimeMethodInfo` -- ran the base
++    // body: `throw NotImplemented.ByDesign` for a `virtual`, and "ran past the end of the
++    // method body" for an `abstract` (`MethodBase.Attributes`), whose body is empty.
++    let outcome = interpreter.invoke(&mut memory, method, instantiation, arguments, receiver.is_some());
+ 
+     let value = match outcome {
+         Ok(Some(value)) => value,
+diff --git a/hexdbg/crates/engine/src/eval/memory.rs b/hexdbg/crates/engine/src/eval/memory.rs
+index 2ea8ec0..2642e40 100644
+--- a/hexdbg/crates/engine/src/eval/memory.rs
++++ b/hexdbg/crates/engine/src/eval/memory.rs
+@@ -475,7 +475,7 @@ impl<'a> DebuggeeMemory<'a> {
+                     return err(format!("the type '{owner}' declaring '{name}' is not loaded in the debuggee"));
+                 };
+                 let class = com_get!(owner_module.raw, GetClassFromToken => ICorDebugClass, td)?;
+-                let ty = parameterized_type(&class);
++                let ty = parameterized_type(&class, self.modules);
+                 (owner_idx, owner_module, td, ty, class)
+             }
+             0x1b => {
+@@ -1023,7 +1023,7 @@ impl Memory for DebuggeeMemory<'_> {
+                 // arguments are the running instantiation's. Anything else is left absent,
+                 // and a *static* read of it refuses by name rather than defaulting (§8
+                 // question 2). An instance read does not need it.
+-                let ty = match parameterized_type(&class) {
++                let ty = match parameterized_type(&class, self.modules) {
+                     Some(ty) => Some(ty),
+                     None => {
+                         let own = module.metadata.method_props(scope_token).map(|p| p.class == props.class).unwrap_or(false);
+@@ -1050,7 +1050,7 @@ impl Memory for DebuggeeMemory<'_> {
+             // TypeDef / TypeRef.
+             0x02 | 0x01 => {
+                 let (_, class) = super::instantiate::class_of_token(module, token.0, self.modules)?;
+-                let ty = parameterized_type(&class)
++                let ty = parameterized_type(&class, self.modules)
+                     .ok_or_else(|| MemoryError("that type is generic, and its instantiation is not known here".into()))?;
+                 Ok(Resolved::Type(self.intern_type(ty)))
+             }
+@@ -1549,7 +1549,7 @@ impl Memory for DebuggeeMemory<'_> {
+     fn virtual_target(&mut self, method: MethodId, receiver: Ref, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
+         let Some(value) = self.value_of(receiver).cloned() else { return Ok((method, inst.clone())) };
+         let peeled = values::peel(&value)?;
+-        self.override_on_type(method, &peeled.ty, inst)
++        self.override_on_type(method, &peeled.ty, inst, true)
+     }
+ 
+     fn is_value_type(&mut self, ty: TypeId) -> R<bool> {
+@@ -1563,21 +1563,42 @@ impl Memory for DebuggeeMemory<'_> {
+     }
+ 
+     fn virtual_target_of_type(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
+-        let ty = self.type_at(ty)?;
+-        // A primitive `ICorDebugType` has no class to walk, so `Int32.ToString()` and the
+-        // rest are looked up on the boxed spelling: the class the runtime uses for that
+-        // primitive. `hierarchy` needs a class-bearing type, and `GetParameterizedType`
+-        // does not answer for a bare `I4`, so the walk is done by name from the keyword.
+-        let mut et = 0u32;
+-        com_call!(ty, GetType, &mut et)?;
+-        if let Some(keyword) = types::keyword(et) {
+-            if let Some(full) = super::instantiate::framework_name(keyword) {
+-                if let Ok(boxed) = super::instantiate::named_type(full, self.modules) {
+-                    return self.override_on_type(method, &boxed, inst);
+-                }
+-            }
++        let ty = self.class_bearing(ty)?;
++        self.override_on_type(method, &ty, inst, true)
++    }
++
++    /// III.2.1: what a value type itself provides for a `constrained.` call -- its own
++    /// chain only, not `System.ValueType`'s or `System.Enum`'s overrides, which it reaches
++    /// only boxed. `None` where the method is virtual and the type does not implement it.
++    fn constrained_target(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> R<Option<(MethodId, Instantiation)>> {
++        let (module, token) = self.method_module(method)?;
++        if module.metadata.method_props(token)?.attrs & MD_VIRTUAL == 0 {
++            return Ok(Some((method, inst.clone())));
++        }
++        let ty = self.class_bearing(ty)?;
++        let found = self.override_on_type(method, &ty, inst, false)?;
++        Ok((found.0 != method).then_some(found))
++    }
++
++    fn same_type(&mut self, a: TypeId, b: TypeId) -> R<bool> {
++        if a == b {
++            return Ok(true);
++        }
++        let (a, b) = (self.type_at(a)?, self.type_at(b)?);
++        Ok(type_identity(&a, self.modules)? == type_identity(&b, self.modules)?)
++    }
++
++    fn runtime_type(&mut self) -> R<Option<TypeId>> {
++        match super::instantiate::named_type("System.RuntimeType", self.modules) {
++            Ok(ty) => Ok(Some(self.intern_type(ty))),
++            Err(_) => Ok(None),
+         }
+-        self.override_on_type(method, &ty, inst)
++    }
++
++    fn takes_this_by_reference(&mut self, method: MethodId) -> R<bool> {
++        let (module, token) = self.method_module(method)?;
++        let class = module.metadata.method_props(token)?.class;
++        Ok(super::instantiate::is_value_type(module, class))
+     }
+ 
+     fn default_of(&mut self, ty: TypeId) -> R<Value> {
+@@ -2654,17 +2675,62 @@ impl DebuggeeMemory<'_> {
+         }
+     }
+ 
++    /// A type the override walk can follow. A primitive `ICorDebugType` has no class to
++    /// walk, so `Int32.ToString()` and the rest are looked up on the boxed spelling: the
++    /// class the runtime uses for that primitive. `hierarchy` needs a class-bearing type,
++    /// and `GetParameterizedType` does not answer for a bare `I4`, so the walk is done by
++    /// name from the keyword.
++    fn class_bearing(&mut self, ty: TypeId) -> R<ComPtr<ICorDebugType>> {
++        let ty = self.type_at(ty)?;
++        let mut et = 0u32;
++        com_call!(ty, GetType, &mut et)?;
++        if let Some(keyword) = types::keyword(et) {
++            if let Some(full) = super::instantiate::framework_name(keyword) {
++                if let Ok(boxed) = super::instantiate::named_type(full, self.modules) {
++                    return Ok(boxed);
++                }
++            }
++        }
++        Ok(ty)
++    }
++
++    /// `System.ValueType` and `System.Enum` below a value type's own chain, appended to
++    /// it: `values::hierarchy` stops short of them (a listing does not show their members),
++    /// and dispatch on a boxed value reaches their overrides.
++    fn value_type_bases(&self, ty: &ComPtr<ICorDebugType>, chain: &mut Vec<(ComPtr<ICorDebugType>, ComPtr<ICorDebugClass>, usize, u32)>) -> R<()> {
++        let mut current = match chain.last() {
++            Some((last, ..)) => com_get!(last, GetBase => ICorDebugType).ok(),
++            None => Some(ty.clone()),
++        };
++        while let Some(t) = current {
++            let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { break };
++            let Ok((module, td)) = self.modules.for_class(&class) else { break };
++            let full = module.metadata.type_def_full_name(td).unwrap_or_default();
++            if !matches!(full.as_str(), "System.ValueType" | "System.Enum") {
++                break;
++            }
++            let module_idx = self.module_index(module)?;
++            chain.push((t.clone(), class, module_idx, td));
++            current = com_get!(t, GetBase => ICorDebugType).ok();
++        }
++        Ok(())
++    }
++
+     /// The most-derived override of `method` on `ty`, and the instantiation it runs under.
+     /// Shared by `virtual_target` (a receiver's runtime type) and `virtual_target_of_type`
+     /// (a value type named by `constrained.`).
+-    fn override_on_type(&mut self, method: MethodId, ty: &ComPtr<ICorDebugType>, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
++    ///
++    /// `value_type_bases`: whether `System.ValueType` and `System.Enum` are walked too. A
++    /// boxed value dispatches to their overrides (`ValueType.Equals`/`GetHashCode`,
++    /// `Enum.ToString`), as every receiver does; a `constrained.` call asks what the value
++    /// type provides itself, without them (III.2.1). Until 2026-10-20 the walk stopped below
++    /// them, so a boxed struct or enum ran `Object`'s body.
++    fn override_on_type(&mut self, method: MethodId, ty: &ComPtr<ICorDebugType>, inst: &Instantiation, value_type_bases: bool) -> R<(MethodId, Instantiation)> {
+         let (module, token) = self.method_module(method)?;
+         let declared = module.metadata.method_props(token)?;
+         // Only a virtual method dispatches. C# emits `callvirt` for every instance call
+         // for the null check, so most of what arrives here is not virtual at all, and
+         // walking the hierarchy for those would be both wasted and a chance to be wrong.
+-        const MD_VIRTUAL: u32 = 0x0040;
+-        const MD_NEWSLOT: u32 = 0x0020;
+         if declared.attrs & MD_VIRTUAL == 0 {
+             return Ok((method, inst.clone()));
+         }
+@@ -2676,33 +2742,77 @@ impl DebuggeeMemory<'_> {
+         if declaring.flags & TD_INTERFACE != 0 {
+             return self.interface_target(method, &declared, ty, inst);
+         }
+-        // `hierarchy` is most-derived first, so the first match is the one that runs. The
+-        // walk stops at the type that *declared* the method: nothing at or above it can
+-        // override it, and continuing past it would find the declaration itself.
+-        for (ty, _, module_idx, td) in values::hierarchy(ty, self.modules)? {
+-            let Some(candidate) = self.modules.get(module_idx) else { continue };
+-            if module_idx == unpack(method).0 && td == declared.class {
+-                break;
+-            }
+-            for md in candidate.metadata.enum_methods(td).unwrap_or_default() {
+-                let Ok(props) = candidate.metadata.method_props(md) else { continue };
+-                if props.name != declared.name || props.signature != declared.signature {
+-                    continue;
+-                }
+-                // Shadowing, not overriding: C#'s `new int P => ...` gets its own slot, and
+-                // a `callvirt` through the base declaration does not reach it.
+-                if props.attrs & MD_VIRTUAL == 0 || props.attrs & MD_NEWSLOT != 0 {
+-                    continue;
++        // **The slot, followed from the declaration down** (II.10.3), not the name looked
++        // up from the receiver: `hierarchy` is most-derived first, so the walk runs it in
++        // reverse from just below the type that declared the method (nothing at or above it
++        // can override it; a method of `System.Object` is not in the chain, so the whole
++        // chain is walked). At each level an override of the slot takes it -- `virtual`
++        // and not `newslot`, the same name and signature, or a `MethodImpl` naming the
++        // current holder of the slot (C# 9's covariant return is one: `newslot` with
++        // `.override`, under a signature of its own) -- and a `virtual newslot` method of
++        // the same name and signature *hides* it: it starts a slot of its own, which is what
++        // a `new virtual` there and every override below it occupy, so the walk stops.
++        //
++        // `mdNewSlot` is 0x0100. This read 0x0020 -- `mdFinal` -- until 2026-10-20, so a
++        // `sealed override` was skipped as if it were a hiding method and the base body ran
++        // instead (`RuntimeMethodInfo.IsCollectible` reached `MemberInfo`'s `=> true` through
++        // `RuntimeType`'s `sealed override`, and answered `true` for a method that is not
++        // collectible), and a `new virtual` was taken as an override.
++        let mut chain = values::hierarchy(ty, self.modules)?;
++        if value_type_bases {
++            self.value_type_bases(ty, &mut chain)?;
++        }
++        let top = chain
++            .iter()
++            .position(|(_, _, module_idx, td)| *module_idx == unpack(method).0 && *td == declared.class)
++            .unwrap_or(chain.len());
++        let mut found = (method, inst.clone());
++        // Who holds the slot so far, by full name (a `MethodImpl` names the method it
++        // overrides by its owner), and the signature an override of it carries.
++        let mut holders = vec![module.metadata.type_def_full_name(declared.class).unwrap_or_default()];
++        let mut signature = declared.signature.clone();
++        for (level_ty, _, module_idx, td) in chain[..top].iter().rev() {
++            let Some(candidate) = self.modules.get(*module_idx) else { continue };
++            let explicit = candidate
++                .metadata
++                .enum_method_impls(*td)
++                .unwrap_or_default()
++                .into_iter()
++                .find(|(_, decl)| overridden_by_impl(candidate, *decl, &declared.name, &holders))
++                .map(|(body, _)| body);
++            let mut taken = explicit;
++            let mut hidden = false;
++            if taken.is_none() {
++                for md in candidate.metadata.enum_methods(*td).unwrap_or_default() {
++                    let Ok(props) = candidate.metadata.method_props(md) else { continue };
++                    if props.name != declared.name || props.signature != signature || props.attrs & MD_VIRTUAL == 0 {
++                        continue;
++                    }
++                    if props.attrs & MD_NEWSLOT != 0 {
++                        hidden = true;
++                    } else {
++                        taken = Some(md);
++                    }
++                    break;
+                 }
++            }
++            if let Some(md) = taken {
+                 // The override runs under the type that declares it, which the receiver's
+                 // hierarchy hands over already instantiated: `Box<int>.ToString()` reads
+                 // `Box<T>.Value` at `int`'s offset because of this line, and nothing else.
+-                let class_args = types::type_parameters(&ty)?;
++                let class_args = types::type_parameters(level_ty)?;
+                 let class: Vec<TypeId> = class_args.into_iter().map(|t| self.intern_type(t)).collect();
+-                return Ok((method_id(module_idx, md), Instantiation { class, method: inst.method.clone() }));
++                found = (method_id(*module_idx, md), Instantiation { class, method: inst.method.clone() });
++                holders.push(candidate.metadata.type_def_full_name(*td).unwrap_or_default());
++                if let Ok(props) = candidate.metadata.method_props(md) {
++                    signature = props.signature;
++                }
++            }
++            if hidden {
++                break;
+             }
+         }
+-        Ok((method, inst.clone()))
++        Ok(found)
+     }
+ 
+     /// The implementation of an *interface* method that a receiver's type runs.
+@@ -2791,7 +2901,6 @@ impl DebuggeeMemory<'_> {
+         iface_name: &str,
+         declares_it: bool,
+     ) -> R<Option<(MethodId, Instantiation)>> {
+-        const MD_VIRTUAL: u32 = 0x0040;
+         // The method's own arguments, as names, for rendering a candidate's `!!0`. A
+         // generic interface method keeps them; a plain one has none.
+         let method_names = self.type_names(&inst.method)?;
+@@ -2840,7 +2949,7 @@ impl DebuggeeMemory<'_> {
+                 // receiver's own type declares. Without this second step a derived class
+                 // that overrides an implementing method without re-declaring the interface
+                 // would run the base's body.
+-                return self.override_on_type(method_id(module_idx, md), ty, &inst).map(Some);
++                return self.override_on_type(method_id(module_idx, md), ty, &inst, true).map(Some);
+             }
+         }
+         Ok(None)
+@@ -3140,6 +3249,78 @@ fn derives_from_delegate(module: &Module, td: u32) -> bool {
+ }
+ 
+ /// Whether a `MethodImpl` row is the explicit implementation of `name` on `iface_full`.
++/// A type's identity as the runtime keeps it -- one `RuntimeType` per type -- spelt as a
++/// key: a class or struct by its module and `TypeDef` with its arguments' keys (whether it
++/// was built as `CLASS` or `VALUETYPE` does not change which type it is, and a primitive
++/// built as its framework struct is the primitive), an array or pointer by its element's
++/// key and rank, anything else by its element type.
++fn type_identity(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> R<String> {
++    let mut et = 0u32;
++    com_call!(ty, GetType, &mut et)?;
++    match et {
++        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE => {
++            let class = com_get!(ty, GetClass => ICorDebugClass)?;
++            let (module, td) = modules.for_class(&class)?;
++            let full = module.metadata.type_def_full_name(td)?;
++            if let Some(primitive) = types::primitive_element_type(&full) {
++                return Ok(format!("e{primitive:x}"));
++            }
++            let index = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map(|(i, _)| i).unwrap_or(usize::MAX);
++            let mut key = format!("t{index}:{td:x}");
++            for arg in types::type_parameters(ty)? {
++                key.push('<');
++                key.push_str(&type_identity(&arg, modules)?);
++                key.push('>');
++            }
++            Ok(key)
++        }
++        ELEMENT_TYPE_ARRAY | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_PTR | ELEMENT_TYPE_BYREF | ELEMENT_TYPE_FNPTR => {
++            let mut rank = 0u32;
++            let _ = com_call!(ty, GetRank, &mut rank);
++            let element = match com_get!(ty, GetFirstTypeParameter => ICorDebugType) {
++                Ok(element) => type_identity(&element, modules)?,
++                Err(_) => String::new(),
++            };
++            Ok(format!("e{et:x}r{rank}[{element}]"))
++        }
++        _ => Ok(format!("e{et:x}")),
++    }
++}
++
++/// `mdVirtual` and `mdNewSlot` (corhdr.h `CorMethodAttr`; `mdFinal` is 0x0020).
++const MD_VIRTUAL: u32 = 0x0040;
++const MD_NEWSLOT: u32 = 0x0100;
++
++/// Whether a `MethodImpl` row's declaration (a `MethodDef` or a `MemberRef`) names the
++/// method `name` of one of `holders` -- an explicit override of a class's virtual method,
++/// which is how C# 9 emits a covariant return. A `TypeSpec` parent (a generic base) is not
++/// named here, and such an override is not found this way.
++fn overridden_by_impl(module: &Module, decl: u32, name: &str, holders: &[String]) -> bool {
++    const MDT_TYPE_REF: u32 = 0x0100_0000;
++    const MDT_TYPE_DEF: u32 = 0x0200_0000;
++    const MDT_METHOD_DEF: u32 = 0x0600_0000;
++    const MDT_MEMBER_REF: u32 = 0x0A00_0000;
++    let (owner, decl_name) = match decl & 0xFF00_0000 {
++        MDT_METHOD_DEF => match module.metadata.method_props(decl) {
++            Ok(p) => (module.metadata.type_def_full_name(p.class).ok(), p.name),
++            Err(_) => return false,
++        },
++        MDT_MEMBER_REF => match module.metadata.member_ref_props(decl) {
++            Ok(p) => {
++                let owner = match p.parent & 0xFF00_0000 {
++                    MDT_TYPE_DEF => module.metadata.type_def_full_name(p.parent).ok(),
++                    MDT_TYPE_REF => module.metadata.type_ref_full_name(p.parent).ok(),
++                    _ => None,
++                };
++                (owner, p.name)
++            }
++            Err(_) => return false,
++        },
++        _ => return false,
++    };
++    decl_name == name && owner.is_some_and(|o| holders.iter().any(|h| *h == o))
++}
++
+ fn explicit_impl_matches(module: &Module, body: u32, decl: u32, iface_full: &str, name: &str) -> bool {
+     const MDT_TYPE_REF: u32 = 0x0100_0000;
+     const MDT_TYPE_DEF: u32 = 0x0200_0000;
+@@ -3302,14 +3483,27 @@ fn rendered_params(metadata: &crate::metadata::Metadata, signature: &[u8]) -> Ve
+ ///
+ /// `ICorDebugClass2::GetParameterizedType` needs to be told whether the type is a class or
+ /// a value type, and metadata's `tdClass` flag does not distinguish the two (a struct is a
+-/// `tdClass` that extends `System.ValueType`), so both are tried. A *generic* class has
+-/// arguments this cannot supply and answers `None` rather than a type instantiated over
++/// `tdClass` that extends `System.ValueType`), so what it extends decides
++/// ([`super::instantiate::is_value_type`], as `instantiate` decides it). A *generic* class
++/// has arguments this cannot supply and answers `None` rather than a type instantiated over
+ /// nothing -- §8 question 2: an instantiation is required, never defaulted.
+-fn parameterized_type(class: &ComPtr<ICorDebugClass>) -> Option<ComPtr<ICorDebugType>> {
++///
++/// **The runtime does not check the element type it is told.** This used to try `CLASS`
++/// first and `VALUETYPE` only if that failed, and `CLASS` never fails: measured 2026-10-20,
++/// `MethodBase.InvokerArgFlags` (an enum) and `RuntimeFieldHandleInternal` (a struct), named
++/// by a `TypeDef` token, came back as `ELEMENT_TYPE_CLASS`. So every value type an IL body
++/// named by a `TypeDef` or `TypeRef` -- `newarr`, `box`, `initobj`, `constrained.`, a
++/// field's owner -- was a class to the interpreter: `new InvokerArgFlags[n]` was an array of
++/// null references, and `invokerFlags[i] |= ...` refused as "or on an object reference and
++/// a 32-bit integer".
++fn parameterized_type(class: &ComPtr<ICorDebugClass>, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+     let class2 = class.cast::<ICorDebugClass2>().ok()?;
+-    com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_CLASS, 0, std::ptr::null_mut())
+-        .or_else(|_| com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_VALUETYPE, 0, std::ptr::null_mut()))
+-        .ok()
++    let (module, td) = modules.for_class(class).ok()?;
++    if !module.metadata.generic_param_names(td).unwrap_or_default().is_empty() {
++        return None;
++    }
++    let et = if super::instantiate::is_value_type(module, td) { ELEMENT_TYPE_VALUETYPE } else { ELEMENT_TYPE_CLASS };
++    com_get!(class2, GetParameterizedType => ICorDebugType, et, 0, std::ptr::null_mut()).ok()
+ }
+ 
+ #[cfg(test)]
+diff --git a/hexdbg/crates/engine/src/funceval.rs b/hexdbg/crates/engine/src/funceval.rs
+index bd149ab..16202eb 100644
+--- a/hexdbg/crates/engine/src/funceval.rs
++++ b/hexdbg/crates/engine/src/funceval.rs
+@@ -510,6 +510,27 @@ struct Replay {
+     boxes: Vec<(String, ComPtr<ICorDebugHandleValue>)>,
+     /// A struct copy a call of this run needs boxed, which the pool does not have.
+     wanted_box: Option<BoxSpec>,
++    /// The type initializers a read was waiting on have run (or had), and the read still
++    /// fails: a `Missing` note no longer closes escalation ([`spend_inits`]).
++    inits_spent: bool,
++}
++
++/// The session ran every initializer this request's reads were waiting on, and a read
++/// still fails the same way: what is missing is not an initializer's to supply. Measured
++/// 2026-10-20: `CultureInfo.s_currentThreadCulture`, a `[ThreadStatic]`, answers
++/// `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` on a thread that has never set it, before and after
++/// `CultureInfo`'s initializer runs -- the thread has no storage for it, so the program reads
++/// `null` there -- and while the note stood, escalation stayed closed, the request ended on
++/// the read's refusal, and every `DateTime.ToString()` (which reaches `CurrentCulture`) was
++/// refused. From now on in this request the read's refusal is escalated like any other.
++pub(crate) fn spend_inits() -> bool {
++    REPLAY.with(|r| {
++        r.borrow_mut().as_mut().is_some_and(|replay| {
++            let first = !replay.inits_spent;
++            replay.inits_spent = true;
++            first
++        })
++    })
+ }
+ 
+ impl Replay {
+@@ -787,9 +808,10 @@ pub(crate) fn mark() -> Option<usize> {
+ /// other call is waiting to be made this round (one per round, as at the leaf), and no
+ /// read is waiting on a type initializer, which the session runs first.
+ pub(crate) fn escalation_open() -> bool {
++    let spent = REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.inits_spent));
+     replaying()
+         && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| !replay.busy()))
+-        && !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing)))
++        && (spent || !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing))))
+ }
+ 
+ /// Whether this round already has a call waiting to be made.
+diff --git a/hexdbg/crates/engine/src/session.rs b/hexdbg/crates/engine/src/session.rs
+index 7feeca9..cc260fe 100644
+--- a/hexdbg/crates/engine/src/session.rs
++++ b/hexdbg/crates/engine/src/session.rs
+@@ -2329,6 +2329,13 @@ impl Controller {
+                         funceval::forget();
+                         continue;
+                     }
++                    // Nothing left to run, nothing recorded, and a read still waits on an
++                    // initializer that has run: once per request, the round is run again
++                    // with that read's refusal open to escalation (`funceval::spend_inits`).
++                    Ok(false) if next.is_none() && noted.iter().any(|p| p.why == Why::Missing) && funceval::spend_inits() => {
++                        rounds += 1;
++                        continue;
++                    }
+                     Ok(false) => {}
+                     Err(e) => {
+                         if let Some(next) = next {
+diff --git a/hexdbg/crates/engine/tests/funceval_dispatch.rs b/hexdbg/crates/engine/tests/funceval_dispatch.rs
+new file mode 100644
+index 0000000..5da196f
+--- /dev/null
++++ b/hexdbg/crates/engine/tests/funceval_dispatch.rs
+@@ -0,0 +1,210 @@
++//! What the user's two decisions' slice found (2026-10-20, `EVALUATOR.md` section 8 question
++//! 10, "Built ... the bugs the two slices found"), each at the stop and with the expression
++//! the harness found it on where there is one, and on `corpus/FuncEval`'s `Dispatch` (appended
++//! for this) where the class needed a case of its own:
++//!
++//! 1. **A wrong answer**: `RuntimeMethodInfo.IsCollectible` answered `true`. Not the read-back
++//!    of a QCall's `Interop.BOOL`, as suspected: no call was made at all. The override walk
++//!    read `mdFinal` (0x0020) as `mdNewSlot` (0x0100), so `RuntimeType`'s `sealed override
++//!    IsCollectible` was skipped and `MemberInfo`'s `=> true` ran; and a `new virtual` was
++//!    taken as an override. Also: a C# 9 covariant override (by `MethodImpl`) was never found.
++//! 2. A listing's base-class row (`ReturnType (System.Reflection.MethodInfo)`) ran the base
++//!    getter without dispatch: `NotImplementedException` from a `virtual`, "execution ran past
++//!    the end of the method body" from an `abstract` (whose body is empty).
++//! 3. A value type named by a `TypeDef` or `TypeRef` resolved as a class (the runtime takes
++//!    the element type it is told), so `new InvokerArgFlags[n]` held null references and
++//!    `flags[i] |= ...` refused as "or on an object reference and a 32-bit integer".
++//! 4. `constrained. T callvirt` on a struct that does not override the method passed the
++//!    pointer to `Object.Equals` where III.2.1 boxes it (`dictmims[myInts[k]]`), and a boxed
++//!    struct never dispatched to `ValueType`'s overrides.
++//! 5. `DateTime` rendered `{System.DateTime}` under `always`: three walls, each a bug -- `ldobj`
++//!    through a struct receiver, a `[ThreadStatic]` with no storage closing escalation for the
++//!    rest of the request, and two type handles that could not be compared.
++
++mod common;
++
++use std::sync::mpsc::Receiver;
++use std::sync::{Mutex, MutexGuard};
++use std::time::Duration;
++
++use common::{built, marker_line, repo_root, wait_stopped};
++use engine::{DebugEvent, Engine, Error, EvalContext, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, Variable};
++
++/// One debuggee at a time (`gates.rs`, 2026-09-25).
++static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
++
++struct Stop {
++    engine: Engine,
++    _events: Receiver<DebugEvent>,
++    frame_id: u32,
++    _one: MutexGuard<'static, ()>,
++}
++
++impl Stop {
++    fn at(project: &str, marker: &str, mode: &str) -> Stop {
++        let one = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
++        let dll = built(project);
++        let source = repo_root().join("difftest/corpus").join(project).join("Program.cs");
++        let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
++        engine
++            .request(Request::Launch(LaunchConfig {
++                program: dll.clone(),
++                args: vec![],
++                cwd: Some(dll.parent().unwrap().to_path_buf()),
++                env: vec![],
++                stop_at_entry: false,
++                just_my_code: true,
++                step_filtering: true,
++                func_eval: FuncEvalOverrides { mode: Some(mode.into()), timeout_ms: None },
++            }))
++            .expect("launch");
++        let line = marker_line(&source, marker);
++        engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![LineBreakpoint { line, ..Default::default() }] }).unwrap();
++        engine.request(Request::ConfigurationDone).unwrap();
++        let (_, thread_id) = wait_stopped(&events, Duration::from_secs(60));
++        let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
++        Stop { engine, _events: events, frame_id: frames[0].id, _one: one }
++    }
++
++    fn eval(&self, expression: &str) -> Result<Variable, Error> {
++        match self.engine.request(Request::Evaluate { expression: expression.into(), frame_id: Some(self.frame_id), context: EvalContext::Watch }) {
++            Ok(Reply::Evaluate(v)) => Ok(v),
++            Ok(other) => panic!("unexpected reply {other:?}"),
++            Err(e) => Err(e),
++        }
++    }
++
++    fn answer(&self, expression: &str) -> String {
++        match self.eval(expression) {
++            Ok(v) => {
++                assert!(!v.lazy, "{expression} was offered, not answered: {}", v.value);
++                v.value
++            }
++            Err(e) => panic!("{expression}: {e}"),
++        }
++    }
++
++    fn rows(&self, expression: &str) -> Vec<Variable> {
++        let v = self.eval(expression).unwrap_or_else(|e| panic!("{expression}: {e}"));
++        assert!(v.reference != 0, "{expression} does not expand: {v:?}");
++        match self.engine.request(Request::Variables { reference: v.reference, start: 0, count: None }).unwrap() {
++            Reply::Variables(rows) => rows,
++            other => panic!("unexpected reply {other:?}"),
++        }
++    }
++}
++
++impl Drop for Stop {
++    fn drop(&mut self) {
++        let _ = self.engine.request(Request::Disconnect { terminate: true });
++    }
++}
++
++fn row<'a>(rows: &'a [Variable], name: &str) -> &'a Variable {
++    rows.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no row {name}: {:?}", rows.iter().map(|v| &v.name).collect::<Vec<_>>()))
++}
++
++/// The wrong answer, at the expression `graphs` found it on: `Boom` is not collectible, as
++/// netcoredbg (and the program) say. `RuntimeType.IsCollectible` is a `sealed override`.
++#[test]
++fn is_collectible_is_answered_by_the_sealed_override() {
++    let s = Stop::at("Graphs", "caught", "always");
++    assert_eq!(s.answer("error.TargetSite.IsCollectible"), "false");
++    assert_eq!(s.answer("error.TargetSite.ReflectedType.IsCollectible"), "false");
++}
++
++/// The slot, followed from the declaration down, interpreted with no call (`never`): a
++/// `sealed override` takes it, a `new virtual` hides it (and what overrides *that* is not
++/// reached through the base), and a covariant return overrides it by `MethodImpl`.
++#[test]
++fn a_virtual_call_reaches_the_slots_last_override() {
++    let s = Stop::at("FuncEval", "funceval", "never");
++    assert_eq!(s.answer("FuncEval.Dispatch.KindOf(FuncEval.Dispatch.Polygonal)"), "\"polygon\"");
++    assert_eq!(s.answer("FuncEval.Dispatch.KindOf(FuncEval.Dispatch.Hidden)"), "\"shape\"");
++    assert_eq!(s.answer("FuncEval.Dispatch.Made(FuncEval.Dispatch.Making)"), "\"covariant\"");
++    assert_eq!(s.answer("FuncEval.Dispatch.SidesOf(FuncEval.Dispatch.Polygonal)"), "4");
++}
++
++/// A listing's base-class row reads the property as the program would through the base
++/// declaration: dispatched, so the override answers (both oracles' rows: their func-eval
++/// dispatches a virtual method on its `this`). Interpreted, no call (`never`).
++#[test]
++fn a_listings_base_row_runs_its_getter_virtually() {
++    let s = Stop::at("FuncEval", "funceval", "never");
++    let rows = s.rows("FuncEval.Dispatch.Polygonal");
++    assert_eq!(row(&rows, "Sides").value, "4");
++    assert_eq!(row(&rows, "Sides (FuncEval.Shape)").value, "4", "the base's body throws NotImplementedException");
++    assert_eq!(row(&rows, "Kind (FuncEval.Shape)").value, "\"polygon\"", "the base's body answers \"shape\"");
++}
++
++/// The rows `graphs` found under `TargetSite`: a `virtual` base getter that throws, and an
++/// `abstract` one with no body at all, each answered by the override.
++#[test]
++fn a_runtime_method_infos_base_rows_are_its_own() {
++    let s = Stop::at("Graphs", "caught", "always");
++    let rows = s.rows("error.TargetSite");
++    assert_eq!(row(&rows, "ReturnType (System.Reflection.MethodInfo)").value, "{System.Void}");
++    assert_eq!(row(&rows, "ReturnParameter (System.Reflection.MethodInfo)").value, row(&rows, "ReturnParameter").value);
++    for name in ["ReturnTypeCustomAttributes (System.Reflection.MethodInfo)", "Attributes (System.Reflection.MethodBase)", "Name (System.Reflection.MemberInfo)"] {
++        let value = &row(&rows, name).value;
++        assert!(!value.contains("ran past the end") && !value.contains("NotImplementedException"), "{name}: {value}");
++    }
++    assert_eq!(row(&rows, "Name (System.Reflection.MemberInfo)").value, "\"Boom\"");
++}
++
++/// An array of an enum named by a `TypeDef` holds the enum's zeroes, so `|=` on an element
++/// is integer arithmetic (interpreted, `never`); and the `graphs` row that refused at it now
++/// gets past it.
++#[test]
++fn a_value_type_named_by_a_typedef_is_a_value_type() {
++    let s = Stop::at("FuncEval", "funceval", "never");
++    assert_eq!(s.answer("FuncEval.Dispatch.Flags(2)"), "21");
++    drop(s);
++    let s = Stop::at("Graphs", "caught", "always");
++    match s.eval("error.TargetSite.InvocationFlags") {
++        Ok(v) => panic!("answered {v:?}: InvocationFlags is an enum this engine does not render yet"),
++        Err(e) => assert!(e.to_string().contains("which is not rendered yet"), "{e}"),
++    }
++}
++
++/// III.2.1: `constrained.` on a struct that does not override `Equals` boxes it, and the box
++/// dispatches to `ValueType.Equals`. At the expression `nc-evalarraysindexers` found it on
++/// (netcoredbg and sharpdbg answer "one" and "four"), and on the corpus's own struct key.
++#[test]
++fn a_struct_without_equals_is_compared_boxed() {
++    let s = Stop::at("ported/VSCodeTestEvalArraysIndexers", "BREAK1", "always");
++    assert_eq!(s.answer("dictmims[myInts[1]].s"), "\"one\"");
++    assert_eq!(s.answer("dictmims[myInts[4]].s"), "\"four\"");
++    drop(s);
++    let s = Stop::at("FuncEval", "funceval", "always");
++    assert_eq!(s.answer("FuncEval.Dispatch.Same(FuncEval.Dispatch.Keys[0], FuncEval.Dispatch.Keys[1])"), "true");
++    assert_eq!(s.answer("FuncEval.Dispatch.Same(FuncEval.Dispatch.Keys[0], FuncEval.Dispatch.Keys[2])"), "false");
++    // A boxed struct's hash is `ValueType.GetHashCode`'s, as the program computed it.
++    assert_eq!(s.answer("FuncEval.Dispatch.HashOfBoxed()"), s.answer("FuncEval.Dispatch.BoxedHash"));
++}
++
++/// A boxed struct dispatches before any call: interpreted (`never`), `HashOfBoxed` reaches
++/// `ValueType.GetHashCode` and refuses at its placeholder, not `Object.GetHashCode`'s
++/// `TryGetHashCode`, which would have hashed the box's identity.
++#[test]
++fn a_boxed_struct_dispatches_to_value_types_override() {
++    let s = Stop::at("FuncEval", "funceval", "never");
++    let e = s.eval("FuncEval.Dispatch.HashOfBoxed()").unwrap_err().to_string();
++    assert!(e.contains("RuntimeHelpers.GetMethodTable") && !e.contains("TryGetHashCode"), "{e}");
++}
++
++/// `usings`' `DateTime.MaxValue` under `always`: rendered by its `ToString()` override, as
++/// sharpdbg shows it (Visual Studio's braces). The text is this machine's culture, so it is
++/// compared with the program's own `ToString()`. Under `never` nothing is run for a value's
++/// presentation, and it is `{System.DateTime}` as before.
++#[test]
++fn a_datetime_is_rendered_by_its_to_string_under_always() {
++    let s = Stop::at("Usings", "usings", "always");
++    let text = s.answer("touched.ToString()");
++    assert!(text.starts_with("\"12/31/9999") || text.contains("9999"), "{text}");
++    assert_eq!(s.answer("touched"), format!("{{{}}}", text.trim_matches('"')));
++    assert_eq!(s.answer("DateTime.MaxValue"), s.answer("touched"));
++    drop(s);
++    let s = Stop::at("Usings", "usings", "never");
++    assert_eq!(s.answer("touched"), "{System.DateTime}");
++}
+-- 
+2.43.0
+

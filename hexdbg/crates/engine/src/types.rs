@@ -378,6 +378,69 @@ pub fn method_param_types(metadata: &Metadata, signature: &[u8], type_generics: 
     (0..count).map(|_| r.type_name()).collect()
 }
 
+/// The outermost shape of one type in a signature: its element type with the custom
+/// modifiers stepped over, the token of a `CLASS`/`VALUETYPE` (or of a `GENERICINST`'s
+/// generic type, whose kind is then in `et`), and the index of a `VAR`/`MVAR`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SigShape {
+    pub et: u32,
+    pub token: Option<u32>,
+    pub index: Option<u32>,
+}
+
+impl SigReader<'_> {
+    /// The shape of the next type, consuming the whole type.
+    fn shape(&mut self) -> Option<SigShape> {
+        loop {
+            let et = u32::from(*self.data.get(self.pos)?);
+            if et == ELEMENT_TYPE_CMOD_REQD || et == ELEMENT_TYPE_CMOD_OPT {
+                self.pos += 1;
+                self.coded_token()?;
+                continue;
+            }
+            let start = self.pos;
+            let shape = match et {
+                ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE => {
+                    self.pos += 1;
+                    let token = self.coded_token()?;
+                    self.pos = start;
+                    SigShape { et, token: Some(token), index: None }
+                }
+                ELEMENT_TYPE_GENERICINST => {
+                    let kind = u32::from(*self.data.get(start + 1)?);
+                    self.pos = start + 2;
+                    let token = self.coded_token()?;
+                    self.pos = start;
+                    SigShape { et: kind, token: Some(token), index: None }
+                }
+                ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                    self.pos += 1;
+                    let index = self.compressed_u32()?;
+                    self.pos = start;
+                    SigShape { et, token: None, index: Some(index) }
+                }
+                _ => SigShape { et, token: None, index: None },
+            };
+            self.type_name();
+            return Some(shape);
+        }
+    }
+}
+
+/// The return type's and every parameter's [`SigShape`] from a MethodDef signature, for a
+/// call that has to build its arguments in the debuggee.
+pub fn method_sig_shapes(metadata: &Metadata, signature: &[u8]) -> Option<(SigShape, Vec<SigShape>)> {
+    let mut r = SigReader { data: signature, pos: 0, metadata, type_generics: &[], method_generics: &[] };
+    let conv = r.byte()?;
+    if conv & 0x10 != 0 {
+        r.compressed_u32()?;
+    }
+    let count = r.compressed_u32()?;
+    let ret = r.shape()?;
+    let params = (0..count).map(|_| r.shape()).collect::<Option<Vec<_>>>()?;
+    Some((ret, params))
+}
+
 /// A compressed unsigned integer at `pos`, advancing it (II.23.2). The one primitive every
 /// signature blob is built from, and the only part of a blob the callers below have to read.
 pub(crate) fn compressed_at(data: &[u8], pos: &mut usize) -> Option<u32> {
@@ -452,13 +515,6 @@ pub fn local_count(signature: &[u8]) -> Option<usize> {
     }
     let mut pos = 1usize;
     compressed_at(signature, &mut pos).map(|n| n as usize)
-}
-
-/// The declared type of a field, from its signature.
-pub fn field_type_name(metadata: &Metadata, signature: &[u8], type_generics: &[String]) -> String {
-    let mut r = SigReader { data: signature, pos: 0, metadata, type_generics, method_generics: &[] };
-    let _field = r.byte(); // 0x06
-    r.type_name()
 }
 
 #[cfg(test)]

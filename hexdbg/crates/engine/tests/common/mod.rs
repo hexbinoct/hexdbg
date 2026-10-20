@@ -15,8 +15,11 @@ pub fn repo_root() -> PathBuf {
 }
 
 pub fn built(project: &str) -> PathBuf {
+    // `project` may be a path under the corpus (`ported/VSCodeTestEvaluate`); the assembly
+    // is named for its last segment.
     let dir = repo_root().join("difftest").join("corpus").join(project);
-    let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{project}.dll"));
+    let name = dir.file_name().unwrap().to_string_lossy().into_owned();
+    let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{name}.dll"));
     // A dll older than its source is a stale build from before a pull, and a breakpoint
     // set from the current source then lands on a line the old PDB does not have (the Mac,
     // 2026-09-25: "No symbols have been loaded for this document yet" at `verified`).

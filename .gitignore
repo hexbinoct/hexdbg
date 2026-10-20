@@ -32,3 +32,6 @@ tools/roslyn-oracle/obj/
 # committed so the answers are readable without an SDK, and only the build output is ignored.
 tools/lowering-oracle/bin/
 tools/lowering-oracle/obj/
+
+# Claude Code agent worktrees
+.claude/worktrees/

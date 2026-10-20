@@ -12,7 +12,7 @@ mod common;
 use std::time::{Duration, Instant};
 
 use common::{built, marker_line, repo_root, var, variables, wait_stopped};
-use engine::{DebugEvent, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
+use engine::{EvalContext, DebugEvent, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
 
 #[test]
 fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
@@ -30,6 +30,7 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
             stop_at_entry: true,
             just_my_code: true,
             step_filtering: true,
+            func_eval: Default::default(),
         }))
         .expect("launch");
 
@@ -125,7 +126,7 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     assert_eq!(var(&next, "Next").value, "null");
 
     // 3. evaluate: the Phase 1 forms, and a refusal that says why.
-    let eval = |e: &str| engine.request(Request::Evaluate { expression: e.to_string(), frame_id: Some(frames[0].id) });
+    let eval = |e: &str| engine.request(Request::Evaluate { expression: e.to_string(), frame_id: Some(frames[0].id), context: EvalContext::Watch });
     let Reply::Evaluate(v) = eval("chain.Next.Name").unwrap() else { panic!() };
     assert_eq!(v.value, "\"tail\"");
     let Reply::Evaluate(v) = eval("numbers[2]").unwrap() else { panic!() };

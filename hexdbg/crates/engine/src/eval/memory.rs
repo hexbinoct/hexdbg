@@ -28,7 +28,7 @@
 
 use std::fmt;
 
-use cil::memory::{ArrayOp, Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+use cil::memory::{ArrayOp, Body, Delegate, Entered, FieldId, JitIntrinsic, Made, Memory, MethodId, Resolved, Shape, Token, TypeId};
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
@@ -129,6 +129,20 @@ pub struct DebuggeeMemory<'a> {
     /// none (a `DebuggerDisplay` getter), and a lambda cannot reach one of those anyway,
     /// because a getter takes no arguments.
     frame_info: Option<&'a FrameInfo>,
+    /// Every debuggee address this evaluation handed the interpreter (`address_of`), with
+    /// the object it points into. A call made in the debuggee with a pointer among its
+    /// arguments pins these for its duration (section 8 question 10).
+    addressed: Vec<(u64, Ref)>,
+    /// No outer frame is offered any more (section 8 question 10, step 3): one has been taken
+    /// or named, or the refusal this evaluation is ending in is final -- a call made in the
+    /// program failed or did not finish, a replay's call was not the memo's, the evaluation
+    /// needs other threads, or a frame was found to write to the program. A frame enclosing
+    /// a call that failed would fail the same way, and one enclosing a store is the store.
+    settled: bool,
+    /// The innermost frame offered that could be made only with a string or a box the
+    /// request has still to make in the program (step 5), and that prerequisite: passed over
+    /// while a frame further out can be made without one, taken when none can (`escalate`).
+    deferred: Option<(String, Prerequisite)>,
 }
 
 /// A lambda from the expression being evaluated, kept until the interpreted body calls it.
@@ -158,6 +172,9 @@ impl<'a> DebuggeeMemory<'a> {
             refused: Vec::new(),
             lambdas: Vec::new(),
             frame_info: None,
+            addressed: Vec::new(),
+            settled: false,
+            deferred: None,
         }
     }
 
@@ -813,6 +830,17 @@ impl Memory for DebuggeeMemory<'_> {
         // `String.CompareTo` reads, which is every `SortedList<string, V>` lookup; the first
         // character is what `StartsWith(char)` compares (EVALUATOR.md §8 question 9).
         if let Some(field) = self.string_internal(&class, token) {
+            // The length from the runtime, not from the text: a string may hold U+0000,
+            // where the text read through `GetString` stops (found 2026-10-19 on a string
+            // `FastAllocateString` had just made, all zeros, whose length read as 0).
+            if field == StringField::Length {
+                if let Ok(s) = peeled.value.cast::<ICorDebugStringValue>() {
+                    let mut len = 0u32;
+                    if com_call!(s, GetLength, &mut len).is_ok() {
+                        return Ok(Value::I32(len as i32));
+                    }
+                }
+            }
             if let Some(text) = values::string_text(&peeled.value)? {
                 return Ok(field.of(&text));
             }
@@ -1107,6 +1135,17 @@ impl Memory for DebuggeeMemory<'_> {
         let Ok(owner) = module.metadata.type_def_full_name(props.class) else { return Ok(None) };
 
         match (owner.as_str(), props.name.as_str()) {
+            // CoreLib calls this right before it waits on another thread (`Task.Result` on a
+            // task that has not finished, `Lock`, `ThreadLocal`, a `ValueTask` source): the
+            // program cannot go on until some other thread runs, and while it is evaluated
+            // every other thread is stopped. Interpreted, the wait would spin against a
+            // program that never moves; made in the program, it would block until the
+            // timeout. So it is refused here, finally, in Visual Studio's words. Only where a
+            // call could otherwise have been made: under `never` the wall is what it was.
+            ("System.Diagnostics.Debugger", "NotifyOfCrossThreadDependency") if crate::funceval::replaying() => {
+                self.settled = true;
+                err(CROSS_THREAD)
+            }
             // `Object.ToString()` is documented as the runtime type's name -- as
             // `Type.ToString()` spells it -- and only the receiver's `ICorDebugType` can say
             // what that is. M3a handed a generic type back rather than choose between
@@ -1257,13 +1296,191 @@ impl Memory for DebuggeeMemory<'_> {
         })
     }
 
-    fn call_out(&mut self, method: MethodId, _args: &[Value]) -> R<Value> {
-        if let Some(id) = self.current_managed_thread_id(method)? {
-            return Ok(id);
+    /// A method with no IL body: an internal call, an FCall, a P/Invoke. Refused, as it
+    /// always was -- unless the request has a replay open (`EVALUATOR.md` section 8
+    /// question 10, step 2), where it is made in the debuggee ([`Self::made_in_debuggee`]).
+    fn call_out(&mut self, method: MethodId, inst: &Instantiation, args: &[Value]) -> R<Made> {
+        match self.current_managed_thread_id(method) {
+            Ok(Some(id)) => return Ok(Made::Returned(Some(id))),
+            Ok(None) => {}
+            // The id is not readable without a `Thread` object; the FCall knows it.
+            Err(e) => {
+                return match self.made_in_debuggee(method, inst, args, &e.0)? {
+                    Some(made) => Ok(made),
+                    None => Err(e),
+                }
+            }
         }
         let name = self.method_name(method);
-        self.refused.push(name.clone());
-        err(format!("'{name}' has no IL body to interpret, and running it would be a func-eval"))
+        let refusal = format!("'{name}' has no IL body to interpret, and running it would be a func-eval");
+        if let Some(made) = self.made_in_debuggee(method, inst, args, &refusal)? {
+            return Ok(made);
+        }
+        self.refused.push(name);
+        Err(MemoryError(refusal))
+    }
+
+    /// A JIT placeholder, run *itself* in the debuggee (section 8 question 10, step 1): the
+    /// runtime compiles it with the body the IL only stands in for, so its answer is the
+    /// JIT's by definition, and nothing here reimplements it.
+    fn placeholder_call(&mut self, method: MethodId, inst: &Instantiation, args: &[Value], refusal: &str) -> R<Option<Made>> {
+        self.made_in_debuggee(method, inst, args, refusal)
+    }
+
+    /// Step 3 of section 8 question 10: a frame about to be interpreted is answered whole
+    /// when an earlier run of this request escalated *this* call (the memo's entry at the
+    /// next ordinal is a frame with this method, instantiation and arguments -- the same
+    /// objects, by address, read again now since a call may have moved them); otherwise it
+    /// is interpreted, with a mark: every frame is offered when a refusal passes through it,
+    /// so the one that cannot be made can say why.
+    fn enter_frame(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value]) -> R<Entered> {
+        if !crate::funceval::replaying() {
+            return Ok(Entered::Interpret(None));
+        }
+        let key = unpack(method);
+        // A string the request has made for this frame stands for the interpretation's own,
+        // and a box for a struct copy (step 5), so a frame that took one is recognised too.
+        let mut candidate = true;
+        for a in args {
+            candidate &= match a {
+                Value::Str(text) => crate::funceval::made_string(text).is_some(),
+                Value::Struct { .. } => matches!(self.struct_key(a, &mut None)?, Ok(key) if crate::funceval::made_box(&key).is_some()),
+                other => program_value(other),
+            };
+        }
+        if let Some((name, names, held)) = crate::funceval::peek_frame(key, args.len(), shape).filter(|_| candidate) {
+            if self.same_call(inst, args, &names, &held)? {
+                if let Some(answer) = crate::funceval::take_frame() {
+                    let refusal = format!("'{name}' was run in the program in the evaluation's place");
+                    return self.answered(answer, &refusal).map(Entered::Made);
+                }
+            }
+        }
+        Ok(Entered::Interpret(crate::funceval::mark().map(|m| m as u64)))
+    }
+
+    /// An object an escalated `newobj` of this request made in the program, by address.
+    fn made_by_this_evaluation(&mut self, obj: Ref) -> bool {
+        if obj.is_null() || !crate::funceval::replaying() {
+            return false;
+        }
+        let Ok(value) = self.handle(obj) else { return false };
+        let Some(address) = reference_address(&value) else { return false };
+        crate::funceval::made_objects().iter().any(|h| h.cast::<ICorDebugValue>().ok().and_then(|v| reference_address(&v)) == Some(address))
+    }
+
+    /// Step 3: the refusal is offered frame by frame, innermost first, and the first frame
+    /// that can be handed to the program is recorded for the session to make whole. What
+    /// makes a frame eligible is [`Self::plan_escalation`]; a frame that is not is passed
+    /// over and the next one out is asked.
+    ///
+    /// **A frame that has been seen to store into the program is taken like any other**
+    /// (decided by the user 2026-10-20, `EVALUATOR.md` section 8 question 10): a call that
+    /// writes is made under `always`, offered under `onRequest` and made by the request that
+    /// expands it, and never made under `never` -- where no replay is open, this is not
+    /// reached, and the interpreter's own store refusal stands word for word. The store is
+    /// named with the call (`funceval::writing_name`), so an offer says the call writes.
+    #[allow(clippy::too_many_arguments)]
+    fn escalate(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], mark: u64, refusal: &str, wrote: Option<&str>, outermost: bool) -> R<()> {
+        if self.settled || !crate::funceval::replaying() {
+            return Ok(());
+        }
+        let name = self.method_name(method);
+        // What an offer shows for this frame: the call, and the store it was seen to make.
+        let named = match wrote {
+            Some(store) => crate::funceval::writing_name(&name, store),
+            None => name.clone(),
+        };
+        // A frame that cannot even be planned (a signature that does not read) is passed
+        // over like an ineligible one: the refusal in hand is the better sentence.
+        let plan = self.plan_escalation(shape, method, inst, args, &name).unwrap_or_else(|e| Err(e.0));
+        let planned = match plan {
+            Ok(planned) => planned,
+            Err(why) => {
+                crate::session::trace(|| format!("FuncEval escalation passes over '{name}': {why}"));
+                if outermost && crate::funceval::escalation_open() {
+                    // Step 5: no frame could be made without a string or a box the request has
+                    // to make first, so the innermost that can be made with one is.
+                    if let Some((frame, needs)) = self.deferred.take() {
+                        return self.take_with(frame, needs);
+                    }
+                    // The last frame offered, and none was taken: the refusal says why this
+                    // one could not be made either, since it is the call nearest what was asked.
+                    if !refusal.contains(NOT_IN_ITS_PLACE) {
+                        self.settled = true;
+                        return err(format!("{refusal}; and '{name}', the call it was reached from, {NOT_IN_ITS_PLACE}: {why}"));
+                    }
+                } else if outermost && crate::funceval::call_waiting() {
+                    // Another call of this round waits: the frame that needs a string or a box
+                    // is named all the same, as an eligible frame is, and taken in its own round.
+                    if let Some((frame, _)) = self.deferred.take() {
+                        self.settled = true;
+                        crate::funceval::wanted(&frame);
+                    }
+                }
+                return Ok(());
+            }
+        };
+        // Step 5: a frame that takes a string the interpretation built, or a copy of a struct
+        // it holds, can be made once the request has made that string (or box) in the
+        // program -- but one is made only when it must be: while a frame further out can be
+        // made without, that frame is taken (as before step 5), and the innermost frame that
+        // needs one is taken only at the last frame offered. Nearest-first alone made
+        // `StringBuilder.Append("   at ")` inside `StackTrace.ToString`, and then refused the
+        // caller's next interpreted store into that builder as a write, where making
+        // `StackTrace.ToString` whole answers (measured on `$exception.StackTrace`).
+        if let Some(needs) = planned.iter().find_map(Planned::prerequisite) {
+            if self.deferred.is_none() {
+                self.deferred = Some((named.clone(), needs));
+            }
+            if outermost {
+                if crate::funceval::escalation_open() {
+                    let (frame, needs) = self.deferred.take().expect("set just above");
+                    return self.take_with(frame, needs);
+                }
+                if crate::funceval::call_waiting() {
+                    self.settled = true;
+                    let (frame, _) = self.deferred.take().expect("set just above");
+                    crate::funceval::wanted(&frame);
+                }
+            }
+            return Ok(());
+        }
+        if !crate::funceval::escalation_open() {
+            // Another call of this round is already waiting (one a round): this frame is
+            // named all the same, so an `onRequest` listing offers every row that needs a
+            // call -- as it does a leaf call -- and is recorded in a round of its own. No
+            // outer frame is offered after it.
+            if crate::funceval::call_waiting() {
+                self.settled = true;
+                crate::funceval::wanted(&named);
+            }
+            return Ok(());
+        }
+        let recorded = self.instantiation_names(inst).and_then(|names| Ok((names, self.recorded(method, inst, planned, name.clone())?)));
+        let (inst_names, mut call) = match recorded {
+            Ok((names, Recorded::Call(call))) => (names, call),
+            // Planned above, so not reached: a frame that needs a string or a box first is
+            // deferred before it is recorded. Kept whole all the same.
+            Ok((_, Recorded::String(text))) => return self.take_with(named, Prerequisite::String(text)),
+            Ok((_, Recorded::Box(spec))) => {
+                crate::funceval::want_box(spec);
+                crate::funceval::wanted(&named);
+                self.settled = true;
+                return Ok(());
+            }
+            Err(e) => {
+                crate::session::trace(|| format!("FuncEval escalation could not record '{name}': {e}"));
+                return Ok(());
+            }
+        };
+        call.escalation = Some(crate::funceval::Escalation { mark: mark as usize, shape, inst_names });
+        crate::session::trace(|| format!("FuncEval escalation: '{name}' is to be made in place of: {refusal}{}", wrote.map(|w| format!(" (it writes to the program: {w})")).unwrap_or_default()));
+        crate::funceval::wanted(&named);
+        crate::funceval::record(call);
+        // The nearest frame is taken: no outer one is offered after it.
+        self.settled = true;
+        Ok(())
     }
 
     /// M5: the debuggee's own code calling back into the expression the user typed.
@@ -1564,6 +1781,593 @@ impl Memory for DebuggeeMemory<'_> {
     }
 
     fn address_of(&mut self, ptr: &cil::value::ManagedPtr) -> R<Option<u64>> {
+        let address = self.address_of_inner(ptr)?;
+        // Kept with the object it points into, so a call made in the debuggee with this
+        // address among its arguments can pin that object (`made_in_debuggee`).
+        if let (Some(address), Some(owner)) = (address, ptr_owner(ptr)) {
+            self.addressed.push((address, owner));
+        }
+        Ok(address)
+    }
+
+    fn read_memory(&mut self, address: u64, size: usize) -> R<Vec<u8>> {
+        let process = self.process()?;
+        let mut buf = vec![0u8; size];
+        let mut read = 0usize;
+        com_call!(process, ReadMemory, address, size as u32, buf.as_mut_ptr(), &mut read)?;
+        buf.truncate(read);
+        Ok(buf)
+    }
+
+    fn write_static(&mut self, _ty: TypeId, _field: FieldId, _value: Value) -> R<()> {
+        err("an evaluation does not write to the debuggee; the interpreter reached a static field store")
+    }
+}
+
+/// The refusal for an evaluation that reached `Debugger.NotifyOfCrossThreadDependency`
+/// (interpreted) or raised its notification (made in the program, `session.rs`).
+pub(crate) const CROSS_THREAD: &str = "the function evaluation requires all threads to run: it reached 'System.Diagnostics.Debugger.NotifyOfCrossThreadDependency', where the program waits on another thread, and every other thread is stopped while it is evaluated";
+
+/// How a refusal says the call it was reached from could not be made in its place (step 3).
+const NOT_IN_ITS_PLACE: &str = "cannot be made in the program in its place";
+
+/// One argument of a call to be made in the debuggee, as planned before anything is made:
+/// a value the program holds, a null, or a primitive's bytes at the parameter's type --
+/// and since step 5 a string the interpretation built, which the request makes in the
+/// program first (`String`, or `Made` once the pool has it).
+enum Planned {
+    Object(Ref),
+    Null,
+    Primitive { et: u32, bytes: Vec<u8> },
+    String(String),
+    Made { text: String, handle: ComPtr<ICorDebugHandleValue> },
+    /// A struct copy the interpretation holds, to be boxed in the program first (step 5).
+    Box(Value),
+    /// The same, once the request has boxed it.
+    Boxed { key: String, handle: ComPtr<ICorDebugHandleValue> },
+}
+
+impl Planned {
+    /// What has to be made in the program before a call with this argument can be: a
+    /// string, or a box of a struct copy (step 5).
+    fn prerequisite(&self) -> Option<Prerequisite> {
+        match self {
+            Planned::String(text) => Some(Prerequisite::String(text.clone())),
+            Planned::Box(value) => Some(Prerequisite::Box(value.clone())),
+            _ => None,
+        }
+    }
+}
+
+/// Something a call needs made in the program before it can be made itself (step 5).
+#[derive(Clone)]
+enum Prerequisite {
+    String(String),
+    Box(Value),
+}
+
+/// What recording a planned call came to: the call, or first a string or a box it takes,
+/// to be made in a round of its own (step 5).
+enum Recorded {
+    Call(crate::funceval::Call),
+    String(String),
+    Box(crate::funceval::BoxSpec),
+}
+
+/// How a struct copy stands for a call (step 5).
+enum BoxPlan {
+    /// Boxed by this request already.
+    Ready { key: String, handle: ComPtr<ICorDebugHandleValue> },
+    /// A string one of its fields holds has to be made first.
+    String(String),
+    /// To be boxed.
+    Make,
+}
+
+impl DebuggeeMemory<'_> {
+    /// Take a frame that needs a string or a box made first (step 5): this round makes it,
+    /// and the next records the frame with it. The frame is named, so an offer says which
+    /// call the expansion makes.
+    fn take_with(&mut self, frame: String, needs: Prerequisite) -> R<()> {
+        match needs {
+            Prerequisite::String(text) => {
+                crate::session::trace(|| format!("FuncEval escalation: '{frame}' takes a string this evaluation built, {text:?}, which is made in the program first"));
+                crate::funceval::want_string(&text);
+            }
+            Prerequisite::Box(value) => {
+                let spec = self.box_spec(&value)?;
+                crate::session::trace(|| format!("FuncEval escalation: '{frame}' takes a copy of a struct, {}, which is boxed in the program first", spec.key));
+                crate::funceval::want_box(spec);
+            }
+        }
+        crate::funceval::wanted(&frame);
+        self.settled = true;
+        Ok(())
+    }
+
+    /// Whether a struct copy can be boxed in the program for a call, and how it stands: its
+    /// fields must be numbers, nulls, objects the program holds, strings (made first) or
+    /// struct copies of the same kind -- anything the interpretation alone made, or a
+    /// struct still in place, has nothing a box could hold.
+    fn plan_box(&mut self, value: &Value) -> R<std::result::Result<BoxPlan, String>> {
+        let mut missing = None;
+        let key = match self.struct_key(value, &mut missing)? {
+            Ok(key) => key,
+            Err(why) => return Ok(Err(why)),
+        };
+        if let Some(text) = missing {
+            return Ok(Ok(BoxPlan::String(text)));
+        }
+        Ok(Ok(match crate::funceval::made_box(&key) {
+            Some(handle) => BoxPlan::Ready { key, handle },
+            None => BoxPlan::Make,
+        }))
+    }
+
+    /// A struct copy's identity: its type and every field's value, an object by its address
+    /// now. `missing` is set to the first string field the request has not made yet.
+    fn struct_key(&mut self, value: &Value, missing: &mut Option<String>) -> R<std::result::Result<String, String>> {
+        Ok(Ok(match value {
+            Value::Struct { ty, fields } => {
+                let t = self.type_at(*ty)?;
+                let name = types::type_name(&t, self.modules).unwrap_or_else(|_| "?".into());
+                let mut parts = Vec::with_capacity(fields.len());
+                for (field, v) in fields {
+                    let token = self.field_at(*field)?.token;
+                    match self.struct_key(v, missing)? {
+                        Ok(part) => parts.push(format!("{token:#x}={part}")),
+                        Err(why) => return Ok(Err(why)),
+                    }
+                }
+                format!("{name} {{ {} }}", parts.join(", "))
+            }
+            Value::I32(i) => format!("{i}"),
+            Value::I64(i) => format!("{i}L"),
+            Value::NativeInt(i) => format!("{i}n"),
+            Value::F(f) => format!("{f:?}"),
+            Value::Obj(r) if r.is_null() => "null".into(),
+            Value::Obj(r) => match reference_address(&self.handle(*r)?) {
+                Some(address) => format!("@{address:#x}"),
+                None => return Ok(Err("a field of it is a struct in place, which a box cannot hold".into())),
+            },
+            Value::Str(text) => {
+                if missing.is_none() && crate::funceval::made_string(text).is_none() {
+                    *missing = Some(text.clone());
+                }
+                format!("{text:?}")
+            }
+            Value::Built(_) => return Ok(Err("a field of it is an object this evaluation built, which exists nowhere in the program".into())),
+            Value::Lambda(_) => return Ok(Err("a field of it is a lambda written in the expression".into())),
+            Value::ByRef(_) => return Ok(Err("a field of it is a managed pointer the evaluation holds".into())),
+            Value::TypeHandle(_) | Value::FieldHandle(_) => return Ok(Err("a field of it is a runtime handle the evaluation holds".into())),
+        }))
+    }
+
+    /// The box to make for a struct copy: its class, its type arguments and its fields, an
+    /// object field by a strong handle (the box is made by a `Continue`, which neuters
+    /// everything else).
+    fn box_spec(&mut self, value: &Value) -> R<crate::funceval::BoxSpec> {
+        let Value::Struct { ty, fields } = value else { return err("only a struct copy is boxed") };
+        let t = self.type_at(*ty)?;
+        let class = com_get!(t, GetClass => ICorDebugClass)?;
+        let type_args = types::type_parameters(&t)?;
+        let mut missing = None;
+        let key = match self.struct_key(value, &mut missing)? {
+            Ok(key) => key,
+            Err(why) => return err(why),
+        };
+        let fields = self.field_writes(fields)?;
+        Ok(crate::funceval::BoxSpec { key, class, type_args, fields })
+    }
+
+    fn field_writes(&mut self, fields: &[(FieldId, Value)]) -> R<Vec<crate::funceval::FieldWrite>> {
+        use crate::funceval::{BoxField, FieldWrite};
+        let mut out = Vec::with_capacity(fields.len());
+        for (field, v) in fields {
+            let slot = self.field_at(*field)?;
+            let (class, token) = (slot.class.clone(), slot.token);
+            let value = match v {
+                Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => BoxField::Number(v.clone()),
+                Value::Obj(r) if r.is_null() => BoxField::Null,
+                Value::Obj(r) => BoxField::Object(strong_handle(&self.handle(*r)?, HANDLE_STRONG)?),
+                Value::Str(text) => BoxField::Pooled(crate::funceval::made_string(text).ok_or_else(|| MemoryError(format!("the string {text:?} has not been made in the program")))?),
+                Value::Struct { fields: inner, .. } => BoxField::Struct(self.field_writes(inner)?),
+                _ => return err("a field of the struct copy cannot be written into a box"),
+            };
+            out.push(FieldWrite { class, token, value });
+        }
+        Ok(out)
+    }
+
+    /// `EVALUATOR.md` section 8 question 10: a call the interpreter cannot make itself -- a
+    /// JIT placeholder, a method with no IL body -- made in the debuggee instead, by
+    /// replay. `Ok(None)` means "not made": no replay is open (`never`, a breakpoint
+    /// condition, a value being rendered), or this run has recorded the call for the
+    /// session to make and the caller refuses with its own sentence, which the session
+    /// replaces. A call that cannot be made at all is refused here, by name and reason.
+    fn made_in_debuggee(&mut self, method: MethodId, inst: &Instantiation, args: &[Value], refusal: &str) -> R<Option<Made>> {
+        if !crate::funceval::replaying() {
+            return Ok(None);
+        }
+        let name = self.method_name(method);
+        let planned = match self.plan_call(method, inst, args, &name)? {
+            Ok(planned) => planned,
+            Err(why) => return err(format!("{refusal}; it is not run in the program instead: {why}")),
+        };
+        if let Some(why) = self.struct_return(method, inst, &name)? {
+            return err(format!("{refusal}; it is not run in the program instead: {why}"));
+        }
+        // A box is handed only to a method with an IL body (an escalated frame, a
+        // presentation, a setter). Measured 2026-10-20 on 10.0.13: the FCall
+        // `RuntimeMethodHandle.GetMethodTable(RuntimeMethodHandleInternal)` made with the
+        // copy boxed answered `MethodTable*`s of 0 and of the heap's own words, though the
+        // box read back equal and a managed callee given the same box (a one-`IntPtr` struct)
+        // answers it exactly; a call made with what it answered took the program down.
+        // Refused here, the frame that called it is made in its place with the box instead.
+        if let Some(i) = planned.iter().position(|p| matches!(p, Planned::Box(_) | Planned::Boxed { .. })) {
+            let has_this = types_param_count(self.modules, method).is_some_and(|n| args.len() > n);
+            let what = if has_this && i == 0 { "its receiver".to_string() } else { format!("its argument {}", if has_this { i } else { i + 1 }) };
+            return err(format!(
+                "{refusal}; it is not run in the program instead: {what} is a copy of a struct the evaluation holds, and a box of one is handed only to a method with an IL body"
+            ));
+        }
+        let (module_idx, token) = unpack(method);
+        match crate::funceval::next_call((module_idx, token), args.len(), &name) {
+            crate::funceval::Next::Memo(answer) => self.answered(answer, refusal).map(Some),
+            crate::funceval::Next::Mismatch(why) => {
+                self.settled = true;
+                err(format!("{refusal}; {why}"))
+            }
+            crate::funceval::Next::Unmade { first } => {
+                if first {
+                    match self.recorded(method, inst, planned, name)? {
+                        Recorded::Call(call) => crate::funceval::record(call),
+                        Recorded::String(text) => crate::funceval::want_string(&text),
+                        Recorded::Box(spec) => crate::funceval::want_box(spec),
+                    }
+                }
+                // This call is the one the evaluation needs (named either way): no enclosing
+                // frame is offered in its place.
+                self.settled = true;
+                Ok(None)
+            }
+        }
+    }
+
+    /// Whether an interpreted frame can be made whole in the program (section 8 question 10,
+    /// step 3), and its arguments if so. **Eligible**: its receiver and every argument are
+    /// the program's own values -- an object the program holds (or one an earlier call made
+    /// in the program returned), null, or a primitive -- and what it returns can be held
+    /// across the next `Continue`. Everything [`Self::plan_call`] refuses makes a frame
+    /// ineligible, and for the same reasons: an object, a string, a struct copy, a lambda,
+    /// a runtime handle or a managed pointer the *interpreter* made exists nowhere in the
+    /// program (a struct receiver arrives as such a pointer), and a frame of `Monitor` or
+    /// `Lock` would leave a lock taken alone. Two more for a whole frame: a struct return,
+    /// which `GetResult` cannot hand back as anything a strong handle holds, and a
+    /// constructor of a value type (only a class's `newobj` is made).
+    fn plan_escalation(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], name: &str) -> R<std::result::Result<Vec<Planned>, String>> {
+        let planned = match self.plan_call(method, inst, args, name)? {
+            Ok(planned) => planned,
+            Err(why) => return Ok(Err(why)),
+        };
+        // A struct the program holds in place -- a local, a field -- arrives as a live
+        // value with no address of its own: no strong handle holds it, so since step 5 it is
+        // passed as the live value in the round that recorded it (`CallArg::InPlace`), and a
+        // replay knows it by its home and its bytes. Anything else without a reference
+        // address is not a value this can pass.
+        for (i, plan) in planned.iter().enumerate() {
+            if let Planned::Object(r) = plan {
+                let value = self.handle(*r)?;
+                if reference_address(&value).is_none() && in_place_struct(&value).is_none() {
+                    let what = if i == 0 && args.len() > types_param_count(self.modules, method).unwrap_or(args.len()) { "its receiver".to_string() } else { format!("its argument {}", i + 1) };
+                    return Ok(Err(format!("{what} is a struct the program holds in place, which no handle holds across the call")));
+                }
+            }
+        }
+        if shape == Shape::Call {
+            if let Some(why) = self.struct_return(method, inst, name)? {
+                return Ok(Err(why));
+            }
+        }
+        Ok(Ok(planned))
+    }
+
+    /// Why a call cannot be made because of what it returns: a struct (not an enum, not a
+    /// primitive in a struct's clothing), which `GetResult` hands back as nothing a strong
+    /// handle holds as the struct -- measured 2026-10-20 on 10.0.13, a QCall returning a
+    /// `RuntimeMethodHandleInternal` (`RuntimeMethodHandle.GetStubIfNeededInternal`) kept
+    /// that way read back a field of native garbage, and the next call made with it took the
+    /// program down. Both a leaf call and an escalated frame ask this.
+    fn struct_return(&mut self, method: MethodId, inst: &Instantiation, name: &str) -> R<Option<String>> {
+        let (module_idx, token) = unpack(method);
+        let modules = self.modules;
+        let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+        let props = module.metadata.method_props(token)?;
+        let Some((ret, _)) = types::method_sig_shapes(&module.metadata, &props.signature) else { return Ok(None) };
+        let value_type = match ret.et {
+            ELEMENT_TYPE_VALUETYPE => true,
+            ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                let ids = if ret.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
+                match ret.index.and_then(|n| ids.get(n as usize)) {
+                    Some(id) => {
+                        let ty = self.type_at(*id)?;
+                        let mut et = 0u32;
+                        com_call!(ty, GetType, &mut et)?;
+                        et == ELEMENT_TYPE_VALUETYPE
+                    }
+                    None => true,
+                }
+            }
+            _ => false,
+        };
+        if value_type && self.primitive_parameter(module, ret, inst)?.is_none() {
+            return Ok(Some(format!("'{name}' returns a struct, which a func-eval's answer cannot be held as")));
+        }
+        Ok(None)
+    }
+
+    /// Whether `args` are the arguments an escalated frame was made with: the same
+    /// instantiation by name, the same primitives, and the same objects -- compared by the
+    /// address each has *now*, since the call made in between may have moved them.
+    fn same_call(&mut self, inst: &Instantiation, args: &[Value], names: &[String], held: &[crate::funceval::CallArg]) -> R<bool> {
+        if self.instantiation_names(inst)? != names || args.len() != held.len() {
+            return Ok(false);
+        }
+        for (arg, kept) in args.iter().zip(held) {
+            let same = match (arg, kept) {
+                (Value::Obj(r), crate::funceval::CallArg::Null) => r.is_null(),
+                (Value::Obj(r), crate::funceval::CallArg::Object(handle)) if !r.is_null() => {
+                    let mine = reference_address(&self.handle(*r)?);
+                    let theirs = reference_address(&handle.cast::<ICorDebugValue>()?);
+                    mine.is_some() && mine == theirs
+                }
+                // A struct in place is the same struct when it is at the same home with the
+                // same bytes: a call that changed it is not the call the memo answered.
+                (Value::Obj(r), crate::funceval::CallArg::InPlace { address, bytes, .. }) if !r.is_null() => {
+                    in_place_struct(&self.handle(*r)?).is_some_and(|(a, b)| a == *address && b == *bytes)
+                }
+                (Value::Str(text), crate::funceval::CallArg::Made { text: made, .. }) => text == made,
+                (copy @ Value::Struct { .. }, crate::funceval::CallArg::Boxed { key, .. }) => matches!(self.struct_key(copy, &mut None)?, Ok(k) if k == *key),
+                (value, crate::funceval::CallArg::Primitive { et, bytes }) => primitive_bytes(*et, value).as_ref() == Some(bytes),
+                _ => false,
+            };
+            if !same {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// An instantiation's types by name, class then method.
+    fn instantiation_names(&self, inst: &Instantiation) -> R<Vec<String>> {
+        let (class, method) = self.instantiation_types(inst)?;
+        Ok(class.iter().chain(method.iter()).map(|t| types::type_name(t, self.modules).unwrap_or_else(|_| "?".into())).collect())
+    }
+
+    /// Whether this call can be made in the debuggee, and its arguments if so. The
+    /// refusals are the design's: a call is made with what the *program* holds, and
+    /// nothing the interpreter made can be handed to it.
+    fn plan_call(&mut self, method: MethodId, inst: &Instantiation, args: &[Value], name: &str) -> R<std::result::Result<Vec<Planned>, String>> {
+        let (module_idx, token) = unpack(method);
+        let modules = self.modules;
+        let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+        let props = module.metadata.method_props(token)?;
+        let owner = module.metadata.type_def_full_name(props.class).unwrap_or_default();
+        // A lock taken by a call made alone stays held by this thread: the interpreted
+        // body that would release it goes on in *our* process, and if anything after the
+        // call is refused -- which is the common case -- nothing ever releases it, and
+        // every other thread that wants the lock waits forever. Running the whole method
+        // that takes and releases it is step 3's (a getter func-evaluated whole).
+        if matches!(owner.as_str(), "System.Threading.Monitor" | "System.Threading.Lock") {
+            return Ok(Err(format!(
+                "'{name}' takes or releases a lock that the rest of the interpreted body would release or had taken, and a lock taken by a call made on its own stays held by this thread if the interpretation stops before it is released"
+            )));
+        }
+        // An allocation primitive hands back an empty object for the interpreted body to
+        // fill, and the interpreter writes nowhere in the program: made alone it buys a
+        // refused store. Refused, so that escalation makes the call that fills it instead
+        // (`StringBuilder.ToString`, measured on `$exception.StackTrace`, 2026-10-19).
+        if owner == "System.String" && props.name == "FastAllocateString" {
+            return Ok(Err(format!(
+                "'{name}' allocates an empty string for the interpreted body to fill, and the interpreter does not write into the program's memory"
+            )));
+        }
+        let Some((ret, params)) = types::method_sig_shapes(&module.metadata, &props.signature) else {
+            return Err(MemoryError(format!("the signature of '{name}' could not be read")));
+        };
+        if ret.et == ELEMENT_TYPE_BYREF {
+            return Ok(Err(format!("'{name}' returns a reference (a managed pointer), which a func-eval cannot hand back")));
+        }
+        let has_this = args.len() == params.len() + 1;
+        if !has_this && args.len() != params.len() {
+            return Err(MemoryError(format!("'{name}' takes {} argument(s) and was given {}", params.len(), args.len())));
+        }
+        let mut planned = Vec::with_capacity(args.len());
+        for (i, arg) in args.iter().enumerate() {
+            let what = if has_this && i == 0 { "its receiver".to_string() } else { format!("its argument {}", if has_this { i } else { i + 1 }) };
+            let param = if has_this && i == 0 { None } else { Some(params[if has_this { i - 1 } else { i }]) };
+            let plan = match arg {
+                Value::Obj(r) if r.is_null() => Planned::Null,
+                Value::Obj(r) => Planned::Object(*r),
+                Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => {
+                    let Some(param) = param else {
+                        return Ok(Err(format!("{what} is a value of a value type, which is passed by reference")));
+                    };
+                    let Some(et) = self.primitive_parameter(module, param, inst)? else {
+                        return Ok(Err(format!("{what} is a number, and the parameter it is passed to is not one of the primitive types a func-eval argument is made of")));
+                    };
+                    match primitive_bytes(et, arg) {
+                        Some(bytes) => Planned::Primitive { et, bytes },
+                        None => return Ok(Err(format!("{what} does not fit the parameter's type"))),
+                    }
+                }
+                Value::ByRef(_) => {
+                    return Ok(Err(format!("{what} is a managed pointer the evaluation holds, which cannot be handed to the program")));
+                }
+                // Step 5: made in the program for the call (an allocation, nothing the program
+                // holds is written), at the parameter a string can be passed to.
+                Value::Str(text) => {
+                    if param.is_some_and(|p| !matches!(p.et, ELEMENT_TYPE_STRING | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR)) {
+                        return Ok(Err(format!("{what} is a string this evaluation built, and the parameter it is passed to does not take a string")));
+                    }
+                    match crate::funceval::made_string(text) {
+                        Some(handle) => Planned::Made { text: text.clone(), handle },
+                        None => Planned::String(text.clone()),
+                    }
+                }
+                Value::Built(_) => {
+                    return Ok(Err(format!("{what} is an object this evaluation built (section 8 question 8), which exists nowhere in the program")));
+                }
+                // Step 5: boxed in the program first (the runtime unboxes it for a struct
+                // parameter or a value class's `this`), where its fields are values a box can
+                // hold.
+                Value::Struct { .. } => {
+                    if param.is_some_and(|p| !matches!(p.et, ELEMENT_TYPE_VALUETYPE | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR)) {
+                        return Ok(Err(format!("{what} is a copy of a struct the evaluation holds, and the parameter it is passed to does not take one")));
+                    }
+                    match self.plan_box(arg)? {
+                        Ok(BoxPlan::Ready { key, handle }) => Planned::Boxed { key, handle },
+                        Ok(BoxPlan::String(text)) => Planned::String(text),
+                        Ok(BoxPlan::Make) => Planned::Box(arg.clone()),
+                        Err(why) => return Ok(Err(format!("{what} is a copy of a struct the evaluation holds, not a value in the program, and it cannot be boxed there: {why}"))),
+                    }
+                }
+                Value::Lambda(_) => {
+                    return Ok(Err(format!("{what} is a lambda written in the expression, which has no delegate in the program")));
+                }
+                Value::TypeHandle(_) | Value::FieldHandle(_) => {
+                    return Ok(Err(format!("{what} is a runtime handle the evaluation holds, not a value in the program")));
+                }
+            };
+            planned.push(plan);
+        }
+        Ok(Ok(planned))
+    }
+
+    /// The primitive element type a parameter takes a number as: the primitive itself, an
+    /// enum's underlying type (funceval normalises an enum parameter to it,
+    /// `MetaSig::NextArgNormalized`), a pointer as a native int, and a generic parameter
+    /// as what this call's instantiation makes it.
+    fn primitive_parameter(&mut self, module: &Module, param: types::SigShape, inst: &Instantiation) -> R<Option<u32>> {
+        let et = match param.et {
+            ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                let ids = if param.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
+                let Some(id) = param.index.and_then(|n| ids.get(n as usize)) else { return Ok(None) };
+                let ty = self.type_at(*id)?;
+                let mut et = 0u32;
+                com_call!(ty, GetType, &mut et)?;
+                if et == ELEMENT_TYPE_VALUETYPE {
+                    return Ok(self.enum_underlying_of_type(&ty));
+                }
+                et
+            }
+            ELEMENT_TYPE_VALUETYPE => {
+                let Some(token) = param.token else { return Ok(None) };
+                let Ok((_, class)) = super::instantiate::class_of_token(module, token, self.modules) else { return Ok(None) };
+                return Ok(self.enum_underlying(&class));
+            }
+            ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => ELEMENT_TYPE_I,
+            et => et,
+        };
+        Ok(types::is_primitive(et).then_some(et).filter(|et| *et != ELEMENT_TYPE_STRING && *et != ELEMENT_TYPE_OBJECT))
+    }
+
+    fn enum_underlying_of_type(&self, ty: &ComPtr<ICorDebugType>) -> Option<u32> {
+        let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+        self.enum_underlying(&class)
+    }
+
+    /// An enum's underlying primitive: the element type of its one instance field,
+    /// `value__` (II.14.3).
+    fn enum_underlying(&self, class: &ComPtr<ICorDebugClass>) -> Option<u32> {
+        let (module, td) = self.modules.for_class(class).ok()?;
+        let fields = module.metadata.enum_fields(td).ok()?;
+        fields.into_iter().find_map(|fd| {
+            let f = module.metadata.field_props(fd).ok()?;
+            (f.name == "value__" && f.attrs & fdStatic == 0).then(|| f.signature.get(1).copied().map(u32::from)).flatten()
+        })
+    }
+
+    /// The call as the session will make it: the function, its type arguments, and every
+    /// argument converted to something that survives a `Continue` -- a strong handle on an
+    /// object, the bytes of a primitive -- plus a pinned handle on every object this
+    /// evaluation took an address inside, when a pointer is among the arguments.
+    ///
+    /// Step 5: a struct the program holds in place is passed as the live value
+    /// (`CallArg::InPlace`), and a string the interpretation built as the object the
+    /// request made for it -- or, where none is made yet, that string is what this round
+    /// asks for instead of the call (`Recorded::String`), and the call is recorded in the
+    /// next round with it.
+    fn recorded(&mut self, method: MethodId, inst: &Instantiation, planned: Vec<Planned>, name: String) -> R<Recorded> {
+        match planned.iter().find_map(Planned::prerequisite) {
+            Some(Prerequisite::String(text)) => return Ok(Recorded::String(text)),
+            Some(Prerequisite::Box(value)) => return Ok(Recorded::Box(self.box_spec(&value)?)),
+            None => {}
+        }
+        let (module_idx, token) = unpack(method);
+        let (module, _) = self.method_module(method)?;
+        let function = module.function(token)?;
+        let (class, method_args) = self.instantiation_types(inst)?;
+        let type_args: Vec<ComPtr<ICorDebugType>> = class.into_iter().chain(method_args).collect();
+        let mut args = Vec::with_capacity(planned.len());
+        let mut pointer = false;
+        for plan in planned {
+            args.push(match plan {
+                Planned::Null => crate::funceval::CallArg::Null,
+                Planned::Primitive { et, bytes } => {
+                    pointer |= matches!(et, ELEMENT_TYPE_I | ELEMENT_TYPE_U);
+                    crate::funceval::CallArg::Primitive { et, bytes }
+                }
+                Planned::Object(r) => {
+                    let value = self.handle(r)?;
+                    match in_place_struct(&value) {
+                        Some((address, bytes)) if reference_address(&value).is_none() => crate::funceval::CallArg::InPlace { value, address, bytes },
+                        _ => crate::funceval::CallArg::Object(strong_handle(&value, HANDLE_STRONG)?),
+                    }
+                }
+                Planned::Made { text, handle } => crate::funceval::CallArg::Made { text, handle },
+                Planned::Boxed { key, handle } => crate::funceval::CallArg::Boxed { key, handle },
+                Planned::String(_) | Planned::Box(_) => unreachable!("what is still to be made is asked for above"),
+            });
+        }
+        let mut pins = Vec::new();
+        if pointer {
+            let mut seen: Vec<Ref> = Vec::new();
+            for (_, owner) in self.addressed.clone() {
+                if seen.contains(&owner) {
+                    continue;
+                }
+                seen.push(owner);
+                let value = self.handle(owner)?;
+                pins.push(strong_handle(&value, HANDLE_PINNED)?);
+            }
+        }
+        Ok(Recorded::Call(crate::funceval::Call { key: (module_idx, token), name, function, type_args, args, pins, escalation: None, new_object: false }))
+    }
+
+    /// A memo entry, as the interpreted caller sees it.
+    fn answered(&mut self, answer: crate::funceval::Answer, refusal: &str) -> R<Made> {
+        use crate::funceval::Answer;
+        Ok(match answer {
+            Answer::Void => Made::Returned(None),
+            Answer::Null => Made::Returned(Some(Value::Obj(Ref::NULL))),
+            Answer::Object(handle) => {
+                let value = handle.cast::<ICorDebugValue>()?;
+                Made::Returned(Some(self.to_stack(&value)?))
+            }
+            Answer::Primitive { et, bytes } => Made::Returned(Some(stack_primitive(et, &bytes).ok_or_else(|| MemoryError(format!("{refusal}; it ran in the program and returned a value of element type 0x{et:x}, which the interpreter does not hold")))?)),
+            Answer::Threw { exception, type_name } => {
+                let value = exception.cast::<ICorDebugValue>()?;
+                Made::Threw { exception: self.intern(&value), type_name }
+            }
+            Answer::Failed(why) => {
+                self.settled = true;
+                return err(why);
+            }
+        })
+    }
+
+    fn address_of_inner(&mut self, ptr: &cil::value::ManagedPtr) -> R<Option<u64>> {
         use cil::value::ManagedPtr;
         let value = match ptr {
             ManagedPtr::Field { obj, field } => {
@@ -1604,21 +2408,6 @@ impl Memory for DebuggeeMemory<'_> {
         Ok(Some(address))
     }
 
-    fn read_memory(&mut self, address: u64, size: usize) -> R<Vec<u8>> {
-        let process = self.process()?;
-        let mut buf = vec![0u8; size];
-        let mut read = 0usize;
-        com_call!(process, ReadMemory, address, size as u32, buf.as_mut_ptr(), &mut read)?;
-        buf.truncate(read);
-        Ok(buf)
-    }
-
-    fn write_static(&mut self, _ty: TypeId, _field: FieldId, _value: Value) -> R<()> {
-        err("an evaluation does not write to the debuggee; the interpreter reached a static field store")
-    }
-}
-
-impl DebuggeeMemory<'_> {
     /// Whether a type is an interface (II.23.1.15 `tdInterface`).
     ///
     /// Only a `TypeDef` can say, so a type with no class behind it -- a primitive, an
@@ -2389,6 +3178,96 @@ fn explicit_impl_matches(module: &Module, body: u32, decl: u32, iface_full: &str
             Err(_) => false,
         },
     }
+}
+
+/// How many parameters a method declares, `this` not counted.
+fn types_param_count(modules: &Modules, method: MethodId) -> Option<usize> {
+    let (module_idx, token) = unpack(method);
+    let module = modules.get(module_idx)?;
+    let props = module.metadata.method_props(token).ok()?;
+    types::method_sig_shapes(&module.metadata, &props.signature).map(|(_, params)| params.len())
+}
+
+/// A value an escalated frame may take: the program's own object or null, or a number.
+fn program_value(value: &Value) -> bool {
+    matches!(value, Value::Obj(_) | Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_))
+}
+
+/// The debuggee object a managed pointer points into, where it points into one.
+fn ptr_owner(ptr: &cil::value::ManagedPtr) -> Option<Ref> {
+    use cil::value::ManagedPtr;
+    match ptr {
+        ManagedPtr::Field { obj, .. } | ManagedPtr::Unboxed { obj } => Some(*obj),
+        ManagedPtr::Element { array, .. } => Some(*array),
+        ManagedPtr::FieldOf { base, .. } => ptr_owner(base),
+        _ => None,
+    }
+}
+
+/// A handle of `kind` on the object a value is or refers to.
+pub(crate) fn strong_handle(value: &ComPtr<ICorDebugValue>, kind: CorDebugHandleType) -> R<ComPtr<ICorDebugHandleValue>> {
+    let peeled = values::peel(value)?;
+    let heap = peeled
+        .value
+        .cast::<ICorDebugHeapValue2>()
+        .or_else(|_| value.cast::<ICorDebugReferenceValue>().and_then(|r| com_get!(r, Dereference => ICorDebugValue)).and_then(|v| v.cast::<ICorDebugHeapValue2>()))
+        .map_err(|e| MemoryError(format!("a handle could not be made on an argument: {e}")))?;
+    Ok(com_get!(heap, CreateHandle => ICorDebugHandleValue, kind)?)
+}
+
+/// A stack value's bytes at a primitive element type, little-endian at the type's width.
+fn primitive_bytes(et: u32, value: &Value) -> Option<Vec<u8>> {
+    let int = |v: &Value| -> Option<i64> {
+        match v {
+            Value::I32(i) => Some(i64::from(*i)),
+            Value::I64(i) | Value::NativeInt(i) => Some(*i),
+            _ => None,
+        }
+    };
+    Some(match et {
+        ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 => vec![int(value)? as u8],
+        ELEMENT_TYPE_CHAR | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 => (int(value)? as u16).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 => (int(value)? as u32).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_I | ELEMENT_TYPE_U => int(value)?.to_le_bytes().to_vec(),
+        ELEMENT_TYPE_R4 => match value {
+            Value::F(f) => (*f as f32).to_le_bytes().to_vec(),
+            _ => return None,
+        },
+        ELEMENT_TYPE_R8 => match value {
+            Value::F(f) => f.to_le_bytes().to_vec(),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// A primitive's bytes as the evaluation stack holds it (III.1.1): narrower than four
+/// bytes widens to `I32` by the type's own sign.
+fn stack_primitive(et: u32, bytes: &[u8]) -> Option<Value> {
+    Some(match et {
+        ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_I4 => Value::I32(values::le_i64(bytes) as i32),
+        ELEMENT_TYPE_CHAR | ELEMENT_TYPE_U1 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_U4 => Value::I32(values::le_u64(bytes) as u32 as i32),
+        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => Value::I64(values::le_i64(bytes)),
+        ELEMENT_TYPE_I | ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Value::NativeInt(values::le_i64(bytes)),
+        ELEMENT_TYPE_R4 => Value::F(f64::from(f32::from_le_bytes(bytes.get(..4)?.try_into().ok()?))),
+        ELEMENT_TYPE_R8 => Value::F(f64::from_le_bytes(bytes.get(..8)?.try_into().ok()?)),
+        _ => return None,
+    })
+}
+
+/// A struct the program holds in place (step 5): a live value-type value's home -- its
+/// address, 0 where it is in a register -- and its bytes, which together are what a replay
+/// knows it by. `None` for anything that is not a struct.
+pub(crate) fn in_place_struct(value: &ComPtr<ICorDebugValue>) -> Option<(u64, Vec<u8>)> {
+    let mut et = 0u32;
+    com_call!(value, GetType, &mut et).ok()?;
+    if et != ELEMENT_TYPE_VALUETYPE {
+        return None;
+    }
+    let mut address = 0u64;
+    let _ = com_call!(value, GetAddress, &mut address);
+    let bytes = values::read_generic(value).ok()?;
+    Some((address, bytes))
 }
 
 /// The address a reference value points at, or `None` for a value that is not a

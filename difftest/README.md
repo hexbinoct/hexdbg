@@ -97,6 +97,16 @@ judgement file that gained something. An archive's `_meta.json` records the inst
 sides differ, or when neither side recorded them: a CoreLib frame at a different line is
 the patch axis before it is the platform axis.
 
+**An arm one archive has and the other does not** (`hexdbg-always/net10.0`, until every
+machine has re-dumped with it) is never compared and never dropped silently: `crossdiff`
+prints `NOTE <scenario>: <arm> is only in <archive>; not compared` per scenario and a
+closing line per arm with the count, and the shared arms are compared as usual. It also
+notes a hexdbg arm whose `_meta.json` records a func-eval mode on one side only (an archive
+dumped before the setting, whose engine had none) or two different modes. `run.py
+--from-dump` over such an archive compares the arms it has, names the absent one, and exits
+`unavailable` (2), not green; `difftest.stale` judges that pairing's entries only from the
+archives that have the arm and lists them as not judged where none does.
+
 `run.py --baseline DIR` does the same comparison but captures fresh first, which is the
 developer's version of the question — "does this machine agree with the recorded one?"
 `crossdiff` is CI's version, and re-runs nothing.
@@ -296,6 +306,24 @@ each judgement is in the scenario's adjudications file under the
 is worth recording here because it is the same class as netcoredbg's stale tree: a node
 that keeps mscordbi's object snapshot keeps showing a field's old value after a set;
 hexdbg now re-fetches every node along its path on each read.
+
+**The hexdbg arm has a func-eval mode; the oracles do not** (2026-10-19). Both oracles run
+code in the debuggee whenever a value needs it; hexdbg does as its `funcEval` setting says
+(`never` / `onRequest` / `always`, EVALUATOR.md §8 question 3). The adapter always sends the
+mode in the launch arguments -- `onRequest`, the engine default, unless the arm entry or the
+scenario says `"func_eval": "..."` (and `"func_eval_timeout_ms"`) -- because hexdbg also reads a
+per-user settings file, and an archive whose mode came from whatever file the box had would
+not say what it measured. `run.py` prints the mode beside the arm and `--dump` records it in
+`_meta.json` (`"func_eval": {"hexdbg/net10.0": "onRequest"}`).
+
+**An arm in another mode is another arm** (2026-10-19). `{"adapter": "hexdbg", "framework":
+"net10.0", "func_eval": "always"}` is named `hexdbg-always/net10.0` (`adapters.arm_name`: the
+resolved mode is in the name whenever it is not the default), so its dump file
+(`hexdbg-always_net10.0.json`), its pairing and its adjudications are its own, and a note
+written about one mode can never cover the other -- in either direction, and no verdict is
+inherited between them. Two arms that would share a name are refused. Eight scenarios carry
+it -- six from the first slice, `graphs` and `linq` since the second (the sections below say
+which and why); `tools/func_eval_reach.py` re-measures where a mode reaches.
 
 **Legal, carried from ROADMAP §6:** netcoredbg and sharpdbg are MIT, so diffing against
 them is fine as long as attribution is preserved. **vsdbg is not** — read its EULA before
@@ -695,6 +723,23 @@ line a step can plausibly land on is marked, not just the ones a breakpoint is s
 A landing records position and not the variables tree. That is what netcoredbg's own suite
 asserts about a step and nothing more — the reason is `step` and the line is the labelled
 one — and the depth of the frame list is what separates a step-in from a step-over.
+
+**Expressions at a landing: `landing_evaluate` (2026-10-19).** Some values exist only after a
+step — `$returnValue` after a step out — and cannot be asked at the breakpoint the script
+started from. A breakpoint may carry `"landing_evaluate": [...]`, asked in the top frame of
+*every* landing of its own step script; a scenario-wide `landing_evaluate` is asked at the
+landings of every script, `entry_steps` included (the shape mirrors `evaluate`). The landing
+then carries `evaluate` in exactly the shape a breakpoint stop records it —
+`{expression: {success, result, type, message}}` — so its path reads
+`.stops[0].steps[2].evaluate.$returnValue.result`. It is a separate key on purpose, not the
+breakpoint's `evaluate` reused: that list is written against the stop's scope, a step-in
+lands in another method where its locals do not exist, and asking it at every landing would
+be the wall of agreeing "does not exist in the current context" that per-breakpoint lists
+were introduced to avoid. And it is opt-in so that **a scenario that does not ask sends the
+same requests and records a byte-identical landing** (a landing keeps no frame id, so an
+opted-in landing asks for its top frame once more; nothing else is sent). A landing with no
+frame records no `evaluate`; an adapter that dies under one is recorded on the expression
+and the landing, and the script stops there. Controls in `tests/test_diffing.py`.
 
 Two things the first run of it taught, both now in the harness:
 
@@ -3707,6 +3752,570 @@ evaluates too). `void` and struct returns are the runtime's refusal and show not
 return value** -- netcoredbg and sharpdbg have no code path for it -- so the harness can only
 record hexdbg's rows as a gap on the oracles and the engine test is where the values are
 checked. The re-dump on the new engine: 40 green, `stepping` re-opened its 20 new evaluate rows in two classes (netcoredbg `CS1056: Unexpected character '$'`; sharpdbg's error-as-result), both `gap`; 41 of 41 green from the dump. **A harness limit, found by this feature:** `capture.py` evaluates at breakpoint stops only, never at a step landing, so a value that exists only after a step cannot reach the archive. Evaluating at step landings is the next harness item.
+
+### `$returnValue` reaches the harness: expressions at step landings (2026-10-19, linux-x64)
+
+The limit above, closed. A step landing evaluates the scenario's `landing_evaluate` list
+(the Stepping section above has the shape and why it is opt-in rather than the breakpoint's
+`evaluate` reused). `stepping.json` opts its four `$returnValue` breakpoints in, so every
+landing of those scripts asks the name, and **hexdbg's step-out landings capture `5` out of
+`Add(2, 3)` (`$returnValue * 2` is `10`), `8` out of the `box.Value` getter, `8` out of
+`Local(4)` and `12` out of `twice(6)`**, all `int` -- the values `tests/stepping.rs` asserts.
+At every landing that is not a step out (the step in, and the step over the opening brace
+onto the first statement) hexdbg says the name does not exist, including the step in at
+`read_property` that follows `call_add`'s step out: the value does not linger.
+
+67 new rows, three classes, all `gap`: on the sharpdbg pairing (39) neither oracle has the
+name at any landing (netcoredbg `CS1056`, sharpdbg's error-as-result, the same two refusals
+the breakpoint rows record); on the hexdbg pairing, the non-step-out landings (8) and the
+step-out values (20), each against netcoredbg's lexer. The .NET 9 arm agrees with .NET 10
+row for row. The 10-04 notes on the breakpoint rows were re-worded to point at the landing
+rows (a note is not part of a fingerprint). **Non-opted scenarios are byte-identical**:
+`basics`, `nc-stepping` and `nc-asyncstepping` dumped before and after, 12 arm captures
+identical (one sharpdbg `nc-asyncstepping` capture differed in the first after-run by the
+async-void landing race, and was identical in a second). The archives on the other three
+machines do not carry the landing rows yet, so a crossdiff against them is skew until each
+re-dumps.
+
+### Func-eval's first slice: the setting, and statics offered on request (2026-10-19, linux-x64)
+
+The user decided the func-eval question (EVALUATOR.md §8 question 3): code may run in the
+debuggee under a setting, `onRequest` by default, where an implicit read never runs any and
+a value that needs it is a DAP lazy node -- the client's `variables` request on it, or a
+Debug Console (`repl`) evaluation, is the request. The first consumer is a static whose type
+initializer has not run, forced the oracles' way (`NewParameterizedObjectNoConstructor`, then
+`GC.SuppressFinalize`). The harness asks every `evaluate` row in context `watch` and walks the
+tree, so under the default it sees the offers, and runs one only where its tree walk expands
+a lazy row (none did here: the rows sat below the walk's depth).
+
+**The whole suite, from this box, on the new engine** (the arm in `onRequest`, sent
+explicitly): 34 of 41 green with nothing to triage. 110 rows moved in six scenarios, four
+classes, one note each, checked mechanically before recording (every `.type` row taken by
+value `''` is the sibling of a lazy `.result`):
+
+- **A lazy `evaluate` offer for a static read that failed** (66; `comparer` 12,
+  `nc-evalarraysindexers` 50, `nc-evaluate` 4): `EqualityComparer<int>.Default` under a
+  `Dictionary` indexer or `ContainsKey`, `System.SR` under a missing key's message,
+  `test_nested_3`. hexdbg answers success with an empty type and `<not evaluated: this may
+  need the type initializer of 'T' to run first; expand to run it>`; the oracles answer.
+  `expected`: not running code on an implicit read is the mode's contract.
+- **The doubt offered** (18, `nc-evaluate`): statics that *read* 0 in types whose initializer
+  has not run, the `5`/`3`/`253` class recorded as a `gap` on hexdbg's raw storage since
+  09-04, now `<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>`.
+  `expected`, same contract.
+- **A lazy property row** (22; `nc-evaluate` 10, `nc-exceptionbreakpoint` 6,
+  `nc-nojmcexceptionbreakpoint` 6): a getter, interpreted, reaching a refused static --
+  `$exception.Message` reaching `System.SR`, a delegate's `Target` reaching `IntPtr.Zero`.
+  `expected`. (Measured in `tests/funceval.rs`: once `IntPtr`'s class initialization has run,
+  `IntPtr.Zero` reads 0, so even that offer is not empty.)
+- **`usings`' `TimeSpan.MaxValue.Ticks`** (4): netcoredbg cannot resolve the using-imported
+  name at all; hexdbg offers. `gap` on netcoredbg, as the row's earlier entries were.
+
+The entries carry no HRESULT, so they should hold on the Mac and Windows when those archives
+are re-dumped; the *old* entries keyed on hexdbg's refusal text become stale there and then,
+for `difftest.stale` over all three archives to prune, not before. A live re-run of the six
+and `basics` afterwards: all green; then the whole suite again on the committed engine (`7903b3e`): 40 of 41 green, `asynciter` once showing netcoredbg/net9.0 evaluate timeouts under the box's load and green on its re-run. The seventh scenario with rows, **`nc-nojmcasyncstepping`,
+is not this change**: 54 rows between netcoredbg and sharpdbg only (where an async step
+lands, frame lines, a step that exits), the same in two runs, no hexdbg value among them --
+the first linux-x64 run of that scenario, recorded by the platform's own pass (54 rows,
+`gap` on sharpdbg, its `[DebuggerStepThrough]` class in this platform's shape).
+
+**Measured along the way** (EVALUATOR.md has the detail): other threads are frozen during an
+evaluation because hexdbg freezes them -- a worker counting once a millisecond went 1 -> 1
+across a 300 ms initializer frozen, 2 -> 269 with the freeze off; a gentle `Abort` does not end
+a type initializer (a safe abort is deferred inside a `.cctor`) and `RudeAbort` does, about a
+second later; a breakpoint inside an initializer the debugger runs is skipped, as both oracles
+skip it. vscode-smoke has a fifth session for it, 88/88.
+
+### hexdbg in `funcEval: always`, an arm of its own (2026-10-19, linux-x64)
+
+The arm the section above asked for: `hexdbg-always/net10.0`, beside `hexdbg/net10.0`
+(`onRequest`, unchanged), named for its mode so that its judgements are its own (see Arms).
+**Where it runs: the six scenarios the mode reaches** -- `comparer`, `usings`, `nc-evaluate`,
+`nc-evalarraysindexers`, `nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint`.
+`tools/func_eval_reach.py` ran hexdbg alone in `always` over all 41 and diffed it against the
+default arm in `captures-linux-x64` (dumped on the same engine an hour before): rows in those
+six, and in `graphs`, `stepping` and `threads`, which a second run showed are not the mode
+(the raw bytes of an exception's `_stackTrace`, the await-continuation frame split, and
+nothing). In the other 32 the arm's capture is the default arm's, so it would only duplicate
+every judgement for no information, at roughly 4 s of hexdbg per scenario plus a re-triage of
+each class whenever one moves. The price is that a scenario the mode starts to reach is not
+covered until someone looks: **re-run `func_eval_reach.py` when func-eval grows** (getters and
+calls, EVALUATOR.md section 8 question 10, will reach the `$exception` property rows first)
+and add the arm where rows appear.
+
+**The default arm is untouched**: 23 of its 24 captures in the six were byte-identical to the
+archive's, and `nc-evaluate`'s differed only in the ten `_methodPtr` native pointers that move
+on every run, in every arm.
+
+**What `always` measured.** 122 rows the `onRequest` arm diverges on are agreement under
+`always` (117 of them with both oracles): `comparer` 8 (`dict[2]`, `dict[4]`,
+`ContainsKey` at both stops, once `EqualityComparer<int>`'s initializer runs), `nc-evaluate`
+68 (every nested and parent/child static the oracles answer 5, 3, 253, 353, 401, 301 for;
+`static_property_i2` 7 and 6; `member1.Calc2()` 6; a delegate's `Target`),
+`nc-evalarraysindexers` 46 (the `dictis[...]` spellings, `indexAsString[1|3|4, str[k]]`); and
+`usings`' `TimeSpan.MaxValue.Ticks` answers 9223372036854775807, sharpdbg's value. That is
+the first slice's value in numbers: running a type initializer the oracles' way gets the
+oracles' answer.
+
+**Triage: 3,049 entries, 104 notes, no inheritance.** Most of the arm's rows are answered word
+for word as the default arm answers them. They are recorded again under the always pairing,
+one class per note of the onRequest pairing, keeping its verdict and saying why the first
+slice -- which runs type initializers and nothing else -- cannot reach that class (a
+setBreakpoints answer, a rendering choice, a binder refusal, a call the second slice would
+make, netcoredbg's own behaviour). Inheriting the default arm's non-blessing verdicts was
+drafted and dropped: it would have judged, without anyone looking, exactly the row this arm
+exists to find -- one `always` should have moved and did not -- and `decimal.One` below is
+such a row. The rows the mode moved are classes of their own:
+
+- **Refused at a call the second slice would make** (`gap` on hexdbg): the missing key's
+  `KeyNotFoundException` message takes a lock, `Monitor.TryEnter_FastPath` (`comparer`
+  `dict[7]`, the lookups of absent keys, `$exception.Message` in both exception scenarios);
+  `RuntimeHelpers.TryGetHashCode` (`dictmims[...]`); `Interop.Globalization.CompareString`
+  (`slist[str[2]]`).
+- **A binder or tree answer now reached** (`gap` on netcoredbg): CS0176 for
+  `MethodCallTest2.member1.Calc1()` and CS1503 for `dictis[str[4]]` where netcoredbg says
+  `0xADDR`; the delegate `Target` row hexdbg offers to expand. `cl.cl`'s value, `expected`
+  as the binder rule it rides on.
+- **Three suspected engine bugs**, recorded as `gap` on hexdbg and reported rather than fixed
+  here. (1) **`decimal.One` is never initialised**: `mcTest3.Calc1(1.0M)` answers 1.0 in both
+  modes where both oracles answer 2.0; `decimal.One` reads 0 in `always` and is not offered in
+  `onRequest`, although `System.Decimal` declares a `.cctor` (reflection on 10.0.13) and
+  `HEXDBG_TRACE` shows no func-eval at all -- the struct-typed static's default is not noted, or
+  is dropped before the initializer runs. (2) **A string-keyed lookup of a present key answers a
+  throw**: `dictsi[str[2]]` "threw IndexOutOfRangeException", `indexAsString[2|5|6, str[k]]`
+  reach the KeyNotFoundException path, where the same lookups for other keys agree with both
+  oracles. (3) **`str[2 + 2]`** (the program's own string) is refused as "a string this
+  evaluation built", the literal-key sentence, while `str[4]` answers. **All three were
+  engine bugs and are fixed** (the next section).
+
+The six live, twice, green; then the whole suite with the arm, 26 minutes on this box: 40 of 41
+green, `stepping` showing the recorded await-continuation race on the base arm and green on
+its re-run. `test_diffing` 177 -> 202: the name and the launch argument per mode, two arms
+under one name refused, a judgement under either pairing never covering the other, the dump
+file and `_meta.json`, and an archive without the arm through `--from-dump`, `stale` and
+`crossdiff`.
+
+### The always arm's three bugs, fixed (2026-10-19, evening, linux-x64)
+
+Each was an engine bug the mode exposed, not the mode, and each is fixed as its class
+(`hexdbg/EVALUATOR.md` section 8 question 3, "Three bugs the always arm found";
+`crates/engine/tests/funceval_found.rs` holds them at these very stops):
+
+1. **`decimal.One`**: a struct-typed static arrives as a reference to its box, and the
+   default test judged the reference, so the zero storage was never noted. Fixed, and the
+   class with it: under `onRequest` a value computed from a static in that doubt is offered
+   at any depth, not only at the chain's root.
+2. **`dictsi[str[2]]`**: `conv.u8` sign-extended the `uint` hash in `HashHelpers.FastMod`, so
+   the keys whose hash has bit 31 set ("two", "five", "six") fell outside the bucket array or
+   on the wrong chain. Not `str` being null: the initializer had run.
+3. **`dictsi[str[2 + 2]]`**: the binder rebuilt the program's string as text of its own.
+
+**Measured, the six scenarios then the whole suite (19:10Z-19:37Z, 26 min): 40 of 41 green,
+`stepping` the recorded await-continuation race on the netcoredbg/net10.0 arm, green on its
+re-run.** Nothing outside `nc-evaluate` and `nc-evalarraysindexers` moved (`graphs` and
+`stepping` differ from the archive only in the `_stackTrace` bytes and the frame split that
+move every run). **Rows that now agree with all three oracle arms, under `always`: 61** --
+`nc-evaluate` 1 (`mcTest3.Calc1(1.0M)`, 2.0), `nc-evalarraysindexers` 60 (15 expressions:
+`dictsi[str[2]]` in six spellings, `dictsi[str[2 + 2]]` in six, `indexAsString[2|5|6,
+str[k]]`). Their old `gap` entries are stale and stay until the prune. Three new classes:
+
+- **The doubt offered at any depth** (`nc-evaluate`, 12 rows, `onRequest` pairing,
+  `expected`): rows the arm used to answer silently wrong -- `static_property_i2` 2 for 7
+  and 6, `this_static_i` 0 for 3, `nested_static_i` 0 for 253, `static_i_f_child/parent` 0
+  for 401/301, `st.field_i1` 0 for 8, `cl.cl`, `cl.st`, and `mcTest3.Calc1(1.0M)` 1.0 for
+  2.0 -- now offered with what they read.
+- **A refusal grown by the root's doubt, offered** (`nc-evalarraysindexers` 74 rows, the
+  35 `str[...]` expressions, and `nc-evaluate`'s `cl.field_d1`, 2; `onRequest` pairing,
+  `expected`): the item-11 null-reference sentence, whose "will not run a type initializer"
+  is false in this mode, becomes the lazy offer a refused static gets.
+- **`slist[str[2 + 2]]` refused at `CompareString`** (8 rows, always pairing, `gap` on
+  hexdbg): the true reason now, the class `slist[str[2]]` records.
+
+### Func-eval's second slice: calls made in the program, and replayed (2026-10-19, night, linux-x64)
+
+EVALUATOR.md section 8 question 10, steps 1 and 2: a call the interpreter cannot make itself
+-- a JIT placeholder, a method with no IL body -- is recorded, made in the debuggee as a
+func-eval, kept in a per-request memo by ordinal, and the evaluation replayed; the replay's
+n-th call is answered from the memo, refused if it is not the same call. The setting governs
+it as it governs the first slice: `never` the old sentences, `onRequest` a lazy offer naming
+the call, `always` made.
+
+**Counted before building** (`tools/survey_evaluator_gaps.py --walls`, new; on
+`captures-linux-x64` as re-dumped at 19:59Z): the default arm's answers named a placeholder in
+310 rows and a method with no IL body in 89; the always arm's, 278 and 120. 297 of the 310 are
+placeholders with a managed pointer in or out (`Unsafe.AsPointer` alone is 286), which no
+func-eval can stand in for -- the count that changed the plan (EVALUATOR.md has it).
+
+**The whole suite on `bdfe03c`** (20:15Z-20:41Z, to a scratch dump): 31 of 41 green; ten
+scenarios moved, recorded class by class, one note per pairing:
+
+- **An evaluate offer for a call** (onRequest pairing, `expected`; `linq` 16 expressions,
+  `graphs`' `error.GetType().Name`, `nc-evalarraysindexers`' `dictmsmi[...]`,
+  `nc-evaluate`'s `TestTimeOut()`): `<not evaluated: this needs a call to 'X' run in the
+  program; expand to run it>`, success with an empty type, where the row was a refusal. The
+  mode's contract: an implicit read never runs a call.
+- **`Exception.Data` offered as a lazy row** (onRequest, `expected`; `graphs` and both
+  exception scenarios); **its expansion, and the always arm's row, end at the getter's store**
+  (`_data ??= ...`, which the interpreter refuses: `gap` on hexdbg; the call it needed,
+  `IsImmutableAgileException`, is made and buys nothing -- a getter made whole is step 3's).
+- **A placeholder refused by name, saying why it is not made instead** (both pairings, `gap`
+  on hexdbg; 284 + 285 rows): `Unsafe.AsPointer` (a managed-pointer argument),
+  `Unsafe.Add` and `GetArrayDataReference` (a byref return).
+- **`Monitor.TryEnter_FastPath` refused by name** (both pairings, `gap`): a lock made alone
+  stays held if the interpretation stops before the release.
+- **always only**: `dictmsmi[myStrings[k]].i` stops at the `MyInt` struct result after
+  `TryGetHashCode` is made (`gap`); `TestTimeOut()`'s `SleepInternal` is aborted at
+  `funcEvalTimeoutMs`, as netcoredbg's evaluation times out (`expected`).
+
+`stepping` showed the recorded await-continuation race (netcoredbg dispatched, 5 frames) and
+was green on its re-run.
+
+**Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against that dump:
+rows in `comparer`, `usings`, `nc-evaluate`, `nc-evalarraysindexers`, both exception
+scenarios (the six), **and `graphs` and `linq`**, where the mode is now real
+(`GetMethodTable` made and the `MethodTable*` then read; `IndexOf` answered;
+`CurrentManagedThreadId` made and the LINQ iterator then a built intermediate) -- plus
+`stepping`, the race. Both carry `hexdbg-always/net10.0` from this commit; their 63 and 175
+always rows were recorded with no inheritance, the word-for-word ones under the onRequest
+note they match (reusing the first always triage's wording where that note had one) plus why
+the mode cannot move them, the moved ones as four classes of their own: IndexOf answered
+(`gap` on netcoredbg), the `MethodTable*` wall, the built iterator, and the refused-by-name
+placeholders (`gap` on hexdbg).
+
+**Rows that now agree with the oracles**, per scenario and arm, against the archive: under
+`always`, **`nc-evalarraysindexers` 48** -- `slist[str[k]]` in all twelve spellings,
+`CompareString` made with the program's strings pinned, agreeing with all three oracle arms;
+`linq`'s `IndexOf` (4 rows) agrees with sharpdbg, netcoredbg cannot evaluate it. Under
+`onRequest`, nothing agrees by value -- an offer is not an answer -- although some `.success`
+and `.message` rows now match an oracle's shape (`graphs` 2, `linq` 10, `nc-evalarraysindexers`
+12 against both; counted here so nobody mistakes them for answers). The old entries of the
+rows that moved are stale, left for the prune.
+
+**Then the whole suite once, on the triaged commit with the two new arms** (`cef9494`,
+21:10Z-21:36Z, 26 min, to a scratch dump): **41 of 41 green**. `test_diffing` 202, all pass;
+vscode-smoke 90/90 (session 5 now offers and makes a P/Invoke through VS Code).
+
+### Func-eval's second slice, step 3: escalation (2026-10-19, late night, linux-x64)
+
+EVALUATOR.md section 8 question 10 ("Built ... step 3"): when the interpreter refuses at a call
+it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the
+program's own values is made in the program instead (a class `newobj` as
+`NewParameterizedObject`), and the replay answers that frame at its entry. A call the
+interpreter has *proved* writes to the program is refused by name instead, under `always` and
+`onRequest` alike -- the user's question, not yet answered. `Debugger.NotifyOfCrossThreadDependency`
+is refused where the interpreter reaches it, and aborts a made call that raises it.
+
+**Counted before building** (`tools/survey_evaluator_gaps.py --walls`, extended with step 3's
+walls: the store, the unmanaged pointer, the allocation, the catch rule, the two outright
+refusals, the offers; on `captures-linux-x64` re-dumped at 22:06Z on `d04430b`): the two
+outright refusals the design named answer **0** rows; the walls escalation reaches, 404 rows in
+the always arm and 357 in the default arm (EVALUATOR.md has the breakdown).
+
+**Eleven scenarios moved** (whole suite on `0805516`, 22:49Z-23:14Z, then the eleven again on
+`eafaba2`, the call budget raised, and on `635dee5`), recorded class by class, each arm's rows its own:
+
+- **An offer for the escalated call** (onRequest, `expected`; 111 rows: `TargetSite` in both
+  exception scenarios, `Delegate.Method` in `nc-evaluate`, the user's `WordCount` and
+  `TwoDimInt.get_Item`, `String.get_Chars` inside a lambda, the catching `AgePer`,
+  `TestVoidReturn()`): `<not evaluated: this needs a call to 'X' run in the program; expand to
+  run it>`, naming the nearest enclosing call, not the leaf.
+- **A call proved to write, refused by name** (always, `gap`; 215 rows: `Data`, `TargetSite`,
+  `Source`, `Delegate.Method`): `'X' writes to the program (a store to 'F'), so it is not run in
+  the program in the evaluation's place: ...not decided`. The oracles mutate the object
+  (netcoredbg#238). The `Dictionary.Keys`/`Values` rows in `views` and `basics` read the same
+  and sit under the scenario's collection-view rules.
+- **A refusal that now names the call it was reached from** (both arms, `gap`; 23 + 19 rows):
+  `...; and 'X', the call it was reached from, cannot be made in the program in its place:
+  <why>` -- a string literal argument, a struct copy, a struct receiver held in place, a
+  lambda, a byref return.
+- **A throw reached by escalation** (always, `gap`; 12 rows): `KeyNotFoundException`,
+  `IndexOutOfRangeException`, the oracles' value in hexdbg's refusal transport (section 8
+  question 4).
+- **The Type-identity wall** (always, `linq`, `gap`; 9 rows): `GetType()` made whole, then
+  compared with a `typeof` the interpreter holds as a handle.
+- **The void operand** (`1 + TestVoidReturn()`, both arms, `gap` on hexdbg): offered, or
+  made (it prints) and only then refused; netcoredbg's CS0019 runs nothing.
+- **Lambdas answered** (always, `linq`, `gap` on netcoredbg; 8 rows): agreeing with sharpdbg.
+- **A listing's later rows offered too** (onRequest, `expected`; 216 rows, after `635dee5`):
+  one call is recorded a round, and the rows after the first now name theirs (the
+  `StackTrace` constructor, `GetExceptionMethodFromStackTrace` for `Source`, the `SR` property
+  for `Message`) instead of showing the raw wall. The harness expands a lazy row
+  (`variables_depth`), and that expansion is the request: the stack trace's text (`expected`),
+  or for `Source` the writing-call refusal (`gap`).
+
+**Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against the
+`0805516` dump: rows in the eight scenarios that already carry it and in
+**`nc-extensionmethods`** (`s.WordCount(...)`, 18 rows), which carries it from this commit; its
+14 word-for-word rows were recorded with no inheritance, each with why the mode cannot move it
+(not an evaluation, a collection view, a binder refusal) and the onRequest note.
+
+**Rows that now agree with both oracles**, against the 22:06Z archive, under `always`:
+**258** -- `nc-nojmcexceptionbreakpoint` 132 and `nc-exceptionbreakpoint` 68 (`$exception`'s
+`StackTrace`, `SerializationStackTraceString`, `Message`), `nc-extensionmethods` 36 (`WordCount`,
+against the default arm, the always arm being new), `graphs` 12 (the two stack-trace rows on
+both exception values, `error.GetType().Name`), `linq` 8 (`nums.Contains(9)`,
+`youngest.AgePer(0)`), `nc-evaluate` 2 (`TestVoidReturn()`). Against one oracle more: 338 with
+netcoredbg, 230 with sharpdbg. Under `onRequest` nothing agrees by value -- an offer is not an
+answer -- though 34 and 38 `.success`/`.message` rows now match an oracle's shape. The old
+entries of the rows that moved are stale, left for the prune.
+
+**Then the whole suite once, on the triaged commit** (`7138a58`, 00:25Z-00:50Z on 2026-10-20,
+25 min, to a scratch dump): **41 of 41 green**. `test_diffing` 202, all pass; vscode-smoke
+**92/92** (session 5 now offers an escalated call through VS Code and expands it to 40). The
+walls survey on that dump: the always arm's answers name 217 writing calls refused by name and
+25 refusals saying why no enclosing call could be made; the default arm's, 406 offers and 54
+writing calls (`Dictionary.Keys`, `Source`'s expansion). No raw placeholder or no-IL wall is left
+in either arm's answers.
+
+### Func-eval's second slice, step 4: rendering (2026-10-20, linux-x64)
+
+EVALUATOR.md section 8 question 10 ("Built ... step 4"): a value's presentation that needs
+program code -- a `ToString()` override, a `[DebuggerDisplay]` member with a body, a
+`[DebuggerTypeProxy]`, an exception's `Message` in `exceptionInfo` -- is interpreted first,
+and a call is made only where that refuses (escalation), under the setting: `never` as before
+byte for byte, `onRequest` offers the row by name (a lazy node; its expansion makes the
+call), `always` makes it in the listing's own replay. A `ToString` is a user-visible override
+only (not `Object`'s or `ValueType`'s, never an exception's), after any `[DebuggerDisplay]`,
+shown in braces as Visual Studio shows one (`{12}`; sharpdbg shows `12`). A proxy applies to
+a class with no collection view ahead of it; made, the expansion is its public members then
+`Raw View`; offered, the raw members and a lazy `Proxy View` row. A call proved to write is
+refused by name in the value's place. Past the request's 64 calls every row still waiting is
+offered by name.
+
+**Counted before building** (`tools/survey_evaluator_gaps.py --rendering`, new: rows shown
+`{Ns.Type}` where sharpdbg summarises, by type, and `exceptionInfo` messages, on
+`captures-linux-x64` re-dumped at 01:27Z on the step 3 engine): default arm 39 values, 58
+exception values, 15 messages; always arm 11, 58, 15. After, on the step 4 dump: default arm
+17 values (structs whose override cannot be made, dictionary items, spans), the 58
+exception values deliberately unchanged, 15 messages unchanged (an implicit read); 16
+`ToString`s shown, 15 presentations offered; always arm 11 values (its scenarios), 0 messages.
+
+**The whole suite on `26ab18d`** (to a scratch dump), then the moved scenarios re-dumped with
+the always arm where it was added: seven scenarios moved, recorded class by class:
+
+- **A presentation that needs a call, offered** (onRequest, `expected`; 8 rows: `display`'s
+  `called` -- `{Describe()}` is `$"called {Value}"`, which reaches the interpolation handler --
+  and `shapes`' `person`, a record's `ToString` reaching `StringBuilder`): value, result, the
+  lazy row's one child, no `namedVariables`.
+- **A type proxy offered as `Proxy View`** (onRequest, `expected`; 33 rows: `members`'
+  five proxied locals, `shapes`' `bag`, `views`' `LinkedList`, `SortedDictionary`,
+  `SortedSet` and the same objects reached through their own fields): the children summary
+  gains the row, `namedVariables` is no longer promised.
+- **A `ToString` override interpreted** (onRequest, `gap` on netcoredbg; 44 rows,
+  `nc-variables`' `TestImplicitCast*`, values and set read-backs): `{12}`, nothing run in the
+  program.
+- **A `[DebuggerDisplay]` member interpreted** (onRequest, `gap` on netcoredbg; 20 rows):
+  `display`'s `{Sum}` 42, `Lazy<int>`'s display, CoreLib's `Count = {Count}` on the three
+  tree-backed collections (the views table does not have them).
+- **`exceptionInfo`'s message from `Message`** (always, `gap` on netcoredbg; 42 rows in the two
+  exception scenarios): `new Exception()`'s "Exception of type 'System.Exception' was
+  thrown.", the `SR` property made; sharpdbg's answer, netcoredbg reads `_message`.
+- **The always arm in `display`, `members`, `shapes`, `views`** (new there, 158 rows, no
+  inheritance): its moved rows as three classes, all `gap` on netcoredbg -- display members
+  interpreted or made (10; `called` made, `"called 5"`, quoted since the fragment has no
+  `,nq`), a record's `ToString` made (2, `{Person { First = Ada, ... }}`), proxies made (18:
+  `Count`/`First`, `Doubled`, `Sum`, `LazyDebugView`'s members, `Bag`'s `Total`,
+  `ICollectionDebugView`'s `Items` -- an array the proxy's getter builds in the program --
+  then `Raw View`; `angry`'s constructor throws: the raw member and a `Proxy View` row saying
+  so). The 128 word-for-word rows under the onRequest note they match, each group read, plus
+  why the mode cannot move it (a view reads fields, a display reads fields, a setBreakpoints
+  answer, browsability is metadata, a literal key is step 5's `NewString`, a shape of the
+  expansion).
+
+**Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against the step 4
+dump: rows in the nine scenarios that carry it, `stepping` (the await-continuation race), and
+**`display`, `members`, `shapes`, `views`**, which carry it from this commit (thirteen
+scenarios).
+
+**Rows that now agree with an oracle that did not**, by path, against the 01:27Z archive:
+under `always` **91**, all with sharpdbg (`views` 40, `members` 18,
+`nc-nojmcexceptionbreakpoint` 16, `nc-exceptionbreakpoint` 13, `shapes` 3, `display` 1);
+under `onRequest` **6** (`views` 5, `display` 1), with sharpdbg. None with netcoredbg, which
+renders none of these. The `ToString` rows differ from sharpdbg by the braces only.
+
+**Then the whole suite once, on the triaged commit** (`f37466b`, 02:16Z-02:42Z, 26 min, to a
+scratch dump): **41 of 41 green**. `test_diffing` 202, all pass; vscode-smoke **97/97**
+(session 5 now offers a `ToString` and a proxy through VS Code, and expands both).
+
+### Func-eval's second slice, step 5: writes, and struct values for made calls (2026-10-20, linux-x64)
+
+EVALUATOR.md section 8 question 10 ("Built ... step 5"): a `setVariable`/`setExpression` is the
+user's own write, so what it needs run in the program -- a property's `set` accessor, a new
+string (`NewStringWithLength`) -- runs under `onRequest` and `always`, never under `never` (the
+old refusal, word for word); the response is the read-back. A string the interpretation built
+is made in the program for, and only with, a call that takes it (so under exactly the modes
+that make the call). A struct the program holds in place is passed to a made call as its live
+value; a struct copy the interpretation holds is boxed first -- for a method with an IL body
+only (below). So a struct's `ToString`, its `[DebuggerTypeProxy]` and a call on a struct
+receiver are offered under `onRequest` and made under `always`.
+
+**Counted before building** (`tools/survey_evaluator_gaps.py --writes`, new: set rows by why
+they were refused, and refusals naming an argument no call could be handed, per hexdbg arm, on
+`captures-linux-x64` as dumped 02:46Z on the step 4 engine): default arm 21 sets refused for a
+new string (`basics` 3, `nc-generic` 16, `nc-variables` 2), 0 for a setter, 160 succeeded; 22
+refusals naming a built string or a struct in place; always arm 26 (built strings, struct
+copies). After, on the final dump: 0 and 0 refused for a string or a setter, **181** sets
+succeed, the 298 refusals of the language unchanged; 0 argument refusals in either arm.
+
+**The first whole-suite run found an engine bug** (`b925546`, 04:04Z-04:28Z): 40 of 41 green,
+`nc-evaluate`'s always arm losing its last stops -- the debuggee exited while a delegate's
+`Method` was expanded. The box had let a `RuntimeMethodHandleInternal` copy reach an FCall
+(`GetMethodTable`, which answered garbage when handed a box) and a QCall returning a struct
+(read back as native garbage); the next call made with either took the program down. Fixed as
+a class in `a2060d4`: a box is handed only to a method with an IL body (escalation makes the
+caller instead), and a struct return is refused on the leaf path as escalation already refused
+it. Measured, then built; EVALUATOR.md has the trace. The same commit dropped the doubled
+article from the interpreter's refusals, which re-opened `linq`'s 9 Type-identity rows (the
+values changed; re-recorded under their class, `gap`).
+
+**Moved, recorded class by class** (on `a2060d4`; each arm's rows its own):
+
+- **A string set made in the program** (`basics` 3, `nc-generic` 16, `nc-variables` 2 set
+  steps): the rows that were refusals now succeed, and the response carries `type`, the
+  recorded `expected` class ("hexdbg includes the value's type ..."). `nc-generic`'s 8
+  property sets answer the assigned value where netcoredbg answers the one before it, its
+  recorded set-response lag (`gap` on netcoredbg). No corpus set runs a setter body: every
+  property the corpus sets is an auto-property, written through its backing field as before.
+- **A call taking a literal key, offered** (onRequest, `expected`; `collections`' `dictionary["a"]`,
+  `views`' `dict["c"]`/`byName["unit"]`, `nc-evalarraysindexers`' 34 `dictsi`/`slist` rows,
+  `linq`'s `StartsWith("B")`): the innermost frame that takes the string is offered by name
+  (`String.GetNonRandomizedHashCode`, `CompareInfo.Compare`/`IsPrefix`), where step 3 refused
+  with "its argument 1 is a string this evaluation built".
+- **A struct's presentation offered** (onRequest, `expected`): `Generics.Point`, `ValueTuple`
+  and `System.Guid` (`nc-variables`) `ToString`s; `Span`/`ReadOnlySpan` gain a lazy `Proxy View`
+  (`SpanDebugView<T>`).
+- **Under always** (`gap` on netcoredbg unless named): the literal-key lookups answer the
+  oracles' values; `people.Exists(p => p.Name.StartsWith("B"))` answers `true`, sharpdbg's
+  answer; two absent keys throw `KeyNotFoundException` (the recorded throw transport, `gap` on
+  hexdbg); `byName["unit"]` now stops at the struct the lookup returns ("not rendered yet",
+  `gap` on hexdbg); `dictmims[myInts[k]].s` stops at `ceq` between a managed pointer and the
+  interpreter's box (`gap` on hexdbg; an interpreter follow-up, EVALUATOR.md).
+
+**Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against the fixed
+engine's whole-suite dump: rows in the thirteen scenarios that carry it, `stepping` (the await
+race), and **`collections` (4), `generics` (11), `nc-variables` (2)**, which carry it from
+`d5d5206` (sixteen scenarios). Their word-for-word rows -- 52, 15 and 568 -- are recorded under
+the onRequest note they match, each group read, plus why the mode cannot move the row (not an
+offer and nothing waiting on a call; a user-defined conversion, which no mode makes; a
+`ToString` interpretation answers alone; a refusal saying why no call can be made). Their own
+rows, four classes: **a struct's `ToString` made** (`{(2,3)}`, `{(1, one, (2,3))}`,
+`{(10, ten)}`, the zero `Guid`; sharpdbg's text in braces; `gap` on netcoredbg; `nullable_guid`
+is `Guid.NewGuid()`, so that one path is a pair-scoped rule), **a struct's proxy made**
+(`Span`'s `Items` then `Raw View`; `gap` on netcoredbg), and **the `ITuple` indexer row**
+netcoredbg lists and hexdbg does not, visible again once the tuple expands to its members
+(`gap` on hexdbg, as recorded before step 5).
+
+**Rows that now agree with an oracle that did not**, by path, against the 02:46Z archive (the
+race-prone `stepping`, `graphs` and `threads` left out): under `always` **83** with netcoredbg
+and **82** with sharpdbg (`nc-evalarraysindexers` 64, `views` 4, `linq` 4 with sharpdbg, and
+the three new arms against the default arm before), about half of them `.success`/`.message`
+shape rows; under `onRequest` **119** with netcoredbg (`nc-generic` 58 and `basics` 12 -- the
+string sets and every later read of the variables they changed -- `nc-evalarraysindexers` 34
+shape rows of the offers) and **51** with sharpdbg. sharpdbg sets nothing, so every later read
+of a value hexdbg can now change differs from it by design (`basics` 12, `nc-generic` 66,
+`nc-variables` 7 rows); the harness diffs against netcoredbg only.
+
+**Then the whole suite once, on the triaged commit** (`d5d5206`, 05:20Z-05:44Z, 24 min, to a
+scratch dump): **41 of 41 green**. (`stepping` came back red once on the `a2060d4` dump -- the
+await-continuation race on netcoredbg/net10.0, 5 frames where the others had 13 -- and green on
+its re-run, as the recorded `flaky` class says it may.) `test_diffing` 202, all pass;
+vscode-smoke **101/101** (session 5 sets a string through `setExpression` and a property
+through `setVariable`, both read back; session 1's `StartsWith("B")` is made from the Debug
+Console).
+
+### The user's two decisions: writing calls, and conditions as requests (2026-10-20, linux-x64)
+
+EVALUATOR.md section 8 question 10 ("Built ... the user's two decisions"): a call the
+interpreter has proved writes to the program (`Exception.Data`, `TargetSite`/`Source`,
+`Delegate.Method`, `Dictionary.Keys`/`Values`, the sorted collections; netcoredbg#238's class)
+is made under `always`, offered by name under `onRequest` -- the offer says it writes -- and
+made by the expansion or a `repl` evaluate, never under `never` (the interpreter's old store
+refusal, word for word). A breakpoint condition, and a logpoint's holes, may make calls under
+`onRequest` and `always`, as a `repl` evaluate does; under `never` none.
+
+**Counted first** (`survey_evaluator_gaps.py --walls` on `captures-linux-x64`, the step 5
+engine's re-dump): the writing-call refusal held 257 rows in the always arm and 54 in the
+default arm; after, 0 and 0 (the default arm's 48 `Keys`/`Values` rows now offers naming the
+store).
+
+**`gates` covers decision 2** (the harness's only conditions-and-logpoints scenario): two
+breakpoints added on `corpus/Views` at `dequeue1` and `dequeue2` (marker comments on existing
+lines, no line moved), both with `condition: wrapped.Contains(1)` -- a call hexdbg makes in the
+program (`Queue<T>.Contains` reaches `Array.IndexOf`'s placeholders) -- and the logpoint gained
+`has5={wrapped.Contains(5)}`. **The oracles agree with hexdbg**: every arm stops at `dequeue1`
+(the queue still holds 1; `wrapped.Count` 4 on all) and none at `dequeue2`; hexdbg's logpoint
+writes `has5=false` (netcoredbg and sharpdbg write no logpoints, the recorded class). Before
+the decision hexdbg's condition would have been refused and stopped at both. The re-keyed
+breakpoint answers (indices 2-3 moved to 4-5) and the two `.stops` memberships were recorded
+under their existing notes, the `.stops` notes saying why `dequeue1` is in every membership.
+`func_eval_reach.py` finds no `gates` row between the modes: conditions make the same calls
+under both.
+
+**Five scenarios moved** (whole suite on `fd75ab8` to a scratch dump, 06:48Z-07:15Z: 36 green,
+`gates`, `graphs`, `nc-evaluate` and both exception scenarios with rows), recorded class by
+class, each arm's rows its own:
+
+- **A listing is a snapshot after its own calls** (always, and onRequest in `graphs`; `expected`; `nc-exceptionbreakpoint`
+  25, `nc-nojmcexceptionbreakpoint` 20, `nc-evaluate` 6, `graphs` 4 + 26): the listing is one
+  request run again after each call, so a backing field listed before the property whose
+  getter writes it reads the written value -- `_data` a `ListDictionaryInternal` (its runtime
+  type), `_source` `"Graphs"`, `_methodBase`, `_exceptionMethod`, `m_toString` -- where
+  netcoredbg reads the field first and writes it after. Same final state.
+- **The written `ListDictionaryInternal` presented** (always, `gap` on netcoredbg; 51, 38 and
+  3 rows): the arms agree `Data` (and `_data`, once written) holds one; hexdbg shows its
+  `[DebuggerDisplay]` (`Count = 0`), netcoredbg the type in braces -- the rendering class.
+- **Its `[DebuggerTypeProxy]` expanded** (always, `graphs`, `gap` on both): the proxy is made,
+  and its `Items` row is refused -- the getter builds an array in the interpretation, which the
+  program does not hold -- where netcoredbg lists raw members.
+- **`Source` answered through its offer** (onRequest, `graphs`, `expected`): the harness's
+  expansion is the request, and makes `get_TargetSite` and `Source` -- `"Graphs"`, netcoredbg's
+  value, where step 3 refused it as undecided. And **the same exception's later listing**
+  (`error`, `gap` on netcoredbg): that expansion created `_data`, as netcoredbg's own func-eval
+  does, so `_data`/`Data` agree as non-null and differ by presentation (display, `Proxy View`
+  offered, netcoredbg's `Item` row).
+- **The always arm added to `basics`** (`func_eval_reach.py` against the dump: 18 rows, the
+  lookup's `Raw View` `Keys`/`Values`, made now; seventeen scenarios carry the arm). Its 35
+  rows against netcoredbg are word for word the default arm's, recorded under the onRequest
+  note each matches plus why the mode cannot move it. The `Raw View` rows themselves are not
+  diffed against netcoredbg at all -- netcoredbg has no `Raw View`, and a member present on one
+  side is a membership row, not a subtree -- so `basics` and `views` show the made
+  `Keys`/`Values` (`Count = 2`) only against sharpdbg in this count.
+
+**A rule that had come to match too much, found and scoped.** `graphs` judged
+`*.children[*:TargetSite]*` and `*.children[*:_exceptionMethod]*` `expected` for every pairing
+("MethodBase reflection internals ... runtime handles"). While hexdbg refused `TargetSite` the
+subtree was 12 rows; with `TargetSite` made (always) or made by `Source`'s expansion
+(onRequest), the rules silently blessed **373** more hexdbg rows of a `RuntimeMethodInfo` --
+`rulehits` measured 8 -> 96 and 4 -> 92 (default arm), 8 -> 141 and 4 -> 68 (always) -- offers,
+refusals and one wrong answer among them. Both rules are now scoped to the two oracle
+pairings, and the hexdbg pairings' 397 rows judged by class: `m_handle`'s value a path rule
+(a MethodDesc pointer, different every run), `IntPtr`/`nint` `expected`, the array-count hint
+and the enum leaf `expected` (recorded classes), offers under onRequest `expected` (96), the
+`ToString` braces `gap` on netcoredbg (23), the snapshot `expected` (26), and **hexdbg's gaps**
+(207: values not rendered yet, past-budget offers, interpreter refusals) -- among them a
+**wrong answer, `IsCollectible` true where it is false** (5 rows, its own class, `gap`), "execution
+ran past the end of the method body", a refusal sentence that lost its start, and a shadowed
+base getter that throws `NotImplementedException`: EVALUATOR.md lists them as follow-ups.
+
+**Rows that now agree with an oracle that did not**, by path, against `captures-linux-x64`
+(`stepping`, `threads` left out): under `always` **763 with netcoredbg** (`nc-exceptionbreakpoint`
+393, `nc-nojmcexceptionbreakpoint` 299, `nc-evaluate` 54 -- every delegate's `Method` --,
+`graphs` 17) and **415 with sharpdbg** (`nc-nojmcexceptionbreakpoint` 221,
+`nc-exceptionbreakpoint` 98, `views` 52, `nc-evaluate` 18, `graphs` 14, `basics` 12 against the
+default arm's old capture); under `onRequest` **12 with netcoredbg and 10 with sharpdbg**
+(`graphs`: `Source`, `TargetSite`'s and `Data`'s types, `_source`). Newly differing paths are
+mostly new subtrees now read (a `RuntimeMethodInfo`, a proxy's rows), each judged above;
+`gates`' `dequeue1` stop is new and agrees in every arm.
+
+**Then the whole suite once, on the triaged tree** (07:31Z-07:56Z, 25 min, to a scratch dump):
+40 of 41 green; `graphs` re-opened one always row, `$exception._exceptionMethod.children`,
+whose value lists the method's members inline -- `m_handle`'s per-run pointer among them -- so
+its fingerprint changes every run. Recorded as a path rule scoped to that path and pairing
+(the snapshot class), and `graphs`, `gates` and `basics` re-run live: green. `test_diffing`
+202, all pass; vscode-smoke **104/104** (session 5 sets two conditional breakpoints whose
+conditions make a P/Invoke: one holds and stops with nothing said, one does not and the
+program runs to its end).
 
 ## Reported upstream
 

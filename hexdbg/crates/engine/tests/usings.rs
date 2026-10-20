@@ -7,7 +7,7 @@ mod common;
 use std::time::Duration;
 
 use common::{built, marker_line, repo_root, wait_stopped};
-use engine::{Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
+use engine::{EvalContext, FuncEvalOverrides, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
 
 #[test]
 fn a_type_name_resolves_through_the_files_using_directives() {
@@ -25,6 +25,10 @@ fn a_type_name_resolves_through_the_files_using_directives() {
             stop_at_entry: false,
             just_my_code: true,
             step_filtering: true,
+            // The refusals below are the engine's answer when it may not run a type
+            // initializer: `never`, pinned so a settings file on the box cannot move them.
+            // The other two modes are `tests/funceval.rs`'s.
+            func_eval: FuncEvalOverrides { mode: Some("never".into()), timeout_ms: None },
         }))
         .expect("launch");
     let Reply::Breakpoints(statuses) = engine
@@ -39,7 +43,7 @@ fn a_type_name_resolves_through_the_files_using_directives() {
     let (reason, thread_id) = wait_stopped(&events, Duration::from_secs(60));
     assert_eq!(reason, StopReason::Breakpoint(vec![statuses[0].id]));
     let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
-    let eval = |e: &str| engine.request(Request::Evaluate { expression: e.to_string(), frame_id: Some(frames[0].id) });
+    let eval = |e: &str| engine.request(Request::Evaluate { expression: e.to_string(), frame_id: Some(frames[0].id), context: EvalContext::Watch });
 
     let answer = |e: &str| match eval(e) {
         Ok(Reply::Evaluate(v)) => v.value,
@@ -78,7 +82,11 @@ fn a_type_name_resolves_through_the_files_using_directives() {
         err.starts_with("'TimeSpan.MaxValue' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered "),
         "{err}"
     );
-    assert!(err.contains("will not run a type initializer"), "{err}");
+    // Each HRESULT has its own `never` sentence: Windows' STATIC_VAR_NOT_AVAILABLE and the
+    // Mac's E_FAIL end "will not run a type initializer", Linux's CLASS_NOT_LOADED ends "a
+    // func-eval, which is Phase 3". This line asked only for the first until linux-x64
+    // (2026-10-19), where it failed on the commit before the setting too.
+    assert!(err.contains("will not run a type initializer") || err.contains("a func-eval, which is Phase 3"), "{err}");
     // Names that resolve to nothing still say so.
     assert_eq!(refusal("Nope"), "The name 'Nope' does not exist in the current context");
     assert_eq!(refusal("M.Nope"), "'System.Math' does not contain a definition for 'Nope'");

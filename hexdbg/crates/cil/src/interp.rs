@@ -16,7 +16,7 @@
 //! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
 //! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{ArrayOp, Body, Delegate, FieldId, HandlerKind, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{ArrayOp, Body, Delegate, Entered, FieldId, HandlerKind, JitIntrinsic, Made, Memory, MethodId, Resolved, Shape, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -82,6 +82,13 @@ impl Built {
             Built::Object { ty, .. } | Built::Array { ty, .. } | Built::Box { ty, .. } => *ty,
         }
     }
+}
+
+/// What a refused store into the program was to, for [`Interpreter::program_store`].
+enum StoreTarget {
+    Field(FieldId, Ref),
+    Static(FieldId),
+    Element(Ref),
 }
 
 /// Where an element access lands: an array the debuggee holds, or one this evaluation built.
@@ -266,6 +273,17 @@ pub struct Interpreter {
     heap: Vec<Built>,
     /// Fields plus elements across the whole heap, for [`Budget::heap_values`].
     heap_values: u64,
+    /// The store into the program's own memory that was refused, once one has been: a
+    /// frame that reached it writes to the program, and escalation (section 8 question 10,
+    /// step 3) hands that to the implementation with the frame. See [`Memory::escalate`].
+    wrote: Option<String>,
+    /// Where an exception would have been caught (the catch rule, [`Interpreter::run_top`]):
+    /// the index of the catching frame. A frame inside it is not offered for escalation,
+    /// since making it would only throw the same exception in the program.
+    catch_floor: Option<usize>,
+    /// The implementation replaced a refusal ([`Memory::escalate`] answered `Err`): no outer
+    /// frame is offered after that.
+    settled: bool,
 }
 
 impl Interpreter {
@@ -281,6 +299,9 @@ impl Interpreter {
             guard: 0,
             heap: Vec::new(),
             heap_values: 0,
+            wrote: None,
+            catch_floor: None,
+            settled: false,
         }
     }
 
@@ -466,11 +487,88 @@ impl Interpreter {
         // Without `.locals init` the CLR does not zero them, so an unwritten local holds
         // whatever was on the stack. The frame still runs; it is the *read* of an unwritten
         // local that refuses, rather than inventing a zero.
+        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &arguments).map_err(ExecError::Memory)? {
+            Entered::Made(made) => return self.made(memory, made),
+            Entered::Interpret(mark) => mark,
+        };
+        let kept = mark.map(|mark| (mark, instantiation.clone(), arguments.clone()));
         let base = self.frames.len();
         self.push_frame(method, body, instantiation, arguments);
         let result = self.run_top(memory);
         self.frames.truncate(base);
-        result
+        self.escalated(memory, Shape::Call, method, kept, base, result)
+    }
+
+    /// A frame that ended in a refusal, offered to the implementation as the call to make
+    /// in the program instead (`EVALUATOR.md` section 8 question 10, step 3: escalation).
+    ///
+    /// **Which frames are offered.** Every frame the implementation entered with a mark
+    /// ([`Memory::enter_frame`]), innermost first as the refusal travels out, so the first
+    /// one the implementation takes is the *nearest enclosing* call it can make -- the
+    /// implementation decides eligibility (its receiver and arguments must all be the
+    /// program's own values). Only a refusal is offered: a rule (`Refused`), unfinished
+    /// work (`Unsupported`), or the implementation's own refusal (`Memory`). Never a throw,
+    /// which is an answer; never `Invalid`, which is this crate misreading IL and must stay
+    /// visible; never `Budget`, where the frame that happened to be running when the budget
+    /// ran out says nothing about which call would have answered. Under the catch rule only
+    /// the catching frame and its callers are offered: making a frame inside it would throw
+    /// the same exception in the program and come back to the same rule.
+    fn escalated<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        shape: Shape,
+        method: MethodId,
+        kept: Option<(u64, Instantiation, Vec<Value>)>,
+        depth: usize,
+        result: Exec<Option<Value>, M::Error>,
+    ) -> Exec<Option<Value>, M::Error> {
+        let error = match result {
+            Ok(value) => return Ok(value),
+            Err(error) => error,
+        };
+        let Some((mark, instantiation, arguments)) = kept else { return Err(error) };
+        if self.settled || !matches!(error, ExecError::Refused(_) | ExecError::Unsupported(_) | ExecError::Memory(_)) {
+            return Err(error);
+        }
+        if self.catch_floor.is_some_and(|floor| depth > floor) {
+            return Err(error);
+        }
+        let refusal = error.to_string();
+        match memory.escalate(shape, method, &instantiation, &arguments, mark, &refusal, self.wrote.as_deref(), depth == 0) {
+            Ok(()) => Err(error),
+            Err(replaced) => {
+                self.settled = true;
+                Err(ExecError::Memory(replaced))
+            }
+        }
+    }
+
+    /// A store into the program's own memory, which the implementation refuses: remembered
+    /// (once, the first), because a frame that reached one writes to the program, and
+    /// escalation tells the implementation so. See [`Interpreter::escalated`].
+    fn program_store<M: Memory>(&mut self, memory: &mut M, result: Result<(), M::Error>, target: StoreTarget) -> Exec<(), M::Error> {
+        match result {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                // An object this evaluation itself had made in the program (a constructor
+                // escalated whole) is the program's only by address: nothing the program
+                // holds reaches it, so a store into it changes nothing the program can see.
+                // The store is still refused -- the interpreter writes nowhere -- but it
+                // does not make the frame a writer.
+                let fresh = match target {
+                    StoreTarget::Field(_, owner) | StoreTarget::Element(owner) => memory.made_by_this_evaluation(owner),
+                    StoreTarget::Static(_) => false,
+                };
+                if self.wrote.is_none() && !fresh {
+                    self.wrote = Some(match target {
+                        StoreTarget::Field(field, _) => format!("a store to '{}'", memory.describe_field(field)),
+                        StoreTarget::Static(field) => format!("a store to the static '{}'", memory.describe_field(field)),
+                        StoreTarget::Element(_) => "a store to an element of an array the program holds".to_string(),
+                    });
+                }
+                Err(ExecError::Memory(e))
+            }
+        }
     }
 
     /// Everything a `call`/`callvirt` does once its arguments are in hand: the null check,
@@ -585,6 +683,7 @@ impl Interpreter {
                 }
                 Err(error @ ExecError::Thrown { .. }) => {
                     if let Some(refusal) = self.handled_by_the_program(memory, &error) {
+                        self.catch_floor = self.catching_frame_index();
                         return Err(refusal);
                     }
                     self.constrained = None;
@@ -617,6 +716,17 @@ impl Interpreter {
         Some(ExecError::Refused(format!(
             "the program would have handled this: {thrown} was thrown inside a try block in '{name}' (IL_{ip:04x}) that has {handler}, and the interpreter does not run catch handlers"
         )))
+    }
+
+    /// Where in [`Interpreter::frames`] the frame [`Interpreter::catching_frame`] names is.
+    fn catching_frame_index(&self) -> Option<usize> {
+        self.frames.iter().rposition(|frame| {
+            frame
+                .body
+                .exception_regions
+                .iter()
+                .any(|r| matches!(r.kind, HandlerKind::Catch | HandlerKind::Filter) && r.try_contains(frame.ip))
+        })
     }
 
     /// The innermost live frame whose current instruction is inside a `try` with a `catch`
@@ -802,7 +912,10 @@ impl Interpreter {
                     let value = self.pop()?;
                     let obj = self.pop()?;
                     match self.field_or_static(memory, token)? {
-                        Resolved::Static(ty, field) => memory.write_static(ty, field, value).map_err(ExecError::Memory)?,
+                        Resolved::Static(ty, field) => {
+                            let stored = memory.write_static(ty, field, value);
+                            self.program_store(memory, stored, StoreTarget::Static(field))?
+                        }
                         Resolved::Field(field) => self.write_field_of(memory, obj, field, value)?,
                         _ => unreachable!("field_or_static answers a field"),
                     }
@@ -819,7 +932,8 @@ impl Interpreter {
                 Instr::StSFld(token) => {
                     let value = self.pop()?;
                     let (ty, field) = self.static_field(memory, token)?;
-                    memory.write_static(ty, field, value).map_err(ExecError::Memory)?;
+                    let stored = memory.write_static(ty, field, value);
+                    self.program_store(memory, stored, StoreTarget::Static(field))?;
                 }
 
                 Instr::LdLen => {
@@ -836,7 +950,7 @@ impl Interpreter {
                         }
                         other => {
                             return Err(ExecError::Invalid(format!(
-                                "ldlen on a {}, which is not an array",
+                                "ldlen on {}, which is not an array",
                                 other.kind().describe()
                             )))
                         }
@@ -866,7 +980,8 @@ impl Interpreter {
                     let array = self.pop()?;
                     match self.element_at(memory, array, index, "an element of")? {
                         ArrayAt::Debuggee(array, index) => {
-                            memory.write_element(array, &[index], value).map_err(ExecError::Memory)?
+                            let stored = memory.write_element(array, &[index], value);
+                            self.program_store(memory, stored, StoreTarget::Element(array))?
                         }
                         ArrayAt::Built(array, index) => self.store(memory, &ManagedPtr::BuiltElement { array, index }, value)?,
                     }
@@ -897,7 +1012,7 @@ impl Interpreter {
                         Value::F(a) => Value::F(-a),
                         other => {
                             return Err(ExecError::Invalid(format!(
-                                "neg on a {}",
+                                "neg on {}",
                                 other.kind().describe()
                             )))
                         }
@@ -911,7 +1026,7 @@ impl Interpreter {
                         Value::I64(a) => Value::I64(!a),
                         Value::NativeInt(a) => Value::NativeInt(!a),
                         other => {
-                            return Err(ExecError::Invalid(format!("not on a {}", other.kind().describe())))
+                            return Err(ExecError::Invalid(format!("not on {}", other.kind().describe())))
                         }
                     };
                     self.push(out);
@@ -1430,10 +1545,12 @@ impl Interpreter {
     fn store_inner<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr, value: Value) -> Exec<(), M::Error> {
         match ptr {
             ManagedPtr::Field { obj, field } => {
-                memory.write_field(*obj, *field, value).map_err(ExecError::Memory)
+                let stored = memory.write_field(*obj, *field, value);
+                self.program_store(memory, stored, StoreTarget::Field(*field, *obj))
             }
             ManagedPtr::Element { array, index } => {
-                memory.write_element(*array, &[*index], value).map_err(ExecError::Memory)
+                let stored = memory.write_element(*array, &[*index], value);
+                self.program_store(memory, stored, StoreTarget::Element(*array))
             }
             ManagedPtr::Local { frame, slot } => {
                 let frame = self.frame_by_id_mut(*frame).ok_or_else(returned_frame)?;
@@ -1470,13 +1587,19 @@ impl Interpreter {
                 *slot = value;
                 Ok(())
             }
-            ManagedPtr::Static { ty, field } => memory.write_static(*ty, *field, value).map_err(ExecError::Memory),
+            ManagedPtr::Static { ty, field } => {
+                let stored = memory.write_static(*ty, *field, value);
+                self.program_store(memory, stored, StoreTarget::Static(*field))
+            }
             // Rewrite the field in a copy of what `base` reaches, then store the copy back
             // through `base`: the write lands wherever the struct lives, and nowhere else.
             ManagedPtr::FieldOf { base, field } => {
                 let mut holder = self.deref(memory, base)?;
                 match &mut holder {
-                    Value::Obj(r) => return memory.write_field(*r, *field, value).map_err(ExecError::Memory),
+                    Value::Obj(r) => {
+                        let stored = memory.write_field(*r, *field, value);
+                        return self.program_store(memory, stored, StoreTarget::Field(*field, *r));
+                    }
                     // A reference to an object we built: the store lands in our heap, and
                     // the pointer that led here does not change.
                     Value::Built(h) => return self.built_write(*h, *field, value),
@@ -1551,9 +1674,14 @@ impl Interpreter {
         match ptr {
             Value::ByRef(p) => self.store(memory, &p, value),
             Value::NativeInt(0) => Err(thrown(NULL_REFERENCE)),
-            Value::NativeInt(_) => Err(ExecError::Refused(
-                "an evaluation does not write to the debuggee; the interpreter reached a store through an unmanaged pointer".to_string(),
-            )),
+            Value::NativeInt(_) => {
+                if self.wrote.is_none() {
+                    self.wrote = Some("a store through an unmanaged pointer".to_string());
+                }
+                Err(ExecError::Refused(
+                    "an evaluation does not write to the debuggee; the interpreter reached a store through an unmanaged pointer".to_string(),
+                ))
+            }
             other => Err(ExecError::Invalid(format!("{what} through {}", other.kind().describe()))),
         }
     }
@@ -1605,7 +1733,10 @@ impl Interpreter {
     fn write_field_of<M: Memory>(&mut self, memory: &mut M, target: Value, field: FieldId, value: Value) -> Exec<(), M::Error> {
         match target {
             Value::Obj(r) if r.is_null() => Err(self.null_reference("a field of")),
-            Value::Obj(r) => memory.write_field(r, field, value).map_err(ExecError::Memory),
+            Value::Obj(r) => {
+                let stored = memory.write_field(r, field, value);
+                self.program_store(memory, stored, StoreTarget::Field(field, r))
+            }
             Value::Built(h) => self.built_write(h, field, value),
             Value::NativeInt(0) => Err(self.null_reference("a field of")),
             Value::ByRef(ptr) => self.store(memory, &ManagedPtr::FieldOf { base: Box::new(ptr), field }, value),
@@ -1732,14 +1863,15 @@ impl Interpreter {
             Value::Obj(r) => r,
             other => {
                 return Err(ExecError::Invalid(format!(
-                    "an array accessor on a {}, which is not an array",
+                    "an array accessor on {}, which is not an array",
                     other.kind().describe()
                 )))
             }
         };
         match stored {
             Some(value) => {
-                memory.write_element(r, &at, value).map_err(ExecError::Memory)?;
+                let stored = memory.write_element(r, &at, value);
+                self.program_store(memory, stored, StoreTarget::Element(r))?;
                 Ok(None)
             }
             None => memory.read_element(r, &at).map(Some).map_err(ExecError::Memory),
@@ -1767,7 +1899,7 @@ impl Interpreter {
                 Ok(ArrayAt::Built(h, index as u32))
             }
             other => Err(ExecError::Invalid(format!(
-                "ldelem on a {}, which is not an array",
+                "ldelem on {}, which is not an array",
                 other.kind().describe()
             ))),
         }
@@ -2137,11 +2269,19 @@ impl Interpreter {
         }
         // Only now, with the intrinsic asked and declined: a placeholder's IL throws an
         // exception the program never sees, and running it would report that throw as the
-        // answer. See `Body::placeholder`.
+        // answer. See `Body::placeholder`. The implementation may run the placeholder itself
+        // in the debuggee instead (`Memory::placeholder_call`), where the JIT compiled what
+        // this IL only stands in for; otherwise it is refused as it always was.
+        if let Some(refusal) = &body.placeholder {
+            if let Some(made) = memory.placeholder_call(method, &instantiation, &arguments, refusal).map_err(ExecError::Memory)? {
+                return self.made(memory, made);
+            }
+        }
         refuse_placeholder(&body)?;
 
         if body.il.is_empty() {
-            return memory.call_out(method, &arguments).map(Some).map_err(ExecError::Memory);
+            let made = memory.call_out(method, &instantiation, &arguments).map_err(ExecError::Memory)?;
+            return self.made(memory, made);
         }
 
         // **A body that calls itself unchanged is a placeholder, not a program.**
@@ -2161,22 +2301,40 @@ impl Interpreter {
             if let Some(caller) = self.frames.last() {
                 if method == caller.method && arguments == caller.arguments {
                     let name = memory.describe(method);
-                    return Err(ExecError::Refused(format!(
+                    let refusal = format!(
                         "the IL body of '{name}' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret"
-                    )));
+                    );
+                    if let Some(made) = memory.placeholder_call(method, &instantiation, &arguments, &refusal).map_err(ExecError::Memory)? {
+                        return self.made(memory, made);
+                    }
+                    return Err(ExecError::Refused(refusal));
                 }
             }
         }
 
+        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &arguments).map_err(ExecError::Memory)? {
+            Entered::Made(made) => return self.made(memory, made),
+            Entered::Interpret(mark) => mark,
+        };
         if self.frames.len() as u32 >= self.budget.max_frames {
             return Err(ExecError::Budget("call frames"));
         }
+        let kept = mark.map(|mark| (mark, instantiation.clone(), arguments.clone()));
         trace_call(memory, self.frames.len(), method, &arguments);
         let base = self.frames.len();
         self.push_frame(method, body, instantiation, arguments);
         let result = self.run_top(memory);
         self.frames.truncate(base);
-        result
+        self.escalated(memory, Shape::Call, method, kept, base, result)
+    }
+
+    /// A call the implementation made in the debuggee, as the interpreted caller sees it:
+    /// a return value, or an exception thrown at the call site.
+    fn made<M: Memory>(&mut self, _memory: &mut M, made: Made) -> Exec<Option<Value>, M::Error> {
+        match made {
+            Made::Returned(value) => Ok(value),
+            Made::Threw { exception, type_name } => Err(ExecError::Thrown { exception, type_name: Some(type_name) }),
+        }
     }
 
     /// `newobj`. A value type's constructor allocates nothing anywhere: a zeroed copy is
@@ -2222,10 +2380,7 @@ impl Interpreter {
 
     fn new_class_object<M: Memory>(&mut self, memory: &mut M, ctor: MethodId, instantiation: Instantiation) -> Exec<(), M::Error> {
         let Some((ty, fields)) = memory.object_layout(ctor, &instantiation).map_err(ExecError::Memory)? else {
-            return Err(ExecError::Refused(
-                "the interpreter does not allocate in the debuggee; an allocation is a func-eval"
-                    .to_string(),
-            ));
+            return self.new_in_program(memory, ctor, instantiation);
         };
         let count = memory
             .method_body(ctor, &instantiation)
@@ -2240,14 +2395,59 @@ impl Interpreter {
             )));
         }
         let rest: Vec<Value> = self.top().stack.split_off(stack_len - count);
+        // Escalation (section 8 question 10, step 3): a constructor that ends in a refusal
+        // may be made whole in the program instead -- the allocation and the constructor, as
+        // `newobj` would have done them there -- when its arguments are all the program's.
+        let mark = match memory.enter_frame(Shape::NewObject, ctor, &instantiation, &rest).map_err(ExecError::Memory)? {
+            Entered::Made(made) => return self.push_made_object(memory, made),
+            Entered::Interpret(mark) => mark,
+        };
+        let kept = mark.map(|mark| (mark, instantiation.clone(), rest.clone()));
+        let depth = self.frames.len();
         let this = self.allocate(Built::Object { ty, fields })?;
         let mut arguments = vec![this.clone()];
         arguments.extend(rest);
         // Not a virtual call: a constructor is named exactly, and `newobj` has no null check
         // to make.
-        self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true)?;
+        let constructed = self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true);
+        self.escalated(memory, Shape::NewObject, ctor, kept, depth, constructed)?;
         self.push(this);
         Ok(())
+    }
+
+    /// `newobj` on a type the interpreter cannot lay out in its own heap -- a string, an
+    /// array, a delegate. Refused as it always was, unless escalation makes the whole
+    /// `newobj` in the program (its arguments all the program's).
+    fn new_in_program<M: Memory>(&mut self, memory: &mut M, ctor: MethodId, instantiation: Instantiation) -> Exec<(), M::Error> {
+        let refusal = ExecError::Refused("the interpreter does not allocate in the debuggee; an allocation is a func-eval".to_string());
+        let Ok(body) = memory.method_body(ctor, &instantiation) else { return Err(refusal) };
+        let count = body.arguments.len().saturating_sub(1);
+        let stack_len = self.top_ref().stack.len();
+        if stack_len < count {
+            return Err(refusal);
+        }
+        let rest: Vec<Value> = self.top_ref().stack[stack_len - count..].to_vec();
+        let mark = match memory.enter_frame(Shape::NewObject, ctor, &instantiation, &rest).map_err(ExecError::Memory)? {
+            Entered::Made(made) => {
+                self.top().stack.truncate(stack_len - count);
+                return self.push_made_object(memory, made);
+            }
+            Entered::Interpret(mark) => mark,
+        };
+        let kept = mark.map(|mark| (mark, instantiation, rest));
+        let depth = self.frames.len();
+        self.escalated(memory, Shape::NewObject, ctor, kept, depth, Err(refusal)).map(|_| ())
+    }
+
+    /// The object a `newobj` made in the program answered, pushed as the `newobj`'s result.
+    fn push_made_object<M: Memory>(&mut self, memory: &mut M, made: Made) -> Exec<(), M::Error> {
+        match self.made(memory, made)? {
+            Some(object) => {
+                self.push(object);
+                Ok(())
+            }
+            None => Err(ExecError::Invalid("a constructor made in the program answered no object".to_string())),
+        }
     }
 
     // ------------------------------------------------------------------ arithmetic
@@ -2390,7 +2590,7 @@ impl Interpreter {
                 })
             }
             other => {
-                return Err(ExecError::Invalid(format!("{op} on a {}", other.kind().describe())))
+                return Err(ExecError::Invalid(format!("{op} on {}", other.kind().describe())))
             }
         };
         self.push(out);
@@ -2497,7 +2697,7 @@ impl Interpreter {
             }
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "comparing a {} with a {}",
+                    "comparing {} with {}",
                     a.kind().describe(),
                     b.kind().describe()
                 )))
@@ -2606,9 +2806,28 @@ fn float_op(a: f64, b: f64, op: &str) -> f64 {
     }
 }
 
+/// `conv.*`, unchecked (ECMA-335 III.3.27 and its Table III.8).
+///
+/// **Widening to 64 bits depends on the target's sign, not the source's.** An `int32` on
+/// the stack carries no sign of its own, and `conv.u8` / `conv.u` *zero*-extend it where
+/// `conv.i8` / `conv.i` sign-extend; `conv.r.un` reads the integer as unsigned. Until
+/// 2026-10-19 all three sign-extended, which is right for every value below 2^31 and wrong
+/// for the rest -- and a `uint` hash code is the rest half the time. `Dictionary<string, _>`
+/// computes its bucket as `HashHelpers.FastMod(hashCode, (uint)buckets.Length,
+/// _fastModMultiplier)`, `(((multiplier * value) >> 32) + 1) * divisor >> 32` over `ulong`s,
+/// and with `value` sign-extended the bucket fell outside the array (`dictsi["two"]` "threw
+/// IndexOutOfRangeException") or on the wrong chain (`digits["five"]` reaching
+/// `KeyNotFoundException`), for exactly the keys whose non-randomized hash has bit 31 set:
+/// "two", "five", "six" of the eleven in `nc-evalarraysindexers`.
 fn convert<E>(v: Value, to: ConvTo) -> Exec<Value, E> {
     let as_f = v.as_f64();
     let as_i = v.as_i64();
+    // The operand read as an unsigned integer of its own width, for the zero-extending
+    // forms; a float is not an integer and goes through `narrow` as before.
+    let as_u = match v {
+        Value::I32(x) => Some(x as u32 as i64),
+        _ => as_i,
+    };
     Ok(match to {
         ConvTo::I1 => Value::I32(narrow(as_i, as_f)? as i8 as i32),
         ConvTo::I2 => Value::I32(narrow(as_i, as_f)? as i16 as i32),
@@ -2616,13 +2835,37 @@ fn convert<E>(v: Value, to: ConvTo) -> Exec<Value, E> {
         ConvTo::U1 => Value::I32(narrow(as_i, as_f)? as u8 as i32),
         ConvTo::U2 => Value::I32(narrow(as_i, as_f)? as u16 as i32),
         ConvTo::U4 => Value::I32(narrow(as_i, as_f)? as u32 as i32),
-        ConvTo::I8 | ConvTo::U8 => Value::I64(narrow(as_i, as_f)?),
-        ConvTo::I | ConvTo::U => Value::NativeInt(narrow(as_i, as_f)?),
+        ConvTo::I8 => Value::I64(narrow(as_i, as_f)?),
+        ConvTo::U8 => Value::I64(narrow_unsigned(as_u, as_f)?),
+        ConvTo::I => Value::NativeInt(narrow(as_i, as_f)?),
+        ConvTo::U => Value::NativeInt(narrow_unsigned(as_u, as_f)?),
         // conv.r4 rounds to float precision and stays on the stack as F: this is the
         // recorded `double d = 310.1f` behaviour, and losing it here would lose it there.
-        ConvTo::R4 => Value::F(widen(as_i, as_f)? as f32 as f64),
-        ConvTo::R8 | ConvTo::RUn => Value::F(widen(as_i, as_f)?),
+        // An integer is rounded once, straight to float, not through a double first.
+        ConvTo::R4 => Value::F(match (as_f, as_i) {
+            (Some(f), _) => f as f32 as f64,
+            (None, Some(i)) => i as f32 as f64,
+            (None, None) => widen(as_i, as_f)?,
+        }),
+        ConvTo::R8 => Value::F(widen(as_i, as_f)?),
+        ConvTo::RUn => Value::F(match (as_f, as_u) {
+            (Some(f), _) => f,
+            (None, Some(u)) => u as u64 as f64,
+            (None, None) => widen(as_i, as_f)?,
+        }),
     })
+}
+
+/// `narrow` for a target that is unsigned and 64 bits wide: a float in `[2^63, 2^64)` is
+/// in range for it and must not saturate at `i64::MAX`.
+fn narrow_unsigned<E>(as_u: Option<i64>, as_f: Option<f64>) -> Exec<i64, E> {
+    if let Some(i) = as_u {
+        return Ok(i);
+    }
+    if let Some(f) = as_f {
+        return Ok(if f >= 0.0 { f as u64 as i64 } else { f as i64 });
+    }
+    Err(ExecError::Invalid("conv on a value that is not a number".to_string()))
 }
 
 /// `conv.ovf.*`: the conversion, or an `OverflowException` where the value does not fit.

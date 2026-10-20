@@ -33,7 +33,7 @@ renamed the macOS executable from `Contents/MacOS/Electron` to `Code`, and 2.x s
 spawns the old name (`spawn .../Electron ENOENT`, measured 2026-09-25 on the first Mac
 run). 3.x wants Node 22.
 
-The result is the exit code, one line on the console (`[hexdbg smoke] 76/76 checks
+The result is the exit code, one line on the console (`[hexdbg smoke] 97/97 checks
 passed`), and three files in `out/`:
 
 - `report.json`: every check with its evidence, every response with `success: false`, any
@@ -48,9 +48,11 @@ passed`), and three files in `out/`:
 line of a multi-line statement stops on its first line, with the right source path and
 `Main` on top; locals are listed and `people` (a `List<Person>`) expands to its elements;
 `evaluate` answers in the `watch`, `hover` and `repl` contexts (a local, `nums.Count`,
-`people[1].Name`, arithmetic, `nums.Last(n => n > 4)` and the lambdas over objects); an
-unsupported expression fails with a message rather than a crash; `next` moves past the
-statement; `continue` runs to `exited`/`terminated`.
+`people[1].Name`, arithmetic, `nums.Last(n => n > 4)` and the lambdas over objects); a Debug
+Console `people.Exists(p => p.Name.StartsWith("B"))` answers `true` (since func-eval's step 5,
+2026-10-20: the literal `"B"` is made in the program for the call that takes it -- until then
+this was the session's refusal); an expression with no value (`p => p.Age`) fails with a message
+rather than a crash; `next` moves past the statement; `continue` runs to `exited`/`terminated`.
 
 **Session 2, `debuggee/`** (this folder's own program, one straight road past every stop):
 a conditional breakpoint (`i == 3`) stops once, with `i` and `total` right;
@@ -81,6 +83,36 @@ and runs to exit code 0 printing `n=7`.
 `DOTNET_ROOT`'s `dotnet`), attaches by `processId`, stops on a breakpoint the program reaches
 once `Debugger.IsAttached` turns true, continues, and sees it exit 0 having printed
 `attached True`.
+
+**Session 5, `difftest/corpus/FuncEval` with `funcEval: "onRequest"`** (2026-10-19): the
+func-eval setting through VS Code's client (EVALUATOR.md §8 question 3). A watch on a static
+whose type initializer has not run comes back as a lazy node (`presentationHint.lazy`, a
+`variablesReference`) and the program prints nothing; `variables` on the node answers `42` and
+the initializer's line appears; a `repl` evaluation runs one directly; a `Static members` row
+that needs its initializer is lazy in the tree and answers when expanded; the program runs to
+its end with each initializer run once and the object made to force it never finalized. The
+launch attributes `funcEval` and `funcEvalTimeoutMs` are declared in `package.json`. 88 checks.
+Since the second slice (§8 question 10, 2026-10-19) the session also watches `Calls.Abs(-7)`, a
+P/Invoke the interpreter cannot run: a lazy node naming the call, whose expansion makes it in
+the program and answers `7`. 90 checks. Since step 3 (escalation, 2026-10-19) it also watches
+`Escalation.Outer(holder)`, which stops at a lock the interpreter will not take alone: the lazy
+node names the nearest enclosing call that takes only program values, `Escalation.Locked` (not
+the `Outer` the watch named), and the expansion makes it and answers `40`. 92 checks.
+Since step 4 (rendering, 2026-10-20) it also lists `Rendering.Sample` in a watch (a Debug
+Console evaluation runs its type's initializer first): a `ToString` override the interpreter
+answers alone shows as `{plain one}`; one behind a lock is a lazy row naming
+`FuncEval.Locked.ToString`, whose expansion makes it (`{locked 3}`); a `[DebuggerTypeProxy]`
+object lists its raw members and a lazy `Proxy View` row, whose expansion makes the proxy and
+lists its member `Doubled` (10). 97 checks. Since step 5 (writes, 2026-10-20) it also sets
+values the way the editor does, under `onRequest` (a set is the user's own request): a
+`setExpression` of a string literal on `Writes.Sample.Text` (the string made in the program,
+the response its read-back), and a `setVariable` on the `Name` row of `Writes.Sample` -- a
+property whose setter prefixes `set ` -- answering `"set vs"`, which a watch then reads back.
+101 checks. Since the user's decision on breakpoint conditions (2026-10-20: a condition is the
+user's own request, so under `onRequest` it may make calls) it also sets two conditional
+breakpoints whose conditions make a P/Invoke, `Calls.Abs(-7) == 7` and `== 8`: the first
+stops on its line with nothing said on the breakpoint (the condition was read, not refused),
+the second lets the program run to its end. 104 checks.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a

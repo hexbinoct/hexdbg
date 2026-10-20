@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::memory::{Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{Body, Delegate, Entered, FieldId, JitIntrinsic, Made, Memory, MethodId, Resolved, Shape, Token, TypeId};
 use crate::value::{Instantiation, Ref, Value};
 
 #[derive(Debug, Default)]
@@ -56,6 +56,22 @@ pub struct Arena {
     pub call_out_results: Vec<Value>,
     pub delegate_invocations: Vec<(Delegate, Vec<Value>)>,
     pub delegate_results: Vec<Value>,
+    /// Every placeholder the interpreter offered to `placeholder_call`, and what to answer,
+    /// in order. Empty means "not made", and the interpreter refuses as it always has.
+    pub placeholder_calls: Vec<(MethodId, Vec<Value>)>,
+    pub placeholder_results: Vec<Made>,
+    /// Escalation (`EVALUATOR.md` section 8 question 10, step 3), the engine's rules in
+    /// miniature: the methods whose frames the arena would make in the program, every frame
+    /// the interpreter offered (with the store it reports, if any), the frames taken (one a
+    /// run, as the engine's one call a round), and the answers a later run's frames get at
+    /// their entry. `escalatable` empty means escalation is off, as under `never`.
+    pub escalatable: Vec<MethodId>,
+    pub offered: Vec<(Shape, MethodId, Vec<Value>, Option<String>)>,
+    pub escalated: Vec<MethodId>,
+    pub frame_answers: HashMap<MethodId, Made>,
+    /// Refuse every store into an object, as the engine refuses every store into the
+    /// program.
+    pub read_only: bool,
 }
 
 #[derive(Debug, Default)]
@@ -180,6 +196,9 @@ impl Memory for Arena {
     }
 
     fn write_field(&mut self, obj: Ref, field: FieldId, value: Value) -> Result<(), ArenaError> {
+        if self.read_only {
+            return Err(ArenaError("an evaluation does not write to the debuggee; the interpreter reached a field store".into()));
+        }
         self.objects
             .get_mut(&obj)
             .ok_or_else(|| ArenaError(format!("no object at {:#x}", obj.0)))?
@@ -326,12 +345,51 @@ impl Memory for Arena {
         Err(ArenaError(format!("no memory at {address:#x}")))
     }
 
-    fn call_out(&mut self, method: MethodId, args: &[Value]) -> Result<Value, ArenaError> {
+    fn call_out(&mut self, method: MethodId, _instantiation: &Instantiation, args: &[Value]) -> Result<Made, ArenaError> {
         self.call_outs.push((method, args.to_vec()));
         if self.call_out_results.is_empty() {
             return Err(ArenaError(format!("no func-eval result staged for method {}", method.0)));
         }
-        Ok(self.call_out_results.remove(0))
+        Ok(Made::Returned(Some(self.call_out_results.remove(0))))
+    }
+
+    fn placeholder_call(&mut self, method: MethodId, _instantiation: &Instantiation, args: &[Value], _refusal: &str) -> Result<Option<Made>, ArenaError> {
+        self.placeholder_calls.push((method, args.to_vec()));
+        if self.placeholder_results.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(self.placeholder_results.remove(0)))
+    }
+
+    fn enter_frame(&mut self, _shape: Shape, method: MethodId, _instantiation: &Instantiation, _args: &[Value]) -> Result<Entered, ArenaError> {
+        if let Some(made) = self.frame_answers.get(&method) {
+            return Ok(Entered::Made(made.clone()));
+        }
+        Ok(Entered::Interpret((!self.escalatable.is_empty()).then_some(0)))
+    }
+
+    fn escalate(
+        &mut self,
+        shape: Shape,
+        method: MethodId,
+        _instantiation: &Instantiation,
+        args: &[Value],
+        _mark: u64,
+        _refusal: &str,
+        wrote: Option<&str>,
+        _outermost: bool,
+    ) -> Result<(), ArenaError> {
+        self.offered.push((shape, method, args.to_vec(), wrote.map(str::to_string)));
+        if !self.escalatable.contains(&method) {
+            return Ok(());
+        }
+        if let Some(store) = wrote {
+            return Err(ArenaError(format!("method {} writes to the program ({store})", method.0)));
+        }
+        if self.escalated.is_empty() {
+            self.escalated.push(method);
+        }
+        Ok(())
     }
 
     fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, ArenaError> {

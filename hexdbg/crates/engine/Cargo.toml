@@ -9,3 +9,4 @@ cil = { path = "../cil" }
 csharp-expr = { path = "../csharp-expr" }
 icordebug = { path = "../icordebug" }
 ppdb = { path = "../ppdb" }
+serde_json.workspace = true

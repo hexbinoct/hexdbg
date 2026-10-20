@@ -38,6 +38,10 @@ pub struct LaunchConfig {
     /// steps through it instead (Visual Studio's "step over properties and operators",
     /// on by default there, in vsdbg and in netcoredbg). Off, `stepIn` enters them.
     pub step_filtering: bool,
+    /// `funcEval` and `funcEvalTimeoutMs` as the configuration gave them; resolved against
+    /// the settings file and the default at launch (`settings.rs`), where a bad value is
+    /// the launch's error.
+    pub func_eval: crate::settings::FuncEvalOverrides,
 }
 
 /// Debuggee stdout/stderr text, relayed as DAP `output`.
@@ -48,9 +52,12 @@ pub struct OutputChunk {
 }
 
 pub struct Attached {
+    // Never read: held so the ICorDebug is released with the session, not when launch returns.
+    #[allow(dead_code)]
     pub cordebug: ComPtr<ICorDebug>,
     pub process: ComPtr<ICorDebugProcess>,
-    pub pid: u32,
+    // Never read: owns our reference to the managed callback `SetManagedHandler` was given.
+    #[allow(dead_code)]
     pub callback: CallbackHandle,
 }
 
@@ -74,7 +81,7 @@ unsafe extern "system" fn startup_callback(cordb: *mut c_void, parameter: *mut c
         let callback = Callback::new(sink);
         com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
         let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, state.pid, 0)?;
-        Ok(Attached { cordebug, process, pid: state.pid, callback })
+        Ok(Attached { cordebug, process, callback })
     })();
     *state.result.lock().unwrap() = Some(result);
     state.ready.notify_all();
@@ -232,7 +239,7 @@ pub fn attach(shim: &DbgShim, pid: u32, sink: EventSink) -> Result<Attached> {
     let callback = Callback::new(sink);
     com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
     let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, pid, 0)?;
-    Ok(Attached { cordebug, process, pid, callback })
+    Ok(Attached { cordebug, process, callback })
 }
 
 fn spawn_reader(mut file: std::fs::File, stderr: bool, output: Sender<OutputChunk>) {

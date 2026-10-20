@@ -467,11 +467,296 @@ def self_test():
     return 1 if failures else 0
 
 
+# ---------------------------------------------------------------------------
+# --walls: func-eval's second slice (EVALUATOR.md section 8 question 10) counts its
+# targets by the wall the engine's live answer names, not by a note: every string in
+# every hexdbg arm's capture that is one of the interpreter's call refusals.
+
+WALLS = (
+    # step 3 (escalation) first: its sentences quote the wall they grew from
+    ("writes to the program (refused by name)", re.compile(r"'([^']+)' writes to the program")),
+    ("cross-thread dependency", re.compile(r"(requires all threads to run)")),
+    ("no enclosing call can be made", re.compile(r"and '([^']+)', the call it was reached from, cannot be made")),
+    ("placeholder", re.compile(r"the IL body of '([^']+)' is a placeholder")),
+    ("placeholder (calls itself)", re.compile(r"the IL body of '([^']+)' calls itself")),
+    ("no IL body", re.compile(r"'([^']+)' has no IL body to interpret")),
+    ("thread id", re.compile(r"(Environment\.CurrentManagedThreadId) is read from the stopped thread's")),
+    # walls the leaf cannot be made past, which step 3 escalates from
+    ("store into the program", re.compile(r"the interpreter reached (a field store|an element store|a static field store|a store through an unmanaged pointer)")),
+    ("unmanaged pointer", re.compile(r"(reading [a-z ]+ through an unmanaged pointer) is not implemented")),
+    ("allocation", re.compile(r"(the interpreter does not allocate in the debuggee)")),
+    ("catch rule", re.compile(r"the program would have handled this: .* in '([^']+)'")),
+    ("built argument", re.compile(r"is (?:an object|a string) this evaluation built.*?'([^']+)'")),
+    # the two outright refusals step 3 names (property via binder/chain walk, indexer)
+    ("property refused outright", re.compile(r"'([^']+)' is not evaluated: it is a property or method, and those are Phase 3")),
+    ("indexer refused outright", re.compile(r"indexing a '([^']+)' goes through its indexer")),
+    # what an onRequest offer names (step 3 offers the escalated call)
+    ("offered call", re.compile(r"<not evaluated: this needs (?:a call to|calls to) '([^']+)'")),
+)
+
+
+def survey_walls(captures):
+    """(arm, kind, method) -> [rows, scenarios], from every hexdbg arm in the archive."""
+    out = collections.defaultdict(lambda: [0, set()])
+
+    def walk(node, scenario, arm):
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v, scenario, arm)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, scenario, arm)
+        elif isinstance(node, str):
+            for kind, pattern in WALLS:
+                m = pattern.search(node)
+                if m:
+                    # a refusal the second slice has since worded is still that wall
+                    if "it is not run in the program instead" in node:
+                        kind += ", not made"
+                    entry = out[(arm, kind, m.group(1))]
+                    entry[0] += 1
+                    entry[1].add(scenario)
+                    break
+
+    for path in sorted(glob.glob(os.path.join(captures, "*", "hexdbg*_net*.json"))):
+        scenario = os.path.basename(os.path.dirname(path))
+        arm = os.path.basename(path)[:-5]
+        with open(path, encoding="utf-8") as fh:
+            walk(json.load(fh), scenario, arm)
+    return out
+
+
+def print_walls(captures):
+    walls = survey_walls(captures)
+    print("Func-eval's second slice: the call walls in %s" % os.path.basename(captures))
+    print("(rows: every evaluate result and tree value that names the wall)")
+    for arm in sorted({k[0] for k in walls}):
+        print("\n  %s" % arm)
+        rows = sorted(((v[0], k[1], k[2], v[1]) for k, v in walls.items() if k[0] == arm),
+                      key=lambda r: (r[1], -r[0]))
+        for kind in sorted({r[1] for r in rows}):
+            total = sum(r[0] for r in rows if r[1] == kind)
+            print("    %-34s %5d" % (kind, total))
+            for count, _, method, scenarios in (r for r in rows if r[1] == kind):
+                print("      %5d  %-62s %s" % (count, method, ",".join(sorted(scenarios))))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# --rendering: func-eval's second slice, step 4 (EVALUATOR.md section 8 question 10).
+# Rendering never refused before step 4 -- a presentation that needed code fell back to
+# `{Ns.Type}` (or, for an exception's message, to `_message`) without a word -- so its
+# targets are not in any refusal sentence. They are counted by where an oracle that runs
+# the code (sharpdbg runs `ToString`, `[DebuggerDisplay]` and proxies; its `exceptionInfo`
+# reads `Message`) shows something hexdbg does not; and, on an archive dumped after step 4,
+# by what hexdbg itself now says: an offer naming a presentation's call, a `Proxy View` row,
+# a writing call refused in a value's place.
+
+DEFAULT_TEXT = re.compile(r"^\{[^{}]*\}$")
+RENDER_OFFER = re.compile(r"<not evaluated: this needs (?:a call to|calls to) '([^']+)'")
+
+
+def _tree_rows(node, prefix, out):
+    """Flatten a capture's scopes into {path: (name, value, type)}."""
+    if isinstance(node, dict):
+        if "name" in node and "value" in node:
+            path = prefix + "/" + node["name"]
+            out[path] = (node["name"], node.get("value"), node.get("type"))
+            for child in node.get("children", []) or []:
+                _tree_rows(child, path, out)
+            return
+        for key, value in node.items():
+            _tree_rows(value, prefix + "." + key, out)
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            _tree_rows(value, prefix + "[%d]" % i, out)
+
+
+def _exception_messages(stops):
+    """{marker: [message at each level]} for every stop with an `exceptionInfo`."""
+    out = {}
+    for i, stop in enumerate(stops):
+        info = stop.get("exceptionInfo") or {}
+        details, chain = info.get("details"), []
+        while isinstance(details, dict):
+            chain.append(details.get("message"))
+            inner = details.get("innerException") or []
+            details = inner[0] if inner else None
+        if info:
+            out["%s#%d" % (stop.get("marker"), i)] = chain
+    return out
+
+
+def survey_rendering(captures):
+    """(arm, kind, detail) -> [rows, scenarios]."""
+    out = collections.defaultdict(lambda: [0, set()])
+
+    def add(arm, kind, detail, scenario, n=1):
+        entry = out[(arm, kind, detail)]
+        entry[0] += n
+        entry[1].add(scenario)
+
+    for scenario_dir in sorted(glob.glob(os.path.join(captures, "*"))):
+        scenario = os.path.basename(scenario_dir)
+        sharp_path = os.path.join(scenario_dir, "sharpdbg_net10.0.json")
+        sharp = {}
+        sharp_messages = {}
+        if os.path.exists(sharp_path):
+            with open(sharp_path, encoding="utf-8") as fh:
+                stops = json.load(fh).get("stops", [])
+            for i, stop in enumerate(stops):
+                _tree_rows(stop.get("scopes"), "stop%d" % i, sharp)
+            sharp_messages = _exception_messages(stops)
+        for path in sorted(glob.glob(os.path.join(scenario_dir, "hexdbg*_net*.json"))):
+            arm = os.path.basename(path)[:-5]
+            with open(path, encoding="utf-8") as fh:
+                stops = json.load(fh).get("stops", [])
+            rows = {}
+            for i, stop in enumerate(stops):
+                _tree_rows(stop.get("scopes"), "stop%d" % i, rows)
+            for key, (name, value, type_name) in rows.items():
+                value, type_name = value or "", type_name or ""
+                other = sharp.get(key)
+                default_text = value == "{%s}" % type_name
+                if default_text and other and other[1] != value and not type_name.endswith("]"):
+                    kind = "default text, oracle summarises (exception)" if type_name.endswith("Exception") else "default text, oracle summarises"
+                    add(arm, kind, type_name, scenario)
+                offer = RENDER_OFFER.search(value)
+                # A presentation's offer keeps the value's type (a step 3 offer of a
+                # property or an evaluation has none), and a proxy's is its own row.
+                if offer and (type_name or name == "Proxy View"):
+                    add(arm, "presentation offered", offer.group(1), scenario)
+                elif name == "Proxy View" and value.startswith("<unavailable"):
+                    add(arm, "proxy not made", value[:60], scenario)
+                elif value.startswith("<not evaluated: ") and "writes to the program" in value:
+                    add(arm, "presentation refused: writes", value.split("'")[1], scenario)
+                elif not default_text and DEFAULT_TEXT.match(value) and type_name and not type_name.endswith("]") and name != "Proxy View":
+                    add(arm, "ToString shown", type_name, scenario)
+            for key, chain in _exception_messages(stops).items():
+                theirs = sharp_messages.get(key)
+                if theirs is not None and theirs[:1] != chain[:1]:
+                    add(arm, "exception message differs from sharpdbg's", "%r vs %r" % (chain[0] if chain else None, theirs[0] if theirs else None), scenario)
+    return out
+
+
+def print_rendering(captures):
+    found = survey_rendering(captures)
+    print("Func-eval's second slice, step 4: rendering in %s" % os.path.basename(captures))
+    for arm in sorted({k[0] for k in found}):
+        print("\n  %s" % arm)
+        for kind in sorted({k[1] for k in found if k[0] == arm}):
+            rows = sorted(((v[0], k[2], v[1]) for k, v in found.items() if k[0] == arm and k[1] == kind), key=lambda r: -r[0])
+            print("    %-46s %5d" % (kind, sum(r[0] for r in rows)))
+            for count, detail, scenarios in rows:
+                print("      %5d  %-70s %s" % (count, detail[:70], ",".join(sorted(scenarios))))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# --writes: func-eval's second slice, step 5 (EVALUATOR.md section 8 question 10). Its
+# targets are (1) the set rows hexdbg refuses because a write needs program code -- a
+# property's setter, a new string (NewString) -- read off every `set` step's response; (2) the
+# refusals that name an argument no call could be handed because the interpretation built
+# it -- a string, a copy of a struct -- or because it is a struct in place, which step 3 had
+# no handle for; and (3) the struct presentations step 4 left at `{Ns.Type}` (`--rendering`
+# counts those by type).
+
+SET_CLASSES = (
+    ("string assignment (NewString)", re.compile(r"assigning a string needs a new string object in the debuggee")),
+    ("property setter", re.compile(r"is a property, and assigning to it runs its setter")),
+    ("setter refused or threw", re.compile(r"is not set: its setter '([^']+)' threw|is assigned by its setter")),
+    ("whole-struct assignment", re.compile(r"is a struct; assign its fields individually")),
+    ("conversion needs an evaluator", re.compile(r"needs an expression evaluator")),
+    ("not assignable", re.compile(r"is not assignable")),
+    ("cannot convert", re.compile(r"^cannot convert")),
+    ("out of range", re.compile(r"is outside the range")),
+)
+
+ARGUMENT_WALLS = (
+    ("string the evaluation built", re.compile(r"(?:its (?:receiver|argument \d+)) is a string this evaluation built")),
+    ("struct copy the evaluation holds", re.compile(r"(?:its (?:receiver|argument \d+)) is a copy of a struct the evaluation holds")),
+    ("struct held in place", re.compile(r"(?:its (?:receiver|argument \d+)) is a struct the program holds in place")),
+)
+
+
+def survey_writes(captures):
+    """(arm, kind, detail) -> [rows, scenarios]."""
+    out = collections.defaultdict(lambda: [0, set()])
+
+    def add(arm, kind, detail, scenario):
+        entry = out[(arm, kind, detail)]
+        entry[0] += 1
+        entry[1].add(scenario)
+
+    def strings(node):
+        if isinstance(node, dict):
+            for v in node.values():
+                yield from strings(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from strings(v)
+        elif isinstance(node, str):
+            yield node
+
+    for path in sorted(glob.glob(os.path.join(captures, "*", "hexdbg*_net*.json"))):
+        scenario = os.path.basename(os.path.dirname(path))
+        arm = os.path.basename(path)[:-5]
+        with open(path, encoding="utf-8") as fh:
+            stops = json.load(fh).get("stops", [])
+        for stop in stops:
+            for step, answer in (stop.get("set") or {}).items():
+                if answer.get("success"):
+                    add(arm, "set: succeeded", "", scenario)
+                    continue
+                message = answer.get("message") or ""
+                for kind, pattern in SET_CLASSES:
+                    if pattern.search(message):
+                        add(arm, "set refused: " + kind, "", scenario)
+                        break
+                else:
+                    add(arm, "set refused: other", message[:70], scenario)
+        for text in strings(stops):
+            for kind, pattern in ARGUMENT_WALLS:
+                if pattern.search(text):
+                    add(arm, "argument: " + kind, "", scenario)
+                    break
+    return out
+
+
+def print_writes(captures):
+    found = survey_writes(captures)
+    print("Func-eval's second slice, step 5: writes and built arguments in %s" % os.path.basename(captures))
+    print("(set rows: one per set step; arguments: every evaluate result and tree value naming the wall)")
+    for arm in sorted({k[0] for k in found}):
+        print("\n  %s" % arm)
+        for kind in sorted({k[1] for k in found if k[0] == arm}):
+            rows = sorted(((v[0], k[2], v[1]) for k, v in found.items() if k[0] == arm and k[1] == kind), key=lambda r: -r[0])
+            print("    %-46s %5d   %s" % (kind, sum(r[0] for r in rows), ",".join(sorted(set().union(*(r[2] for r in rows))))))
+            for count, detail, scenarios in rows:
+                if detail:
+                    print("      %5d  %-70s %s" % (count, detail[:70], ",".join(sorted(scenarios))))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--self-test", action="store_true",
                     help="check the classifier against known readings and exit")
+    ap.add_argument("--walls", action="store_true",
+                    help="count the calls the interpreter could not make (JIT placeholders, "
+                         "methods with no IL body), by method, per hexdbg arm, from the "
+                         "archive's live answers: func-eval's second slice's targets")
+    ap.add_argument("--rendering", action="store_true",
+                    help="count where a value's presentation needs program code (a ToString "
+                         "override, a DebuggerDisplay member, a DebuggerTypeProxy, an "
+                         "exception's Message): rows an oracle summarises and hexdbg shows "
+                         "as {Ns.Type}, and step 4's own offers and refusals")
+    ap.add_argument("--writes", action="store_true",
+                    help="count what step 5 targets: set rows refused because a write needs "
+                         "program code (a setter, a new string), and refusals naming an "
+                         "argument no call could be handed (a built string, a struct copy, a "
+                         "struct in place), per hexdbg arm")
     ap.add_argument("--captures", default="captures-win-x64",
                     help="archive of captures to read hexdbg's live answers from. The "
                          "numbers are only as current as the archive: this survey read "
@@ -488,6 +773,12 @@ def main(argv=None):
     captures = args.captures
     if not os.path.isabs(captures):
         captures = os.path.join(ROOT, captures)
+    if args.walls:
+        return print_walls(captures)
+    if args.rendering:
+        return print_rendering(captures)
+    if args.writes:
+        return print_writes(captures)
 
     total, exprs, off_path = collect_entries()
 

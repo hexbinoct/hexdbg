@@ -8,6 +8,38 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "05ba491041761130": {
+      "left": "'string'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: point.ToString() needs Generics.Point.ToString made in the program (the interpolation it is written with is not interpreted alone), and since step 5 a struct the program holds in place is passed to a made call as its live value, so the call is eligible and a watch offers it by name -- <not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type -- where step 3 refused it ('its receiver is a struct the program holds in place'). The expansion makes it and answers \"(2,3)\", the oracles' value. The mode's contract: an implicit read never runs a call.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().type",
+      "right": "''",
+      "verdict": "expected"
+    },
+    "0800565ec22ae61b": {
+      "left": "4 members; only here: System.Runtime.CompilerServices.ITuple.Item",
+      "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
+      "right": "3 members; Item1, Item2, System.Runtime.CompilerServices.ITuple.Length",
+      "verdict": "gap"
+    },
+    "0bebfc5a30536880": {
+      "left": "4",
+      "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
+    "0eada69997c8de0b": {
+      "left": "2 members; only here: X, Y",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:point].children",
+      "right": "1 members; only here: point",
+      "verdict": "expected"
+    },
     "1032b874afe1e2d2": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -15,6 +47,38 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children[3:System.Runtime.CompilerServices.ITuple.Item].children[11:_xptrs].type",
       "right": "'nint'",
       "verdict": "expected"
+    },
+    "1054d6980b053026": {
+      "left": "'\"(2,3)\"'",
+      "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: point.ToString() needs Generics.Point.ToString made in the program (the interpolation it is written with is not interpreted alone), and since step 5 a struct the program holds in place is passed to a made call as its live value, so the call is eligible and a watch offers it by name -- <not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type -- where step 3 refused it ('its receiver is a struct the program holds in place'). The expansion makes it and answers \"(2,3)\", the oracles' value. The mode's contract: an implicit read never runs a call.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().result",
+      "right": "\"<not evaluated: this needs a call to 'Generics.Point.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "12462568f6e9bbad": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "1464bdc6272c1031": {
+      "left": "False",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "174913aec4cd57ae": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.result",
+      "right": "'true'",
+      "verdict": "gap"
     },
     "178b947ad560c268": {
       "left": "False",
@@ -30,6 +94,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].children[4:System.Runtime.CompilerServices.ITuple.Item].value",
       "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
+      "verdict": "gap"
+    },
+    "23cbac20734182db": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "2f9dc8812cdc5a13": {
@@ -64,6 +136,14 @@
       "right": "'(10, ten)'",
       "verdict": "gap"
     },
+    "3c6ba69b12f48ed8": {
+      "left": "'{Generics.Point}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): a struct's ToString override that needs a call (Generics.Point's interpolation, ValueTuple's StringBuilder) is made with the struct in place as the receiver -- its live value, passed at its home -- so the value is the override's text in braces as Visual Studio shows one (step 4's rule): {(2,3)}, {(1, one, (2,3))}, {(10, ten)}, sharpdbg's text without the braces. netcoredbg calls no ToString and renders the type. The step 4 class (a ToString made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].children[2:Item3].value",
+      "right": "'{(2,3)}'",
+      "verdict": "gap"
+    },
     "3e78851a40c46fc3": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -80,6 +160,22 @@
       "right": "'string'",
       "verdict": "gap"
     },
+    "3f605a0433b66c40": {
+      "left": "5",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "433cff59e4d800e9": {
+      "left": "'{Generics.Point}'",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:point].value",
+      "right": "\"<not evaluated: this needs a call to 'Generics.Point.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "4434d7fe31fa405e": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -87,6 +183,46 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].indexedVariables",
       "right": "3",
       "verdict": "gap"
+    },
+    "48378fc98a1db217": {
+      "left": "4 members; only here: Item1, Item2, System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
+      "right": "1 members; only here: plain",
+      "verdict": "expected"
+    },
+    "4ed9b88930e710dc": {
+      "left": "2",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:point].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "52534209d14536aa": {
+      "left": "5 members; only here: System.Runtime.CompilerServices.ITuple.Item",
+      "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
+      "right": "4 members; Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Length",
+      "verdict": "gap"
+    },
+    "592323fdf7ba331d": {
+      "left": "\"error: The name 'noneInt.HasValue' does not exist in the current context\"",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "620189075fc17500": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "621ede532f038fd7": {
       "left": "<absent>",
@@ -136,6 +272,22 @@
       "right": "'3'",
       "verdict": "gap"
     },
+    "792431bedd73c0a7": {
+      "left": "5 members; only here: Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
+      "right": "1 members; only here: named",
+      "verdict": "expected"
+    },
+    "7cb23185eabce985": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "7dd87fc0d9f124b1": {
       "left": "'UIntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -143,6 +295,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children[3:System.Runtime.CompilerServices.ITuple.Item].children[10:_ipForWatsonBuckets].type",
       "right": "'nuint'",
       "verdict": "expected"
+    },
+    "7f9384bc5e2c2b54": {
+      "left": "\"error: The name 'named.Where.Y' does not exist in the current context\"",
+      "note": "Both arms fail to resolve a named tuple element: the names live in the TupleElementNames custom debug information, which neither reads (sharpdbg does). netcoredbg says the name does not exist; hexdbg names the ValueTuple type and says properties are not evaluated, which is the wrong reason. Gap on both; re-opens when hexdbg resolves tuple names. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.named.Where.Y.message",
+      "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Where' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
     },
     "7fa76acb46b469c7": {
       "left": "False",
@@ -183,6 +343,22 @@
       "path": ".stops[0].evaluate.noneInt.HasValue.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "956d6709a6e39950": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].indexedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
+    "98fea90620fcd3cf": {
+      "left": "4",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "9dd4f4f274b0fdcf": {
       "left": "False",
@@ -232,12 +408,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a92e59bcffde9a28": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().message",
+      "right": "\"'point.ToString()' is not evaluated: local 0 has not been written; and 'Generics.Point.ToString', the call it was reached from, cannot be made in the program in its place: its receiver is a struct the program holds in place, which no handle holds across the call\"",
+      "verdict": "gap"
+    },
     "ad68b0e7c9cd05aa": {
       "left": "'{Generics.Point}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].children[2:Item3].value",
       "right": "'(2,3)'",
+      "verdict": "gap"
+    },
+    "b032571b686cc390": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "b87b9e997c58d088": {
@@ -256,12 +448,28 @@
       "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Where' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
+    "bc31dd9402af7b54": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].value",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
     "bf620784e9a1bc9b": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "c39c6d9e0feedd85": {
+      "left": "\"error: The name 'someInt.HasValue' does not exist in the current context\"",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "c477aba18f7c5135": {
@@ -271,6 +479,30 @@
       "path": ".stops[0].evaluate.someInt.HasValue.result",
       "right": "'true'",
       "verdict": "gap"
+    },
+    "c490c300af06e5c8": {
+      "left": "\"error: The name 'named.Name' does not exist in the current context\"",
+      "note": "Both arms fail to resolve a named tuple element: the names live in the TupleElementNames custom debug information, which neither reads (sharpdbg does). netcoredbg says the name does not exist; hexdbg names the ValueTuple type and says properties are not evaluated, which is the wrong reason. Gap on both; re-opens when hexdbg resolves tuple names. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.named.Name.message",
+      "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Name' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
+    },
+    "c4b8106f66b68d05": {
+      "left": "5",
+      "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "c4f0c8e6cd34fdcb": {
+      "left": "'{System.ValueTuple<int, string, Generics.Point>}'",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].value",
+      "right": "\"<not evaluated: this needs a call to 'System.ValueTuple`3.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "c50ae6d63ecc2c2b": {
       "left": "'UIntPtr'",
@@ -286,6 +518,30 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "cb54400d775c8716": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
+    "cf49e1e82e3353f5": {
+      "left": "'{System.ValueTuple<int, string>}'",
+      "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].value",
+      "right": "\"<not evaluated: this needs a call to 'System.ValueTuple`2.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "cf6a967afd8e778c": {
+      "left": "'{System.ValueTuple<int, string, Generics.Point>}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): a struct's ToString override that needs a call (Generics.Point's interpolation, ValueTuple's StringBuilder) is made with the struct in place as the receiver -- its live value, passed at its home -- so the value is the override's text in braces as Visual Studio shows one (step 4's rule): {(2,3)}, {(1, one, (2,3))}, {(10, ten)}, sharpdbg's text without the braces. netcoredbg calls no ToString and renders the type. The step 4 class (a ToString made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].value",
+      "right": "'{(1, one, (2,3))}'",
       "verdict": "gap"
     },
     "d1a13684491f1758": {
@@ -344,6 +600,14 @@
       "right": "'(1, one, (2,3))'",
       "verdict": "gap"
     },
+    "e05bcb828a4bb5b5": {
+      "left": "'{Generics.Point}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): a struct's ToString override that needs a call (Generics.Point's interpolation, ValueTuple's StringBuilder) is made with the struct in place as the receiver -- its live value, passed at its home -- so the value is the override's text in braces as Visual Studio shows one (step 4's rule): {(2,3)}, {(1, one, (2,3))}, {(10, ten)}, sharpdbg's text without the braces. netcoredbg calls no ToString and renders the type. The step 4 class (a ToString made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:point].value",
+      "right": "'{(2,3)}'",
+      "verdict": "gap"
+    },
     "e8d927298a866a13": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -360,12 +624,28 @@
       "right": "'false'",
       "verdict": "gap"
     },
+    "ebc0f98a06672b07": {
+      "left": "'{System.ValueTuple<int, string>}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): a struct's ToString override that needs a call (Generics.Point's interpolation, ValueTuple's StringBuilder) is made with the struct in place as the receiver -- its live value, passed at its home -- so the value is the override's text in braces as Visual Studio shows one (step 4's rule): {(2,3)}, {(1, one, (2,3))}, {(10, ten)}, sharpdbg's text without the braces. netcoredbg calls no ToString and renders the type. The step 4 class (a ToString made), now reaching a struct. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].value",
+      "right": "'{(10, ten)}'",
+      "verdict": "gap"
+    },
     "ec193c4127e649e3": {
       "left": "True",
       "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.point.ToString().success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "ed1f82bbe2ec3091": {
+      "left": "False",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.success",
+      "right": "True",
       "verdict": "gap"
     },
     "ee3899edb899e880": {

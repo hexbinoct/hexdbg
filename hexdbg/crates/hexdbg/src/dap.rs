@@ -4,12 +4,12 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read as _, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{BreakpointStatus, DebugEvent, Engine, Error, ExceptionDetails, ExceptionFilter, FunctionBreakpoint, LaunchConfig, LineBreakpoint, Reply, Request, StepKind, StopReason};
+use engine::{BreakpointStatus, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, Reply, Request, StepKind, StopReason};
 use serde_json::{json, Value};
 
 /// DAP's `Breakpoint`: `line` and `message` only when there is one to give.
@@ -27,6 +27,22 @@ fn breakpoint_json(s: &BreakpointStatus) -> Value {
         b["source"] = json!({ "name": name, "path": path });
     }
     b
+}
+
+/// `funcEval` and `funcEvalTimeoutMs` from a launch or attach configuration
+/// (`engine::settings`). Only their JSON shape is checked here; the engine checks the
+/// values, against the settings file, and refuses the launch with what was wrong.
+fn func_eval_overrides(args: &Value) -> Result<FuncEvalOverrides, String> {
+    let mode = match &args["funcEval"] {
+        Value::Null => None,
+        Value::String(s) => Some(s.clone()),
+        other => return Err(format!("funcEval {other} in the launch configuration is not a string; expected 'never', 'onRequest' or 'always'")),
+    };
+    let timeout_ms = match &args["funcEvalTimeoutMs"] {
+        Value::Null => None,
+        v => Some(v.as_u64().ok_or_else(|| format!("funcEvalTimeoutMs {v} in the launch configuration is not a whole number of milliseconds"))?),
+    };
+    Ok(FuncEvalOverrides { mode, timeout_ms })
 }
 
 /// A string field a client sends as `""` when it has nothing to say: read as absent.
@@ -268,6 +284,13 @@ impl Adapter {
                 false
             }
             "launch" => {
+                let func_eval = match func_eval_overrides(args) {
+                    Ok(o) => o,
+                    Err(e) => {
+                        self.writer.fail(request, &e);
+                        return false;
+                    }
+                };
                 let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
                 let cfg = LaunchConfig {
                     program,
@@ -277,6 +300,7 @@ impl Adapter {
                     stop_at_entry: args["stopAtEntry"].as_bool().unwrap_or(false),
                     just_my_code: args["justMyCode"].as_bool().unwrap_or(true),
                     step_filtering: args["enableStepFiltering"].as_bool().unwrap_or(true),
+                    func_eval,
                 };
                 self.reply(request, self.engine.request(Request::Launch(cfg)), |_| None);
                 false
@@ -290,8 +314,15 @@ impl Adapter {
                 };
                 let just_my_code = args["justMyCode"].as_bool().unwrap_or(true);
                 let step_filtering = args["enableStepFiltering"].as_bool().unwrap_or(true);
+                let func_eval = match func_eval_overrides(args) {
+                    Ok(o) => o,
+                    Err(e) => {
+                        self.writer.fail(request, &e);
+                        return false;
+                    }
+                };
                 self.attached_by_pid.store(true, Ordering::Relaxed);
-                self.reply(request, self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering }), |_| None);
+                self.reply(request, self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering, func_eval }), |_| None);
                 false
             }
             "setBreakpoints" => {
@@ -451,14 +482,23 @@ impl Adapter {
             "evaluate" => {
                 let expression = args["expression"].as_str().unwrap_or("").to_string();
                 let frame_id = args["frameId"].as_u64().map(|f| f as u32);
-                self.reply(request, self.engine.request(Request::Evaluate { expression, frame_id }), |r| match r {
-                    Reply::Evaluate(v) => Some(json!({
-                        "result": v.value,
-                        "type": v.type_name,
-                        "variablesReference": v.reference,
-                        "namedVariables": v.named,
-                        "indexedVariables": v.indexed,
-                    })),
+                // `repl` is the user asking; the func-eval setting's `onRequest` runs
+                // program code for it and for nothing else implicit.
+                let context = EvalContext::from_dap(args["context"].as_str());
+                self.reply(request, self.engine.request(Request::Evaluate { expression, frame_id, context }), |r| match r {
+                    Reply::Evaluate(v) => {
+                        let mut body = json!({
+                            "result": v.value,
+                            "type": v.type_name,
+                            "variablesReference": v.reference,
+                            "namedVariables": v.named,
+                            "indexedVariables": v.indexed,
+                        });
+                        if v.lazy {
+                            body["presentationHint"] = json!({ "lazy": true });
+                        }
+                        Some(body)
+                    }
                     _ => None,
                 });
                 false
@@ -609,6 +649,11 @@ fn variable_json(v: &engine::Variable) -> Value {
     }
     if let Some(n) = v.indexed {
         out["indexedVariables"] = json!(n);
+    }
+    // The value needs program code run to be read and the setting is `onRequest`: a client
+    // shows an affordance, and its `variables` request on the reference is the request.
+    if v.lazy {
+        out["presentationHint"] = json!({ "lazy": true });
     }
     out
 }

@@ -33,6 +33,7 @@
 
 use icordebug::*;
 
+use crate::eval::getter::Got;
 use crate::module::Modules;
 use crate::values;
 use crate::{Error, Result};
@@ -177,7 +178,12 @@ fn fragment_text(
     frame: Option<&ComPtr<ICorDebugFrame>>,
     stack: &mut Vec<(usize, u32)>,
 ) -> Result<String> {
-    let value = fragment_value(root, expr, modules, frame)?;
+    let value = match fragment_value(root, expr, modules, frame)? {
+        Fragmented::Live(value) => value,
+        // A value the interpreted member computed: its own rendering, or under `,nq` a
+        // string's text.
+        Fragmented::Computed { value, text } => return Ok(if nq { text.unwrap_or(value) } else { value }),
+    };
     if nq {
         if let Ok(Some(text)) = values::string_text(&value) {
             return Ok(text);
@@ -186,38 +192,85 @@ fn fragment_text(
     Ok(values::describe_nested(&value, modules, frame, stack)?.value)
 }
 
+/// What a fragment's path came to: a value the program holds, or one an interpreted member
+/// computed (a string it concatenated, a number).
+enum Fragmented {
+    Live(ComPtr<ICorDebugValue>),
+    Computed { value: String, text: Option<String> },
+}
+
 /// A member path (`Amount`, `Next._name`, `this.Tag`) against the value the display is on.
-/// Anything else — a call, an index, an operator — is Phase 3 and says so.
+/// Anything else — an index, an operator, a call with arguments — is not evaluated here and
+/// says so.
+///
+/// **A member with a body** -- a property whose getter is code, a parameterless method
+/// spelt `Name()` -- is step 4 of section 8 question 10 (`render.rs`): under a mode other
+/// than `never` it is *interpreted*, as a property row's getter is, and a call is made only
+/// where that refuses (`always`; under `onRequest` the row is offered, `values::variable`).
+/// Under `never`, and wherever it cannot be answered for a reason of this evaluator's, the
+/// whole display falls back as before. A getter that throws is the program's answer and
+/// takes the fragment's place; a call proved to write is refused there by name.
 fn fragment_value(
     root: &ComPtr<ICorDebugValue>,
     expr: &str,
     modules: &Modules,
     frame: Option<&ComPtr<ICorDebugFrame>>,
-) -> Result<ComPtr<ICorDebugValue>> {
+) -> Result<Fragmented> {
     let expr = expr.trim();
     if expr.is_empty() {
         return Err(unsupported(expr));
     }
+    let segments: Vec<&str> = expr.split('.').map(str::trim).collect();
     let mut current = root.clone();
-    for (i, segment) in expr.split('.').enumerate() {
-        let segment = segment.trim();
-        if i == 0 && segment == "this" {
+    for (i, segment) in segments.iter().enumerate() {
+        if i == 0 && *segment == "this" {
             continue;
         }
-        if !is_identifier(segment) {
+        let (name, call) = match segment.strip_suffix("()") {
+            Some(name) => (name.trim(), true),
+            None => (*segment, false),
+        };
+        if !is_identifier(name) {
             return Err(unsupported(expr));
         }
-        current = match values::member(&current, segment, modules, frame) {
-            Ok(v) => v,
-            // A property or a method of that name exists, so this is func-eval's job
-            // (Phase 3) rather than a name the program does not have.
-            Err(Error::Message(m)) if values::has_accessor_named(&current, segment, modules) => {
-                return Err(Error::Unsupported(m))
+        if !call {
+            match values::member(&current, name, modules, frame) {
+                Ok(v) => {
+                    current = v;
+                    continue;
+                }
+                // A property or a method of that name exists, so this needs its code run
+                // rather than being a name the program does not have.
+                Err(Error::Message(m)) if values::has_accessor_named(&current, name, modules) => {
+                    if !crate::funceval::rendering() {
+                        return Err(Error::Unsupported(m));
+                    }
+                }
+                Err(e) => return Err(e),
             }
-            Err(e) => return Err(e),
-        };
+        } else if !crate::funceval::rendering() {
+            return Err(unsupported(expr));
+        }
+        let read = crate::funceval::rendering_code(|| crate::eval::getter::display_member(&current, name, call, modules, frame));
+        let last = i + 1 == segments.len();
+        match read {
+            Some(Ok(Got::Live(v))) => current = v,
+            Some(Ok(Got::Computed { value, text, .. })) if last => return Ok(Fragmented::Computed { value, text }),
+            Some(Ok(Got::Computed { .. })) => return Err(unsupported(expr)),
+            Some(Err(e)) => {
+                let sentence = e.to_string();
+                // The program's own answer: the member threw.
+                if sentence.starts_with("the getter threw") || sentence.starts_with("the method threw") || sentence == values::NULL_REFERENCE {
+                    return Err(Error::Message(sentence));
+                }
+                return Err(Error::Unsupported(sentence));
+            }
+            // No parameterless member of that name: as before, not this evaluator's to
+            // render (a property that takes arguments, an overload set).
+            None => return Err(unsupported(expr)),
+        }
     }
-    Ok(current)
+    Ok(Fragmented::Live(current))
 }
 
 fn unsupported(expr: &str) -> Error {

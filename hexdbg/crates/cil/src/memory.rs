@@ -64,6 +64,40 @@ pub enum JitIntrinsic {
     AsObject,
 }
 
+/// What a call the implementation made for the interpreter ([`Memory::call_out`],
+/// [`Memory::placeholder_call`]) came back with.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Made {
+    /// It returned; `None` for a `void` method.
+    Returned(Option<Value>),
+    /// It threw this object, which the interpreter throws on at the call, so a `finally`
+    /// in the interpreted caller runs and a `catch` is refused by the catch rule exactly as
+    /// for an exception the interpreted code raised itself.
+    Threw { exception: Ref, type_name: String },
+}
+
+/// How an interpreted frame was entered, for [`Memory::enter_frame`] and
+/// [`Memory::escalate`]: a call, or a `newobj` on a class constructor (whose arguments, as
+/// handed to those two, do **not** include the object under construction -- that object is
+/// the interpreter's, and the call that would stand in for the frame is the allocation
+/// itself, made in the program).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    Call,
+    NewObject,
+}
+
+/// What [`Memory::enter_frame`] says about a frame about to be interpreted.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Entered {
+    /// Interpret it. `Some(mark)` when the implementation may later be asked to
+    /// [`Memory::escalate`] this frame, with the mark handed back; `None` when it never
+    /// will (no call can be made for this evaluation), and the interpreter keeps nothing.
+    Interpret(Option<u64>),
+    /// Do not: an earlier run escalated this very call, and this is what it answered.
+    Made(Made),
+}
+
 /// A try/handler pair: one clause of a method body's exception table (II.25.4.6), as
 /// [`crate::header::exception_regions`] reads it.
 ///
@@ -400,10 +434,60 @@ pub trait Memory {
         Ok(None)
     }
 
-    /// The fallback: a real func-eval. Everything the interpreter refuses to do itself —
-    /// a native method, an allocation, a static constructor — arrives here, and the
-    /// implementation decides whether to allow it.
-    fn call_out(&mut self, method: MethodId, args: &[Value]) -> Result<Value, Self::Error>;
+    /// The fallback: a real func-eval. A method with no IL to interpret -- an internal
+    /// call, an FCall, a P/Invoke -- arrives here, and the implementation decides whether to
+    /// allow it. `instantiation` is the call's, after dispatch, so a generic method can be
+    /// run at the instantiation the interpreted code meant.
+    fn call_out(&mut self, method: MethodId, instantiation: &Instantiation, args: &[Value]) -> Result<Made, Self::Error>;
+
+    /// A JIT placeholder (`Body::placeholder`, or a body that calls itself unchanged),
+    /// offered to the implementation before the interpreter refuses it: `EVALUATOR.md`
+    /// section 8 question 10's first consumer runs the placeholder *itself* in the debuggee,
+    /// where the JIT has compiled what the IL only stands in for. `Ok(None)` is "not made",
+    /// and the interpreter refuses with the placeholder's own sentence, exactly as before.
+    fn placeholder_call(&mut self, _method: MethodId, _instantiation: &Instantiation, _args: &[Value], _refusal: &str) -> Result<Option<Made>, Self::Error> {
+        Ok(None)
+    }
+
+    /// Whether `obj` is an object this evaluation had made in the program (an escalated
+    /// `newobj`), which nothing the program holds can reach: a store into it is not a write
+    /// to the program's state (see [`Memory::escalate`]'s `wrote`).
+    fn made_by_this_evaluation(&mut self, _obj: Ref) -> bool {
+        false
+    }
+
+    /// Asked before every interpreted frame is pushed (`EVALUATOR.md` section 8 question
+    /// 10, step 3: escalation). The default interprets and never escalates.
+    fn enter_frame(&mut self, _shape: Shape, _method: MethodId, _instantiation: &Instantiation, _args: &[Value]) -> Result<Entered, Self::Error> {
+        Ok(Entered::Interpret(None))
+    }
+
+    /// A frame entered with a mark ([`Entered::Interpret`]) ended in `refusal` -- a rule or
+    /// unfinished work somewhere at or below it, never a throw -- and the interpreter offers
+    /// the *whole frame* to the implementation as the call to make in the program instead.
+    /// It is offered innermost first, so the first frame the implementation takes is the
+    /// nearest enclosing one it can make. `wrote` is set when the refusal is a store into
+    /// the program's own memory: running the frame in the program makes that store, which
+    /// the implementation decides by its own rule (hexdbg's engine: the setting's, decided
+    /// 2026-10-20) and names in what it offers. `outermost` is set for the frame the interpretation started in,
+    /// the last one offered, so a refusal no frame could take can say why the last could not.
+    ///
+    /// `Ok(())` leaves the refusal as it is (the frame is not taken, or it was recorded to
+    /// be made between runs); `Err` replaces it, and the interpreter offers no outer frame.
+    #[allow(clippy::too_many_arguments)]
+    fn escalate(
+        &mut self,
+        _shape: Shape,
+        _method: MethodId,
+        _instantiation: &Instantiation,
+        _args: &[Value],
+        _mark: u64,
+        _refusal: &str,
+        _wrote: Option<&str>,
+        _outermost: bool,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
 
     /// Back into the AST evaluator, for a lambda the interpreter was handed.
     fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, Self::Error>;

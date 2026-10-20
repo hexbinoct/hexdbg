@@ -17,8 +17,18 @@
       "evaluate": ["i"]
     },
     {
+      "marker": "dequeue1",
+      "condition": "wrapped.Contains(1)",
+      "evaluate": ["wrapped.Count"]
+    },
+    {
+      "marker": "dequeue2",
+      "condition": "wrapped.Contains(1)",
+      "evaluate": ["wrapped.Count"]
+    },
+    {
       "marker": "wrapped5",
-      "logMessage": "count={wrapped.Count} first={wrapped.Peek()} missing={nosuch} {{literal}}"
+      "logMessage": "count={wrapped.Count} first={wrapped.Peek()} has5={wrapped.Contains(5)} missing={nosuch} {{literal}}"
     },
     {
       "marker": "push1",
@@ -36,8 +46,18 @@
           "evaluate": ["i"]
         },
         {
+          "marker": "dequeue1",
+          "condition": "wrapped.Contains(1)",
+          "evaluate": ["wrapped.Count"]
+        },
+        {
+          "marker": "dequeue2",
+          "condition": "wrapped.Contains(1)",
+          "evaluate": ["wrapped.Count"]
+        },
+        {
           "marker": "wrapped5",
-          "logMessage": "count={wrapped.Count} first={wrapped.Peek()} missing={nosuch} {{literal}}"
+          "logMessage": "count={wrapped.Count} first={wrapped.Peek()} has5={wrapped.Contains(5)} missing={nosuch} {{literal}}"
         },
         {
           "marker": "push1",

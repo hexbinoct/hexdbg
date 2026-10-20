@@ -15,9 +15,10 @@ use icordebug::*;
 use crate::browsable::{self, Browsable};
 use crate::collections::{self, Layout};
 use crate::display;
+use crate::funceval;
 use crate::metadata::string_value;
 use crate::module::{Module, Modules};
-use crate::types::{is_primitive, type_name, type_parameters};
+use crate::types::{is_primitive, type_name};
 use crate::{msg, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +36,12 @@ pub struct Variable {
     /// nothing in ICorDebug tells the two apart. DAP's `evaluate` response has nowhere to
     /// put this, which is why it rides on the engine's own type and not on the wire.
     pub may_be_uninitialised: bool,
+    /// DAP's `VariablePresentationHint.lazy`: what is shown is not the value but an offer to
+    /// get it, and the value is what a `variables` request on `reference` answers -- one
+    /// variable. Set where reading the value means running program code (a type
+    /// initializer) and the func-eval setting is `onRequest`: the client's expansion is the
+    /// user's request (`EVALUATOR.md` section 8 question 3, 2026-10-19).
+    pub lazy: bool,
 }
 
 /// The one message four layers spell out, kept in one place because the chain walk has to
@@ -55,16 +62,35 @@ impl UninitialisedStatic {
     /// not claim the initializer has not run, because nothing in ICorDebug can tell it
     /// that; it says the two readings exist and which one this engine will not resolve by
     /// running code (`EVALUATOR.md` section 8 question 3).
+    ///
+    /// The last clause is the func-eval setting's (2026-10-19). Under `never` it is the
+    /// sentence every archive recorded. Under `onRequest` the refusal does not reach a
+    /// reader implicitly -- the session offers the read instead (`session::evaluate`) -- and
+    /// under `always` the initializer has been run, or the program has visibly run it, by
+    /// the time a refusal is worded, so the default it reports is the program's.
     pub fn sentence(&self) -> String {
-        format!(
+        let last = match crate::funceval::mode() {
+            crate::settings::FuncEvalMode::Never => {
+                " hexdbg reads static storage as it is and will not run a type initializer to find out."
+            }
+            _ => " The type initializer has been run, or the program has run it, so the default is the program's own.",
+        };
+        let head = format!(
             concat!(
                 "{} '{}' is a static field of '{}', which declares a static constructor, and its ",
                 "storage reads as the default: the initializer may not have run yet, or the program may hold a ",
-                "default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it ",
-                "is and will not run a type initializer to find out.",
+                "default there, and nothing in ICorDebug tells the two apart.",
             ),
             NULL_REFERENCE, self.field, self.declaring
-        )
+        );
+        head + last
+    }
+
+    /// Whether a refusal was grown by this doubt ([`Self::sentence`]): the read the user
+    /// asked for failed *because* a static read as its default, which `onRequest` offers to
+    /// resolve rather than refuse.
+    pub fn grew(error: &crate::Error) -> bool {
+        error.to_string().contains("which declares a static constructor, and its storage reads as the default")
     }
 }
 
@@ -81,12 +107,16 @@ pub struct Resolved {
 /// self-check (response against read-back) caught exactly that on the first ported run,
 /// and it is the stale-tree finding `difftest/README.md` records against netcoredbg.
 /// Every node therefore stores its path and the session re-fetches along it for each read.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Source {
     Local { frame: usize, name: String },
     Expression { frame: usize, expression: String },
     Member { parent: Box<Source>, name: String },
     Element { parent: Box<Source>, indices: Vec<u32> },
+    /// The `[DebuggerTypeProxy]` of the value at `parent`, constructed in the program
+    /// (`render::make_proxy`): a proxy is made again, through the request's replay, each
+    /// time a path through it is read.
+    Proxy { parent: Box<Source> },
 }
 
 impl Source {
@@ -94,7 +124,7 @@ impl Source {
     pub fn frame(&self) -> usize {
         match self {
             Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
-            Source::Member { parent, .. } | Source::Element { parent, .. } => parent.frame(),
+            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => parent.frame(),
         }
     }
 }
@@ -112,16 +142,76 @@ pub enum Node {
     /// synthetic `Raw View` child a view hides the real fields behind. It resolves along
     /// the same path — this is one value presented two ways, not two values.
     Raw { source: Source, frame: Option<ComPtr<ICorDebugFrame>> },
+    /// A value that needs program code run before it can be read, offered rather than
+    /// shown (`Variable::lazy`). Expanding it is the request: the session runs the
+    /// initializers `pending` names, then reads `source` and answers that one value under
+    /// `name`.
+    Lazy { source: Source, name: String, pending: Vec<crate::funceval::Pending> },
 }
 
 pub struct ValueTable {
     generation: u32,
     nodes: Vec<Node>,
+    /// Present a static whose read wants a type initializer as a lazy row instead of as
+    /// its refusal. The session sets it per request from the func-eval setting: `onRequest`
+    /// listing a tree, which is implicit.
+    pub(crate) lazy_statics: bool,
+    /// The types whose initializer this session has run (or tried), by name: their
+    /// statics are read as they are, even where they read as the default.
+    pub(crate) initialised: std::collections::HashSet<String>,
+    /// Values the user asked for at this stop (a `repl` evaluation, an expanded lazy node)
+    /// under `onRequest`: reading one's parts again -- expanding it -- is the same request,
+    /// so it may run the calls the value took (section 8 question 10).
+    authorised: Vec<Source>,
+    /// Offer a value whose presentation or read needs a call in the program as a lazy row,
+    /// naming the call (section 8 question 10, step 4): set by the session for an implicit
+    /// read under `onRequest`, and under `always` for the last run of a request whose call
+    /// budget is spent, so a row still waiting is offered by name rather than shown with the
+    /// wall it stopped on.
+    pub(crate) offer_calls: bool,
 }
 
 impl ValueTable {
     pub fn new(generation: u32) -> Self {
-        Self { generation, nodes: Vec::new() }
+        Self { generation, nodes: Vec::new(), lazy_statics: false, initialised: Default::default(), authorised: Vec::new(), offer_calls: false }
+    }
+
+    /// Remember that the user asked for this value.
+    pub(crate) fn authorise(&mut self, source: Source) {
+        if !self.authorised.contains(&source) {
+            self.authorised.push(source);
+        }
+    }
+
+    /// Whether `source` is a value the user asked for, or a part of one.
+    pub(crate) fn authorised(&self, source: &Source) -> bool {
+        let mut current = Some(source);
+        while let Some(s) = current {
+            if self.authorised.contains(s) {
+                return true;
+            }
+            current = match s {
+                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => Some(parent),
+                Source::Local { .. } | Source::Expression { .. } => None,
+            };
+        }
+        false
+    }
+
+    /// After a func-eval every `ICorDebugFrame` taken before it is neutered (the process
+    /// ran), so the frames the nodes carry for their static reads are replaced by the
+    /// re-walked ones, by the frame index their path starts from.
+    pub(crate) fn refresh_frames(&mut self, fresh: impl Fn(usize) -> Option<ComPtr<ICorDebugFrame>>) {
+        for node in &mut self.nodes {
+            match node {
+                Node::Object { source, frame } | Node::Statics { source, frame } | Node::Raw { source, frame } => {
+                    if let Some(f) = fresh(source.frame()) {
+                        *frame = Some(f);
+                    }
+                }
+                Node::Locals { .. } | Node::Array { .. } | Node::Lazy { .. } => {}
+            }
+        }
     }
 
     /// Register a node and return its reference. References carry the stop's generation so
@@ -140,14 +230,6 @@ impl ValueTable {
             return None;
         }
         self.nodes.get(idx - 1)
-    }
-
-    pub fn len(&self) -> usize {
-        self.nodes.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.nodes.is_empty()
     }
 }
 
@@ -369,6 +451,12 @@ pub(crate) fn describe_nested(
             let count = instance_child_count(Some(&object), &peeled.ty, modules, 0).unwrap_or(0)
                 + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let (value, tname) = displayed(&peeled, tname, modules, frame, stack);
+            // A `[DebuggerTypeProxy]` this setting presents (step 4): what the expansion
+            // lists depends on whether the proxy is made, which is not known until it is
+            // asked for, so no count is promised.
+            if crate::render::has_proxy(&peeled, modules) {
+                return Ok(Described { value, type_name: tname, expand: Expand::Object, named: None, indexed: None });
+            }
             // An object with nothing to expand is not expandable, and a paging hint of
             // zero on a reference of zero says nothing a client can use.
             Ok(Described {
@@ -401,7 +489,12 @@ fn displayed(
 ) -> (String, String) {
     let default = format!("{{{tname}}}");
     let Some((key, Some(spec))) = display::lookup(&peeled.ty, modules) else {
-        return (default, tname);
+        // No `[DebuggerDisplay]`: a `ToString()` override, where step 4 runs code for a
+        // presentation (`render.rs`), which an attribute would have taken precedence over.
+        return match crate::render::to_string_text(&peeled.value, &peeled.ty, modules, frame) {
+            Some(text) => (text, tname),
+            None => (default, tname),
+        };
     };
     if display::re_entered(key, stack) {
         return (default, tname);
@@ -436,17 +529,44 @@ pub fn has_accessor_named(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modu
 
 /// Describe and register: the `Variable` a DAP client sees. `source` is how `v` was
 /// reached; an expandable value's node keeps it so children are fetched fresh.
+///
+/// This is where a value is rendered *for a client*, so it is the one place step 4 runs
+/// code for a presentation (`render.rs`): a `ToString()` override, a `[DebuggerDisplay]`
+/// member with a body. Interpreted first; where that needs a call, the call is recorded for
+/// the request's replay to make (`always`, or a request) -- the listing is run again with it
+/// answered -- or, where the table offers calls, the row is offered by name and its
+/// expansion is the request.
 pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Variable {
-    match describe(v, modules, frame) {
+    let (described, noted, calls) = if funceval::mode() == crate::settings::FuncEvalMode::Never {
+        (describe(v, modules, frame), Vec::new(), Vec::new())
+    } else {
+        funceval::watch_all(|| funceval::as_rendering(|| describe(v, modules, frame)))
+    };
+    // A presentation that needs a call (or a type initializer) the table may not make: the
+    // row is offered, naming the call, and expanding it runs the read again as a request.
+    let missing = noted.iter().any(|p| p.why == funceval::Why::Missing);
+    if table.offer_calls && (!calls.is_empty() || missing) {
+        let pending: Vec<funceval::Pending> = noted.into_iter().filter(|p| p.why == funceval::Why::Missing).collect();
+        let text = if calls.is_empty() {
+            let owners = funceval::missing_owner_names(&pending, modules);
+            lazy_row_text(&owners)
+        } else {
+            lazy_call_text(&calls)
+        };
+        let type_name = described.as_ref().map(|d| d.type_name.clone()).unwrap_or_default();
+        let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
+        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true };
+    }
+    match described {
         Ok(d) => {
             let reference = match d.expand {
                 Expand::No => 0,
                 Expand::Object => table.add(Node::Object { source, frame: frame.cloned() }),
                 Expand::Array => table.add(Node::Array { source }),
             };
-            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false }
+            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false, lazy: false }
         }
-        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false },
+        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
     }
 }
 
@@ -462,6 +582,16 @@ pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Module
                 if let Some(view) = backing(&peeled, modules) {
                     return collection_children(&view, source, modules, table, frame.as_ref(), start, count);
                 }
+            }
+            // A proxy's own expansion is its public members (what Visual Studio shows).
+            if matches!(source, Source::Proxy { .. }) && !peeled.is_null {
+                let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+                return object_children(&object, &peeled.ty, source, modules, table, frame.as_ref(), 0, true);
+            }
+            // A `[DebuggerTypeProxy]` (step 4, `render.rs`): the view the type's author wrote,
+            // made in the program; the collection views above stay the primary path.
+            if let Some(spec) = crate::render::proxy_for(&peeled, modules) {
+                return proxied_children(&spec, resolved, &peeled, source, modules, table, frame.as_ref());
             }
             raw_children(&peeled, source, modules, table, frame.as_ref())
         }
@@ -481,6 +611,8 @@ pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Module
             let peeled = peel(resolved)?;
             static_children(&peeled.ty, source, frame.as_ref(), modules, table)
         }
+        // The session answers these itself: expanding one runs program code.
+        Node::Lazy { .. } => Ok(Vec::new()),
     }
 }
 
@@ -492,12 +624,59 @@ fn raw_children(peeled: &Peeled, source: &Source, modules: &Modules, table: &mut
         Vec::new()
     } else {
         let object = peeled.value.cast::<ICorDebugObjectValue>()?;
-        object_children(&object, &peeled.ty, source, modules, table, frame, 0)?
+        object_children(&object, &peeled.ty, source, modules, table, frame, 0, false)?
     };
     let statics = static_field_count(&peeled.ty, modules);
     if statics > 0 {
         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
-        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false });
+    }
+    Ok(out)
+}
+
+/// An object presented through its `[DebuggerTypeProxy]`. Made: the proxy's public members,
+/// read along `Source::Proxy` paths, then `Raw View` -- the object's own members, one
+/// expansion away, as for a collection view. Not made: the raw members as before, and one
+/// more row, `Proxy View`, which is either the offer (a lazy row naming the constructor;
+/// expanding it makes the proxy) or why it was not made (its constructor threw, or the call
+/// failed). Under `always` the first round records the construction and lists the raw
+/// members with the row waiting; the session makes the call and the listing runs again.
+fn proxied_children(
+    spec: &crate::render::ProxySpec,
+    resolved: &ComPtr<ICorDebugValue>,
+    peeled: &Peeled,
+    source: &Source,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Result<Vec<Variable>> {
+    use crate::render::{Proxy, PROXY_ROW};
+    let proxy_source = Source::Proxy { parent: Box::new(source.clone()) };
+    let made = crate::render::make_proxy(spec, resolved);
+    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy };
+    let mut out;
+    match made {
+        Proxy::Made(proxy) => {
+            let proxied = peel(&proxy)?;
+            let object = proxied.value.cast::<ICorDebugObjectValue>()?;
+            out = object_children(&object, &proxied.ty, &proxy_source, modules, table, frame, 0, true)?;
+            let raw = instance_child_count(peeled.value.cast::<ICorDebugObjectValue>().ok().as_ref(), &peeled.ty, modules, 0).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
+            let reference = table.add(Node::Raw { source: source.clone(), frame: frame.cloned() });
+            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false });
+            return Ok(out);
+        }
+        Proxy::Closed => return raw_children(peeled, source, modules, table, frame),
+        Proxy::Wanted(_) | Proxy::Failed(_) => out = raw_children(peeled, source, modules, table, frame)?,
+    }
+    match made {
+        Proxy::Wanted(name) if table.offer_calls => {
+            let reference = table.add(Node::Lazy { source: proxy_source, name: PROXY_ROW.into(), pending: Vec::new() });
+            out.push(row(lazy_call_text(&[name]), reference, true));
+        }
+        // Recorded: made between this run and the next, which lists the proxy.
+        Proxy::Wanted(name) => out.push(row(format!("<not evaluated: this needs a call to '{name}' run in the program>"), 0, false)),
+        Proxy::Failed(why) => out.push(row(format!("<unavailable: {why}>"), 0, false)),
+        Proxy::Made(_) | Proxy::Closed => {}
     }
     Ok(out)
 }
@@ -635,6 +814,7 @@ fn collection_children(
         named: Some(raw.max(1)),
         indexed: None,
         may_be_uninitialised: false,
+        lazy: false,
     });
     Ok(out)
 }
@@ -960,7 +1140,7 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
 /// A child that exists but could not be read. It is listed rather than dropped so that the
 /// count a client was given still matches what it gets back.
 fn unreadable(name: String, why: &str) -> Variable {
-    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false }
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
 }
 
 /// How many static, non-constant fields the type (bases included) declares.
@@ -989,7 +1169,24 @@ fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
 
 pub(crate) fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
     let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
-    com_get!(ty, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr).map_err(static_read_error)
+    let read = com_get!(ty, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr);
+    note_static_read(|| funceval::Owner::Type(ty.clone()), &read);
+    read.map_err(static_read_error)
+}
+
+/// Tell an open func-eval watch what a static read found (`funceval.rs`): a failure a type
+/// initializer could answer, or a default it could change. Only the HRESULT is looked at
+/// here; whether the type declares a `.cctor` is the session's question, asked once per
+/// type rather than once per read.
+fn note_static_read(owner: impl FnOnce() -> funceval::Owner, read: &std::result::Result<ComPtr<ICorDebugValue>, icordebug::ComError>) {
+    if !funceval::watching() {
+        return;
+    }
+    match read {
+        Err(e) if funceval::wants_initializer(e.hr) => funceval::note(owner(), funceval::Why::Missing),
+        Ok(v) if reads_as_default(v) => funceval::note(owner(), funceval::Why::Default),
+        _ => {}
+    }
 }
 
 /// A static read fails in one way that deserves words: the type has never been touched
@@ -1026,15 +1223,32 @@ pub(crate) fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Opt
 ///
 /// `GetStaticFieldValue` is the only call this maps, so a generic failure elsewhere still
 /// names itself.
+///
+/// **Since 2026-10-19 the sentences depend on the func-eval setting** (`settings.rs`):
+/// under `never` they are the ones above, word for word; under `onRequest` and `always` the
+/// clause that said hexdbg will not run an initializer is replaced, since it now does when
+/// the setting allows, and the session offers or runs it (`funceval.rs`) before a reader
+/// sees this text at all -- what is left is a read that still fails afterwards.
 fn static_read_error(e: icordebug::ComError) -> crate::Error {
+    // Under `never` the sentences are exactly the ones every archive recorded before the
+    // setting existed. Under the other two the debugger *does* run a type initializer when
+    // the setting allows it, so the clause that said it never would is replaced by one that
+    // is true whether or not it has run yet: the session offers the read (`onRequest`) or
+    // has already run the initializer and is reporting a read that still fails.
+    let never = funceval::mode() == crate::settings::FuncEvalMode::Never;
     match e.hr {
-        icordebug::com::CORDBG_E_CLASS_NOT_LOADED => crate::Error::Unsupported(
+        icordebug::com::CORDBG_E_CLASS_NOT_LOADED if never => crate::Error::Unsupported(
             "the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static \
              fields have no storage yet; reading them means running its type initializer, a func-eval, \
              which is Phase 3"
                 .into(),
         ),
-        icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE => crate::Error::Unsupported(
+        icordebug::com::CORDBG_E_CLASS_NOT_LOADED => crate::Error::Unsupported(
+            "the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static \
+             fields have no storage until its type initializer runs"
+                .into(),
+        ),
+        icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE if never => crate::Error::Unsupported(
             "the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, \
              which is not the same as the type not being loaded. The type initializer may not have run \
              yet, or this may be a field the runtime never allocates storage for, and the HRESULT does \
@@ -1042,7 +1256,14 @@ fn static_read_error(e: icordebug::ComError) -> crate::Error {
              find out."
                 .into(),
         ),
-        icordebug::com::E_FAIL => crate::Error::Unsupported(
+        icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE => crate::Error::Unsupported(
+            "the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, \
+             which is not the same as the type not being loaded. The type initializer may not have run \
+             yet, or this may be a field the runtime never allocates storage for; a read that still \
+             fails after the initializer has run is the second."
+                .into(),
+        ),
+        icordebug::com::E_FAIL if never => crate::Error::Unsupported(
             "the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been \
              loaded, in which case reading it means running its type initializer, a func-eval, which is \
              Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and \
@@ -1050,8 +1271,42 @@ fn static_read_error(e: icordebug::ComError) -> crate::Error {
              run a type initializer to find out."
                 .into(),
         ),
+        icordebug::com::E_FAIL => crate::Error::Unsupported(
+            "the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been \
+             loaded, in which case reading it means running its type initializer, but the same E_FAIL \
+             comes back for types the program is demonstrably using, and nothing in ICorDebug tells the \
+             two apart; a read that still fails after the initializer has run is not about the \
+             initializer."
+                .into(),
+        ),
         _ => e.into(),
     }
+}
+
+/// What a lazy row shows in place of a static that needs its type initializer run. It
+/// says "may": two of the three HRESULTs behind it do not prove the initializer is what is
+/// missing (`static_read_error`), and expanding the row is how to find out.
+pub(crate) fn lazy_static_text(owner: &str) -> String {
+    format!("<not read: this static may need the type initializer of '{owner}' to run first; expand to run it>")
+}
+
+/// What a lazy property row shows: its getter reached a static that may need a type
+/// initializer run first.
+pub(crate) fn lazy_row_text(owners: &[String]) -> String {
+    format!("<not read: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
+}
+
+/// What a lazy row or result shows when the value is a call in the program away: a JIT
+/// placeholder or a method with no IL body that the interpretation reached
+/// (`EVALUATOR.md` section 8 question 10). Expanding it replays the read with the calls made.
+pub(crate) fn lazy_call_text(calls: &[String]) -> String {
+    format!("<not evaluated: this needs {} run in the program; expand to run it>", funceval::calls_phrase(calls))
+}
+
+/// What a lazy row or result shows for a static that reads as its type's default where the
+/// type's initializer may not have run: the reading, and the offer.
+pub(crate) fn lazy_default_text(reads: &str, owners: &[String]) -> String {
+    format!("<reads {reads}, but {} may not have run yet; expand to run it>", funceval::initializers_phrase(owners))
 }
 
 /// Whether a type declares a static constructor. `.cctor` is a name the compiler reserves,
@@ -1068,16 +1323,43 @@ pub(crate) fn declares_cctor(module: &Module, token: u32) -> bool {
 /// [`peel`]'s result, because `peel` unboxes: a static `object` holding a boxed `0` would
 /// otherwise read as all zeroes and be called a default, when the default for that static
 /// is null and a reference is a thing the program put there.
+///
+/// **A struct-typed static is the exception, and it is how a reference arrives.** The
+/// runtime keeps a static of a non-primitive value type (`decimal`, `DateTime`, a user
+/// struct; not one at an RVA, not a thread static) in a box behind a handle, and
+/// `GetStaticFieldValue` hands it over as a *reference to that box*, element type
+/// `ELEMENT_TYPE_CLASS` (`debug/di/rsclass.cpp`, `CordbClass::GetStaticFieldValue2`, its
+/// `fIsBoxed`). Read as a reference, the box exists before the type initializer has filled
+/// it, so a `decimal.One` the initializer has never written read as "not a default" and the
+/// doubt was never noted: under `always` no initializer ran, under `onRequest` nothing was
+/// offered, and `d + 1` answered `d` (measured 2026-10-19, `nc-evaluate`'s
+/// `mcTest3.Calc1(1.0M)`: the reference's own element type 18, its exact type 17, sixteen
+/// zero bytes behind it). The reference's *exact* type says which it is: the struct's own
+/// type for the box of a struct static, `object` (or the declared reference type) for a
+/// reference static that holds a box. Only the first is judged by its bytes.
 pub(crate) fn reads_as_default(v: &ComPtr<ICorDebugValue>) -> bool {
     let Ok(et) = element_type(v) else { return false };
-    if matches!(
+    let is_reference = matches!(
         et,
         ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY
-    ) {
+    );
+    if is_reference && !is_boxed_struct_static(v) {
         return is_null_reference(v);
     }
     let Ok(peeled) = peel(v) else { return false };
+    // A struct static whose box was never allocated has no bytes at all: the default too.
+    if peeled.is_null {
+        return true;
+    }
     read_generic(&peeled.value).map(|bytes| bytes.iter().all(|b| *b == 0)).unwrap_or(false)
+}
+
+/// Whether a reference is the runtime's handle to the box a struct-typed static lives in
+/// ([`reads_as_default`]): a reference whose own exact type is a value type.
+fn is_boxed_struct_static(v: &ComPtr<ICorDebugValue>) -> bool {
+    let Ok(ty) = exact_type(v) else { return false };
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).is_ok() && et == ELEMENT_TYPE_VALUETYPE
 }
 
 /// `EVALUATOR.md` section 8 question 3, as a predicate. Both halves are needed: a type
@@ -1105,6 +1387,10 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
         // Once per type, not once per field: the answer is the same for every static this
         // type declares and the lookup enumerates all of its methods.
         let has_cctor = declares_cctor(module, token);
+        // Asked at most once per type, and only if a row would be offered: whether the
+        // program has visibly run the initializer (`funceval::initialised_by_evidence`), in
+        // which case a static that reads as its default is the program's value.
+        let mut proven: Option<bool> = None;
         let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
@@ -1117,13 +1403,35 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
             }
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             shown.push(name.clone());
-            match static_field_value(&t, fd, frame) {
+            let (read, noted) = funceval::watch(|| static_field_value(&t, fd, frame));
+            match read {
+                // `onRequest`, and the read is the section 8 question 3 doubt: storage that
+                // reads as the default of a type with an initializer that may not have run.
+                // Offered with what it reads; expanding runs the initializer and reads again.
+                Ok(v) if table.lazy_statics
+                    && has_cctor
+                    && reads_as_default(&v)
+                    && !table.initialised.contains(&type_name(&t, modules).unwrap_or_default())
+                    && !*proven.get_or_insert_with(|| funceval::initialised_by_evidence(&funceval::Owner::Type(t.clone()), modules)) =>
+                {
+                    let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
+                    let row = variable(name.clone(), &v, child.clone(), modules, table, frame);
+                    let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
+                    out.push(Variable { name, value: lazy_default_text(&row.value, &[owner]), type_name: row.type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true });
+                }
                 Ok(v) => {
                     let mut row = variable(name.clone(), &v, child, modules, table, frame);
                     row.may_be_uninitialised = has_cctor && reads_as_default(&v);
                     out.push(row);
                 }
-                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false }),
+                // `onRequest`: a read the type initializer could answer is offered, not
+                // refused; the client's expansion of it is the request that runs it.
+                Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
+                    let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
+                    let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
+                    out.push(Variable { name, value: lazy_static_text(&owner), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true });
+                }
+                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
             }
         }
         // A static property has no receiver, so its getter is run with none. The unrun
@@ -1478,7 +1786,7 @@ fn lift_count(value: &ComPtr<ICorDebugValue>, modules: &Modules, depth: usize) -
 /// itself. A field marked `RootHidden` whose type has one too is legal and can cycle.
 const MAX_LIFT: usize = 4;
 
-fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>, depth: usize) -> Result<Vec<Variable>> {
+fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>, depth: usize, public_only: bool) -> Result<Vec<Variable>> {
     let mut out = Vec::new();
     let peeled_receiver = object.cast::<ICorDebugValue>()?;
     // Every row name emitted so far, across the whole hierarchy, so a property a base type
@@ -1498,12 +1806,25 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
                 continue;
             }
             shown.push(name.clone());
+            // A proxy shows its public members only (Visual Studio's rule, and sharpdbg's):
+            // its private state is how it computes the view, not the view. An
+            // auto-property's backing field is as public as the property it stands for.
+            if public_only {
+                let public = if f.name.ends_with(">k__BackingField") {
+                    crate::eval::getter::property_is_public(module, token, &name)
+                } else {
+                    f.attrs & fdFieldAccessMask == fdPublic
+                };
+                if !public {
+                    continue;
+                }
+            }
             emitted.push(name.clone());
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
                 Ok(v) => v,
                 Err(e) => {
-                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false });
+                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false });
                     continue;
                 }
             };
@@ -1522,6 +1843,9 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
         // Running a getter is the last thing done for a type, after every field of it, so
         // the cheap rows are built even if an expensive one refuses.
         for listed in crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, false) {
+            if public_only && !crate::eval::getter::property_is_public(module, token, &listed.name) {
+                continue;
+            }
             // `System.MulticastDelegate` and `System.Delegate` both declare
             // `HasSingleTarget`, so a delegate's expansion would otherwise carry two rows
             // with the same name and no way for a reader -- or a client keying on it -- to
@@ -1559,12 +1883,42 @@ fn property_row(
     // is how a value is re-read after a write, and `Link.Name (System.Object)` is not a
     // member path anything can follow.
     let child = Source::Member { parent: Box::new(source.clone()), name: listed.name.clone() };
-    match crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned()) {
+    let (read, noted, calls) = funceval::watch_all(|| funceval::with_calls(|| crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned())));
+    // `onRequest`: a static the getter read as its default, in a type whose initializer may
+    // not have run -- the answer it computed from that is in the same doubt as the static
+    // itself, and is offered with what it reads (the evaluate path's rule, 2026-10-19).
+    let doubts = if table.lazy_statics { funceval::doubts(&noted, modules, &table.initialised) } else { Vec::new() };
+    let doubted = |table: &mut ValueTable, reads: &str, type_name: String, doubts: Vec<funceval::Pending>| {
+        let owners = doubts.iter().filter_map(|p| funceval::owner_identity(&p.owner, modules)).map(|(n, _)| n).collect::<Vec<_>>();
+        let reference = table.add(Node::Lazy { source: child.clone(), name: name.clone(), pending: doubts });
+        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true }
+    };
+    match read {
+        Ok(value) if !doubts.is_empty() => {
+            let row = variable(name.clone(), &value, child.clone(), modules, table, frame);
+            doubted(table, &row.value, row.type_name, doubts)
+        }
         Ok(value) => variable(name, &value, child, modules, table, frame),
+        // `onRequest`: the getter, interpreted, reached a static whose type initializer may
+        // not have run (`$exception.Message` reaching `System.SR`'s resource switch). The
+        // row is offered; expanding it runs the initializer and reads the getter again.
+        Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
+            let owners = funceval::missing_owner_names(&noted, modules);
+            let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
+            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
+        }
+        // `onRequest`: the getter, interpreted, reached a call it cannot make (a JIT
+        // placeholder, a method with no IL body). Offered; expanding it reads the getter
+        // again as a replay with the calls made (section 8 question 10).
+        Err(_) if (table.lazy_statics || table.offer_calls) && !calls.is_empty() => {
+            let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: Vec::new() });
+            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
+        }
+        Err(crate::Error::Synthetic { value, type_name }) if !doubts.is_empty() => doubted(table, &value, type_name, doubts),
         // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`
         // uses, and carries its own rendering and type.
         Err(crate::Error::Synthetic { value, type_name }) => {
-            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false }
+            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
         }
         Err(e) => Variable {
             name,
@@ -1574,6 +1928,7 @@ fn property_row(
             named: None,
             indexed: None,
             may_be_uninitialised: false,
+            lazy: false,
         },
     }
 }
@@ -1595,7 +1950,7 @@ fn lift(value: &ComPtr<ICorDebugValue>, source: &Source, modules: &Modules, tabl
         return Ok(None);
     }
     let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else { return Ok(None) };
-    Ok(Some(object_children(&object, &peeled.ty, source, modules, table, frame, depth + 1)?))
+    Ok(Some(object_children(&object, &peeled.ty, source, modules, table, frame, depth + 1, false)?))
 }
 
 fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
@@ -1627,7 +1982,7 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules:
         let child = Source::Element { parent: Box::new(source.clone()), indices };
         match com_get!(array, GetElementAtPosition => ICorDebugValue, position as u32) {
             Ok(v) => out.push(variable(name, &v, child, modules, table, None)),
-            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false }),
+            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
         }
     }
     Ok(out)
@@ -1842,7 +2197,9 @@ pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Mod
             let f = module.metadata.field_props(fd)?;
             if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
                 let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
-                let value = com_get!(class, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr).map_err(static_read_error)?;
+                let read = com_get!(class, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr);
+                note_static_read(|| funceval::Owner::Class(class.clone()), &read);
+                let value = read.map_err(static_read_error)?;
                 let may_be_uninitialised = uninitialised_static(module, token, &display_field_name(&f.name), &value);
                 return Ok(Some(Resolved { value, may_be_uninitialised }));
             }
@@ -1893,11 +2250,6 @@ pub fn class_has_accessor(class: &ComPtr<ICorDebugClass>, name: &str, modules: &
         let Ok(base) = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.extends) else { return false };
         class = base;
     }
-}
-
-/// True if this is a generic instantiation (used by callers that render differently).
-pub fn is_generic_instance(ty: &ComPtr<ICorDebugType>) -> bool {
-    type_parameters(ty).map(|p| !p.is_empty()).unwrap_or(false)
 }
 
 /// Every instance field of an object value, base classes included, with its value handle.
@@ -1992,6 +2344,23 @@ pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &M
 }
 
 // ---------------------------------------------------------------- assignment
+
+/// Whether a write target holds a string -- a `string`, or an `object` a string converts to
+/// -- so that assigning a string the program does not hold makes one first (step 5).
+pub(crate) fn holds_string(target: &ComPtr<ICorDebugValue>) -> bool {
+    let mut et = 0u32;
+    com_call!(target, GetType, &mut et).is_ok() && matches!(et, ELEMENT_TYPE_STRING | ELEMENT_TYPE_OBJECT)
+}
+
+/// Point a reference at an object the request made in the program (step 5: a new string),
+/// the way `assign` writes `null`: `ICorDebugReferenceValue::SetValue` with its address.
+pub(crate) fn assign_object(target: &ComPtr<ICorDebugValue>, object: &ComPtr<ICorDebugHandleValue>) -> Result<()> {
+    let reference = target.cast::<ICorDebugReferenceValue>().map_err(|_| crate::Error::Message("the target is not an assignable reference".into()))?;
+    let made = object.cast::<ICorDebugReferenceValue>()?;
+    let mut address = 0u64;
+    com_call!(made, GetValue, &mut address)?;
+    Ok(com_call!(reference, SetValue, address)?)
+}
 
 /// Assign `text` (a C# literal) to a value in place. Primitives, enums, `Nullable<T>` and
 /// `null` are written with `ICorDebugGenericValue::SetValue` / `ICorDebugReferenceValue::
