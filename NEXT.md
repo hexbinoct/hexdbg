@@ -27,9 +27,11 @@ difftest README, and vscode-smoke checks where it is DAP surface:
   the client's); stale diagnostics sockets after a pid reuse; attach-by-name tests colliding
   with other checkouts' processes; MCP arguments silently dropped.
 
-**Numbers:** `cargo test` 453+ green (last full run before the final merges); vscode-smoke
-222/222 in fourteen sessions; whole difftest suite 42 of 42 green (run6; run7 on the later
-merges recorded below when it finishes).
+**Numbers:** `cargo test` 453 green on `9686ee4` (full run); vscode-smoke **224/224** in
+fourteen sessions on `be8efa6`; whole difftest suite **42 of 42 green twice** (run6 on
+`265d64d`, run7 on `75be068`); after the step-over return values merged, `stepping`,
+`nc-stepping`, `nc-asyncstepping`, `nc-break` green (`stepping` on a re-run: the first hit the
+recorded netcoredbg net10-vs-net9 continuation race).
 
 **Waiting for you:** the eleven questions in "Questions waiting for the user" below -- none
 blocks anything merged; each default is recorded where it was chosen.
