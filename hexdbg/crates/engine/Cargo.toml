@@ -10,3 +10,10 @@ csharp-expr = { path = "../csharp-expr" }
 icordebug = { path = "../icordebug" }
 ppdb = { path = "../ppdb" }
 serde_json.workspace = true
+# SourceLink and symbol-server downloads (ROADMAP 4D). rustls with the platform's verifier,
+# so a corporate or agent proxy's CA in the OS store (or SSL_CERT_FILE on Linux) is trusted
+# without turning verification off; the proxy itself from HTTPS_PROXY / NO_PROXY.
+ureq = { version = "3.5", default-features = false, features = ["rustls", "platform-verifier", "gzip"] }
+# The SHA-1 / SHA-256 a downloaded source is checked against; already in the build as
+# rustls's crypto provider.
+ring = "0.17"

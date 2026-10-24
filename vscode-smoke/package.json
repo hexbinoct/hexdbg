@@ -69,7 +69,7 @@
     ]
   },
   "scripts": {
-    "pretest": "dotnet build debuggee -v q -nologo && dotnet build ../difftest/corpus/Linq -v q -nologo && dotnet build ../difftest/corpus/FuncEval -v q -nologo && dotnet build ../difftest/corpus/Embedded -v q -nologo && dotnet build ../difftest/corpus/Goto -v q -nologo && dotnet build ../difftest/corpus/Memory -v q -nologo",
+    "pretest": "dotnet build debuggee -v q -nologo && dotnet build ../difftest/corpus/Linq -v q -nologo && dotnet build ../difftest/corpus/FuncEval -v q -nologo && dotnet build ../difftest/corpus/Embedded -v q -nologo && dotnet build ../difftest/corpus/Goto -v q -nologo && dotnet build ../difftest/corpus/Memory -v q -nologo && dotnet build ../difftest/corpus/SourceLinked -v q -nologo",
     "test": "node ./test/runTest.js"
   },
   "devDependencies": {

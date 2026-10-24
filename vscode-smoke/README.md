@@ -174,6 +174,27 @@ With sessions 8 and 9, merged: see the run recorded in NEXT.md.
 binds at it, and the stop is inside the lambda with `n` in scope; `breakpointLocations` for the
 line offers the statement and the lambda body.
 
+**Session 12, `difftest/corpus/SourceLinked`** (2026-10-24, SourceLink): the program's PDB
+links `/_/SourceLinked/*`, a path that exists nowhere, to `http://127.0.0.1:28461/...`, and
+the session runs that server itself (Node's `http`), so nothing leaves the machine. The launch
+allows the URL in `sourceLinkOptions` and caches in a fresh temporary `symbolOptions.cachePath`.
+A function breakpoint stops in `Helper.Sum`; both frames carry a `sourceReference`; the server
+had been asked nothing before the stop; **VS Code itself** sends `source` by the top frame's
+reference and shows the answer in a `debug:` editor, text equal to `Helper.cs`; the server was
+asked for it once and the copy is in the cache; `source` for `Unpublished.cs`, which the server
+does not have, is refused with its `HTTP 404`. 146 checks with the others (10 here).
+
+**What the smoke found the same day (2026-10-24, linux-x64, a loaded box):** two runs in a row
+failed three sessions each (`more`, `attach`, `embedded` or `sourcelink`), always the same
+way: the adapter exited 0 some 40 ms after answering `launch`, the debuggee left running, and
+`setExceptionBreakpoints` never reached its log. Since DAP `cancel` (`76b0e8c`) requests are
+read on their own thread, and a launch points the process's stdin and stdout at the debuggee's
+pipes for the length of the create call (`StdioSwap`); a read in that window -- VS Code sends
+two requests right behind `launch` -- came from the debuggee's stdin pipe and hit its EOF.
+Fixed in `dap.rs` (`dap_channel`): the adapter reads and writes private duplicates of the two
+handles, taken at start and never swapped (nor inherited). The next run: 146/146. Windows uses
+the same std API (`AsHandle::try_clone_to_owned`) and is not yet run there.
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the

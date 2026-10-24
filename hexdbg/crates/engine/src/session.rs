@@ -206,8 +206,8 @@ pub enum Request {
     Modules { start: usize, count: usize },
     /// The source documents of the loaded modules' symbols.
     LoadedSources,
-    /// The text of a source embedded in a loaded module's symbols: by `reference` when it
-    /// is not 0, else by `path`.
+    /// The text of a source a loaded module's symbols embed or link (SourceLink): by
+    /// `reference` when it is not 0, else by `path`.
     Source { reference: u32, path: Option<String> },
     /// `count` bytes from `address + offset` (DAP `readMemory`, `memory.rs`): what is
     /// readable from the start, and how many after it are not.
@@ -215,6 +215,11 @@ pub enum Request {
     /// Write `data` at `address + offset` (DAP `writeMemory`), only inside the bytes of a
     /// value this stop has shown whose bytes hold no object reference and no runtime header.
     WriteMemory { address: u64, offset: i64, data: Vec<u8> },
+    /// What the next launch or attach may fetch over the network (`symbols.rs`):
+    /// `sourceLinkOptions` and `symbolOptions`. Sent before the `Launch` or `Attach` it
+    /// applies to; a separate request rather than a `LaunchConfig` field so that the
+    /// configuration every caller already builds is unchanged. Nothing by default.
+    SymbolSettings(crate::symbols::SymbolSettings),
 }
 
 #[derive(Debug, Clone)]
@@ -1136,6 +1141,8 @@ struct Controller {
     goto_places: Vec<GotoPlace>,
     /// DAP `cancel`, shared with [`Engine`].
     cancel: std::sync::Arc<Cancel>,
+    /// What the session may fetch, from the last `SymbolSettings` request.
+    symbol_settings: crate::symbols::SymbolSettings,
 }
 
 /// A breakpoint hit whose gates may make calls in the program: the thread that hit it and
@@ -1169,6 +1176,7 @@ impl Controller {
             postponed: Vec::new(),
             evaluating: false,
             goto_places: Vec::new(),
+            symbol_settings: Default::default(),
         }
     }
 
@@ -1707,7 +1715,20 @@ impl Controller {
             None
         };
         let mut module = Module::load(raw.clone(), symbols)?;
-        module.apply_jmc(process.cfg.just_my_code);
+        // No symbols beside it: a symbol server or search path may have them, when the
+        // configuration names one -- and only with just-my-code off, since with it on a
+        // module that is not the user's is never stopped in (`symbols.rs`).
+        if module.pdb.is_none() && !module.dynamic && !module.in_memory && !process.cfg.just_my_code {
+            let (found, problems) = crate::symbols::find_symbols(Path::new(&module.path), process.modules.symbol_settings());
+            for problem in problems {
+                self.emit(DebugEvent::Log { text: format!("hexdbg: symbols for {}: {problem}\n", module.name), source: None, line: None });
+            }
+            if let Some((from, pdb)) = found {
+                self.emit(DebugEvent::Log { text: format!("hexdbg: loaded symbols for {} from {}\n", module.name, from.display()), source: None, line: None });
+                module.attach_found_symbols(from, pdb);
+            }
+        }
+        module.apply_jmc(process.cfg.just_my_code, process.modules.symbol_settings().suppress_jit_optimizations);
         module.read_optimized();
         let idx = process.modules.add(module);
         self.emit(DebugEvent::Module(process.modules.get(idx).unwrap().summary(idx)));
@@ -1748,6 +1769,10 @@ impl Controller {
             Request::Launch(cfg) => self.launch(cfg, None),
             Request::LaunchHeld(cfg, held) => self.launch(cfg, Some(held)),
             Request::Attach { pid, just_my_code, step_filtering, func_eval } => self.attach(pid, just_my_code, step_filtering, func_eval),
+            Request::SymbolSettings(settings) => {
+                self.symbol_settings = settings;
+                Ok(Reply::Done)
+            }
             Request::FuncEvalSettings => match &self.state {
                 State::Running(p) => Ok(Reply::FuncEvalSettings(p.func_eval.clone())),
                 State::Stopped(s) => Ok(Reply::FuncEvalSettings(s.process.func_eval.clone())),
@@ -1781,7 +1806,7 @@ impl Controller {
             Request::LoadedSources => Ok(Reply::Sources(self.modules().map(Modules::loaded_sources).unwrap_or_default())),
             Request::Source { reference, path } => {
                 let empty = Modules::default();
-                Ok(Reply::Source(self.modules().unwrap_or(&empty).embedded_text(reference, path.as_deref())?))
+                Ok(Reply::Source(self.modules().unwrap_or(&empty).source_text(reference, path.as_deref())?))
             }
             Request::ConfigurationDone => {
                 self.config_done = true;
@@ -2370,7 +2395,7 @@ impl Controller {
             attached,
             entry_pending: cfg.stop_at_entry,
             cfg,
-            modules: Modules::default(),
+            modules: Modules::with_symbols(self.symbol_settings.clone()),
             threads: Vec::new(),
             entry_breakpoint: None,
             held: None,
@@ -2425,7 +2450,7 @@ impl Controller {
             attached,
             entry_pending: false,
             cfg,
-            modules: Modules::default(),
+            modules: Modules::with_symbols(self.symbol_settings.clone()),
             threads: Vec::new(),
             entry_breakpoint: None,
             held: None,

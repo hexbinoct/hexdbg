@@ -12,7 +12,12 @@ use ppdb::PortablePdb;
 
 use crate::metadata::{module_name, Metadata};
 use crate::pe::Image;
+use crate::symbols::SymbolSettings;
 use crate::{Error, Result};
+
+/// The largest source file a SourceLink fetch reads, and how long it may take.
+const SOURCE_LIMIT: u64 = 32 * 1024 * 1024;
+const SOURCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub struct Module {
     pub raw: ComPtr<ICorDebugModule>,
@@ -24,6 +29,12 @@ pub struct Module {
     pub pdb: Option<PortablePdb>,
     /// Where `pdb` was read from.
     pub pdb_path: Option<PathBuf>,
+    /// The PDB's SourceLink map, when it has a valid one (`ppdb::SourceLink`).
+    pub source_link: Option<ppdb::SourceLink>,
+    /// The symbols came from a symbol server or search path (`symbols::find_symbols`), not
+    /// from beside the module: they give it lines and sources, and do not make it the
+    /// user's code.
+    pub symbols_found_elsewhere: bool,
     pub dynamic: bool,
     pub in_memory: bool,
     /// The image's size in the process (`ICorDebugModule::GetSize`), 0 when not given.
@@ -72,6 +83,7 @@ impl Module {
             Some((p, pdb)) => (Some(p), Some(pdb)),
             None => (None, None),
         };
+        let source_link = pdb.as_ref().and_then(|pdb| read_source_link(pdb, &name));
         Ok(Self {
             raw,
             base,
@@ -80,6 +92,8 @@ impl Module {
             metadata,
             pdb,
             pdb_path,
+            source_link,
+            symbols_found_elsewhere: false,
             dynamic: dynamic != 0,
             in_memory: in_memory != 0,
             size,
@@ -137,9 +151,21 @@ impl Module {
         Ok(regions)
     }
 
-    /// Whether this module counts as the user's code: it has symbols we can read.
+    /// Whether this module counts as the user's code: it has symbols we can read, found
+    /// beside it. Symbols a server supplied (the framework's, a package's) give a module
+    /// lines and sources and leave it someone else's code, so just-my-code still skips it.
     pub fn is_user_code(&self) -> bool {
-        self.pdb.is_some()
+        self.pdb.is_some() && !self.symbols_found_elsewhere
+    }
+
+    /// Give a module that loaded without symbols the ones a search found
+    /// (`symbols::find_symbols`). Called before [`Modules::add`], so its documents are
+    /// numbered and announced like any other module's.
+    pub fn attach_found_symbols(&mut self, from: PathBuf, pdb: PortablePdb) {
+        self.source_link = read_source_link(&pdb, &self.name);
+        self.pdb = Some(pdb);
+        self.pdb_path = Some(from);
+        self.symbols_found_elsewhere = true;
     }
 
     pub fn function(&self, method_token: u32) -> Result<ComPtr<ICorDebugFunction>> {
@@ -159,10 +185,24 @@ impl Module {
     /// consults it when created with `SetJMC`, which follows the setting, and the async
     /// step-out needs a just-my-code stepper either way to get through the runtime to the
     /// caller's continuation. The attributes are applied only with the setting on.
-    pub fn apply_jmc(&self, just_my_code: bool) {
+    ///
+    /// Symbols a server supplied (only ever looked for with just-my-code off) give a module
+    /// lines and sources; to be *stepped into* it also needs JMC status true, though it stays
+    /// someone else's code, because the stepper is always a JMC stepper
+    /// (`session::make_stepper`). The runtime refuses that status on a module whose code may
+    /// be optimized (`CORDBG_E_CANT_SET_TO_JMC`), so it takes `suppressJITOptimizations`
+    /// (vsdbg's attribute, off by default there too): with it the module is compiled for
+    /// debugging and stepped into; without it, it runs as shipped and a step goes through it.
+    pub fn apply_jmc(&self, just_my_code: bool, suppress_optimizations: bool) {
         if let Ok(m2) = self.raw.cast::<ICorDebugModule2>() {
             let user = self.is_user_code();
-            let _ = com_call!(m2, SetJMCStatus, i32::from(user), 0, std::ptr::null());
+            let stops_here = user || (!just_my_code && suppress_optimizations && self.symbols_found_elsewhere);
+            if self.symbols_found_elsewhere && suppress_optimizations {
+                // Before the status: the runtime refuses JMC on a module whose code may be
+                // optimized (CORDBG_E_CANT_SET_TO_JMC, measured on CoreLib 10.0.13).
+                let _ = com_call!(m2, SetJITCompilerFlags, CORDEBUG_JIT_DISABLE_OPTIMIZATION);
+            }
+            let _ = com_call!(m2, SetJMCStatus, i32::from(stops_here), 0, std::ptr::null());
             if user {
                 // Debug-quality code for anything we have symbols for, so locals are not
                 // optimised into registers we cannot read. netcoredbg does the same.
@@ -238,6 +278,17 @@ impl Module {
     }
 }
 
+fn read_source_link(pdb: &PortablePdb, module: &str) -> Option<ppdb::SourceLink> {
+    match pdb.source_link()? {
+        Ok(map) => Some(map),
+        Err(e) => {
+            // Like a PDB that does not match: worth saying, not a reason to refuse.
+            eprintln!("hexdbg: the SourceLink map in the symbols of {module} is not used: {e}");
+            None
+        }
+    }
+}
+
 /// One module as DAP's `Module` describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleSummary {
@@ -262,8 +313,9 @@ pub struct ModuleSummary {
 pub struct SourceSummary {
     /// The document's name as its PDB records it.
     pub path: String,
-    /// Set when the text is to be asked for with a `source` request: the document is
-    /// embedded in its PDB and its path is not a file on this machine. Never 0.
+    /// Set when the text is to be asked for with a `source` request: the document's path
+    /// is not a file on this machine, and its text is embedded in its PDB or its PDB's
+    /// SourceLink map names a URL the configuration lets the debugger fetch. Never 0.
     pub reference: Option<u32>,
 }
 
@@ -271,9 +323,12 @@ pub struct SourceSummary {
 pub struct Modules {
     list: Vec<Module>,
     by_base: HashMap<u64, usize>,
-    /// `sourceReference - 1` -> (module, document): the embedded documents with no file
-    /// behind their path, numbered as their modules load. A number is never reused.
-    embedded: Vec<(usize, usize)>,
+    /// `sourceReference - 1` -> (module, document): the documents with no file behind their
+    /// path whose text the debugger serves (embedded, or linked to a URL it may fetch),
+    /// numbered as their modules load. A number is never reused.
+    served: Vec<(usize, usize)>,
+    /// What the configuration lets the debugger fetch (`symbols.rs`).
+    symbols: SymbolSettings,
     reference_of: HashMap<(usize, usize), u32>,
     /// Every document already announced, by [`document_key`], so a document two modules
     /// share is one source.
@@ -292,14 +347,23 @@ fn document_key(path: &str) -> String {
 }
 
 impl Modules {
+    /// No modules yet, and what the session may fetch for the ones that load.
+    pub fn with_symbols(symbols: SymbolSettings) -> Self {
+        Self { symbols, ..Self::default() }
+    }
+
     pub fn add(&mut self, module: Module) -> usize {
         let idx = self.list.len();
         self.by_base.insert(module.base, idx);
         if let Some(pdb) = &module.pdb {
             for d in 0..pdb.documents().len() {
-                if pdb.has_embedded_source(d) && !Path::new(&pdb.documents()[d].name).is_file() {
-                    self.embedded.push((idx, d));
-                    self.reference_of.insert((idx, d), self.embedded.len() as u32);
+                let name = &pdb.documents()[d].name;
+                // Only the map is read here: nothing is fetched until a `source` asks.
+                let servable = pdb.has_embedded_source(d)
+                    || module.source_link.as_ref().and_then(|map| map.resolve(name)).is_some_and(|url| self.symbols.source_link_allows(&url));
+                if servable && !Path::new(name).is_file() {
+                    self.served.push((idx, d));
+                    self.reference_of.insert((idx, d), self.served.len() as u32);
                 }
             }
         }
@@ -315,6 +379,11 @@ impl Modules {
         let idx = self.by_base.remove(&base)?;
         self.list[idx].loaded = false;
         Some(idx)
+    }
+
+    /// What the session may fetch (`symbols.rs`).
+    pub fn symbol_settings(&self) -> &SymbolSettings {
+        &self.symbols
     }
 
     /// The modules the process has loaded and not unloaded, in load order.
@@ -356,12 +425,14 @@ impl Modules {
         self.reference_of.get(&(module, document)).copied()
     }
 
-    /// The text of an embedded document, by its `sourceReference` or, with none, by its
-    /// path: the first loaded module's document of that name that its PDB embeds. Nothing
-    /// is read from disk; a document that is a file is the client's to open.
-    pub fn embedded_text(&self, reference: u32, path: Option<&str>) -> Result<String> {
+    /// The text of a document the debugger serves, by its `sourceReference` or, with none,
+    /// by its path: the first loaded module's document of that name that has a reference.
+    /// Nothing is read from disk; a document that is a file is the client's to open. The
+    /// text is what the PDB embeds, else what its SourceLink URL answers (`symbols.rs`:
+    /// from the cache when it is there), checked against the checksum the PDB recorded.
+    pub fn source_text(&self, reference: u32, path: Option<&str>) -> Result<String> {
         let (module, document) = if reference > 0 {
-            *self.embedded.get(reference as usize - 1).ok_or_else(|| Error::Message(format!("no source has sourceReference {reference} in this session")))?
+            *self.served.get(reference as usize - 1).ok_or_else(|| Error::Message(format!("no source has sourceReference {reference} in this session")))?
         } else {
             let path = path.filter(|p| !p.is_empty()).ok_or_else(|| Error::Message("the source request names neither a sourceReference nor a path".into()))?;
             let key = document_key(path);
@@ -371,17 +442,40 @@ impl Modules {
                 .filter(|(_, m)| m.loaded)
                 .find_map(|(i, m)| {
                     let pdb = m.pdb.as_ref()?;
-                    (0..pdb.documents().len()).find(|&d| pdb.has_embedded_source(d) && document_key(&pdb.documents()[d].name) == key).map(|d| (i, d))
+                    (0..pdb.documents().len()).find(|&d| self.reference_of.contains_key(&(i, d)) && document_key(&pdb.documents()[d].name) == key).map(|d| (i, d))
                 })
-                .ok_or_else(|| Error::Message(format!("'{path}' is not a source embedded in the symbols of a loaded module, and those are the only sources this debugger serves")))?
+                .ok_or_else(|| {
+                    Error::Message(format!(
+                        "'{path}' is not a source embedded in the symbols of a loaded module or linked by their SourceLink to a URL sourceLinkOptions allows, and those are the only sources this debugger serves"
+                    ))
+                })?
         };
         let m = &self.list[module];
-        let pdb = m.pdb.as_ref().expect("an embedded document comes from a module with symbols");
-        let name = &pdb.documents()[document].name;
+        let pdb = m.pdb.as_ref().expect("a served document comes from a module with symbols");
+        let doc = &pdb.documents()[document];
+        let name = &doc.name;
         match pdb.embedded_source(document) {
-            Some(Ok(text)) => Ok(text),
-            Some(Err(e)) => Err(Error::Message(format!("the source of '{name}' embedded in the symbols of {} could not be read: {e}", m.name))),
-            None => Err(Error::Message(format!("'{name}' is not embedded in the symbols of {}", m.name))),
+            Some(Ok(text)) => return Ok(text),
+            Some(Err(e)) => return Err(Error::Message(format!("the source of '{name}' embedded in the symbols of {} could not be read: {e}", m.name))),
+            None => {}
+        }
+        let url = m
+            .source_link
+            .as_ref()
+            .and_then(|map| map.resolve(name))
+            .ok_or_else(|| Error::Message(format!("'{name}' is neither embedded in the symbols of {} nor linked by their SourceLink", m.name)))?;
+        let cache = self.symbols.cache_root().and_then(|root| crate::symbols::source_cache_file(&root, &url));
+        let bytes = crate::symbols::fetch_cached(&url, cache.as_deref(), SOURCE_LIMIT, SOURCE_TIMEOUT)
+            .map_err(|e| Error::Message(format!("the source of '{name}' could not be fetched through the SourceLink of {}: {e}", m.name)))?;
+        match crate::symbols::matching_text(&bytes, doc.checksum.as_ref()) {
+            Ok(text) => Ok(text),
+            Err(e) => {
+                // A copy that is not the file compiled is not cached as if it were.
+                if let Some(file) = &cache {
+                    let _ = std::fs::remove_file(file);
+                }
+                Err(Error::Message(format!("the source of '{name}' that SourceLink fetched from {url} is not the file {} was built from: {e}", m.name)))
+            }
         }
     }
 

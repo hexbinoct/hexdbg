@@ -133,7 +133,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Logpoints | `logMessage` on `SourceBreakpoint` | **Done 2026-09-25** (`engine::logpoint`; `{expr}` through the evaluator, a refusal rendered in place). Absent in netcoredbg. **Also the primitive trace-collect (§5) is built on.** |
 | Hit-count breakpoints | `hitCondition` | **Done 2026-09-25** (`engine::hitcount`; `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a condition-passing hit is what counts; on function breakpoints too). Absent in netcoredbg. Matters far more for agents than humans — they cannot watch. |
 | Exception options | `supportsExceptionOptions` | Per-type break-on-throw |
-| Source request | `source` | **Embedded half done 2026-10-24**: a document whose text the PDB embeds (`EmbeddedSource`, inflated in `ppdb`) and whose path is no file here carries a `sourceReference` on its frames, breakpoints and loaded-source entries, and `source` serves it; VS Code opens it as a `debug:` document by itself. Decompiled source (§4D) not started |
+| Source request | `source` | **Embedded half done 2026-10-24**: a document whose text the PDB embeds (`EmbeddedSource`, inflated in `ppdb`) and whose path is no file here carries a `sourceReference` on its frames, breakpoints and loaded-source entries, and `source` serves it; VS Code opens it as a `debug:` document by itself. **SourceLink half done 2026-10-24** (§4D): a document neither on disk nor embedded whose PDB's SourceLink map names a URL `sourceLinkOptions` allows gets the same reference, and `source` fetches it. Decompiled source (§4D) not started |
 | Module list | `modules`, `loadedSources` | **Done 2026-10-24**: `modules` lists the loaded modules (id, name, path, symbol status and PDB path, `isOptimized` from the runtime's JIT flags at load, `isUserCode`, address range), paged; `loadedSources` one entry per document of their PDBs, also announced as `loadedSource` events. Neither oracle answers either request (measured), so no harness knob; engine tests and vscode-smoke |
 | Breakpoint resolution | `breakpointLocations` | **Done 2026-09-25**: answers the span each line would bind to, from the PDB before the module loads. Stops silently-misplaced breakpoints |
 | Inline breakpoints | `SourceBreakpoint.column` | **Done 2026-10-24** (`PortablePdb::resolve_column`, `LineBreakpoint::column`): VS Code's Shift+F9. A column binds the statement starting there in whatever method holds it -- a lambda's body, a `for` header's condition or increment -- else the innermost statement covering it, else the line's rule; the answer carries the column bound. `breakpointLocations` now offers every statement starting on a line, which is what VS Code draws its inline positions from (a `for` header answers three; `gates.rs` updated). Engine test `inline.rs` (the line binds `Repeat`, the lambda body's column stops in the lambda with `n` in scope), vscode-smoke session 11 (VS Code sets it at the column). Neither oracle's `breakpointLocations` is captured, so no row moves. |
@@ -260,7 +260,68 @@ moving.
 ### D. Symbols
 
 - **SourceLink** — without it there is no stepping into BCL or NuGet source. Table stakes.
+  **Done 2026-10-24, off by default** (`ppdb::SourceLink`, `engine/src/symbols.rs`,
+  `Modules::source_text`; DESIGN.md §6). The map is the module row's `SourceLink` custom
+  debug information, read with the spec's rules as Roslyn's `SourceLinkMap` applies them
+  (a key's `*` only last, the value's once; case-insensitive; longest key wins; the matched
+  rest escaped per segment, `\` folded). A document whose path is no file here, whose text
+  is not embedded, and whose URL a `sourceLinkOptions` rule allows (vsdbg's attribute and
+  shape: `{"<url prefix>*": {"enabled": true}}`, longest pattern wins) carries the same
+  `sourceReference` an embedded one does; the network is touched only by the `source`
+  request, never at module load. The text is fetched with `ureq` (rustls with the
+  platform's verifier, `HTTPS_PROXY`/`NO_PROXY`, loopback never proxied), cached under
+  `<cachePath or per-user cache>/sources/<scheme>/<host>/<path>`, keyed by URL and never
+  revalidated, and **checked against the document's checksum in the PDB** (SHA-1/SHA-256):
+  another revision of the file is refused, since its lines would not be the sequence
+  points' lines, except that a copy whose line endings differ is hashed the other way
+  round and served as compiled (a Windows CI build compiles a CRLF checkout of a host that
+  serves LF). A failed fetch is the `source` request's refusal with what the host said.
+  **Off unless configured** because fetching URLs a package author chose, unseen, is the
+  user's decision; vsdbg and Visual Studio fetch by default, **neither oracle has
+  SourceLink** (netcoredbg 3.2.0-1092 never sets a `sourceReference`; sharpdbg 293d77f
+  always sends `sourceReference: 0` and decompiles a module with no PDB instead), so the
+  evidence is the engine's `tests/sourcelink.rs` (corpus `SourceLinked`, a loopback server
+  on port 28461 the PDB names, no internet), `ppdb`/`symbols` unit tests and vscode-smoke's
+  eighth session. **Verified live** through this box's TLS-re-terminating proxy: the
+  `Ardalis.GuardClauses` 5.0.0 package (PDB beside the dll, built on Windows CI, SourceLink
+  to raw.githubusercontent.com) stopped in `GuardAgainstNullExtensions.cs` and fetched it in
+  ~0.2 s; GitHub served LF, the checksum matched the CRLF spelling. Not done: authenticated
+  hosts (a private repository's SourceLink), an embedded PDB in the dll (still unread),
+  DAP's `Source.checksums`.
 - **Symbol servers** — symstore / MSDL client; port from `dotnet/symstore`
+  **Done 2026-10-24, off by default** (`symbols::find_symbols`, `Module::attach_found_symbols`;
+  DESIGN.md §6). For a module with no PDB beside it, with **just-my-code off** (with it on a
+  module that is not the user's is never stopped in, so nothing is fetched), the portable PDB
+  the CodeView entry names (minor version `0x504D`; a Windows PDB is not looked for) is
+  looked up by its SSQP key `<name>/<guid N>FFFFFFFF/<name>` (`dotnet/symstore`'s
+  `PortablePDBFileKeyGenerator`) in the C# extension's settings, read from its schema
+  (`src/tools/VSSymbolSettings.json`): `symbolOptions.searchPaths` (server URLs, or
+  directories holding the PDB by name or in that layout), then
+  `searchMicrosoftSymbolServer` and `searchNuGetOrgSymbolServer` (both default false there
+  too); `cachePath` as for SourceLink, under `symbols/<key>`. A PDB whose id is not the
+  CodeView GUID is refused and said, like one beside the dll; a 404 is the ordinary miss;
+  other failures and each load are written to the console (`Log`). The symbols give frames
+  lines, breakpoints places to bind and SourceLink documents, and leave the module **not
+  user code**. **Stepping into** such a module needs vsdbg's `suppressJITOptimizations`
+  (added, default false): the stepper is always a JMC stepper (DESIGN.md §7), and the
+  runtime refuses JMC status on a module that may be optimized (`CORDBG_E_CANT_SET_TO_JMC`,
+  0x80131323, measured on CoreLib 10.0.13), so with it the module is compiled for debugging
+  and set JMC; without it a step goes through it. `moduleFilter` is refused at launch (not
+  built). **Verified live** (this box, through its proxy, linux-x64, runtime 10.0.13): with
+  `justMyCode: false` and `searchMicrosoftSymbolServer`, CoreLib's PDB (2.3 MB) and those of
+  System.Runtime, System.Collections, System.Console came from msdl on first launch (~1.2 s
+  a module), from the cache after; a breakpoint in a `List.ForEach` lambda showed
+  `List<int>.ForEach` at `List.cs:647` and, with `sourceLinkOptions`, `source` fetched
+  List.cs from dotnet/runtime's commit (checksum matched). With
+  `suppressJITOptimizations` a step out of the lambda stops in `ForEach` (647) and a step
+  over moves to the loop test; a step *into* `list.ForEach(...)` lands on `ForEach`'s first
+  line (640) only with `DOTNET_ReadyToRun=0` in `env` as well -- the C# extension's own
+  recipe -- since precompiled code has no JMC probes. Offline evidence: engine
+  `tests/symbol_server.rs` (a loopback server, a directory, a wrong PDB, just-my-code on,
+  the cache, and the step with and without the setting), `symbols` unit tests. Not done:
+  misses are not cached, so every module the server lacks costs a round trip per launch
+  (vsdbg's `moduleFilter` is the remedy, not built); the downloads block the load callback;
+  no `SymbolChecksum` header; Windows PDBs; an embedded PDB in the dll.
 - Symbol search paths / `SymbolOptions`; the naive assumption is "PDB sits beside the DLL"
 - **`sourceFileMap`** -- **Done 2026-10-24** (`crates/hexdbg/src/srcmap.rs`): the launch/attach setting vsdbg takes, `{ "<build prefix>": "<local prefix>" }`, for a program built in a container or on a build agent. Applied at the protocol edge only (the engine keeps the PDB's spelling): a frame's, a breakpoint's, a loaded source's path is shown under the local prefix; a path the client sends (`setBreakpoints`, `breakpointLocations`, `gotoTargets`, `source`) goes to the engine under the build prefix. Longest prefix wins, at a directory boundary only; a Windows-looking prefix compares without case and the rest of the path takes the target side's separators. A malformed map refuses the launch. Neither oracle reads the setting (netcoredbg's and sharpdbg's sources have no `sourceFileMap`), so no scenario; unit tests, a DAP check, and vscode-smoke session 8 (a breakpoint in a copy of `Goto` binds, and VS Code opens the copy).
 - Decompilation fallback for frames without PDBs (ILSpy's `ICSharpCode.Decompiler`, MIT)

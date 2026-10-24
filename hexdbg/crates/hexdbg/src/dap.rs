@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{BreakpointStatus, MemoryRead, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason};
+use engine::{BreakpointStatus, MemoryRead, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason, SymbolSettings};
 use serde_json::{json, Value};
 
 use crate::srcmap::SourceMap;
@@ -373,6 +373,14 @@ fn path_key(path: &str) -> String {
 }
 
 impl Adapter {
+    /// `sourceLinkOptions` and `symbolOptions` from a launch or attach configuration, handed
+    /// to the engine ahead of the launch they apply to (`engine::symbols`); a shape it does
+    /// not read is the launch's error.
+    fn symbol_settings(&self, args: &Value) -> Result<(), String> {
+        let settings = SymbolSettings::from_configuration(args)?;
+        self.engine.request(Request::SymbolSettings(settings)).map(|_| ()).map_err(|e| e.to_string())
+    }
+
     /// `path` as the client spelled it, when it sent the same file; otherwise where
     /// `sourceFileMap` puts it, or unchanged.
     fn client_spelling(&self, path: &str) -> String {
@@ -583,6 +591,10 @@ impl Adapter {
                         return false;
                     }
                 };
+                if let Err(e) = self.symbol_settings(args) {
+                    self.writer.fail(request, &e);
+                    return false;
+                }
                 if !self.take_source_map(request) {
                     return false;
                 }
@@ -664,6 +676,10 @@ impl Adapter {
                         return false;
                     }
                 };
+                if let Err(e) = self.symbol_settings(args) {
+                    self.writer.fail(request, &e);
+                    return false;
+                }
                 if !self.take_source_map(request) {
                     return false;
                 }

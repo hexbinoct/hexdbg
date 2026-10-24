@@ -179,6 +179,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Memory` | **no scenario** (2026-10-24): `readMemory` / `writeMemory` and `memoryReference`, which neither oracle implements (their `initialize` responses, read live, carry neither capability, and neither sends `memoryReference`), so there is nothing to diff; and the field moves no captured row, since capture keeps named fields only (`collections`, `shapes`, `basics` re-run green, nothing to triage). Driven by `hexdbg/crates/engine/tests/memory.rs` and vscode-smoke's session 8. One local per kind of memory reference: an `int[]`, an empty one, a `string[]`, a struct array, a string, an object, a box, a reference-free struct and one holding a string, an `int`, an enum, a pointer, null, and a `ref` parameter. Built with `AllowUnsafeBlocks` for the pointer |
 | `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
 | `Embedded` | built as a CI package is: every source embedded in the PDB (`EmbedAllSources`) and the build directory mapped to `/_/Embedded` (`PathMap`), so the text exists only in the PDB. No scenario (below, "Modules, loaded sources and embedded source"); the engine's `modules.rs`, `ppdb`'s corpus test and vscode-smoke use it |
+| `SourceLinked` | built as a package whose sources are linked, not embedded: the build directory mapped to `/_/SourceLinked`, the SDK's own SourceLink generation off and `sourcelink.json` given to the compiler instead, sending `/_/SourceLinked/*` to `http://127.0.0.1:28461/hexdbg/SourceLinked/*` -- a server the tests run, so nothing needs the internet. Three documents: one the server has, one it answers with another revision, one it does not have. No scenario (below, "SourceLink"); the engine's `sourcelink.rs` and vscode-smoke's eighth session use it |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
@@ -4472,6 +4473,19 @@ wrong, only less. Confirmed by a live re-run of `asyncchain`, `asynciter` and
 race (hexdbg 6 frames, no `[Async] Main`), the flipped entry matching. The chain itself is checked where it is deterministic by
 `engine/tests/async_stack.rs`, including the locals of the `[Async]` frames, which no scenario
 captures (the harness reads scopes on the top frame only).
+
+### SourceLink: no knob (2026-10-24, linux-x64)
+
+hexdbg now serves a document through its PDB's SourceLink map when `sourceLinkOptions` allows
+the URL (ROADMAP §4D, DESIGN.md §6). Neither oracle has SourceLink, read from their source
+rather than asked: netcoredbg 3.2.0-1092's source never sets a `sourceReference` and has no
+SourceLink reader, and sharpdbg 293d77f always sends `sourceReference: 0` (it decompiles a
+module that has no PDB instead). A knob would diff hexdbg against nothing, so there is none.
+Nothing in the suite moves: the corpus documents are files on disk (every corpus PDB already
+carries the SDK's generated SourceLink map to this repository's GitHub remote, which is never
+consulted for a document that is a file), and nothing is allowed by default. `basics` and
+`stepping` run live on the change, green with nothing new. `corpus/SourceLinked` is new and
+has no scenario.
 
 ## Reported upstream
 

@@ -15,6 +15,9 @@ pub struct CodeView {
     pub guid: [u8; 16],
     pub age: u32,
     pub path: String,
+    /// The entry's minor version is `0x504D` ("PM"): the PDB is portable (the Portable PDB
+    /// spec, "PE/COFF Debug Directory"), not a Windows PDB.
+    pub portable: bool,
 }
 
 struct Section {
@@ -114,7 +117,8 @@ impl<'a> PeFile<'a> {
         Some(token)
     }
 
-    fn debug_entries(&self) -> Vec<(u32, u32, u32, u32)> {
+    /// (type, size, file pointer, minor version) per debug directory entry.
+    fn debug_entries(&self) -> Vec<(u32, u32, u32, u16)> {
         let Some(dir) = self.directory(DIR_DEBUG) else { return Vec::new() };
         let mut r = Reader::new(dir);
         let mut out = Vec::new();
@@ -122,19 +126,19 @@ impl<'a> PeFile<'a> {
             let _characteristics = r.u32().unwrap();
             let _timestamp = r.u32().unwrap();
             let _major = r.u16().unwrap();
-            let _minor = r.u16().unwrap();
+            let minor = r.u16().unwrap();
             let kind = r.u32().unwrap();
             let size = r.u32().unwrap();
             let _address = r.u32().unwrap();
             let pointer = r.u32().unwrap();
-            out.push((kind, size, pointer, _timestamp));
+            out.push((kind, size, pointer, minor));
         }
         out
     }
 
     /// The `RSDS` CodeView entry: which PDB belongs to this image.
     pub fn codeview(&self) -> Option<CodeView> {
-        for (kind, size, pointer, _) in self.debug_entries() {
+        for (kind, size, pointer, minor) in self.debug_entries() {
             if kind != DEBUG_TYPE_CODEVIEW {
                 continue;
             }
@@ -148,7 +152,7 @@ impl<'a> PeFile<'a> {
             let rest = r.bytes(r.remaining()).ok()?;
             let end = rest.iter().position(|&b| b == 0).unwrap_or(rest.len());
             let path = String::from_utf8_lossy(&rest[..end]).into_owned();
-            return Some(CodeView { guid, age, path });
+            return Some(CodeView { guid, age, path, portable: minor == 0x504D });
         }
         None
     }

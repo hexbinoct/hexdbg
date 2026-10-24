@@ -33,6 +33,9 @@
 //   terminal -- difftest's Terminal corpus with `console: "integratedTerminal"`: runInTerminal,
 //            the program reads what the test types in VS Code's terminal.
 //   inline -- the Goto corpus: a breakpoint at a lambda body's column binds and stops in it.
+//   sourcelink -- difftest's SourceLinked corpus, whose sources are only at the URLs its
+//            PDB's SourceLink map names (a server this test runs on loopback): VS Code opens
+//            the stop through `source`, fetched then and not before; a 404 refused.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -45,6 +48,9 @@ const SMOKE_DIR = path.join(REPO, "vscode-smoke", "debuggee");
 const FUNCEVAL_DIR = path.join(REPO, "difftest", "corpus", "FuncEval");
 const GOTO_DIR = path.join(REPO, "difftest", "corpus", "Goto");
 const MEMORY_DIR = path.join(REPO, "difftest", "corpus", "Memory");
+
+const http = require("http");
+const os = require("os");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -1105,12 +1111,104 @@ async function inlineSession(check) {
   clearBreakpoints();
 }
 
+// ---- session 12: a source fetched through SourceLink ------------------------------------
+
+/**
+ * difftest's SourceLinked corpus: built with its directory mapped to /_/SourceLinked, which
+ * exists nowhere, its sources not embedded, and a SourceLink map that sends
+ * /_/SourceLinked/* to http://127.0.0.1:28461/hexdbg/SourceLinked/* -- this test is that
+ * server, so nothing leaves the machine. The launch allows that URL in `sourceLinkOptions`
+ * (hexdbg fetches nothing without a rule) and caches in a fresh directory. VS Code opens
+ * the stop with a `source` request by the frame's reference; only then is Helper.cs asked
+ * of the server; a document the server does not have is refused with its 404.
+ */
+async function sourceLinkSession(check) {
+  const dir = path.join(REPO, "difftest", "corpus", "SourceLinked");
+  const program = path.join(dir, "bin", "Debug", "net10.0", "SourceLinked.dll");
+  check("program is built", fs.existsSync(program), program);
+  const asked = [];
+  const server = http.createServer((req, res) => {
+    asked.push({ url: req.url, at: ext.traffic.length });
+    const file = { "/hexdbg/SourceLinked/Program.cs": "Program.cs", "/hexdbg/SourceLinked/Helper.cs": "Helper.cs" }[req.url];
+    if (!file) {
+      res.writeHead(404);
+      return res.end();
+    }
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    res.end(fs.readFileSync(path.join(dir, file)));
+  });
+  await new Promise((resolve, reject) => server.once("error", reject).listen(28461, "127.0.0.1", resolve));
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), "hexdbg-smoke-sourcelink-"));
+  try {
+    clearBreakpoints();
+    vscode.debug.addBreakpoints([new vscode.FunctionBreakpoint("SourceLinked.Helper.Sum")]);
+    const from = ext.traffic.length;
+    const started = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+      type: "hexdbg",
+      request: "launch",
+      name: "hexdbg smoke: sourcelink",
+      program,
+      args: [],
+      cwd: path.dirname(program),
+      justMyCode: true,
+      sourceLinkOptions: { "http://127.0.0.1:28461/*": { enabled: true }, "*": { enabled: false } },
+      symbolOptions: { cachePath: cache },
+    });
+    check("startDebugging accepted", started);
+    const stopped = await until("the function breakpoint stop", () => eventAfter("stopped", from), 90000);
+    await sleep(3000);
+    const session = vscode.debug.activeDebugSession;
+    const frames = await topFrame(session, stopped.body.threadId);
+    const [helper, main] = [frames[0].source || {}, (frames[1] || {}).source || {}];
+    check(
+      "a frame in a linked document carries a sourceReference",
+      helper.path === "/_/SourceLinked/Helper.cs" && helper.sourceReference > 0 && main.path === "/_/SourceLinked/Program.cs" && main.sourceReference > 0,
+      frames.map((f) => f.source)
+    );
+    check("nothing was fetched before the stop", asked.every((a) => a.at > stopped.index), asked);
+
+    const requested = ext.traffic.slice(from).filter((t) => t.dir === "->" && t.m.command === "source");
+    const answered = ext.traffic.slice(from).filter((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "source");
+    check(
+      "VS Code asked for the stopped document by its reference, and was answered",
+      requested.some((t) => (t.m.arguments.sourceReference || (t.m.arguments.source || {}).sourceReference) === helper.sourceReference) && answered.length > 0 && answered.every((t) => t.m.success),
+      { requested: requested.map((t) => t.m.arguments), answered: answered.map((t) => ({ success: t.m.success, message: t.m.message })) }
+    );
+    const onDisk = (file) => fs.readFileSync(path.join(dir, file), "utf8").replace(/^\uFEFF/, "");
+    const editor = await until("the stopped document in an editor", () => vscode.window.visibleTextEditors.find((e) => e.document.uri.scheme === "debug" && /Helper\.cs$/.test(e.document.uri.path)), 15000).catch(() => null);
+    check("the editor shows Helper.cs as the server had it", editor && editor.document.getText() === onDisk("Helper.cs"), editor ? editor.document.uri.toString() : vscode.window.visibleTextEditors.map((e) => e.document.uri.toString()));
+    check("the server was asked for Helper.cs, once", asked.filter((a) => a.url === "/hexdbg/SourceLinked/Helper.cs").length === 1, asked);
+    check("and it is in the cache", fs.existsSync(path.join(cache, "sources", "http", "127.0.0.1_28461", "hexdbg", "SourceLinked", "Helper.cs")), cache);
+
+    const loaded = await session.customRequest("loadedSources", {});
+    const unpublished = loaded.sources.find((s) => s.path === "/_/SourceLinked/Unpublished.cs") || {};
+    let refusal = null;
+    try {
+      await session.customRequest("source", { source: unpublished, sourceReference: unpublished.sourceReference });
+    } catch (e) {
+      refusal = e && e.message ? e.message : String(e);
+    }
+    check("a document the host does not have is refused with what the host said", unpublished.sourceReference > 0 && refusal && /HTTP 404/.test(refusal) && /SourceLink/.test(refusal), { unpublished, refusal });
+
+    clearBreakpoints();
+    await sleep(500);
+    const end = ext.traffic.length;
+    await session.customRequest("continue", { threadId: stopped.body.threadId });
+    await waitForEnd(end);
+    const exited = eventAfter("exited", end);
+    check("the program runs to exit code 0", exited && exited.body.exitCode === 0 && /total=10/.test(outputAfter(from)), { exited, out: outputAfter(from) });
+  } finally {
+    server.close();
+    fs.rmSync(cache, { recursive: true, force: true });
+  }
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);
