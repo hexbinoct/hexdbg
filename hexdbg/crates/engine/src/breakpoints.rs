@@ -608,6 +608,24 @@ impl Breakpoints {
 
     /// Every ICorDebug breakpoint this session created, taken out, for a detach that must
     /// leave nothing of ours in the process.
+    /// A `restart`: everything bound in the old process is gone with it; what the client
+    /// asked for stays, to bind as the new process's modules load, its hit counts from zero.
+    /// Instruction breakpoints and a trace named code of the old process only, and go too.
+    pub fn forget_process(&mut self) {
+        self.bound.clear();
+        self.function_bound.clear();
+        self.instructions.clear();
+        self.trace = None;
+        for set in &mut self.sources {
+            for r in &mut set.lines {
+                r.hits = 0;
+            }
+        }
+        for f in &mut self.functions {
+            f.hits = 0;
+        }
+    }
+
     pub fn take_all(&mut self) -> Vec<ComPtr<ICorDebugFunctionBreakpoint>> {
         let mut out: Vec<ComPtr<ICorDebugFunctionBreakpoint>> = self.bound.drain(..).map(|b| b.raw).collect();
         out.extend(self.function_bound.drain(..).map(|b| b.raw));

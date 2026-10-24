@@ -277,6 +277,7 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
         in_flight: AtomicI64::new(0),
         source_map: Mutex::new(SourceMap::default()),
         run_in_terminal: std::sync::atomic::AtomicBool::new(false),
+        configuration: Mutex::new(None),
         log_exceptions: std::sync::atomic::AtomicBool::new(true),
         log_modules: std::sync::atomic::AtomicBool::new(false),
         reverse: Mutex::new(HashMap::new()),
@@ -402,6 +403,9 @@ struct Adapter {
     /// default here, unlike vsdbg -- the modules list and its events carry the same, and a
     /// line per framework assembly buries the program's own output.
     log_modules: std::sync::atomic::AtomicBool,
+    /// The configuration the session launched or attached with, for a `restart` that sends
+    /// none.
+    configuration: Mutex<Option<Value>>,
     /// The client's `supportsRunInTerminalRequest`.
     run_in_terminal: std::sync::atomic::AtomicBool,
     /// Requests this adapter sent the client (`runInTerminal`), by seq, awaiting a response.
@@ -563,6 +567,39 @@ impl Adapter {
         self.engine.request(Request::LaunchHeld(cfg, held))
     }
 
+    /// A `launch` configuration read into the engine's: `funcEval`, the symbol, console and
+    /// `sourceFileMap` settings (kept for the session), `envFile`. `Err(Some)` is the
+    /// refusal to send; `Err(None)` means one was already sent.
+    fn launch_config(&self, request: &Value) -> Result<LaunchConfig, Option<String>> {
+        let args = &request["arguments"];
+        let func_eval = func_eval_overrides(args)?;
+        self.symbol_settings(args)?;
+        if !self.take_console_settings(request) {
+            return Err(None);
+        }
+        let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
+        let env: Vec<(String, String)> = args["env"].as_object().map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect()).unwrap_or_default();
+        // `envFile` (`envfile.rs`): read now, so a bad file is the launch's error.
+        let env = match non_empty(&args["envFile"]) {
+            None => env,
+            // Relative to the configuration's `cwd` when it has one.
+            Some(path) => match std::fs::read_to_string(args["cwd"].as_str().filter(|c| !c.is_empty()).map_or(PathBuf::from(&path), |c| PathBuf::from(c).join(&path))).map_err(|e| e.to_string()).and_then(|text| crate::envfile::parse(&text)) {
+                Ok(file) => crate::envfile::merge(file, env),
+                Err(e) => return Err(Some(format!("envFile {path}: {e}"))),
+            },
+        };
+        Ok(LaunchConfig {
+            program,
+            args: args["args"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+            cwd: args["cwd"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
+            env,
+            stop_at_entry: args["stopAtEntry"].as_bool().unwrap_or(false),
+            just_my_code: args["justMyCode"].as_bool().unwrap_or(true),
+            step_filtering: args["enableStepFiltering"].as_bool().unwrap_or(true),
+            func_eval,
+        })
+    }
+
     /// Returns true when the session is over and the loop should exit.
     fn handle(&self, request: &Value) -> bool {
         let command = request["command"].as_str().unwrap_or("");
@@ -600,6 +637,7 @@ impl Adapter {
                         // Set next statement: VS Code's "Jump to Cursor".
                         "supportsGotoTargetsRequest": true,
                         "supportsRestartFrame": true,
+                        "supportsRestartRequest": true,
                         // A value's bytes: VS Code's "View Binary Data". A write is checked
                         // against what this stop showed (`engine::memory`).
                         "supportsReadMemoryRequest": true,
@@ -637,44 +675,16 @@ impl Adapter {
                 false
             }
             "launch" => {
-                let func_eval = match func_eval_overrides(args) {
-                    Ok(o) => o,
+                let cfg = match self.launch_config(request) {
+                    Ok(cfg) => cfg,
                     Err(e) => {
-                        self.writer.fail(request, &e);
+                        if let Some(e) = e {
+                            self.writer.fail(request, &e);
+                        }
                         return false;
                     }
                 };
-                if let Err(e) = self.symbol_settings(args) {
-                    self.writer.fail(request, &e);
-                    return false;
-                }
-                if !self.take_console_settings(request) {
-                    return false;
-                }
-                let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
-                let env: Vec<(String, String)> = args["env"].as_object().map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect()).unwrap_or_default();
-                // `envFile` (`envfile.rs`): read now, so a bad file is the launch's error.
-                let env = match non_empty(&args["envFile"]) {
-                    None => env,
-                    // Relative to the configuration's `cwd` when it has one.
-                    Some(path) => match std::fs::read_to_string(args["cwd"].as_str().filter(|c| !c.is_empty()).map_or(PathBuf::from(&path), |c| PathBuf::from(c).join(&path))).map_err(|e| e.to_string()).and_then(|text| crate::envfile::parse(&text)) {
-                        Ok(file) => crate::envfile::merge(file, env),
-                        Err(e) => {
-                            self.writer.fail(request, &format!("envFile {path}: {e}"));
-                            return false;
-                        }
-                    },
-                };
-                let cfg = LaunchConfig {
-                    program,
-                    args: args["args"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
-                    cwd: args["cwd"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
-                    env,
-                    stop_at_entry: args["stopAtEntry"].as_bool().unwrap_or(false),
-                    just_my_code: args["justMyCode"].as_bool().unwrap_or(true),
-                    step_filtering: args["enableStepFiltering"].as_bool().unwrap_or(true),
-                    func_eval,
-                };
+                *self.configuration.lock().unwrap() = Some(args.clone());
                 match args["console"].as_str().unwrap_or("internalConsole") {
                     kind @ ("integratedTerminal" | "externalTerminal") => {
                         let refusal = if !cfg!(unix) {
@@ -737,6 +747,7 @@ impl Adapter {
                     return false;
                 }
                 self.attached_by_pid.store(true, Ordering::Relaxed);
+                *self.configuration.lock().unwrap() = Some(args.clone());
                 self.reply(request, self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering, func_eval }), |_| None);
                 false
             }
@@ -1169,7 +1180,36 @@ impl Adapter {
                 false
             }
             "restart" => {
-                self.writer.fail(request, &format!("{command} is not implemented yet"));
+                // DAP's `restart` (`supportsRestartRequest`): the program again in this session
+                // (`Controller::restart`). A launch session's new configuration is
+                // `arguments.arguments`, else the one it launched with; an attach session
+                // re-attaches to its process. A program in a terminal is restarted by the
+                // client (stop, then start), as before this request: its launcher is the
+                // terminal's, and this adapter cannot start another one there unasked.
+                let previous = self.configuration.lock().unwrap().clone();
+                let config = match &args["arguments"] {
+                    Value::Object(_) => args["arguments"].clone(),
+                    _ => previous.clone().unwrap_or(Value::Null),
+                };
+                let attached = self.attached_by_pid.load(Ordering::Relaxed);
+                let launch = if attached {
+                    None
+                } else {
+                    if matches!(config["console"].as_str(), Some("integratedTerminal" | "externalTerminal")) {
+                        self.writer.fail(request, "a program running in a terminal is restarted by stopping and starting it again");
+                        return false;
+                    }
+                    let shaped = json!({ "arguments": config.clone() });
+                    match self.launch_config(&shaped) {
+                        Ok(cfg) => Some(cfg),
+                        Err(e) => {
+                            self.writer.fail(request, &e.unwrap_or_else(|| "the restart's configuration was refused".into()));
+                            return false;
+                        }
+                    }
+                };
+                *self.configuration.lock().unwrap() = Some(config);
+                self.reply(request, self.engine.request(Request::Restart { launch }), |_| None);
                 false
             }
             other => {

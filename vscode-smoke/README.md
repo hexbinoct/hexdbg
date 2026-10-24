@@ -230,3 +230,8 @@ Add it to `test/suite.js`: `check(name, ok, detail)` records instead of throwing
 reports every failure. Find lines in a debuggee by a `// SMOKE:` marker rather than by
 number. **The debuggee folder is `debuggee/`, not `target/`**: the repo root ignores every
 `target/` (Cargo's output), and a `target/` here would silently never be committed.
+
+**Restart, 2026-10-24.** hexdbg now advertises `supportsRestartRequest`, so session 3's restart
+is VS Code's `restart` request, not its emulation (terminate, a new adapter, a new launch): the
+check is that VS Code sends `restart` and no `terminated` ends the session, and the program stops
+at the function breakpoint again.

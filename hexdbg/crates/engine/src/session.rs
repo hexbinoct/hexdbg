@@ -171,6 +171,9 @@ pub enum Request {
     SetInstructionBreakpoints(Vec<crate::breakpoints::InstructionBreakpoint>),
     /// Where a breakpoint on a line, or any line of a range, of a document would bind.
     BreakpointLocations { path: String, line: u32, end_line: Option<u32> },
+    /// DAP `restart`: the program again, in the same session (`Controller::restart`); a
+    /// launch session's new configuration, `None` to re-attach an attach session's process.
+    Restart { launch: Option<LaunchConfig> },
     /// DAP `restartFrame`: the top frame back to its method's first statement.
     RestartFrame { frame_id: u32 },
     ConfigurationDone,
@@ -1170,6 +1173,8 @@ struct Controller {
     /// Every target `gotoTargets` has handed out; a target's id is its index plus one. Code
     /// locations, so durable: an id stays good across stops (`goto.rs`).
     goto_places: Vec<GotoPlace>,
+    /// A `restart` is ending the old process (`emit`).
+    restarting: bool,
     /// DAP `cancel`, shared with [`Engine`].
     cancel: std::sync::Arc<Cancel>,
     /// What the session may fetch, from the last `SymbolSettings` request.
@@ -1219,6 +1224,7 @@ impl Controller {
             trace: None,
             evaluating: false,
             goto_places: Vec::new(),
+            restarting: false,
             symbol_settings: Default::default(),
         }
     }
@@ -1258,7 +1264,40 @@ impl Controller {
     }
 
     fn emit(&self, ev: DebugEvent) {
+        // A restart ends one process and starts the next in the same session: the client
+        // must not hear that the session is over (`restart`).
+        if self.restarting && matches!(ev, DebugEvent::Exited { .. } | DebugEvent::Terminated) {
+            return;
+        }
         let _ = self.events.send(ev);
+    }
+
+    /// DAP `restart` (`supportsRestartRequest`): the program ended and started again in the
+    /// same session, with the configuration the client sends (`launch`), or, for a session
+    /// that attached, detached and attached again to the same process (`attach`, `None`).
+    /// What the client set -- breakpoints, function breakpoints, exception filters -- is
+    /// kept and binds again as modules load, with hit counts starting over, because DAP's
+    /// restart sends none of it again; `configurationDone` stands, so the new process is not
+    /// held for it. What belonged to the old process goes: bindings, instruction breakpoints
+    /// (native offsets of code that no longer exists), a trace, goto targets. The old
+    /// process's `exited` and `terminated` are not sent: to the client the session goes on.
+    fn restart(&mut self, launch: Option<LaunchConfig>) -> Result<Reply> {
+        let attached = match &self.state {
+            State::Running(p) => p.by_pid.then(|| pid_of(&p.attached.process)).flatten().map(|pid| (pid, p.cfg.clone())),
+            State::Stopped(s) => s.process.by_pid.then(|| pid_of(&s.process.attached.process)).flatten().map(|pid| (pid, s.process.cfg.clone())),
+            _ => None,
+        };
+        self.restarting = true;
+        self.disconnect(attached.is_none());
+        self.restarting = false;
+        self.breakpoints.forget_process();
+        self.goto_places.clear();
+        self.state = State::Idle;
+        match (launch, attached) {
+            (Some(cfg), None) => self.launch(cfg, None),
+            (_, Some((pid, cfg))) => self.attach(pid, cfg.just_my_code, cfg.step_filtering, cfg.func_eval),
+            (None, None) => Err(Error::State("restart needs the launch configuration".into())),
+        }
     }
 
     // -------------------------------------------------------------- continue
@@ -1862,6 +1901,7 @@ impl Controller {
             Request::Launch(cfg) => self.launch(cfg, None),
             Request::LaunchHeld(cfg, held) => self.launch(cfg, Some(held)),
             Request::Attach { pid, just_my_code, step_filtering, func_eval } => self.attach(pid, just_my_code, step_filtering, func_eval),
+            Request::Restart { launch } => self.restart(launch),
             Request::SymbolSettings(settings) => {
                 self.symbol_settings = settings;
                 Ok(Reply::Done)
@@ -5360,4 +5400,10 @@ fn copy_parent(source: &Source) -> Option<(Source, String)> {
         }
         _ => None,
     }
+}
+
+/// The OS process id of a debuggee.
+fn pid_of(process: &ComPtr<ICorDebugProcess>) -> Option<u32> {
+    let mut pid = 0u32;
+    com_call!(process, GetID, &mut pid).ok().map(|_| pid)
 }

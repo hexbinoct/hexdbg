@@ -12,7 +12,7 @@
 //            loop, setVariable to end it, and the exit code.
 //   more  -- the same debuggee with `more`: a function breakpoint, setExpression, two
 //            threads stopping at one breakpoint, a step over an await and the [Async]
-//            frame of its awaiting caller, and a restart.
+//            frame of its awaiting caller, and a restart (DAP `restart`, the same session).
 //   attach -- the same debuggee with `attach`, started by the test and attached by pid.
 //   funceval -- difftest's FuncEval corpus with `funcEval: "onRequest"`: a static whose type
 //            initializer has not run is a lazy node, expanding it runs it, `repl` asks too;
@@ -464,18 +464,17 @@ async function moreSession(check) {
   check("VS Code's own fetch of the stack listed the [Async] frame", !!vsFetched, ext.traffic.slice(beforeStep).filter((t) => t.m.command === "stackTrace").map((t) => ({ dir: t.dir, args: t.m.arguments, total: t.m.body && t.m.body.totalFrames })));
   check("the setExpression took: the program printed n=8", /\[smoke\] n=8/.test(outputAfter(from)), outputAfter(from));
 
-  // Restart. hexdbg does not advertise supportsRestartRequest, so VS Code emulates it:
-  // terminate, then a new adapter and a new launch with the same configuration, which
-  // must stop at the function breakpoint again.
+  // Restart. Since 2026-10-24 hexdbg advertises supportsRestartRequest, so VS Code sends
+  // `restart` with the configuration instead of emulating it (terminate, a new adapter, a
+  // new launch): the same session goes on, no `terminated` in between, and the program
+  // stops at the function breakpoint again, which the adapter kept.
   const beforeRestart = ext.traffic.length;
   await vscode.commands.executeCommand("workbench.action.debug.restart");
   s = (await until("the stop after restart", () => eventAfter("stopped", beforeRestart), 90000)).body;
   const restarted = vscode.debug.activeDebugSession;
-  check("restart ended the first session", !!eventAfter("terminated", beforeRestart), eventAfter("terminated", beforeRestart));
-  // VS Code keeps the same DebugSession object across an emulated restart; what is new is
-  // the adapter conversation: a fresh initialize and launch after the terminate.
-  const relaunched = ext.traffic.slice(beforeRestart).filter((t) => t.dir === "->" && ["initialize", "launch"].includes(t.m.command)).map((t) => t.m.command);
-  check("restart launched the program again", restarted && relaunched.join(",") === "initialize,launch", relaunched);
+  const asked = ext.traffic.slice(beforeRestart).filter((t) => t.dir === "->" && ["initialize", "launch", "restart"].includes(t.m.command)).map((t) => t.m.command);
+  check("VS Code sent restart, not a new initialize and launch", asked.join(",") === "restart", asked);
+  check("the session was not ended by the restart", !eventAfter("terminated", beforeRestart), eventAfter("terminated", beforeRestart));
   frame = (await topFrame(restarted, s.threadId))[0];
   check("the restarted program stops in Describe again", s.reason === "breakpoint" && /Describe/.test(frame.name), { stop: s, frame: frame.name });
 
