@@ -136,7 +136,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Source request | `source` | Serve embedded-PDB / decompiled source |
 | Module list | `modules`, `loadedSources` | "Are symbols loaded?" UX |
 | Breakpoint resolution | `breakpointLocations` | **Done 2026-09-25**: answers the span each line would bind to, from the PDB before the module loads. Stops silently-misplaced breakpoints |
-| Autocomplete | `completions` | Watch window + REPL |
+| Autocomplete | `completions` | **Done 2026-10-24** (`engine::completions`): locals, `this`'s members and the frame class's statics; after `expr.` the receiver's instance members over its hierarchy (a struct copy's fields); after `Type.` its statics -- read without running anything in the program in any mode. VS Code's Debug Console drives it (vscode-smoke). |
 | Step-in targets | `stepInTargets` | Choosing which call in `a(b(c()))` |
 | Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |
 | Restart | `restart`, `restartFrame` | |

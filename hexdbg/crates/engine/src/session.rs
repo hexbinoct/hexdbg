@@ -152,6 +152,9 @@ pub enum Request {
     /// `Variables` or an `Evaluate` with `hex` set shows its integral values in hex
     /// (`format.rs`).
     Formatted { hex: bool, request: Box<Request> },
+    /// What a watch or the console can complete at `column` (1-based) of `text`
+    /// (`completions.rs`): read without running anything in the program.
+    Completions { frame_id: Option<u32>, text: String, column: usize },
     SetVariable { reference: u32, name: String, value: String },
     SetExpression { expression: String, value: String, frame_id: Option<u32> },
     Continue,
@@ -318,6 +321,7 @@ pub enum Reply {
     Evaluate(Variable),
     ExceptionInfo(ExceptionInfo),
     FuncEvalSettings(FuncEvalSettings),
+    Completions(Vec<crate::completions::CompletionItem>),
 }
 
 enum Msg {
@@ -824,6 +828,74 @@ impl Stopped {
             operators.extend(conversion::implicit_operators(module, td, modules)?);
         }
         conversion::choose(operators, &source, &target_name).map_err(Error::Message)
+    }
+
+    /// `completions` (`completions.rs`): the names the cursor can complete, from metadata and
+    /// from values the program holds -- the receiver is resolved as a plain read, which makes
+    /// no call in any mode (no replay is open), so a receiver that needs one completes
+    /// nothing.
+    fn completions(&mut self, frame_id: Option<u32>, text: &str, column: usize) -> Result<Vec<crate::completions::CompletionItem>> {
+        use crate::completions::{self as c, Members};
+        let idx = match frame_id {
+            Some(id) => self.frame_index(id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?,
+            None => {
+                let tid = self.thread_id;
+                *self.walk(tid)?.first().ok_or_else(|| Error::State("no frame to complete in".into()))?
+            }
+        };
+        let cursor = c::cursor(text, column);
+        let mut names = std::collections::BTreeMap::new();
+        let modules = &self.process.modules;
+        let declaring = self.frames[idx].1.declaring_class().and_then(|class| modules.for_class(&class).ok().map(|(m, td)| (m.metadata.type_def_full_name(td).unwrap_or_default(), class)));
+        match cursor.receiver.clone() {
+            Some(receiver) => match self.resolve(&Source::Expression { frame: idx, expression: receiver.clone() }) {
+                Ok(v) => {
+                    let peeled = values::peel(&v)?;
+                    if !peeled.is_null {
+                        c::members_of_type(&peeled.ty, Members::Instance, &self.process.modules, &mut names);
+                    }
+                }
+                Err(Error::Copy(copy)) => {
+                    for (name, _) in copy.fields {
+                        names.insert(name, "field");
+                    }
+                }
+                Err(Error::Synthetic { type_name, .. }) if type_name == "string" => {
+                    if let Ok(ty) = eval::instantiate::named_type("System.String", &self.process.modules) {
+                        c::members_of_type(&ty, Members::Instance, &self.process.modules, &mut names);
+                    }
+                }
+                // Not a value: a type, by its full name or relative to the frame's namespace.
+                Err(_) => {
+                    let namespace = declaring.as_ref().and_then(|(full, _)| full.rsplit_once('.').map(|(ns, _)| ns.to_string()));
+                    let candidates = [Some(receiver.clone()), namespace.map(|ns| format!("{ns}.{receiver}"))];
+                    for candidate in candidates.into_iter().flatten() {
+                        if let Ok(ty) = eval::instantiate::named_type(&candidate, &self.process.modules) {
+                            c::members_of_type(&ty, Members::Static, &self.process.modules, &mut names);
+                            break;
+                        }
+                    }
+                }
+            },
+            None => {
+                for (name, value) in frames::locals(&self.frames[idx].1, &self.process.modules).unwrap_or_default() {
+                    if name == "this" {
+                        if let Ok(peeled) = values::peel(&value) {
+                            c::members_of_type(&peeled.ty, Members::Instance, &self.process.modules, &mut names);
+                        }
+                    }
+                    if !name.starts_with('$') {
+                        names.insert(name, "variable");
+                    }
+                }
+                if let Some((_, class)) = &declaring {
+                    if let Ok((module, td)) = self.process.modules.for_class(class) {
+                        c::members_of_type_def(module, td, Members::Static, &mut names);
+                    }
+                }
+            }
+        }
+        Ok(c::items(names, &cursor))
     }
 
     /// The path to a named child of a node, for a `setVariable`.
@@ -1580,6 +1652,10 @@ impl Controller {
                 let r = self.evaluate_formatted(&mut s, expression, frame_id, context);
                 self.put_back(s);
                 r.map(Reply::Evaluate)
+            }
+            Request::Completions { frame_id, text, column } => {
+                let s = self.stopped_mut()?;
+                s.completions(frame_id, &text, column).map(Reply::Completions)
             }
             Request::Formatted { hex, request } => {
                 let answer = self.handle_request(*request)?;

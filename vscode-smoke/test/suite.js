@@ -185,6 +185,15 @@ async function linqSession(check) {
   // that takes it, so a Debug Console evaluation answers (sharpdbg's answer).
   const made = await evaluate(session, top.id, "people.Exists(p => p.Name.StartsWith(\"B\"))", "repl");
   check("a call taking a string literal is made with a string made in the program (repl)", made.ok && made.result === "true", made);
+  // Completions (2026-10-24): what the Debug Console offers at the cursor, read without
+  // running anything; VS Code sends 1-based columns, and `start` comes back in them.
+  const completed = await session.customRequest("completions", { frameId: top.id, text: "people.Co", column: 10 });
+  const labels = (completed.targets || []).map((t) => t.label);
+  check("completions after people.Co offer Count and Contains", labels.includes("Count") && labels.includes("Contains"), labels);
+  const count = (completed.targets || []).find((t) => t.label === "Count");
+  check("a completion replaces the typed prefix (1-based start 8, length 2)", !!count && count.start === 8 && count.length === 2, count);
+  const value = await evaluate(session, top.id, "nums.Count, h", "watch");
+  check("a watch format specifier: nums.Count, h = 0x00000005", value.ok && value.result === "0x00000005", value);
   const refused = await evaluate(session, top.id, "p => p.Age", "watch");
   check("an expression with no value fails with a message, not a crash", !refused.ok && /not evaluated/.test(refused.error || ""), refused);
 

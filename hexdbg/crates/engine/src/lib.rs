@@ -7,6 +7,7 @@
 mod breakpoints;
 mod browsable;
 mod collections;
+mod completions;
 mod condition;
 mod display;
 mod error;
@@ -27,6 +28,7 @@ mod types;
 mod values;
 
 pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, LineBreakpoint};
+pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};
 pub use launch::{LaunchConfig, OutputChunk};

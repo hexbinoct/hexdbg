@@ -177,7 +177,7 @@ pub fn serve(log: Option<&str>) -> i32 {
             return 1;
         }
     };
-    let engine = Arc::new(Adapter { engine, writer: writer.clone(), sources: Mutex::new(HashMap::new()), attached_by_pid: std::sync::atomic::AtomicBool::new(false) });
+    let engine = Arc::new(Adapter { engine, writer: writer.clone(), sources: Mutex::new(HashMap::new()), attached_by_pid: std::sync::atomic::AtomicBool::new(false), columns_from_1: std::sync::atomic::AtomicBool::new(true) });
 
     // Engine events → DAP events, until the engine hangs up.
     {
@@ -216,6 +216,9 @@ struct Adapter {
     /// whatever spelling the build ran under (`f:\` from one shell, `F:\` from another), and
     /// a client that compares paths as strings would not recognise its own file.
     sources: Mutex<HashMap<String, String>>,
+    /// The client's `columnsStartAt1` (DAP's default is true), for the spans a completion
+    /// answers in.
+    columns_from_1: std::sync::atomic::AtomicBool,
 }
 
 /// One file, one key: Windows paths compare without case and with either separator;
@@ -240,6 +243,7 @@ impl Adapter {
         let args = &request["arguments"];
         match command {
             "initialize" => {
+                self.columns_from_1.store(args["columnsStartAt1"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
                 self.writer.respond(
                     request,
                     Some(json!({
@@ -259,6 +263,7 @@ impl Adapter {
                         "supportsDelayedStackTraceLoading": true,
                         "supportsVariablePaging": true,
                         "supportsValueFormattingOptions": true,
+                        "supportsCompletionsRequest": true,
                         // The two filters every .NET adapter offers, with vsdbg's ids and
                         // defaults: a client that enables nothing gets user-unhandled.
                         "exceptionBreakpointFilters": [
@@ -553,7 +558,23 @@ impl Adapter {
                 self.writer.respond(request, None);
                 command == "disconnect"
             }
-            "source" | "modules" | "loadedSources" | "completions" | "restart" | "gotoTargets" => {
+            "completions" => {
+                let text = args["text"].as_str().unwrap_or("").to_string();
+                let from_1 = self.columns_from_1.load(std::sync::atomic::Ordering::Relaxed);
+                let column = args["column"].as_u64().unwrap_or(0) as usize + usize::from(!from_1);
+                let frame_id = args["frameId"].as_u64().map(|f| f as u32);
+                self.reply(request, self.engine.request(Request::Completions { frame_id, text, column }), |r| match r {
+                    Reply::Completions(items) => Some(json!({ "targets": items.iter().map(|c| json!({
+                        "label": c.label,
+                        "type": c.kind,
+                        "start": c.start as usize + usize::from(from_1),
+                        "length": c.length,
+                    })).collect::<Vec<_>>() })),
+                    _ => None,
+                });
+                false
+            }
+            "source" | "modules" | "loadedSources" | "restart" | "gotoTargets" => {
                 self.writer.fail(request, &format!("{command} is not implemented yet"));
                 false
             }
