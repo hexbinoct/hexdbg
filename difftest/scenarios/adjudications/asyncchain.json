@@ -1,0 +1,312 @@
+{
+  "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "065ce313f89998e1": {
+      "left": "9 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frames (ROADMAP 4E, frames::async_callers), read off the heap. Below the physical frames -- with ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, the two-against-one class -- hexdbg lists at `inner` [Async] AsyncChain.Program.Middle(int value), [Async] AsyncChain.Program.Outer(int seed) and [Async] AsyncChain.Program.Main() on the lines of the awaits each is suspended on (48, 40, 24; Outer's is its third await and Middle's its second, so <>1__state indexed the PDB's awaits), the same three frames sharpdbg reconstructs, line and column for line and column; and at both `fanned` stops [Async] AsyncChain.Program.Main() on its Task.WhenAll line (25), found through the combinator's promise, a task whose own continuation is Main -- which sharpdbg does not look through. netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic: every caller registers its continuation microseconds after the call and the timers fire 100-200 ms later. expected, value-keyed on the counts (9 vs 14, 9 vs 12); engine/tests/async_stack.rs checks the same frames, their locals and their refusals.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "0d2887c5d8360ac0": {
+      "left": "\"error: The name 'n' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.n.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1569f8b06d2765ad": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.n.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "172bad4bebf90dd6": {
+      "left": "\"error: The name 'innerLocal' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.innerLocal.message",
+      "right": "\"The name 'innerLocal' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "17cc691a2c550ada": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.input.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1e234cfc1673ada7": {
+      "left": "9 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frames (ROADMAP 4E, frames::async_callers), read off the heap. Below the physical frames -- with ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, the two-against-one class -- hexdbg lists at `inner` [Async] AsyncChain.Program.Middle(int value), [Async] AsyncChain.Program.Outer(int seed) and [Async] AsyncChain.Program.Main() on the lines of the awaits each is suspended on (48, 40, 24; Outer's is its third await and Middle's its second, so <>1__state indexed the PDB's awaits), the same three frames sharpdbg reconstructs, line and column for line and column; and at both `fanned` stops [Async] AsyncChain.Program.Main() on its Task.WhenAll line (25), found through the combinator's promise, a task whose own continuation is Main -- which sharpdbg does not look through. netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic: every caller registers its continuation microseconds after the call and the timers fire 100-200 ms later. expected, value-keyed on the counts (9 vs 14, 9 vs 12); engine/tests/async_stack.rs checks the same frames, their locals and their refusals.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "14 items",
+      "verdict": "expected"
+    },
+    "2a6d0acd2143fb4a": {
+      "left": "\"error: The name 'input' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.input.message",
+      "right": "\"The name 'input' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "37b566cee9c8303d": {
+      "left": "\"error: The name 'innerLocal' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.innerLocal.message",
+      "right": "\"The name 'innerLocal' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "3f8080eae436b3a1": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.innerLocal.result",
+      "right": "\"error: The name 'innerLocal' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "493111315cf7ddc8": {
+      "left": "9 items",
+      "note": "2026-10-24: at `fanned` sharpdbg's extra frames are the bottom of the pool thread's stack only -- ThreadPoolWorkQueue.Dispatch(), Thread.StartCallback() and [Native to Managed Transition], the recorded class -- and it lists no awaiting caller: Fanned's task is awaited by Task.WhenAll's promise, which its SyntheticAsyncCallerFrames does not look through (it follows StateMachine / m_stateMachine / m_action fields and delegate targets, not a promise's own m_continuationObject), so Main, awaiting the promise, is not found. hexdbg lists Main there (the hexdbg pairing's note); against netcoredbg, which lists no logical frames either, this pairing differs only in the physical bottom. expected, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "593d20808ec7ddb8": {
+      "left": "\"error: The name 'input' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.input.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5bac016c3ff5c671": {
+      "left": "9 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). Here, under a timer (Task.Delay's continuation), netcoredbg's .NET 9 arm lists System.Threading.TimerQueue.FireNextTimers() and System.Threading.ThreadPoolWorkQueue.Dispatch() between TimerQueueTimer.Fire() and WorkerThreadStart() where its .NET 10 arm lists neither (frames[8] is the first frame that differs, 9 against 11 in all). Runtime frames only; the user's frame on top is the same.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[1].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "5e45730b82eaf725": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). Here, under a timer (Task.Delay's continuation), netcoredbg's .NET 9 arm lists System.Threading.TimerQueue.FireNextTimers() and System.Threading.ThreadPoolWorkQueue.Dispatch() between TimerQueueTimer.Fire() and WorkerThreadStart() where its .NET 10 arm lists neither (frames[8] is the first frame that differs, 9 against 11 in all). Runtime frames only; the user's frame on top is the same.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[1].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "6bca2ba6132655e7": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.innerLocal.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6e4cbda55f4aa35d": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). Here, under a timer (Task.Delay's continuation), netcoredbg's .NET 9 arm lists System.Threading.TimerQueue.FireNextTimers() and System.Threading.ThreadPoolWorkQueue.Dispatch() between TimerQueueTimer.Fire() and WorkerThreadStart() where its .NET 10 arm lists neither (frames[8] is the first frame that differs, 9 against 11 in all). Runtime frames only; the user's frame on top is the same.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "785e9fa79abbfc0a": {
+      "left": "9 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). Here, under a timer (Task.Delay's continuation), netcoredbg's .NET 9 arm lists System.Threading.TimerQueue.FireNextTimers() and System.Threading.ThreadPoolWorkQueue.Dispatch() between TimerQueueTimer.Fire() and WorkerThreadStart() where its .NET 10 arm lists neither (frames[8] is the first frame that differs, 9 against 11 in all). Runtime frames only; the user's frame on top is the same.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "7980b3e171ad1828": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.n.result",
+      "right": "\"error: The name 'n' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "7ca3582f5a3efb85": {
+      "left": "\"error: The name 'input' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.input.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "835adb0ee8b53aea": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.innerLocal.result",
+      "right": "\"error: The name 'innerLocal' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "87b7ce4e3a141d89": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.input.result",
+      "right": "\"error: The name 'input' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "898d1754bb84db9b": {
+      "left": "9 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). Here, under a timer (Task.Delay's continuation), netcoredbg's .NET 9 arm lists System.Threading.TimerQueue.FireNextTimers() and System.Threading.ThreadPoolWorkQueue.Dispatch() between TimerQueueTimer.Fire() and WorkerThreadStart() where its .NET 10 arm lists neither (frames[8] is the first frame that differs, 9 against 11 in all). Runtime frames only; the user's frame on top is the same.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "9445f18c232d2d1e": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.input.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "a04acaf772ebcbfe": {
+      "left": "\"error: The name 'innerLocal' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.innerLocal.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a105926425af9600": {
+      "left": "\"error: The name 'input' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.input.message",
+      "right": "\"The name 'input' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "ae42edc5889b3669": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.input.result",
+      "right": "\"error: The name 'input' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "c23c6cf8d5dacceb": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). Here, under a timer (Task.Delay's continuation), netcoredbg's .NET 9 arm lists System.Threading.TimerQueue.FireNextTimers() and System.Threading.ThreadPoolWorkQueue.Dispatch() between TimerQueueTimer.Fire() and WorkerThreadStart() where its .NET 10 arm lists neither (frames[8] is the first frame that differs, 9 against 11 in all). Runtime frames only; the user's frame on top is the same.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "c3c181614fbfea82": {
+      "left": "9 items",
+      "note": "2026-10-24: sharpdbg's synthetic async-caller frames, on a chain that is deterministic. At `inner` (Inner resumed on a pool thread from a timer, 200 ms after every caller registered its continuation) sharpdbg lists below the physical frames -- with ThreadPoolWorkQueue.Dispatch(), Thread.StartCallback() and [Native to Managed Transition] at the bottom, the recorded bottom-of-stack class -- the three awaiting callers AsyncChain.Program.Middle(int value), Outer(int seed) and Main() on the lines of the awaits each is suspended on (48, 40, 24), which hexdbg lists too, line and column for line and column. netcoredbg lists the physical stack only, which is not wrong, only less. expected: sharpdbg's frames are right.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "15 items",
+      "verdict": "expected"
+    },
+    "ce11009bfa40f8dd": {
+      "left": "\"error: The name 'innerLocal' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.innerLocal.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "defa0a23b90c3f86": {
+      "left": "9 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frames (ROADMAP 4E, frames::async_callers), read off the heap. Below the physical frames -- with ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, the two-against-one class -- hexdbg lists at `inner` [Async] AsyncChain.Program.Middle(int value), [Async] AsyncChain.Program.Outer(int seed) and [Async] AsyncChain.Program.Main() on the lines of the awaits each is suspended on (48, 40, 24; Outer's is its third await and Middle's its second, so <>1__state indexed the PDB's awaits), the same three frames sharpdbg reconstructs, line and column for line and column; and at both `fanned` stops [Async] AsyncChain.Program.Main() on its Task.WhenAll line (25), found through the combinator's promise, a task whose own continuation is Main -- which sharpdbg does not look through. netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic: every caller registers its continuation microseconds after the call and the timers fire 100-200 ms later. expected, value-keyed on the counts (9 vs 14, 9 vs 12); engine/tests/async_stack.rs checks the same frames, their locals and their refusals.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f49e997b5924a8ba": {
+      "left": "9 items",
+      "note": "2026-10-24: at `fanned` sharpdbg's extra frames are the bottom of the pool thread's stack only -- ThreadPoolWorkQueue.Dispatch(), Thread.StartCallback() and [Native to Managed Transition], the recorded class -- and it lists no awaiting caller: Fanned's task is awaited by Task.WhenAll's promise, which its SyntheticAsyncCallerFrames does not look through (it follows StateMachine / m_stateMachine / m_action fields and delegate targets, not a promise's own m_continuationObject), so Main, awaiting the promise, is not found. hexdbg lists Main there (the hexdbg pairing's note); against netcoredbg, which lists no logical frames either, this pairing differs only in the physical bottom. expected, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "f608f5943585d665": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.innerLocal.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "fa2e45bcb82e5ea4": {
+      "left": "\"error: The name 'n' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.n.message",
+      "right": "\"The name 'n' does not exist in the current context\"",
+      "verdict": "expected"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    }
+  ]
+}

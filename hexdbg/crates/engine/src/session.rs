@@ -659,6 +659,9 @@ fn thread_id_of(thread: &ComPtr<ICorDebugThread>) -> u32 {
     id
 }
 
+/// The refusal of anything that needs a live frame, asked of an awaiting caller.
+const LOGICAL_FRAME_NOT_LIVE: &str = "This is an [Async] frame: an awaiting caller reconstructed from its suspended state machine on the heap, not a frame on the thread's stack. Its locals can be read and evaluated, but there is nothing to step into or move from it.";
+
 /// Two thread handles for the same thread, compared by the runtime's id.
 fn same_thread(a: &ComPtr<ICorDebugThread>, b: &ComPtr<ICorDebugThread>) -> bool {
     let (mut x, mut y) = (0u32, 1u32);
@@ -743,10 +746,15 @@ impl Stopped {
             .map(|(_, t)| t.clone())
             .or_else(|| (thread_id == self.thread_id).then(|| self.thread.clone()))
             .ok_or_else(|| Error::State(format!("no thread with id {thread_id}")))?;
-        let infos = frames::walk(&thread, &self.process.modules)?;
+        let mut infos = frames::walk(&thread, &self.process.modules)?;
+        // The awaiting callers below the physical frames (ROADMAP §4E), read off the heap.
+        let callers = frames::async_callers(&infos, &self.process.modules);
+        infos.extend(callers);
         let mut indices = Vec::with_capacity(infos.len());
         for (i, mut info) in infos.into_iter().enumerate() {
-            info.pseudo = self.pseudo_variables(thread_id, i == 0);
+            if info.logical.is_none() {
+                info.pseudo = self.pseudo_variables(thread_id, i == 0);
+            }
             indices.push(self.frames.len());
             self.frames.push((thread_id, info));
         }
@@ -1939,6 +1947,9 @@ impl Controller {
             Request::StepInTargets { frame_id } => {
                 let s = self.stopped_mut()?;
                 let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
+                if s.frames[idx].1.logical.is_some() {
+                    return Err(Error::Message(LOGICAL_FRAME_NOT_LIVE.into()));
+                }
                 let targets = call_targets(&s.frames[idx].1, &s.process);
                 Ok(Reply::StepInTargets(targets.into_iter().enumerate().map(|(i, t)| StepInTarget { id: i as u32, label: t.label }).collect()))
             }
@@ -2408,7 +2419,9 @@ impl Controller {
         let s = self.stopped_mut()?;
         let tid = if thread_id == 0 { s.thread_id } else { thread_id };
         let top = *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to step from".into()))?;
-        let depth = s.walk(tid)?.len();
+        // The physical depth: the plan is checked against `frames::walk`, which has no
+        // awaiting callers.
+        let depth = s.walk(tid)?.iter().filter(|&&i| s.frames[i].1.logical.is_none()).count();
         let frame = &s.frames[top].1;
         let targets = call_targets(frame, &s.process);
         let skip = targets.iter().take(target_id as usize).filter(|t| targets.get(target_id as usize).is_some_and(|c| c.method == t.method && c.type_name == t.type_name)).count();
@@ -3905,9 +3918,13 @@ fn refresh_after_eval(s: &mut Stopped) {
     let walked: Vec<(u32, Vec<usize>)> = s.walked.iter().map(|(t, i)| (*t, i.clone())).collect();
     for (tid, indices) in walked {
         let Ok(thread) = s.thread_by_id(tid) else { continue };
-        let Ok(infos) = frames::walk(&thread, &s.process.modules) else { continue };
+        let Ok(mut infos) = frames::walk(&thread, &s.process.modules) else { continue };
+        let callers = frames::async_callers(&infos, &s.process.modules);
+        infos.extend(callers);
         for (i, (idx, mut info)) in indices.into_iter().zip(infos).enumerate() {
-            info.pseudo = s.pseudo_variables(tid, i == 0);
+            if info.logical.is_none() {
+                info.pseudo = s.pseudo_variables(tid, i == 0);
+            }
             s.frames[idx].1 = info;
         }
     }

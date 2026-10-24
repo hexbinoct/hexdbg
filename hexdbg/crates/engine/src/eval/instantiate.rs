@@ -363,6 +363,11 @@ pub fn frame_type_parameters(
     if let Some(scope) = &frame.scope {
         return Ok((types::type_parameters(&scope.ty)?, Vec::new()));
     }
+    // An awaiting caller runs under its state machine type's arguments, all of them the
+    // class's: as a live `MoveNext` frame does.
+    if let Some(machine) = &frame.logical {
+        return Ok((types::type_parameters(&crate::values::peel(machine)?.ty)?, Vec::new()));
+    }
     let (Some(il), Some(module_idx)) = (&frame.il_frame, frame.module) else {
         return Ok((Vec::new(), Vec::new()));
     };

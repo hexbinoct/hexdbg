@@ -5776,6 +5776,14 @@
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
     },
+    "8890728b71e1fa7a": {
+      "left": "9 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frame (ROADMAP 4E, frames::async_callers). At these steps the continuation of test_func2/3/4 has resumed on a pool thread from a timer (Task.Delay), and below its eleven physical frames (Dispatch and StartCallback at the bottom, the two-against-one class on this path) hexdbg lists the awaiting caller [Async] VSCodeTestAsyncStepping.Program.Main(string[] args) on the line of the await Main is suspended on -- 40, 43, 46, 47 -- read off the heap (the callee's task's m_continuationObject is Main's state machine box; <>1__state indexes the PDB's awaits). sharpdbg lists the same caller on the same four lines (its synthetic async-caller frame, below [Native to Managed Transition]); netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic here, unlike asynciter's Task.Yield: Main registers its continuation microseconds after the call and the timer fires milliseconds later. expected: hexdbg's frame is right and agrees with sharpdbg's line for line. Value-keyed on the count (9 vs 12); where hexdbg's list reaches the capture's 20-frame cap the [Async] frame is cut off and the older counts still hold.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[17].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "88ac0a778e174e31": {
       "left": "19 items",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -7504,6 +7512,14 @@
       "right": "9",
       "verdict": "expected"
     },
+    "b20f90175306f2bf": {
+      "left": "9 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frame (ROADMAP 4E, frames::async_callers). At these steps the continuation of test_func2/3/4 has resumed on a pool thread from a timer (Task.Delay), and below its eleven physical frames (Dispatch and StartCallback at the bottom, the two-against-one class on this path) hexdbg lists the awaiting caller [Async] VSCodeTestAsyncStepping.Program.Main(string[] args) on the line of the await Main is suspended on -- 40, 43, 46, 47 -- read off the heap (the callee's task's m_continuationObject is Main's state machine box; <>1__state indexes the PDB's awaits). sharpdbg lists the same caller on the same four lines (its synthetic async-caller frame, below [Native to Managed Transition]); netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic here, unlike asynciter's Task.Yield: Main registers its continuation microseconds after the call and the timer fires milliseconds later. expected: hexdbg's frame is right and agrees with sharpdbg's line for line. Value-keyed on the count (9 vs 12); where hexdbg's list reaches the capture's 20-frame cap the [Async] frame is cut off and the older counts still hold.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[11].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "b2383d828a39a72f": {
       "left": "'System.Threading.Tasks.Task.WhenAllPromise<string>.Invoke()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -7750,6 +7766,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[16].frames[10:VSCodeTestAsyncStepping.Program.<test_func4>d__4.MoveNext()].source",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b7cd67aed7a2d7fc": {
+      "left": "9 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frame (ROADMAP 4E, frames::async_callers). At these steps the continuation of test_func2/3/4 has resumed on a pool thread from a timer (Task.Delay), and below its eleven physical frames (Dispatch and StartCallback at the bottom, the two-against-one class on this path) hexdbg lists the awaiting caller [Async] VSCodeTestAsyncStepping.Program.Main(string[] args) on the line of the await Main is suspended on -- 40, 43, 46, 47 -- read off the heap (the callee's task's m_continuationObject is Main's state machine box; <>1__state indexes the PDB's awaits). sharpdbg lists the same caller on the same four lines (its synthetic async-caller frame, below [Native to Managed Transition]); netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic here, unlike asynciter's Task.Yield: Main registers its continuation microseconds after the call and the timer fires milliseconds later. expected: hexdbg's frame is right and agrees with sharpdbg's line for line. Value-keyed on the count (9 vs 12); where hexdbg's list reaches the capture's 20-frame cap the [Async] frame is cut off and the older counts still hold.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[29].frames",
+      "right": "12 items",
       "verdict": "expected"
     },
     "b7f543d688543829": {
@@ -8191,6 +8215,14 @@
       "path": ".stops[0].steps[22].frames[14:System.Threading.Tasks.Task.RunContinuations()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
       "verdict": "gap"
+    },
+    "c2961017ccac224b": {
+      "left": "9 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frame (ROADMAP 4E, frames::async_callers). At these steps the continuation of test_func2/3/4 has resumed on a pool thread from a timer (Task.Delay), and below its eleven physical frames (Dispatch and StartCallback at the bottom, the two-against-one class on this path) hexdbg lists the awaiting caller [Async] VSCodeTestAsyncStepping.Program.Main(string[] args) on the line of the await Main is suspended on -- 40, 43, 46, 47 -- read off the heap (the callee's task's m_continuationObject is Main's state machine box; <>1__state indexes the PDB's awaits). sharpdbg lists the same caller on the same four lines (its synthetic async-caller frame, below [Native to Managed Transition]); netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic here, unlike asynciter's Task.Yield: Main registers its continuation microseconds after the call and the timer fires milliseconds later. expected: hexdbg's frame is right and agrees with sharpdbg's line for line. Value-keyed on the count (9 vs 12); where hexdbg's list reaches the capture's 20-frame cap the [Async] frame is cut off and the older counts still hold.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[23].frames",
+      "right": "12 items",
+      "verdict": "expected"
     },
     "c2aa573401660c47": {
       "left": "95",

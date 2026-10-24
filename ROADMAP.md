@@ -341,7 +341,42 @@ moving.
   box's reference; the other two machines are unmeasured (layout offsets are the runtime's,
   not assumed, but nothing has run there).
 - Thread freeze / thaw; thread names
-- Parallel stacks / async causality chains
+- Parallel stacks / async causality chains. **The async half done 2026-10-24**
+  (`engine/src/frames.rs` `async_callers`, wired in `Stopped::walk`): a stop inside an async
+  method whose continuation resumed on a pool thread lists, below the physical frames, the
+  awaiting callers as `[Async] Ns.Type.Method(params)` frames at the await each is suspended
+  on -- the logical stack Visual Studio shows. A heap walk, no call made in the program, so
+  valid in every func-eval mode: the state machine's `<>t__builder.m_task` (in .NET Core the
+  `AsyncStateMachineBox` itself), its `m_continuationObject` -- another box (its
+  `StateMachine`), an `Action` (its target), an `AwaitTaskContinuation` under a captured
+  context (`m_action`), a `ContinuationWrapper`, a `List<object>` (the first registered), or a
+  combinator's promise that is itself a task (`Task.WhenAll`'s, followed to whoever awaits it)
+  -- and per awaiting state machine its kickoff method (PDB `StateMachineMethod`; without a PDB
+  the method whose `[AsyncStateMachine]` names the type) and the statement of the await its
+  `<>1__state` indexes in the PDB's `AsyncMethodSteppingInformation`. **That index is
+  measured, not assumed**: `corpus/AsyncChain` suspends `Outer` on its third await (after one
+  in a `try` and one in its `finally`) and `Middle` on its second; with the first await always
+  taken instead, the test fails on both lines. Its locals are the state machine's fields
+  (the live `MoveNext` mapping, scoped at the yield offset), readable through `scopes`,
+  `variables`, `evaluate` and `completions`; it is not a live frame, so `stepInTargets`
+  refuses it in words, and stepping, `goto` and a step's depth count physical frames only
+  (DESIGN.md §7 says why there is no `presentationHint`). **Evidence:** sharpdbg reconstructs
+  the same frames (its `SyntheticAsyncCallerFrames`), and on the new `asyncchain` scenario its
+  three callers at `inner` agree with hexdbg's line and column for line and column; at
+  `fanned` it lists none, because it does not look through `WhenAll`'s promise, where hexdbg
+  lists `Main`. On `nc-asyncstepping` the two agree at the four steps short enough to show the
+  frame (`Main`, lines 40/43/46/47). `asynciter`'s `after_await` stop races `Main`'s
+  registration after `Task.Yield` (sharpdbg's frame was recorded coming and going there), so
+  hexdbg's 6 or 7 frames are both `flaky`. Tests: `engine/tests/async_stack.rs` (the chain
+  names and lines, paging, the callers' locals and an evaluation under `never`, the refusal,
+  the `WhenAll` hop; each part shown to fail with its half switched off), vscode-smoke session
+  3 (the real client's own fetch lists the frame; its locals and an evaluation). **Not done:**
+  the parallel-stacks half (every thread's and every pending task's chain as a tree); an
+  async iterator, or any await on an `IValueTaskSource` rather than a task, ends the chain
+  (its continuation lives in `ManualResetValueTaskSourceCore._continuationState`, not in a
+  task); the `SynchronizationContext`/`TaskScheduler` continuation shapes, a `List` of
+  several awaiters and the no-PDB naming are in the walk but untested; a frame past the
+  20th is cut off in difftest's captures like any other.
 - Multi-process: `dotnet run` launching a child, attach-by-name (**attach by `processName` done 2026-10-24**, `engine::procs`: the executable's name or, under `dotnet`, the assembly's; one match or a refusal naming them; Linux and macOS), auto-attach to children
 
 ### F. Targets & transports
