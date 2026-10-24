@@ -1,6 +1,12 @@
 # Resume here
 
-**Resume point, 2026-10-24 (cloud session, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green.
+**Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
+whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
+104/104. Since the paragraph below: the struct copy shown read-only (the user's choice), enums by
+name, display fragments with arguments or operators (merged from an agent's worktree), and the
+wrong answer that work found (a member after a computed property was dropped) fixed.
+
+**Earlier the same day:**
 The 2026-10-20 bug-fix pass (the `wip/` patches) is applied, verified and the folder removed;
 four follow-ups built and triaged on top (below). `cargo test` **340**, warning-free;
 `test_diffing` all controls; whole suite green after triage (last full run 39 of 41, the two
