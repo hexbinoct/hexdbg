@@ -1952,7 +1952,9 @@ netcoredbg#239.
    through one (`Inner.Sum`). A getter that throws is the program's answer and takes the
    fragment's place as `<error: ...>`, as a null on the path does; anything this evaluator
    cannot do still abandons the whole display, as before. A fragment with arguments or an
-   operator is unchanged (abandoned): not this step.
+   operator is unchanged (abandoned): not this step. *(Built 2026-10-24: evaluated as a C#
+   expression with the value as `this`, under these rules -- "Built 2026-10-24 ... display
+   fragments", below.)*
 
    **`[DebuggerTypeProxy]`.** The attribute on the type or the nearest base (`Inherited`),
    its type resolved by name (nested types by `+`, the declaring module first, then every
@@ -2516,6 +2518,82 @@ netcoredbg#239.
    against a handle, both orders, `ceq`/`cgt.un`/`bne.un`, unmapped refused). Each fails with
    its change switched off. `a_runtime_method_infos_base_rows_are_its_own` now expands an
    offered row (the budget above).
+
+   **Built 2026-10-24 (linux-x64): display fragments with arguments or operators**
+   (`display.rs` `expression_value`/`is_member_path`/`programs_answer`; `frames.rs`
+   `TypeScope`, `FrameInfo::type_scope`/`declaring_class`; `eval/mod.rs` `implicit_this`;
+   the scope's branches in `frames::locals`, `instantiate::frame_type_parameters`,
+   `binder::enclosing_types` and its chain root, `type_prefix`, `static_imports`;
+   `getter::has_instance_property`). NEXT.md's item 4, the fragment step 4 left abandoned.
+
+   *What.* A fragment that is not a member path -- an index (`{Items[0]}`, `{Names[1]}`), an
+   operator (`{Count + 1}`, `{A == B}`), a conditional, a call with arguments (`{Pick(1)}`) --
+   is evaluated by the evaluator as a C# expression with the value as `this`, in the scope
+   Visual Studio gives one: an instance method of the value's type (the most derived, where
+   the member path's walk starts too). `this` is the only local -- the stopped method's
+   locals are **not** in scope (`{Value + local}` is refused, though `Main` has a `local`);
+   a simple name is a field of `this` (a static through it), else an instance property of it,
+   read as `this.Name` and walked exactly as that spelling is, else a static of the type; a
+   bare call binds on the type, its bases and the types enclosing it, `this` the implicit
+   receiver; a type name resolves in the type's namespace, then by full name, with no
+   `using` (a type has none; a method's file does). The scope is a `FrameInfo` carrying the
+   value (`FrameInfo::type_scope`) on the stopped frame, so every read and call is the one an
+   evaluation in that frame makes; no second evaluator, and no frame has a scope.
+
+   *The rules are step 4's, by reuse.* Under `never`, `funceval::rendering` is false and the
+   fragment answers the old sentence, so the display falls back byte for byte. Otherwise the
+   evaluation runs inside `funceval::rendering_code`, as `display_member` does: interpreted
+   first, and a call it cannot make recorded on the listing's replay by the existing
+   escalation -- made there under `always`, the row offered by name under `onRequest`
+   (`values::variable`, unchanged), a call proved to write offered saying so and made under
+   `always` (the user's decision of 2026-10-20). What the evaluation answers is the
+   fragment: a live value rendered as any is (its own display composing), a computed one by
+   its text (a string unquoted under `,nq`). A throw or a null on the way is the program's
+   answer and takes the fragment's place as `<error: ...>` -- the member path's rule, by the
+   same test; **anything else the evaluator refuses abandons the display**, a name it cannot
+   find included: its property lookup stops at a generic base (`find_on_class`), so its "does
+   not exist" is not proof -- the trap `values::has_accessor_named` records.
+
+   *Counted first: no recorded row moves.* The corpus's 20 `[DebuggerDisplay]`s (before this) are all
+   member paths; CoreLib's source (`refs/`, 10.0.13) has none with arguments or operators
+   (`{ToString(),raw}` and the like, parameterless), nor do the 10.0.13 shared framework's
+   assemblies (their strings scanned: only parameterless `Name()` fragments). So the corpus
+   case is new: `corpus/FuncEval`'s `Fragments`, appended, touched by a module initializer so
+   every mode lists the same values. Measured there: **`never`** every row `{FuncEval.X}`,
+   nothing run. **`onRequest`**, with no call: `first 4, last 6, b` (array, an index by an
+   expression, `List<string>`), `7 false less` (`Count` a property with a body), `picked
+   second`, `7` (a struct in place, `{X + Y}`), `ok <error: 'Divide(0)' is not evaluated: the
+   call threw System.DivideByZeroException> 5`; `{FuncEval.Scoped}`; offered: `Add(3)` behind a
+   lock (`<not evaluated: this needs a call to 'FuncEval.LockedArgument.Add' ...>`, expanded
+   `sum 10`) and `Bump(2)`, which writes (`... (which writes to the program: a store to
+   'FuncEval.Bumping.Count') ...`; `Count` 0 until the expansion, `bumped 2`, then 2).
+   **`always`**: the same, `sum 10` and `bumped 2` made in the listing's replay.
+
+   *Not done.* A member path that runs through a computed value (`{Full.Length}`) still
+   abandons (the path walk is unchanged; it is not an expression by shape). A property a
+   generic base declares is not read by a simple name, as `this.Count` is not. A specifier
+   after a space (`{GetDisplayType(), nq}`, a string the framework scan met) is not split
+   off, so the fragment is not a path and does not parse: abandoned, as before.
+
+   *Found, not fixed (the evaluator's, not this item's; it predates it).* A Phase 1 chain
+   that reaches a property whose getter *computes* its value drops every member after it:
+   `FuncEval.Dispatch.Polygonal.Kind.Length` answers `"polygon"` (string), and
+   `FuncEval.Fragments.Sample.Operators.Count.Length` answers `6` (int), measured under
+   `always` -- **wrong answers**, not refusals. `walk_steps` returns the getter's
+   `Error::Synthetic` with `?` as the whole result (`read?`; read from the code, and a root
+   static property read through `resolve_bare_identifier` looks likely to do the same --
+   unmeasured); the binder's walk (`continue_chain`) refuses a member of a computed
+   primitive ("read from a computed value") but, read from the code, returns a computed
+   string's `Synthetic` the same way. In a display it reaches a fragment only through an
+   operand of a primitive-returning property (`{Count.X + 1}`), but a watch reaches it as
+   written. No difftest row was looked at for it.
+
+   *Tests.* `cargo test` 340 -> **344**, warning-free: `display` +2 (the path/expression
+   split, which refusals are the program's answer), `tests/funceval_fragments.rs` +2
+   (`always` evaluates each fragment, making `Add` and the writing `Bump`; `never` falls back
+   word for word and `onRequest` interprets what it can and offers the two that need a call,
+   each expansion making it). Both integration tests fail with `expression_value` switched
+   off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
 
 ## 9. Kick-off checklist, 2026-09-11
 
