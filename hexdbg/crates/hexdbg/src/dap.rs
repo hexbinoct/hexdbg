@@ -203,15 +203,61 @@ fn protocol_handles() -> std::io::Result<(File, File)> {
     }
 }
 
+/// DAP over this process's stdin and stdout: what launch.json spawns.
 pub fn serve(log: Option<&str>) -> i32 {
-    let log_file = log.and_then(|p| File::options().create(true).append(true).open(p).ok()).map(Mutex::new);
-    let (input, output) = match protocol_handles() {
-        Ok(h) => h,
+    match protocol_handles() {
+        Ok((input, output)) => serve_on(Box::new(input), Box::new(output), log),
         Err(e) => {
             eprintln!("hexdbg: the protocol's stdin and stdout could not be duplicated: {e}");
+            1
+        }
+    }
+}
+
+/// DAP over TCP (`--server`, netcoredbg's spelling, and the port it defaults to): what a
+/// client's `debugServer` setting connects to, or a remote machine's forwarded port. One
+/// session at a time, each with an engine of its own; the next connection is taken when one
+/// ends. Bound to the loopback interface only: the protocol launches programs, and reaching
+/// it from another machine is a port forward's decision (`ssh -L`), not this process's.
+pub fn serve_tcp(port: u16, log: Option<&str>) -> i32 {
+    let listener = match std::net::TcpListener::bind(("127.0.0.1", port)) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("hexdbg: cannot listen on 127.0.0.1:{port}: {e}");
             return 1;
         }
     };
+    eprintln!("hexdbg: listening for DAP on 127.0.0.1:{}", listener.local_addr().map(|a| a.port()).unwrap_or(port));
+    for stream in listener.incoming() {
+        let stream = match stream {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("hexdbg: accept failed: {e}");
+                continue;
+            }
+        };
+        let _ = stream.set_nodelay(true);
+        let input = match stream.try_clone() {
+            Ok(i) => i,
+            Err(e) => {
+                eprintln!("hexdbg: {e}");
+                continue;
+            }
+        };
+        // The session's writer lives as long as its event thread does, so the connection is
+        // closed here, not by a drop, when the session ends.
+        let closer = stream.try_clone().ok();
+        serve_on(Box::new(input), Box::new(stream), log);
+        if let Some(c) = closer {
+            let _ = c.shutdown(std::net::Shutdown::Both);
+        }
+    }
+    0
+}
+
+/// One DAP session over `input` and `output`, until the client disconnects or hangs up.
+fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>, log: Option<&str>) -> i32 {
+    let log_file = log.and_then(|p| File::options().create(true).append(true).open(p).ok()).map(Mutex::new);
     let writer = Arc::new(Writer { out: Mutex::new(Box::new(std::io::BufWriter::new(output))), seq: AtomicI64::new(1), log: log_file, cancelled: Mutex::new(HashSet::new()) });
 
     let (engine, events) = match Engine::start() {

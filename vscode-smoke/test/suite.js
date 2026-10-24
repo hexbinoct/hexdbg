@@ -564,6 +564,37 @@ async function attachSession(check) {
     if (exit2 === null) byName.kill();
     fs.rmSync(copyDir, { recursive: true, force: true });
   }
+
+  // A program started paused for a diagnostics client (2026-10-24, Linux): its runtime waits
+  // before initialising its debugger, and the attach resumes it, catching it before its first
+  // line -- the breakpoint on `Main`'s first statement is hit.
+  if (process.platform === "linux") {
+    clearBreakpoints();
+    const firstLine = lineOf(source, 'if (args.Length > 0 && args[0] == "more")');
+    vscode.debug.addBreakpoints([breakpointAt(source, firstLine)]);
+    const paused = childProcess.spawn(dotnet, [program, "attach"], { cwd: path.dirname(program), stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, DOTNET_DefaultDiagnosticPortSuspend: "1" } });
+    let out3 = "";
+    paused.stdout.on("data", (d) => (out3 += d));
+    let exit3 = null;
+    paused.on("exit", (code) => (exit3 = code));
+    try {
+      await until("the paused program's diagnostics socket", () => fs.readdirSync("/tmp").some((n) => n.startsWith(`dotnet-diagnostic-${paused.pid}-`)), 30000);
+      const from = ext.traffic.length;
+      const ok = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], { type: "hexdbg", request: "attach", name: "hexdbg smoke: attach paused", processId: paused.pid, justMyCode: true });
+      check("attach to a process paused at startup accepted", ok);
+      const s = (await until("the stop on Main's first line", () => eventAfter("stopped", from), 60000)).body;
+      const session = vscode.debug.activeDebugSession;
+      const frame = (await topFrame(session, s.threadId))[0];
+      check("caught before its first line: Main's first statement stops", s.reason === "breakpoint" && /Main/.test(frame.name) && frame.line === firstLine + 1 && !/\[smoke\] pid/.test(out3), { stop: s, frame: frame.name, line: frame.line, out3 });
+      clearBreakpoints();
+      await session.customRequest("continue", { threadId: s.threadId });
+      await until("the paused-then-attached program to exit", () => exit3 !== null, 30000);
+      await until("no active session", () => !vscode.debug.activeDebugSession, 15000);
+      check("it ran to its end once resumed", exit3 === 0 && /\[smoke\] attached True/.test(out3), { exit3, out3 });
+    } finally {
+      if (exit3 === null) paused.kill();
+    }
+  }
 }
 
 // ---- session 5: func-eval on request ------------------------------------------------------
