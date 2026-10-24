@@ -669,7 +669,7 @@ fn setter_on_type_def(module: &Module, td: u32, name: &str, inst: &[ComPtr<ICorD
 }
 
 /// What a setter parameter of this signature shape takes.
-fn setter_param(module: &Module, shape: types::SigShape, name: &str, inst: &[ComPtr<ICorDebugType>], modules: &Modules) -> SetterParam {
+pub(super) fn setter_param(module: &Module, shape: types::SigShape, name: &str, inst: &[ComPtr<ICorDebugType>], modules: &Modules) -> SetterParam {
     let of_struct = |class: Option<ComPtr<ICorDebugClass>>| -> SetterParam {
         let Some((m, td)) = class.as_ref().and_then(|c| modules.for_class(c).ok()) else { return SetterParam::Struct(name.to_string()) };
         if let Some(et) = m.metadata.type_def_full_name(td).ok().and_then(|full| types::primitive_element_type(&full)) {

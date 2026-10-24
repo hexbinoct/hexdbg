@@ -2149,6 +2149,13 @@ impl DebuggeeMemory<'_> {
                 }
                 (Value::Str(text), crate::funceval::CallArg::Made { text: made, .. }) => text == made,
                 (copy @ Value::Struct { .. }, crate::funceval::CallArg::Boxed { key, .. }) => matches!(self.struct_key(copy, &mut None)?, Ok(k) if k == *key),
+                // A struct in place that was boxed because the callee takes an object: the
+                // same when a copy of it now has the box's key.
+                (Value::Obj(r), crate::funceval::CallArg::Boxed { key, .. }) if !r.is_null() && self.in_place(*r)? => {
+                    let live = self.handle(*r)?;
+                    let copy = self.to_stack(&live)?;
+                    matches!(self.struct_key(&copy, &mut None)?, Ok(k) if k == *key)
+                }
                 (value, crate::funceval::CallArg::Primitive { et, bytes }) => primitive_bytes(*et, value).as_ref() == Some(bytes),
                 _ => false,
             };
@@ -2209,6 +2216,24 @@ impl DebuggeeMemory<'_> {
             let param = if has_this && i == 0 { None } else { Some(params[if has_this { i - 1 } else { i }]) };
             let plan = match arg {
                 Value::Obj(r) if r.is_null() => Planned::Null,
+                // A struct the program holds in place, where the callee takes an object -- an
+                // `object` or class-typed parameter, or `this` of a method a reference type
+                // declares (`ValueType.GetHashCode` on a struct that does not override it).
+                // Passed live, the runtime reads the struct's bytes as a reference: measured
+                // 2026-10-24, `myInts[1].GetHashCode()` made `RuntimeHelpers.GetMethodTable`
+                // with it and the call threw NullReferenceException. C# boxes a copy there
+                // (`constrained.`, III.2.1), and so does this: the copy is boxed in the
+                // program, as step 5 boxes a copy the interpretation holds.
+                Value::Obj(r) if self.takes_object(method, param, inst)? && self.in_place(*r)? => {
+                    let live = self.handle(*r)?;
+                    let copy = self.to_stack(&live)?;
+                    match self.plan_box(&copy)? {
+                        Ok(BoxPlan::Ready { key, handle }) => Planned::Boxed { key, handle },
+                        Ok(BoxPlan::String(text)) => Planned::String(text),
+                        Ok(BoxPlan::Make) => Planned::Box(copy),
+                        Err(why) => return Ok(Err(format!("{what} is a struct the program holds, passed where an object is taken, and a copy of it cannot be boxed there: {why}"))),
+                    }
+                }
                 Value::Obj(r) => Planned::Object(*r),
                 Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => {
                     let Some(param) = param else {
@@ -2263,6 +2288,36 @@ impl DebuggeeMemory<'_> {
             planned.push(plan);
         }
         Ok(Ok(planned))
+    }
+
+    /// Whether a value is a struct the program holds in place, not a reference.
+    fn in_place(&mut self, r: Ref) -> R<bool> {
+        let value = self.handle(r)?;
+        Ok(reference_address(&value).is_none() && in_place_struct(&value).is_some())
+    }
+
+    /// Whether an argument is taken as an object: `this` of a method a reference type
+    /// declares (`System.Enum` is one, though it extends `ValueType`), or a parameter of
+    /// type `object`, a class or an interface, or a generic parameter this call makes one.
+    fn takes_object(&mut self, method: MethodId, param: Option<types::SigShape>, inst: &Instantiation) -> R<bool> {
+        let Some(param) = param else {
+            let (module, token) = self.method_module(method)?;
+            let class = module.metadata.method_props(token)?.class;
+            let enum_itself = module.metadata.type_def_full_name(class).is_ok_and(|n| n == "System.Enum");
+            return Ok(enum_itself || !super::instantiate::is_value_type(module, class));
+        };
+        Ok(match param.et {
+            ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_CLASS => true,
+            ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                let ids = if param.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
+                let Some(id) = param.index.and_then(|n| ids.get(n as usize)) else { return Ok(false) };
+                let ty = self.type_at(*id)?;
+                let mut et = 0u32;
+                com_call!(ty, GetType, &mut et)?;
+                matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY)
+            }
+            _ => false,
+        })
     }
 
     /// The primitive element type a parameter takes a number as: the primitive itself, an

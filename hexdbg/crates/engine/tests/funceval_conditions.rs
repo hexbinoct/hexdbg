@@ -280,3 +280,22 @@ fn two_threads_on_a_conditioned_breakpoint() {
         }
     }
 }
+
+/// A logpoint's hole is rendered as an evaluate renders it (step 4): a `ToString` override
+/// the interpreter answers alone (`Spot`'s interpolation) and one made in the program
+/// (`Locked`'s, behind a lock) are the value's text under `onRequest` and `always`, in Visual
+/// Studio's braces. Until 2026-10-24 the holes were rendered with no code run in any mode,
+/// `{FuncEval.Spot}`; under `never` they still are.
+#[test]
+fn a_logpoint_hole_is_rendered_as_an_evaluate_is() {
+    let breakpoints = [("condlog", None, Some("spot={FuncEval.Writes.Origin} locked={FuncEval.Rendering.Sample.Locked}"))];
+    for mode in ["onRequest", "always"] {
+        let run = Run::launch(mode, None, &breakpoints);
+        let logs = run.finish();
+        assert_eq!(logs, vec!["spot={(5,6)} locked={locked 3}\n".to_string()], "{mode}");
+    }
+    let run = Run::launch("never", None, &breakpoints);
+    let logs = run.finish();
+    assert_eq!(logs.len(), 1);
+    assert!(logs[0].starts_with("spot={FuncEval.Spot} locked="), "{logs:?}");
+}

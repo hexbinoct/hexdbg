@@ -21,6 +21,7 @@
 //! refused here, by name, as unfinished evaluator work rather than as a syntax error.
 
 pub mod binder;
+pub mod conversion;
 pub mod decimal;
 pub mod fold;
 pub mod getter;

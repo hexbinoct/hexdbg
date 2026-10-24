@@ -208,3 +208,19 @@ fn a_datetime_is_rendered_by_its_to_string_under_always() {
     let s = Stop::at("Usings", "usings", "never");
     assert_eq!(s.answer("touched"), "{System.DateTime}");
 }
+
+/// `myInts[1].GetHashCode()` on a struct that does not override it: the binder takes
+/// `ValueType.GetHashCode`, whose `this` is an object, and the struct is the program's, in
+/// place. Passed live where an object is taken, the runtime read its bytes as a reference and
+/// the call threw `NullReferenceException` (2026-10-20, found by the slice above). C# boxes a
+/// copy (`constrained.`, III.2.1), and the call is made with one: the hash is the program's
+/// own for an equal value (`BoxedHash` is `KeyStruct(7)` boxed, as `Keys[0]` is).
+#[test]
+fn a_struct_in_place_is_boxed_where_an_object_is_taken() {
+    let s = Stop::at("FuncEval", "funceval", "always");
+    assert_eq!(s.answer("FuncEval.Dispatch.Keys[0].GetHashCode()"), s.answer("FuncEval.Dispatch.BoxedHash"));
+    drop(s);
+    let s = Stop::at("ported/VSCodeTestEvalArraysIndexers", "BREAK1", "always");
+    let hash = s.answer("myInts[1].GetHashCode()");
+    assert!(hash.parse::<i32>().is_ok(), "{hash}");
+}

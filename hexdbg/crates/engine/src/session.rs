@@ -737,6 +737,71 @@ impl Stopped {
         }
     }
 
+    /// The user-defined implicit conversion an assignment of `text` to `target` runs (C#
+    /// 10.5.4, `eval::conversion`), where the value's type or the target's is one of the
+    /// program's own classes or structs and no standard conversion exists between them.
+    /// `None` for everything else, which `assign` writes or refuses as before; `Err` for an
+    /// ambiguous conversion (CS0457).
+    fn user_conversion(&mut self, frame: usize, target: &ComPtr<ICorDebugValue>, text: &str) -> Result<Option<eval::conversion::Operator>> {
+        use eval::conversion::{self, SourceType};
+        let text = text.trim();
+        if text == "null" {
+            return Ok(None);
+        }
+        // The value's type -- with its base classes, and its live type for the operators it
+        // and its bases declare, where the program holds it.
+        let (source, live_ty) = match values::literal_type(text) {
+            Some((name, constant)) => (SourceType { name: name.to_string(), bases: Vec::new(), constant }, None),
+            None if values::is_literal(text) => return Ok(None),
+            None => match self.resolve(&Source::Expression { frame, expression: text.to_string() }) {
+                Ok(v) => {
+                    if values::is_null_reference(&v) {
+                        return Ok(None);
+                    }
+                    let peeled = values::peel(&v)?;
+                    let modules = &self.process.modules;
+                    let name = crate::types::type_name(&peeled.ty, modules).unwrap_or_default();
+                    let bases = values::hierarchy(&peeled.ty, modules)?.iter().skip(1).filter_map(|(t, ..)| crate::types::type_name(t, modules).ok()).collect();
+                    (SourceType { name, bases, constant: None }, Some(peeled.ty))
+                }
+                Err(Error::Synthetic { type_name, .. }) => (SourceType { name: type_name, bases: Vec::new(), constant: None }, None),
+                // Not a value: `assign` says why, as before.
+                Err(_) => return Ok(None),
+            },
+        };
+        let modules = &self.process.modules;
+        let target = values::peel(target)?;
+        let target_name = crate::types::type_name(&target.ty, modules).unwrap_or_default();
+        if !conversion::user_type(&source.name) && !conversion::user_type(&target_name) {
+            return Ok(None);
+        }
+        if conversion::standard(&source, &target_name) {
+            return Ok(None);
+        }
+        // `D`: the value's type and its bases, then the target's type.
+        let mut declaring: Vec<(usize, u32)> = Vec::new();
+        if let Some(ty) = &live_ty {
+            if conversion::user_type(&source.name) {
+                for (_, _, module_idx, td) in values::hierarchy(ty, modules)? {
+                    declaring.push((module_idx, td));
+                }
+            }
+        }
+        if conversion::user_type(&target_name) {
+            if let Some((_, _, module_idx, td)) = values::hierarchy(&target.ty, modules)?.into_iter().next() {
+                if !declaring.contains(&(module_idx, td)) {
+                    declaring.push((module_idx, td));
+                }
+            }
+        }
+        let mut operators = Vec::new();
+        for (module_idx, td) in declaring {
+            let Some(module) = modules.get(module_idx) else { continue };
+            operators.extend(conversion::implicit_operators(module, td, modules)?);
+        }
+        conversion::choose(operators, &source, &target_name).map_err(Error::Message)
+    }
+
     /// The path to a named child of a node, for a `setVariable`.
     fn child_source(&mut self, reference: u32, name: &str) -> Result<Source> {
         match self.values.get(reference).cloned() {
@@ -1261,7 +1326,9 @@ impl Controller {
     }
 
     /// A logpoint's hit with calls (`gates_with_calls`): each `{expr}` is its own request,
-    /// evaluated as a `repl` evaluate is and rendered as `log_point` renders it.
+    /// evaluated as a `repl` evaluate is and rendered as one is (step 4) -- a `ToString`
+    /// override or a `[DebuggerDisplay]` with a body is the value's text, its calls made in
+    /// the hole's own replay. `log_point` (`never`) renders with no code run, as before.
     fn log_point_with_calls(&mut self, s: &mut Stopped, id: u32, message: &str) {
         let thread_id = s.thread_id;
         let top = s.walk(thread_id).ok().and_then(|f| f.first().copied());
@@ -1272,7 +1339,7 @@ impl Controller {
                 let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
                     let frame = &s.frames[idx].1;
                     let value = funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules))?;
-                    values::describe(&value, &s.process.modules, Some(&frame.frame)).map(|d| d.value)
+                    funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| d.value)
                 });
                 match read {
                     Ok(text) => Ok(text),
@@ -2524,7 +2591,105 @@ impl Controller {
                 return written;
             }
         }
+        if let Some(operator) = s.user_conversion(source.frame(), &target, text)? {
+            return self.convert_through(s, source, quoted, text, operator);
+        }
         s.assign(source, &target, text)
+    }
+
+    /// Assign through a user-defined implicit conversion (C# 10.5.4, `eval::conversion`):
+    /// the operator is made in the program with the value converted to its parameter as a
+    /// setter's argument is (`setter_argument`), and what it returns is stored in the target,
+    /// read again first -- the call was a `Continue` -- and converted on by a standard
+    /// conversion where the operator's type is not the target's (`float f = testClass` runs
+    /// `op_Implicit(TestImplicitCast1) : int`, then widens). An operator that throws is the
+    /// answer, and the target keeps its value.
+    fn convert_through(&mut self, s: &mut Stopped, source: &Source, quoted: &str, text: &str, operator: eval::conversion::Operator) -> Result<()> {
+        let thread = s.thread_by_id(s.frames[source.frame()].0)?;
+        let call = operator.call;
+        let mut owned: Vec<ComPtr<ICorDebugHandleValue>> = Vec::new();
+        let made = match self.setter_argument(s, &thread, source.frame(), &call, text, &mut owned) {
+            Ok(SetterArg::Ready(value)) => Ok(value),
+            Ok(SetterArg::Decimal(literal)) => self.new_decimal(s, &thread, &literal).map(|handle| {
+                owned.push(handle.clone());
+                funceval::CallArg::Boxed { key: format!("decimal {literal}"), handle }
+            }),
+            Ok(SetterArg::String(made_text)) => self.new_string(s, &thread, &made_text).map(|handle| {
+                owned.push(handle.clone());
+                funceval::CallArg::Object(handle)
+            }),
+            Err(e) => Err(e),
+        };
+        let argument = match made {
+            Ok(argument) => argument,
+            Err(e) => {
+                release_handles(&owned);
+                return Err(e);
+            }
+        };
+        let what = format!("'{}'", call.name);
+        let args = [argument];
+        let outcome = self.func_eval(s, &thread, &what, |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            let held = call_values(eval, &args)?;
+            let mut raw: Vec<*mut c_void> = held.iter().map(|v| v.as_raw()).collect();
+            com_call!(eval2, CallParameterizedFunction, call.function.as_raw(), 0, std::ptr::null_mut(), raw.len() as u32, raw.as_mut_ptr())?;
+            Ok(())
+        });
+        release_handles(&owned);
+        match outcome? {
+            EvalOutcome::Value(Some(result)) => {
+                // Stored before anything else runs: a struct the operator returned is valid
+                // only until the next `Continue`.
+                let written = s.resolve_target(source).and_then(|target| values::assign_from(&target, &result, &s.process.modules));
+                dispose(&result);
+                written
+            }
+            EvalOutcome::Value(None) => Err(Error::Message(format!("'{quoted}' is not set: its conversion '{}' returned no value", call.name))),
+            EvalOutcome::Threw(exception) => {
+                let described = exception.as_ref().map(|e| describe_exception(&exception_details(e, &s.process.modules, 0))).unwrap_or_else(|| "an exception".into());
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                Err(Error::Message(format!("'{quoted}' is not set: its conversion '{}' threw {described}", call.name)))
+            }
+        }
+    }
+
+    /// A `decimal` made in the program from its literal text: a box of `System.Decimal`
+    /// (`NewParameterizedObjectNoConstructor`; `CreateValue` makes no struct, measured on
+    /// 10.0.13 for step 5) whose struct is written in place, held by a strong handle the
+    /// caller disposes. Passed to a `decimal` parameter, the runtime unboxes it.
+    fn new_decimal(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, literal: &str) -> Result<ComPtr<ICorDebugHandleValue>> {
+        let ty = eval::instantiate::named_type("System.Decimal", &s.process.modules)?;
+        let class = com_get!(ty, GetClass => ICorDebugClass)?;
+        let what = format!("a decimal {literal}");
+        let outcome = self.func_eval(s, thread, &what, |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            com_call!(eval2, NewParameterizedObjectNoConstructor, class.as_raw(), 0, std::ptr::null_mut())?;
+            Ok(())
+        })?;
+        let handle = match outcome {
+            EvalOutcome::Value(Some(value)) => match kept_answer(&value, &what) {
+                funceval::Answer::Object(handle) => handle,
+                funceval::Answer::Failed(why) => return Err(Error::Message(why)),
+                _ => return Err(Error::Message(format!("making {what} answered no object"))),
+            },
+            EvalOutcome::Value(None) => return Err(Error::Message(format!("making {what} answered no object"))),
+            EvalOutcome::Threw(exception) => {
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                return Err(Error::Message(format!("making {what} threw")));
+            }
+        };
+        match handle.cast::<ICorDebugValue>().map_err(Error::from).and_then(|boxed| values::decimal_into_box(&boxed, literal, &s.process.modules)) {
+            Ok(()) => Ok(handle),
+            Err(e) => {
+                let _ = com_call!(handle, Dispose);
+                Err(e)
+            }
+        }
     }
 
     /// Run a property's setter in the program with the value `text` names (step 5). The
@@ -2541,6 +2706,27 @@ impl Controller {
         let made = self.setter_argument(s, &thread, source.frame(), &setter, text, &mut owned);
         let (setter, value) = match made {
             Ok(SetterArg::Ready(value)) => (setter, value),
+            Ok(SetterArg::Decimal(literal)) => match self.new_decimal(s, &thread, &literal) {
+                Ok(handle) => {
+                    owned.push(handle.clone());
+                    // Read again: the box's making ran the program.
+                    match s.setter_for(source) {
+                        Ok(Some(fresh)) => (fresh, funceval::CallArg::Boxed { key: format!("decimal {literal}"), handle }),
+                        Ok(None) => {
+                            release_handles(&owned);
+                            return Err(Error::Message(format!("'{quoted}' is no longer a property with a setter after its decimal was made")));
+                        }
+                        Err(e) => {
+                            release_handles(&owned);
+                            return Err(e);
+                        }
+                    }
+                }
+                Err(e) => {
+                    release_handles(&owned);
+                    return Err(e);
+                }
+            },
             Ok(SetterArg::String(made_text)) => match self.new_string(s, &thread, &made_text) {
                 Ok(handle) => {
                     owned.push(handle.clone());
@@ -2687,6 +2873,34 @@ impl Controller {
                     Some(Err(e)) => return Err(e),
                 }
                 Ok(SetterArg::Ready(funceval::CallArg::Primitive { et: *et, bytes: values::read_generic(&temp)? }))
+            }
+            // A `decimal` from an integer, a char or a decimal -- a literal, a primitive the
+            // program holds, or a value the evaluator computed -- by the implicit conversions
+            // (10.2.3): made in the program as a box, from its literal text.
+            SetterParam::Struct(name) if name == "decimal" => {
+                let literal = match live {
+                    None => values::literal_type(text).filter(|(t, _)| matches!(*t, "int" | "uint" | "long" | "ulong" | "char" | "decimal")).map(|_| text.to_string()),
+                    Some(Ok(v)) => {
+                        let peeled = values::peel(&v)?;
+                        let mut et = 0u32;
+                        com_call!(peeled.ty, GetType, &mut et)?;
+                        match et {
+                            ELEMENT_TYPE_CHAR => Some((values::le_u64(&values::read_generic(&peeled.value)?) as u16).to_string()),
+                            ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => {
+                                Some(values::primitive_text(&peeled.value, et)?)
+                            }
+                            _ => None,
+                        }
+                    }
+                    Some(Err(Error::Synthetic { value, type_name })) => match type_name.as_str() {
+                        "decimal" => Some(format!("{value}m")),
+                        "char" => values::literal_type(value.split(' ').next().unwrap_or(&value)).map(|_| value.split(' ').next().unwrap_or(&value).to_string()),
+                        "sbyte" | "byte" | "short" | "ushort" | "int" | "uint" | "long" | "ulong" => Some(value),
+                        _ => None,
+                    },
+                    Some(Err(e)) => return Err(e),
+                };
+                literal.map(SetterArg::Decimal).ok_or_else(cannot)
             }
             SetterParam::Struct(name) => Err(Error::Unsupported(format!(
                 "'{text}' is not a '{name}' the program holds, and passing a '{name}' made from it to a setter is not built"
@@ -3189,6 +3403,9 @@ fn write_fields(object: &ComPtr<ICorDebugObjectValue>, fields: &[funceval::Field
 enum SetterArg {
     Ready(funceval::CallArg),
     String(String),
+    /// A `decimal` the program does not hold, by its literal text: made in the program first,
+    /// as a box (`Controller::new_decimal`), which the runtime unboxes for the parameter.
+    Decimal(String),
 }
 
 fn release_handles(handles: &[ComPtr<ICorDebugHandleValue>]) {

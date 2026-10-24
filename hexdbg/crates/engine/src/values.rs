@@ -1471,7 +1471,7 @@ pub(crate) fn le_i64(b: &[u8]) -> i64 {
     }
 }
 
-fn primitive_text(v: &ComPtr<ICorDebugValue>, et: u32) -> Result<String> {
+pub(crate) fn primitive_text(v: &ComPtr<ICorDebugValue>, et: u32) -> Result<String> {
     let b = read_generic(v)?;
     Ok(match et {
         ELEMENT_TYPE_BOOLEAN => if b.first().copied().unwrap_or(0) != 0 { "true".into() } else { "false".into() },
@@ -2586,6 +2586,42 @@ fn classify_literal(text: &str) -> Literal {
     parse_integer(text).map_or(Literal::Unknown, |v| Literal::Int(v, kind))
 }
 
+/// The C# type of a literal (2.4.4) and, for an `int` constant, its value (10.2.11 converts
+/// one to a narrower integral type it fits in). An unsuffixed integer is the first of `int`,
+/// `uint`, `long`, `ulong` that holds it; `u` the first of `uint`, `ulong`; `l` of `long`,
+/// `ulong`. `None` for `null` and anything that is not a literal.
+pub(crate) fn literal_type(text: &str) -> Option<(&'static str, Option<i128>)> {
+    let fits = |v: i128, lo: i128, hi: i128| (lo..=hi).contains(&v);
+    Some(match classify_literal(text.trim()) {
+        Literal::Int(v, kind) => {
+            let name = match kind {
+                IntKind::Plain if fits(v, i32::MIN.into(), i32::MAX.into()) => return Some(("int", Some(v))),
+                IntKind::Plain | IntKind::U if fits(v, 0, u32::MAX.into()) => "uint",
+                IntKind::Plain | IntKind::L if fits(v, i64::MIN.into(), i64::MAX.into()) => "long",
+                _ => "ulong",
+            };
+            (name, None)
+        }
+        Literal::Float(_) => ("float", None),
+        Literal::Double(_) => ("double", None),
+        Literal::Decimal => ("decimal", None),
+        Literal::Char(_) => ("char", None),
+        Literal::Bool(_) => ("bool", None),
+        Literal::Str => ("string", None),
+        Literal::Null | Literal::Unknown => return None,
+    })
+}
+
+/// Write a `decimal` literal (or an integer or char one, which converts implicitly) into a
+/// boxed `System.Decimal` the program made: the box's struct, `ICorDebugBoxValue::GetObject`.
+pub(crate) fn decimal_into_box(boxed: &ComPtr<ICorDebugValue>, text: &str, modules: &Modules) -> Result<()> {
+    let peeled = peel(boxed)?;
+    let class = com_get!(peeled.ty, GetClass => ICorDebugClass)?;
+    let (module, token) = modules.for_class(&class)?;
+    let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+    decimal_assign(&object, module, token, text)
+}
+
 /// Can an integer literal of `kind` and value `v` be assigned to an integral type whose
 /// range is `[min, max]` and which is `signed`? C# 10.2.3 and 10.2.11: an int constant
 /// converts to any integral type it fits in; a uint to long/ulong (and uint); a long to
@@ -2830,7 +2866,7 @@ pub fn assign_from(target: &ComPtr<ICorDebugValue>, source: &ComPtr<ICorDebugVal
 }
 
 /// C# 10.2.3, the implicit numeric conversions between primitive types (plus identity).
-fn implicit_numeric(from: u32, to: u32) -> bool {
+pub(crate) fn implicit_numeric(from: u32, to: u32) -> bool {
     use icordebug::*;
     if from == to {
         return true;
