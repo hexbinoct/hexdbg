@@ -344,6 +344,29 @@ impl Interpreter {
         self.heap.len()
     }
 
+    /// Ready this interpreter for another top-level [`invoke`](Interpreter::invoke) **on the
+    /// same heap**: the next link of one chain (`EVALUATOR.md` section 8 question 8, stage 1 --
+    /// "the iterator `Where` returns to `Count`"), whose receiver is an object the previous
+    /// call built and which exists nowhere else.
+    ///
+    /// What one interpretation learnt about its own run is forgotten -- a store it was
+    /// refused, a catching frame, a refusal it replaced, the instruction count and the clock
+    /// -- so the next call is budgeted and escalated exactly as a fresh interpreter's would
+    /// be. What is kept is what the next call reads: the heap (and the heap's own budget,
+    /// which bounds the objects all the calls together may build) and the pinned receivers,
+    /// which a pointer in the heap may still name.
+    pub fn next_call(&mut self) {
+        debug_assert!(self.frames.is_empty(), "next_call between top-level calls only");
+        self.frames.clear();
+        self.spent = 0;
+        self.started = None;
+        self.constrained = None;
+        self.guard = 0;
+        self.wrote = None;
+        self.catch_floor = None;
+        self.settled = false;
+    }
+
     /// A field of an object this evaluation built, for a test to look at.
     pub fn built_field(&self, value: &Value, field: FieldId) -> Option<&Value> {
         match value {

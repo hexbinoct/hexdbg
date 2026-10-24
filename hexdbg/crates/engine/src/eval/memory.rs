@@ -178,6 +178,23 @@ impl<'a> DebuggeeMemory<'a> {
         }
     }
 
+    /// Ready this memory for the next top-level call of one chain on the same interpreter
+    /// heap ([`cil::Interpreter::next_call`]): what one call's escalation decided -- a frame
+    /// passed over, a refusal settled, the calls it was refused -- is that call's and not the
+    /// next one's. The handles, field and type ids and lambdas stay: the heap's objects name
+    /// them.
+    pub(super) fn next_call(&mut self) {
+        self.refused.clear();
+        self.settled = false;
+        self.deferred = None;
+    }
+
+    /// The live type behind an id this memory gave out: the type of an object the
+    /// interpreter built (`Interpreter::built_type`), which the next link of a chain binds on.
+    pub(super) fn live_type(&self, id: TypeId) -> R<ComPtr<ICorDebugType>> {
+        self.type_at(id)
+    }
+
     /// The frame a lambda body resolves its free names against. Set only by the call
     /// binder, which is the one caller that can have a lambda among its arguments.
     pub(super) fn with_frame_info(mut self, frame: &'a FrameInfo) -> Self {
@@ -1530,6 +1547,13 @@ impl Memory for DebuggeeMemory<'_> {
         let Some(frame) = self.frame_info else {
             return err("a lambda cannot be called from an evaluation that has no frame");
         };
+        // A body that comes to an object the program holds -- `p => p.Home`, `p => p` --
+        // answers that object itself (2026-10-24): `people.Select(p => p.Home).First()` hands
+        // the program's own `Address` on, as a field read hands it on. Only a chain of members
+        // and literal indexes from a parameter: anything that computes is the fold's, below.
+        if let Some(live) = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| MemoryError(e.to_string()))? {
+            return Ok(Value::Obj(self.intern(&live)));
+        }
         let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules)
             .map_err(|e| MemoryError(e.to_string()))?;
         super::binder::cs_value_to_stack_public(&value).ok_or_else(|| {
@@ -3244,7 +3268,9 @@ impl DebuggeeMemory<'_> {
         let walked = self.class_type_of(from)?;
 
         let mut complete = true;
-        let mut pending: Vec<String> = Vec::new();
+        // Each interface still to look into, by name, with the arguments it was named under
+        // where the row that named it carried them (`IEnumerable<int>`), else `None`.
+        let mut pending: Vec<(String, Option<Vec<String>>)> = Vec::new();
         let chain = values::hierarchy(&walked, self.modules)?;
         if chain.is_empty() {
             return Ok((false, false));
@@ -3264,16 +3290,30 @@ impl DebuggeeMemory<'_> {
         // An interface extends other interfaces through `InterfaceImpl` rows of its own, so
         // the walk goes on into each one named. They are followed by *name*, because a row
         // may name a type in another module and a name is the vocabulary both sides share.
-        let mut seen: Vec<String> = Vec::new();
-        while let Some(full) = pending.pop() {
-            if seen.contains(&full) {
+        let mut seen: Vec<(String, Option<Vec<String>>)> = Vec::new();
+        while let Some((full, args)) = pending.pop() {
+            if seen.iter().any(|(f, a)| *f == full && *a == args) {
                 continue;
             }
-            seen.push(full.clone());
+            seen.push((full.clone(), args.clone()));
             let Some((idx, module, td)) = self.modules.find_type(&full) else {
                 complete = false;
                 continue;
             };
+            // A generic base interface named with its arguments (2026-10-24): its own rows
+            // render under them, so the walk through it is as complete as through a class.
+            // `ListWhereIterator<int> is ICollection<int>` -- `Enumerable.Count`'s first
+            // question of an iterator the evaluation built -- is a `false` that has to be
+            // proven through `IEnumerable<int>`, `IEnumerator<int>` and their bases, and
+            // refused as incomplete before this.
+            if let Some(args) = &args {
+                match self.interfaces_of(idx, td, args, target, &mut pending) {
+                    Ok((true, _)) => return Ok((true, true)),
+                    Ok((false, whole)) => complete &= whole,
+                    Err(_) => complete = false,
+                }
+                continue;
+            }
             // A generic base interface's arguments are not carried by its name. That is
             // only a hole when the target is generic too; for a non-generic target its rows
             // render the same under any instantiation, so walking it with no arguments is
@@ -3300,7 +3340,7 @@ impl DebuggeeMemory<'_> {
         td: u32,
         class_names: &[String],
         target: &str,
-        pending: &mut Vec<String>,
+        pending: &mut Vec<(String, Option<Vec<String>>)>,
     ) -> R<(bool, bool)> {
         let module = self
             .modules
@@ -3332,8 +3372,17 @@ impl DebuggeeMemory<'_> {
                     // the same under every instantiation -- so the row can still be followed.
                     // `System.Int32` carries a dozen of these, and marking every one a hole
                     // is why no primitive ever completed.
-                    match generic_type_token(&blob).and_then(|t| token_full_name(module, t)) {
-                        Some(full) if !target.contains('<') => pending.push(full),
+                    //
+                    // When the target *is* generic, the row is followed under the arguments it
+                    // was rendered with, provided they are all concrete: `class_names` were a
+                    // closed instantiation's, so `IEnumerable<!0>` rendered as
+                    // `IEnumerable<int>` and its own rows render under `int`.
+                    let full = generic_type_token(&blob).and_then(|t| token_full_name(module, t));
+                    let closed = !class_names.is_empty() || module.metadata.generic_param_names(td).map(|p| p.is_empty()).unwrap_or(false);
+                    let args = rendered_arguments(&rendered).filter(|_| closed);
+                    match (full, args) {
+                        (Some(full), _) if !target.contains('<') => pending.push((full, None)),
+                        (Some(full), Some(args)) => pending.push((full, Some(args))),
                         _ => complete = false,
                     }
                     continue;
@@ -3347,7 +3396,7 @@ impl DebuggeeMemory<'_> {
                 return Ok((true, true));
             }
             match full {
-                Some(full) => pending.push(full),
+                Some(full) => pending.push((full, None)),
                 // A generic interface's own bases are named under *its* arguments, which
                 // this row does not carry over; not following it is a hole in the walk and
                 // is reported as one.
@@ -3788,4 +3837,27 @@ mod tests {
         assert_eq!(StringField::Length.of("😀"), Value::I32(2));
         assert_eq!(StringField::FirstChar.of("😀"), Value::I32(0xD83D));
     }
+}
+
+/// The type arguments of a rendered constructed name, outermost level only and
+/// bracket-aware: `IEnumerable<KeyValuePair<string, int>>` gives one, `KeyValuePair<string,
+/// int>`. `None` for a name with no arguments.
+fn rendered_arguments(name: &str) -> Option<Vec<String>> {
+    let open = name.find('<')?;
+    let inner = name.strip_suffix('>')?.get(open + 1..)?;
+    let mut args = Vec::new();
+    let (mut depth, mut start) = (0usize, 0usize);
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' | '(' => depth += 1,
+            '>' | ')' => depth = depth.checked_sub(1)?,
+            ',' if depth == 0 => {
+                args.push(inner[start..i].trim().to_string());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    args.push(inner[start..].trim().to_string());
+    Some(args)
 }

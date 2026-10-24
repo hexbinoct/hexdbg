@@ -123,7 +123,12 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
 /// would be showing state the program never wrote.
 pub(super) fn built_result(memory: &mut memory::DebuggeeMemory<'_>, ty: cil::memory::TypeId) -> String {
     use cil::Memory;
-    let name = memory.describe_type(ty);
+    built_sentence(&memory.describe_type(ty))
+}
+
+/// [`built_result`]'s sentence for a type already named: the chain walk names the type when
+/// the object is built and refuses only if the chain ends at it (`binder::Carried::Built`).
+pub(super) fn built_sentence(name: &str) -> String {
     format!(
         "its result is a new '{name}' that this evaluation built and the program does not have, \
          and an object like that is not shown"
@@ -882,6 +887,46 @@ pub(super) fn evaluate_lambda_body(
             "the body of this lambda is not an expression this evaluator folds".into(),
         )),
     }
+}
+
+/// The object a lambda body comes to, when it is a chain of members and literal indexes
+/// rooted at one of its parameters and ends at a reference the program holds that is not a
+/// string (`p => p.Home`, `p => p`); `None` for any other body, which the fold evaluates.
+/// A string stays the fold's, which hands it on as the text it is, as before.
+pub(super) fn lambda_body_object(
+    body: &Expr,
+    text: &str,
+    bindings: &[LambdaArg],
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let mut inner = body;
+    while let ExprKind::Paren(e) = &inner.kind {
+        inner = e;
+    }
+    let Some(root) = chain_root(inner) else { return Ok(None) };
+    let Some(arg) = bindings.iter().find(|a| a.name == root) else { return Ok(None) };
+    let Some(live) = &arg.live else { return Ok(None) };
+    if phase1_chain(inner, text).is_err() {
+        return Ok(None);
+    }
+    let value = match evaluate_chain_from(live, inner, text, frame, modules) {
+        Ok(value) => value,
+        // A computed member, or a failure: the fold's to say, as before.
+        Err(_) => return Ok(None),
+    };
+    if values::is_null_reference(&value) || primitive_of(&value, modules, frame).is_some() {
+        return Ok(None);
+    }
+    // A struct the program holds is a value, which the interpreter's stack is not handed
+    // through a reference: the fold refuses it as it did.
+    let peeled = values::peel(&value)?;
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et)?;
+    if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+        return Ok(None);
+    }
+    Ok(Some(value))
 }
 
 /// The fold's leaves, resolved against the debuggee: an identifier, a field, an element —

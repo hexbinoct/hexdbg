@@ -2895,6 +2895,103 @@ netcoredbg#239.
    overloads that differ in return type at one arity, is refused by name. `&&`/`||` through
    `operator true`/`false` (`!testClass && true`) remains the operators entry's.
 
+   **Built 2026-10-24 (linux-x64): a chain through what it built -- question 8's stage 1 as it
+   was written** (`eval/binder.rs`: `Carried::Built`, `Kept`, `continue_chain_kept`,
+   `built_member`, `built_index`, `carry_value`, `extension_receiver_arg`, `lambda_parameters`,
+   `lambda_result_type`, `declared_chain_type`, `declared_member_type`; `run_call`'s `kept`;
+   `cil::Interpreter::next_call`; `eval/memory.rs` `next_call`, `live_type`, `implements`'s
+   argument-carrying walk, `invoke_delegate`'s object answer; `eval/mod.rs`
+   `lambda_body_object`, `built_sentence`).
+
+   *The defect.* Question 8 admits "the iterator `Where` returns to `Count`" as stage 1, and
+   the binder refused exactly that: it walks a chain link by link with a fresh interpreter per
+   call, so the iterator the inner link returned was that link's final result, refused "its
+   result is a new 'ListWhereIterator<Linq.Person>' that this evaluation built" -- under both
+   `onRequest` and `always`, for `people.Where(p => p.Age > 30).Count()`, `nums.OrderBy(n =>
+   n).First()` and every chain like them. *What.* A call whose result is an object the
+   interpretation built hands back `Carried::Built` and **its interpretation** (`Kept`: the
+   `DebuggeeMemory` and the `Interpreter`, heap and all) to the chain walk, which passes both to
+   the next link: a call on it (its receiver, or an extension method's first argument), a
+   property (its getter, with the object as `this`), an indexer, an array's `Length` and
+   element. `Interpreter::next_call` and `DebuggeeMemory::next_call` forget what one call's run
+   learnt (a refused store, a catching frame, a settled escalation, the instruction count and
+   clock) and keep the heap, its budget and every id the heap's objects carry, so each link is
+   budgeted and escalated as a fresh call would be. The interpretation lives exactly as long as
+   an object of its own is in hand; **a chain that ends at one is refused by its type, with the
+   sentence it always had** (stage 2 is not decided): `nums.Where(n => n > 3)` and
+   `list.FindAll(v => v > 998)` refuse word for word as before. A field of a built object is not
+   read (it would show state only this evaluation wrote). Nothing new is made in the program.
+
+   *Found on the way, each a wrong answer or a refusal the chain exposed, each fixed:* (1) **a
+   bare call's links were dropped**: `walk_chain` returned `Calc1()`'s result as the whole
+   chain's, so `Calc1().ToString()` answered the int 15 (no scenario asks one); it now walks
+   on. (2) **An instance method of the name hid every extension method**, where C# tries
+   extensions when no instance method *applies* (§12.8.10.3): `OrderedIterator<T>` declares a
+   private `Last(T[])`, and `nums.OrderBy(n => n).Last()` answered "No overload for method
+   'Last' takes 0 arguments"; it is `Enumerable.Last`, 9. Where no extension applies either the
+   type's own refusal is reported, as C# reports it. (3) **The interface walk gave up at every
+   generic base interface**: `x is ICollection<T>` -- `Enumerable.Count`'s first question --
+   refused "needs more of the interface table" for any generic class not implementing it,
+   because a base interface's arguments were not carried; a row rendered under a closed
+   instantiation now carries them (`IEnumerable<int>` walks under `int`), so the `false` is
+   proven (`words.Where(w => w.Length > 2).Count()` is 2). (4) **Output type inference typed a
+   lambda only over C# primitives** (§12.6.3.7): `people.Select(p => p.Age)` was CS0411 and
+   `people.Max(p => p.Age)` ambiguous between all ten `Max` overloads; a parameter of a declared
+   type now types its body's member chain from declarations (a field's type, a getter's return
+   type, `Length`), and an operator over such members by the promotion rules (`p.Age * 2`),
+   never by running it. (5) **A lambda that comes to an object** (`p => p.Home`, `p => p`)
+   was refused "a lambda's body is evaluated only when it comes to a C# primitive"; a chain of
+   members from a parameter that ends at a reference the program holds now answers that object
+   (`people.Select(p => p.Home).First().City` is "Oslo").
+
+   *Checked against the compiler.* Every expression below, and the rows measured failing that
+   evening, were compiled and run on a copy of the `Linq` and `Collections` corpus types with the .NET 10 SDK.
+   Answered, under `onRequest` (REPL) and `always`: `nums.OrderBy(n => n).First()` 1,
+   `people.OrderBy(p => p.Age).First().Name` "Bo", `OrderByDescending(...).First().Name`
+   "Cyd", `people.Select(p => p.Name).First()` "Ann", `.Select(p => p.Home).First().City`
+   "Oslo", `.Select(p => p).Last().Name` "Cyd", `people.Where(p => p.Age > 30).Select(p =>
+   p.Name).First()` "Ann", `nums.Select(n => n * 2).First()`/`.Count()`/`.ElementAt(1)` 10/5/6,
+   `nums.OrderBy(n => n).Last()` 9, `nums.Take(2).First()` 5, `nums.Skip(1).First()` 3,
+   `nums.Skip(1).Take(2).Last()` 9, `words.Where(w => w.Length > 2).Count()`/`.First()`
+   2/"delta"; in every mode `people.Max(p => p.Age)` 41, `list.FindAll(v => v > 995).Count` 4,
+   `[1]` 997, `.Capacity` 4, `.FindAll(v => v > 997).Count` 2. Under `never` a LINQ iterator's
+   constructor still stops at `Environment.CurrentManagedThreadId` (this thread has no `Thread`
+   object), as recorded.
+
+   *What still refuses, by name, and why.* `nums.Where(n => n > 2).Sum()`,
+   `people.Where(p => p.Age > 30).Count()`, `people.Select(p => p.Age).Max()`, `.ToList()` and
+   `.ToArray()` of any LINQ chain now stop at the **terminal
+   operator's own walls**, not at the intermediate: `Sum`/`Max`/`Min` over an iterator ask
+   `source.GetType() == typeof(TSource[])` (`TryGetSpan`), and `Object.GetType()`'s body is
+   `RuntimeHelpers.GetMethodTable`, a JIT placeholder that cannot be made in the program for a
+   receiver the program does not have; `Count()`, `Any()`, `First()` over a `Where` and every
+   `ToList`/`ToArray` span the list's array through `MemoryMarshal.GetArrayDataReference`, the
+   placeholder held for the user (`wip/spans-2026-10-24/`). **A question for the user, not
+   answered here:** `Object.GetType()` on an object *the interpretation built* is a question
+   about a value it holds in its own representation (the 2026-09-24 line), but answering it
+   means handing back a type handle where the program would see a `RuntimeType`, and
+   `eval::intrinsic`'s rule names three families "and nothing else"; admitting it would answer
+   `Sum`/`Max`/`Min`/`Average` over every iterator. `nums.Where(...).Where(...)` stops at
+   `ldftn` (predicate combining), `OrderBy(...).Select(...)` at a delegate comparison; both
+   refused by name.
+
+   *Measured, difftest* (live): `linq` -- 7 always-arm rows moved, two classes triaged
+   (`OrderBy(...).First()` answered 1, `gap` on netcoredbg; three refusals whose wall moved to
+   the terminal operator, `gap` on hexdbg); the onRequest arm's watch rows still offer
+   `CurrentManagedThreadId` (an implicit read never runs program code), unchanged.
+   `collections`, `graphs`, `views`, `generics`, `comparer`, `members`, `display`, `shapes`,
+   `nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic`, `nc-evaluate`: green, nothing
+   moved (the interface walk and the extension fallback change no recorded row).
+
+   *Tests.* `cargo test` 445 -> **449**, warning-free: `tests/built_chains.rs` +4 (a built
+   `List<int>`'s property, indexer and method and the final refusal, all three modes; LINQ over
+   built iterators against the compiler's table under `onRequest` and `always`, the walls named,
+   `never`'s first-link refusal; inference through a class-typed lambda in all three modes; a
+   bare call's links). Each fails with its change switched off (checked: the kept
+   interpretation off -- three fail; class-typed inference off; the bare-call walk off; the
+   extension fallback, the interface walk and the object-answering lambda off together, the
+   three rows they carry probed failing).
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
