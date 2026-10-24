@@ -31,6 +31,10 @@ pub struct Module {
     pub pdb_path: Option<PathBuf>,
     /// The PDB's SourceLink map, when it has a valid one (`ppdb::SourceLink`).
     pub source_link: Option<ppdb::SourceLink>,
+    /// The symbols came from a symbol server or search path (`symbols::find_symbols`), not
+    /// from beside the module: they give it lines and sources, and do not make it the
+    /// user's code.
+    pub symbols_found_elsewhere: bool,
     pub dynamic: bool,
     pub in_memory: bool,
     /// The image's size in the process (`ICorDebugModule::GetSize`), 0 when not given.
@@ -79,15 +83,7 @@ impl Module {
             Some((p, pdb)) => (Some(p), Some(pdb)),
             None => (None, None),
         };
-        let source_link = match pdb.as_ref().and_then(PortablePdb::source_link) {
-            Some(Ok(map)) => Some(map),
-            Some(Err(e)) => {
-                // Like a PDB that does not match: worth saying, not a reason to refuse.
-                eprintln!("hexdbg: the SourceLink map in the symbols of {name} is not used: {e}");
-                None
-            }
-            None => None,
-        };
+        let source_link = pdb.as_ref().and_then(|pdb| read_source_link(pdb, &name));
         Ok(Self {
             raw,
             base,
@@ -97,6 +93,7 @@ impl Module {
             pdb,
             pdb_path,
             source_link,
+            symbols_found_elsewhere: false,
             dynamic: dynamic != 0,
             in_memory: in_memory != 0,
             size,
@@ -154,9 +151,21 @@ impl Module {
         Ok(regions)
     }
 
-    /// Whether this module counts as the user's code: it has symbols we can read.
+    /// Whether this module counts as the user's code: it has symbols we can read, found
+    /// beside it. Symbols a server supplied (the framework's, a package's) give a module
+    /// lines and sources and leave it someone else's code, so just-my-code still skips it.
     pub fn is_user_code(&self) -> bool {
-        self.pdb.is_some()
+        self.pdb.is_some() && !self.symbols_found_elsewhere
+    }
+
+    /// Give a module that loaded without symbols the ones a search found
+    /// (`symbols::find_symbols`). Called before [`Modules::add`], so its documents are
+    /// numbered and announced like any other module's.
+    pub fn attach_found_symbols(&mut self, from: PathBuf, pdb: PortablePdb) {
+        self.source_link = read_source_link(&pdb, &self.name);
+        self.pdb = Some(pdb);
+        self.pdb_path = Some(from);
+        self.symbols_found_elsewhere = true;
     }
 
     pub fn function(&self, method_token: u32) -> Result<ComPtr<ICorDebugFunction>> {
@@ -176,10 +185,24 @@ impl Module {
     /// consults it when created with `SetJMC`, which follows the setting, and the async
     /// step-out needs a just-my-code stepper either way to get through the runtime to the
     /// caller's continuation. The attributes are applied only with the setting on.
-    pub fn apply_jmc(&self, just_my_code: bool) {
+    ///
+    /// Symbols a server supplied (only ever looked for with just-my-code off) give a module
+    /// lines and sources; to be *stepped into* it also needs JMC status true, though it stays
+    /// someone else's code, because the stepper is always a JMC stepper
+    /// (`session::make_stepper`). The runtime refuses that status on a module whose code may
+    /// be optimized (`CORDBG_E_CANT_SET_TO_JMC`), so it takes `suppressJITOptimizations`
+    /// (vsdbg's attribute, off by default there too): with it the module is compiled for
+    /// debugging and stepped into; without it, it runs as shipped and a step goes through it.
+    pub fn apply_jmc(&self, just_my_code: bool, suppress_optimizations: bool) {
         if let Ok(m2) = self.raw.cast::<ICorDebugModule2>() {
             let user = self.is_user_code();
-            let _ = com_call!(m2, SetJMCStatus, i32::from(user), 0, std::ptr::null());
+            let stops_here = user || (!just_my_code && suppress_optimizations && self.symbols_found_elsewhere);
+            if self.symbols_found_elsewhere && suppress_optimizations {
+                // Before the status: the runtime refuses JMC on a module whose code may be
+                // optimized (CORDBG_E_CANT_SET_TO_JMC, measured on CoreLib 10.0.13).
+                let _ = com_call!(m2, SetJITCompilerFlags, CORDEBUG_JIT_DISABLE_OPTIMIZATION);
+            }
+            let _ = com_call!(m2, SetJMCStatus, i32::from(stops_here), 0, std::ptr::null());
             if user {
                 // Debug-quality code for anything we have symbols for, so locals are not
                 // optimised into registers we cannot read. netcoredbg does the same.
@@ -251,6 +274,17 @@ impl Module {
                     }
                 }
             }
+        }
+    }
+}
+
+fn read_source_link(pdb: &PortablePdb, module: &str) -> Option<ppdb::SourceLink> {
+    match pdb.source_link()? {
+        Ok(map) => Some(map),
+        Err(e) => {
+            // Like a PDB that does not match: worth saying, not a reason to refuse.
+            eprintln!("hexdbg: the SourceLink map in the symbols of {module} is not used: {e}");
+            None
         }
     }
 }
@@ -345,6 +379,11 @@ impl Modules {
         let idx = self.by_base.remove(&base)?;
         self.list[idx].loaded = false;
         Some(idx)
+    }
+
+    /// What the session may fetch (`symbols.rs`).
+    pub fn symbol_settings(&self) -> &SymbolSettings {
+        &self.symbols
     }
 
     /// The modules the process has loaded and not unloaded, in load order.

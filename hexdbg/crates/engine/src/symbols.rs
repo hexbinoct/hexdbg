@@ -1,5 +1,6 @@
 //! Sources and symbols from the network (ROADMAP §4D): the SourceLink download of a document
-//! that is neither on disk nor embedded in its PDB, and the on-disk cache it lands in.
+//! that is neither on disk nor embedded in its PDB, a symbol-server client for a module with
+//! no PDB beside it ([`find_symbols`], `symbolOptions`), and the on-disk cache both land in.
 //!
 //! **Off unless the configuration turns it on.** A debugger that fetches URLs a PDB names
 //! is making requests the user did not see, to hosts a package author chose; whether that
@@ -43,7 +44,26 @@ pub struct SymbolSettings {
     pub source_link: Vec<(String, bool)>,
     /// `symbolOptions.cachePath`.
     pub cache_path: Option<PathBuf>,
+    /// `symbolOptions.searchPaths`: symbol server URLs and directories, searched in order.
+    pub search_paths: Vec<String>,
+    /// `symbolOptions.searchMicrosoftSymbolServer`: [`MICROSOFT_SYMBOL_SERVER`] after them.
+    pub microsoft_server: bool,
+    /// `symbolOptions.searchNuGetOrgSymbolServer`: [`NUGET_SYMBOL_SERVER`] after that.
+    pub nuget_server: bool,
+    /// `suppressJITOptimizations` (vsdbg's attribute): a module whose symbols a search
+    /// found is compiled for debugging, which is what lets a step enter it
+    /// (`Module::apply_jmc`). Modules with symbols beside them always are.
+    pub suppress_jit_optimizations: bool,
 }
+
+/// The servers the C# extension's two switches name.
+pub const MICROSOFT_SYMBOL_SERVER: &str = "https://msdl.microsoft.com/download/symbols";
+pub const NUGET_SYMBOL_SERVER: &str = "https://symbols.nuget.org/download/symbols";
+
+/// The largest PDB a symbol server download reads (CoreLib's is tens of megabytes), and
+/// how long it may take.
+const PDB_LIMIT: u64 = 512 * 1024 * 1024;
+const PDB_TIMEOUT: Duration = Duration::from_secs(300);
 
 impl SymbolSettings {
     /// Read `sourceLinkOptions` and `symbolOptions` from a launch or attach configuration.
@@ -66,6 +86,11 @@ impl SymbolSettings {
             }
             other => return Err(format!("sourceLinkOptions {other} in the launch configuration is not an object of URL patterns")),
         }
+        match &config["suppressJITOptimizations"] {
+            Value::Null => {}
+            Value::Bool(b) => out.suppress_jit_optimizations = *b,
+            other => return Err(format!("suppressJITOptimizations {other} in the launch configuration is not true or false")),
+        }
         match &config["symbolOptions"] {
             Value::Null => {}
             Value::Object(options) => {
@@ -76,7 +101,28 @@ impl SymbolSettings {
                             Value::String(s) => out.cache_path = Some(PathBuf::from(s)),
                             other => return Err(format!("symbolOptions.cachePath {other} in the launch configuration is not a path")),
                         },
-                        other => return Err(format!("symbolOptions.{other} in the launch configuration is not a setting this version of hexdbg reads (it reads cachePath)")),
+                        "searchPaths" => {
+                            let paths = value.as_array().ok_or_else(|| format!("symbolOptions.searchPaths {value} in the launch configuration is not an array"))?;
+                            for p in paths {
+                                let p = p.as_str().ok_or_else(|| format!("symbolOptions.searchPaths entry {p} in the launch configuration is not a string"))?;
+                                if !p.trim().is_empty() {
+                                    out.search_paths.push(p.trim().to_string());
+                                }
+                            }
+                        }
+                        "searchMicrosoftSymbolServer" | "searchNuGetOrgSymbolServer" => {
+                            let on = value.as_bool().ok_or_else(|| format!("symbolOptions.{key} {value} in the launch configuration is not true or false"))?;
+                            if key == "searchMicrosoftSymbolServer" {
+                                out.microsoft_server = on;
+                            } else {
+                                out.nuget_server = on;
+                            }
+                        }
+                        other => {
+                            return Err(format!(
+                                "symbolOptions.{other} in the launch configuration is not a setting this version of hexdbg reads (it reads searchPaths, searchMicrosoftSymbolServer, searchNuGetOrgSymbolServer and cachePath)"
+                            ))
+                        }
                     }
                 }
             }
@@ -100,6 +146,19 @@ impl SymbolSettings {
             }
         }
         best.is_some_and(|(_, _, enabled)| enabled)
+    }
+
+    /// Where a module with no symbols beside it may have its PDB looked up, in order: the
+    /// configured search paths, then the Microsoft and NuGet.org servers when switched on.
+    pub fn symbol_locations(&self) -> Vec<String> {
+        let mut out = self.search_paths.clone();
+        if self.microsoft_server {
+            out.push(MICROSOFT_SYMBOL_SERVER.to_string());
+        }
+        if self.nuget_server {
+            out.push(NUGET_SYMBOL_SERVER.to_string());
+        }
+        out
     }
 
     /// The cache root: the configured path, else the per-user default.
@@ -237,6 +296,88 @@ pub fn matching_text(bytes: &[u8], checksum: Option<&ppdb::Checksum>) -> Result<
     Err(format!("its {name} is {}, and the symbols record {} (another revision of the file?)", hex(ring::digest::digest(algorithm, bytes).as_ref()), hex(&checksum.hash)))
 }
 
+/// A portable PDB's key on a symbol server (SSQP, `dotnet/symstore`'s
+/// `PortablePDBFileKeyGenerator`): `<name>/<guid as 32 hex digits>FFFFFFFF/<name>`, the name
+/// lowercased. The `FFFFFFFF` stands where a Windows PDB's age goes: a portable PDB is
+/// indexed by its id alone.
+pub fn portable_pdb_key(pdb_name: &str, guid: &[u8; 16]) -> String {
+    let name = pdb_name.to_lowercase();
+    let d1 = u32::from_le_bytes(guid[0..4].try_into().unwrap());
+    let d2 = u16::from_le_bytes(guid[4..6].try_into().unwrap());
+    let d3 = u16::from_le_bytes(guid[6..8].try_into().unwrap());
+    let rest: String = guid[8..].iter().map(|b| format!("{b:02x}")).collect();
+    format!("{name}/{d1:08x}{d2:04x}{d3:04x}{rest}FFFFFFFF/{name}")
+}
+
+/// Symbols for an assembly that has none beside it, from the configured search paths and
+/// servers (`symbol_locations`): its portable PDB by the CodeView entry's id, from the
+/// cache when it is there (`<cache>/symbols/<key>`), checked against the id like a PDB
+/// found beside it, and where it was read from (the cached file, or the directory's). With
+/// it, what the user should hear about: a location that answered something other than the
+/// PDB or "not here" (a 404). A Windows PDB is not looked for: `ppdb` cannot read one.
+pub fn find_symbols(assembly: &Path, settings: &SymbolSettings) -> (Option<(PathBuf, ppdb::PortablePdb)>, Vec<String>) {
+    let mut problems = Vec::new();
+    let locations = settings.symbol_locations();
+    if locations.is_empty() {
+        return (None, problems);
+    }
+    let Ok(image) = std::fs::read(assembly) else { return (None, problems) };
+    let Ok(pe) = ppdb::pe::PeFile::parse(&image) else { return (None, problems) };
+    let Some(cv) = pe.codeview().filter(|cv| cv.portable) else { return (None, problems) };
+    let name = cv.path.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+    if name.is_empty() {
+        return (None, problems);
+    }
+    let key = portable_pdb_key(&name, &cv.guid);
+    let cache = settings.cache_root().map(|root| root.join("symbols").join(&key));
+    let accept = |bytes: Vec<u8>, from: &str, problems: &mut Vec<String>| match ppdb::PortablePdb::parse(bytes) {
+        Ok(pdb) if pdb.id()[..16] == cv.guid => Some(pdb),
+        Ok(_) => {
+            problems.push(format!("{from} is not the PDB of {} (its id differs)", assembly.display()));
+            None
+        }
+        Err(e) => {
+            problems.push(format!("{from}: {e}"));
+            None
+        }
+    };
+    if let Some(file) = &cache {
+        if let Ok(bytes) = std::fs::read(file) {
+            if let Some(pdb) = accept(bytes, &file.display().to_string(), &mut problems) {
+                return (Some((file.clone(), pdb)), problems);
+            }
+            let _ = std::fs::remove_file(file);
+        }
+    }
+    for location in locations {
+        if location.starts_with("http://") || location.starts_with("https://") {
+            let url = format!("{}/{key}", location.trim_end_matches('/'));
+            match http_get(&url, PDB_LIMIT, PDB_TIMEOUT) {
+                Ok(bytes) => {
+                    if let Some(pdb) = accept(bytes.clone(), &url, &mut problems) {
+                        let saved = cache.as_ref().filter(|file| write_atomically(file, &bytes).is_ok());
+                        return (Some((saved.cloned().unwrap_or_else(|| PathBuf::from(&url)), pdb)), problems);
+                    }
+                }
+                // Not there is the ordinary answer of every server but the one that has it.
+                Err(e) if e.ends_with("HTTP 404 Not Found") => {}
+                Err(e) => problems.push(e),
+            }
+        } else {
+            // A directory: the PDB by name, or a symbol-store layout under it.
+            let dir = Path::new(&location);
+            for file in [dir.join(&name), dir.join(&key)] {
+                if let Ok(bytes) = std::fs::read(&file) {
+                    if let Some(pdb) = accept(bytes, &file.display().to_string(), &mut problems) {
+                        return (Some((file, pdb)), problems);
+                    }
+                }
+            }
+        }
+    }
+    (None, problems)
+}
+
 fn is_loopback(url: &str) -> bool {
     let Some((_, rest)) = url.split_once("://") else { return false };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
@@ -338,6 +479,34 @@ mod tests {
         assert_eq!(matching_text(b"x", None).unwrap(), "x");
         let refused = matching_text(b"class B\n", Some(&sha256(lf))).unwrap_err();
         assert!(refused.starts_with("its SHA-256 is ") && refused.contains("the symbols record"), "{refused}");
+    }
+
+    #[test]
+    fn a_portable_pdb_is_keyed_by_its_guid_and_ffffffff() {
+        // System.Private.CoreLib's shape: Data1..3 little-endian, the rest as stored.
+        let guid = [0x3e, 0xcf, 0xcc, 0x26, 0x5d, 0x4a, 0x76, 0x43, 0xaf, 0x81, 0xba, 0x37, 0x61, 0x0e, 0x81, 0xde];
+        assert_eq!(portable_pdb_key("SourceLinked.pdb", &guid), "sourcelinked.pdb/26cccf3e4a5d4376af81ba37610e81deFFFFFFFF/sourcelinked.pdb");
+    }
+
+    #[test]
+    fn symbol_servers_are_searched_only_when_named() {
+        assert!(SymbolSettings::default().symbol_locations().is_empty());
+        let s = SymbolSettings::from_configuration(&json!({ "symbolOptions": {
+            "searchPaths": ["/build/symbols", "http://symbols.example/x/"],
+            "searchMicrosoftSymbolServer": true,
+            "searchNuGetOrgSymbolServer": true,
+        } }))
+        .unwrap();
+        assert_eq!(s.symbol_locations(), ["/build/symbols", "http://symbols.example/x/", MICROSOFT_SYMBOL_SERVER, NUGET_SYMBOL_SERVER]);
+        for bad in [
+            json!({ "symbolOptions": { "searchPaths": "/x" } }),
+            json!({ "symbolOptions": { "searchPaths": [3] } }),
+            json!({ "symbolOptions": { "searchMicrosoftSymbolServer": "yes" } }),
+            json!({ "symbolOptions": { "moduleFilter": { "mode": "loadAllButExcluded" } } }),
+            json!({ "suppressJITOptimizations": "true" }),
+        ] {
+            assert!(SymbolSettings::from_configuration(&bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

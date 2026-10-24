@@ -1665,7 +1665,20 @@ impl Controller {
             None
         };
         let mut module = Module::load(raw.clone(), symbols)?;
-        module.apply_jmc(process.cfg.just_my_code);
+        // No symbols beside it: a symbol server or search path may have them, when the
+        // configuration names one -- and only with just-my-code off, since with it on a
+        // module that is not the user's is never stopped in (`symbols.rs`).
+        if module.pdb.is_none() && !module.dynamic && !module.in_memory && !process.cfg.just_my_code {
+            let (found, problems) = crate::symbols::find_symbols(Path::new(&module.path), process.modules.symbol_settings());
+            for problem in problems {
+                self.emit(DebugEvent::Log { text: format!("hexdbg: symbols for {}: {problem}\n", module.name), source: None, line: None });
+            }
+            if let Some((from, pdb)) = found {
+                self.emit(DebugEvent::Log { text: format!("hexdbg: loaded symbols for {} from {}\n", module.name, from.display()), source: None, line: None });
+                module.attach_found_symbols(from, pdb);
+            }
+        }
+        module.apply_jmc(process.cfg.just_my_code, process.modules.symbol_settings().suppress_jit_optimizations);
         module.read_optimized();
         let idx = process.modules.add(module);
         self.emit(DebugEvent::Module(process.modules.get(idx).unwrap().summary(idx)));

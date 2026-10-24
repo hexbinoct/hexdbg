@@ -283,6 +283,39 @@ moving.
   hosts (a private repository's SourceLink), an embedded PDB in the dll (still unread),
   DAP's `Source.checksums`.
 - **Symbol servers** — symstore / MSDL client; port from `dotnet/symstore`
+  **Done 2026-10-24, off by default** (`symbols::find_symbols`, `Module::attach_found_symbols`;
+  DESIGN.md §6). For a module with no PDB beside it, with **just-my-code off** (with it on a
+  module that is not the user's is never stopped in, so nothing is fetched), the portable PDB
+  the CodeView entry names (minor version `0x504D`; a Windows PDB is not looked for) is
+  looked up by its SSQP key `<name>/<guid N>FFFFFFFF/<name>` (`dotnet/symstore`'s
+  `PortablePDBFileKeyGenerator`) in the C# extension's settings, read from its schema
+  (`src/tools/VSSymbolSettings.json`): `symbolOptions.searchPaths` (server URLs, or
+  directories holding the PDB by name or in that layout), then
+  `searchMicrosoftSymbolServer` and `searchNuGetOrgSymbolServer` (both default false there
+  too); `cachePath` as for SourceLink, under `symbols/<key>`. A PDB whose id is not the
+  CodeView GUID is refused and said, like one beside the dll; a 404 is the ordinary miss;
+  other failures and each load are written to the console (`Log`). The symbols give frames
+  lines, breakpoints places to bind and SourceLink documents, and leave the module **not
+  user code**. **Stepping into** such a module needs vsdbg's `suppressJITOptimizations`
+  (added, default false): the stepper is always a JMC stepper (DESIGN.md §7), and the
+  runtime refuses JMC status on a module that may be optimized (`CORDBG_E_CANT_SET_TO_JMC`,
+  0x80131323, measured on CoreLib 10.0.13), so with it the module is compiled for debugging
+  and set JMC; without it a step goes through it. `moduleFilter` is refused at launch (not
+  built). **Verified live** (this box, through its proxy, linux-x64, runtime 10.0.13): with
+  `justMyCode: false` and `searchMicrosoftSymbolServer`, CoreLib's PDB (2.3 MB) and those of
+  System.Runtime, System.Collections, System.Console came from msdl on first launch (~1.2 s
+  a module), from the cache after; a breakpoint in a `List.ForEach` lambda showed
+  `List<int>.ForEach` at `List.cs:647` and, with `sourceLinkOptions`, `source` fetched
+  List.cs from dotnet/runtime's commit (checksum matched). With
+  `suppressJITOptimizations` a step out of the lambda stops in `ForEach` (647) and a step
+  over moves to the loop test; a step *into* `list.ForEach(...)` lands on `ForEach`'s first
+  line (640) only with `DOTNET_ReadyToRun=0` in `env` as well -- the C# extension's own
+  recipe -- since precompiled code has no JMC probes. Offline evidence: engine
+  `tests/symbol_server.rs` (a loopback server, a directory, a wrong PDB, just-my-code on,
+  the cache, and the step with and without the setting), `symbols` unit tests. Not done:
+  misses are not cached, so every module the server lacks costs a round trip per launch
+  (vsdbg's `moduleFilter` is the remedy, not built); the downloads block the load callback;
+  no `SymbolChecksum` header; Windows PDBs; an embedded PDB in the dll.
 - Symbol search paths / `SymbolOptions`; the naive assumption is "PDB sits beside the DLL"
 - Decompilation fallback for frames without PDBs (ILSpy's `ICSharpCode.Decompiler`, MIT)
 - Windows (full) PDB support — only if .NET Framework ever lands (§F)
