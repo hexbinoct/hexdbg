@@ -32,6 +32,27 @@ pub struct FrameInfo {
     /// thread that is throwing or handling one, `$returnValue` on the frame a step just
     /// returned to. Filled by the session, which knows the stop; `walk` leaves it empty.
     pub pseudo: Vec<(String, ComPtr<ICorDebugValue>)>,
+    /// Set only on the scope a `[DebuggerDisplay]` fragment is evaluated in
+    /// ([`FrameInfo::type_scope`]); `None` on every frame of a stack.
+    pub scope: Option<TypeScope>,
+}
+
+/// The scope a `[DebuggerDisplay]` fragment that is not a plain member path is evaluated in
+/// (`display.rs`): as if written in an instance method of the displayed value's type, which
+/// is how Visual Studio evaluates one. `this` is the value, and it is the only name a local
+/// lookup finds -- the stopped method's locals are not in scope; a simple name is looked up in
+/// the type, its bases and the types enclosing it, a type name in the type's namespace and
+/// then by its full name, and no `using` is in force (the type has none, a method's file
+/// does). The thread and the frame stay the stopped frame's, which is where a read or a call
+/// is made.
+#[derive(Clone)]
+pub struct TypeScope {
+    pub this: ComPtr<ICorDebugValue>,
+    /// The value's most derived type, instantiated: the walk `getter::display_member` makes
+    /// for a member path starts there too.
+    pub ty: ComPtr<ICorDebugType>,
+    pub module: usize,
+    pub td: u32,
 }
 
 /// Walk every managed chain of a thread, top of stack first.
@@ -81,6 +102,7 @@ fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
         end_column: 0,
         user_code: false,
         pseudo: Vec::new(),
+        scope: None,
     };
     let Some(function) = function else { return info };
     let Ok((module_idx, module, token)) = modules.for_function(&function) else {
@@ -142,10 +164,55 @@ pub fn method_display_name(metadata: &Metadata, token: u32, instantiation: &[Str
     Ok(format!("{class_name}.{}{generic_suffix}({})", props.name, params.join(", ")))
 }
 
+impl FrameInfo {
+    /// The scope a `[DebuggerDisplay]` fragment on `this` is evaluated in ([`TypeScope`]),
+    /// on the stopped `frame`. `None` for a null or a value with no type this engine can
+    /// name, whose display is then not evaluated.
+    pub fn type_scope(frame: &ComPtr<ICorDebugFrame>, this: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<FrameInfo> {
+        let peeled = crate::values::peel(this).ok()?;
+        if peeled.is_null {
+            return None;
+        }
+        let class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
+        let (module, _) = modules.for_raw(&com_get!(class, GetModule => ICorDebugModule).ok()?).ok()?;
+        let mut td = 0u32;
+        com_call!(class, GetToken, &mut td).ok()?;
+        Some(FrameInfo {
+            frame: frame.clone(),
+            il_frame: None,
+            function: None,
+            module: Some(module),
+            method_token: 0,
+            ip: 0,
+            mapping: 0,
+            name: String::new(),
+            source_path: None,
+            line: 0,
+            column: 0,
+            end_line: 0,
+            end_column: 0,
+            user_code: false,
+            pseudo: Vec::new(),
+            scope: Some(TypeScope { this: this.clone(), ty: peeled.ty, module, td }),
+        })
+    }
+
+    /// The class the frame's code is declared in: the method's, or a display scope's type.
+    pub fn declaring_class(&self) -> Option<ComPtr<ICorDebugClass>> {
+        match &self.scope {
+            Some(scope) => com_get!(scope.ty, GetClass => ICorDebugClass).ok(),
+            None => com_get!(self.function.as_ref()?, GetClass => ICorDebugClass).ok(),
+        }
+    }
+}
+
 /// The named values of a frame's `Locals` scope: the debugger's own (`$exception`,
 /// `$returnValue`), then `this`, arguments, then the locals the PDB says are in scope at
-/// the frame's IP.
+/// the frame's IP. In a display's scope, `this` alone.
 pub fn locals(frame: &FrameInfo, modules: &Modules) -> Result<Vec<(String, ComPtr<ICorDebugValue>)>> {
+    if let Some(scope) = &frame.scope {
+        return Ok(vec![("this".to_string(), scope.this.clone())]);
+    }
     let mut out = frame.pseudo.clone();
     out.extend(program_locals(frame, modules)?);
     Ok(out)

@@ -30,6 +30,13 @@
 //! `List<T>` in the locals, whose own CoreLib display is `Count = {Count}`. A fragment that
 //! fails for a reason that is about the *program* (no such member, a null on the path) is
 //! shown, because that is information.
+//!
+//! **A fragment that is not a member path** -- an index (`{Items[0]}`), an operator
+//! (`{Count + 1}`, `{A == B}`), a call with arguments (`{Format(2)}`) -- is a C# expression,
+//! evaluated by the evaluator with the value as `this`, as Visual Studio evaluates one: in
+//! the scope of an instance method of the value's type (`frames::TypeScope`), so `Count` is
+//! `this.Count` and the stopped method's locals are not in scope. It follows step 4's rules
+//! (`fragment_value`), and under `never` it abandons the display exactly as before.
 
 use icordebug::*;
 
@@ -200,8 +207,8 @@ enum Fragmented {
 }
 
 /// A member path (`Amount`, `Next._name`, `this.Tag`) against the value the display is on.
-/// Anything else — an index, an operator, a call with arguments — is not evaluated here and
-/// says so.
+/// Anything else — an index, an operator, a call with arguments — is an expression
+/// ([`expression_value`]).
 ///
 /// **A member with a body** -- a property whose getter is code, a parameterless method
 /// spelt `Name()` -- is step 4 of section 8 question 10 (`render.rs`): under a mode other
@@ -219,6 +226,9 @@ fn fragment_value(
     let expr = expr.trim();
     if expr.is_empty() {
         return Err(unsupported(expr));
+    }
+    if !is_member_path(expr) {
+        return expression_value(root, expr, modules, frame);
     }
     let segments: Vec<&str> = expr.split('.').map(str::trim).collect();
     let mut current = root.clone();
@@ -271,6 +281,57 @@ fn fragment_value(
         }
     }
     Ok(Fragmented::Live(current))
+}
+
+/// Whether a fragment is a member path [`fragment_value`] walks itself: `this` first or not,
+/// then names, each a field, a property or a parameterless `Name()`.
+fn is_member_path(expr: &str) -> bool {
+    expr.split('.').map(str::trim).enumerate().all(|(i, segment)| {
+        (i == 0 && segment == "this") || is_identifier(segment.strip_suffix("()").map_or(segment, str::trim))
+    })
+}
+
+/// A fragment that is not a member path, evaluated as a C# expression with the value as
+/// `this` (`frames::TypeScope`): `{Items[0]}`, `{Count + 1}`, `{A == B}`, `{Format(2)}`.
+///
+/// The rules are step 4's, as the member path keeps them (EVALUATOR.md section 8 question
+/// 10): under `never` nothing runs and the whole display falls back, as it did before this
+/// was built; otherwise the evaluation runs as presentation code (`funceval::rendering_code`),
+/// interpreted first, a call it cannot make recorded for the listing's replay -- made there
+/// under `always`, the row offered by name under `onRequest` (`values::variable`), a call
+/// that writes saying so. What it answers is the fragment: a value the program holds is
+/// rendered as any is (its own display composing), a computed one by its text. **The
+/// program's answer** -- a member or a call threw, a null on the way -- takes the
+/// fragment's place as `<error: ...>`; anything else it refuses is this evaluator's limit,
+/// and abandons the display as an unevaluated member path does.
+fn expression_value(
+    root: &ComPtr<ICorDebugValue>,
+    expr: &str,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Result<Fragmented> {
+    if !crate::funceval::rendering() {
+        return Err(unsupported(expr));
+    }
+    let Some(scope) = frame.and_then(|f| crate::frames::FrameInfo::type_scope(f, root, modules)) else {
+        return Err(unsupported(expr));
+    };
+    match crate::funceval::rendering_code(|| crate::eval::evaluate(expr, &scope, modules)) {
+        Ok(value) => Ok(Fragmented::Live(value)),
+        Err(Error::Synthetic { value, type_name }) => {
+            let text = if type_name == "string" { crate::eval::string_literal(&value) } else { None };
+            Ok(Fragmented::Computed { value, text })
+        }
+        Err(Error::Message(sentence)) if programs_answer(&sentence) => Err(Error::Message(sentence)),
+        Err(e) => Err(Error::Unsupported(e.to_string())),
+    }
+}
+
+/// Whether an evaluation's refusal is the program's own answer, which a fragment shows: a
+/// getter, a method or a call threw, or a null was met on the way. The member path's rule.
+fn programs_answer(sentence: &str) -> bool {
+    sentence == values::NULL_REFERENCE
+        || ["the getter threw ", "the method threw ", "the call threw "].iter().any(|threw| sentence.contains(threw))
 }
 
 fn unsupported(expr: &str) -> Error {
@@ -396,6 +457,25 @@ mod tests {
         assert_eq!(split_specifier("grid[1, 2]"), ("grid[1, 2]".into(), false));
         assert_eq!(split_specifier("Value,h"), ("Value".into(), false));
         assert_eq!(split_specifier("Value,NQ"), ("Value".into(), true));
+    }
+
+    #[test]
+    fn a_member_path_is_walked_and_anything_else_is_an_expression() {
+        for path in ["Amount", "Next._name", "this.Tag", "this", "Describe()", "Inner.Sum", "ToString()"] {
+            assert!(is_member_path(path), "{path}");
+        }
+        for expr in ["Items[0]", "Count + 1", "A == B", "Format(2)", "Name.Substring(1)", "-Amount", "a?.b", "(Amount)"] {
+            assert!(!is_member_path(expr), "{expr}");
+        }
+    }
+
+    #[test]
+    fn only_a_throw_or_a_null_is_the_programs_answer() {
+        assert!(programs_answer(values::NULL_REFERENCE));
+        assert!(programs_answer("'Format(0)' is not evaluated: the call threw System.ArgumentException"));
+        assert!(programs_answer("'Ns.T.P' is not evaluated: the getter threw System.InvalidOperationException"));
+        assert!(!programs_answer("The name 'x' does not exist in the current context"));
+        assert!(!programs_answer("'Count' is not evaluated: the getter ran out of steps"));
     }
 
     #[test]

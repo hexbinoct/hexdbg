@@ -160,6 +160,15 @@ pub fn read_instance(
     Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName))
 }
 
+/// Whether [`read_instance`] reads this name on this value: an instance property, found as
+/// that finds one. A display's scope asks it to read a simple name as `this.Name`.
+pub fn has_instance_property(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> bool {
+    let Ok(peeled) = values::peel(value) else { return false };
+    let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return false };
+    let Ok(inst) = types::type_parameters(&peeled.ty) else { return false };
+    find_on_class(&class, name, modules, &inst).is_some_and(|found| !found.is_static)
+}
+
 /// Interpret the getter and render what it left on the stack.
 /// Where the answer is going, which is the only thing that decides how a refusal is worded.
 ///
