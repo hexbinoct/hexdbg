@@ -39,6 +39,9 @@
 //   disasm -- difftest's Disasm corpus: VS Code's disassembly view (disassemble around the
 //            frame's instructionPointerReference), a step by instruction from it, and an
 //            instruction breakpoint mid-line.
+//   children -- difftest's Children corpus with `autoAttachChildProcesses`: the adapter's
+//            `startDebugging`, VS Code's child session for the program the parent starts,
+//            and that child stopped on the first statement of its own Main.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -1317,12 +1320,83 @@ async function disasmSession(check) {
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
 }
 
+// ---- session 14: a child process -------------------------------------------------------------
+
+/**
+ * difftest's Children/Parent corpus with `autoAttachChildProcesses`: the program starts
+ * `dotnet Child.dll` and waits. The adapter asks VS Code for a session for the child
+ * (`startDebugging`, an attach to its pid), VS Code opens one -- a second adapter process --
+ * as a child of the first, and the child, held at its runtime's startup until that session
+ * attached, stops at a breakpoint on the first statement of its own Main, having printed
+ * nothing. Continued, it exits, and the parent prints its exit code and ends with it.
+ */
+async function childrenSession(check) {
+  const dir = path.join(REPO, "difftest", "corpus", "Children");
+  const childSource = path.join(dir, "Child", "Program.cs");
+  const program = path.join(dir, "Parent", "bin", "Debug", "net10.0", "Parent.dll");
+  check("program is built", fs.existsSync(program), program);
+  clearBreakpoints();
+  const first = lineOf(childSource, "BREAK: child_first");
+  vscode.debug.addBreakpoints([breakpointAt(childSource, first)]);
+  const sessions = [];
+  const listening = vscode.debug.onDidStartDebugSession((s) => sessions.push(s));
+  try {
+    const from = ext.traffic.length;
+    const started = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+      type: "hexdbg",
+      request: "launch",
+      name: "hexdbg smoke: parent",
+      program,
+      cwd: path.dirname(program),
+      justMyCode: true,
+      autoAttachChildProcesses: true,
+    });
+    check("startDebugging accepted", started);
+    const parent = sessions.find((s) => s.name === "hexdbg smoke: parent");
+    check("the parent's session started", !!parent, sessions.map((s) => s.name));
+    const init = ext.traffic.slice(from).find((t) => t.dir === "->" && t.m.type === "request" && t.m.command === "initialize");
+    check("VS Code says it opens sessions an adapter asks for", init && init.m.arguments.supportsStartDebuggingRequest === true, init && init.m.arguments);
+    const asked = await until("startDebugging from the adapter", () => ext.traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "request" && t.m.command === "startDebugging"), 60000);
+    const config = asked.m.arguments.configuration || {};
+    check("the adapter asks for an attach to the child, named for it, with the parent's settings", asked.m.arguments.request === "attach" && Number.isInteger(config.processId) && /^Child \(\d+\)$/.test(config.name) && config.justMyCode === true && config.autoAttachChildProcesses === true, asked.m.arguments);
+    check("the child was caught at its runtime's startup (a hold to release)", !!(config.__hexdbgChild && config.__hexdbgChild.token), config.__hexdbgChild);
+    const answered = await until("VS Code's answer to startDebugging", () => ext.traffic.slice(from).find((t) => t.dir === "->" && t.m.type === "response" && t.m.command === "startDebugging"), 60000);
+    check("VS Code opened the session", answered.m.success, answered.m);
+    const child = await until("the child's session", () => sessions.find((s) => s.name === config.name), 30000);
+    check("the child's session is the parent's child, with its own adapter", child.parentSession && parent && child.parentSession.id === parent.id && child.id !== parent.id, { parent: child.parentSession && child.parentSession.name });
+    const attach = ext.traffic.find((t) => t.sid === child.id && t.dir === "->" && t.m.command === "attach");
+    check("VS Code attaches it by the pid the adapter named", attach && attach.m.arguments.processId === config.processId, attach && attach.m.arguments);
+
+    const stopped = await until("the child's breakpoint stop", () => ext.traffic.find((t, i) => i >= from && t.sid === child.id && t.dir === "<-" && t.m.type === "event" && t.m.event === "stopped"), 60000);
+    check("the child stops at the breakpoint", stopped.m.body.reason === "breakpoint", stopped.m.body);
+    const frame = (await topFrame(child, stopped.m.body.threadId))[0];
+    check("on the first statement of its own Main", frame.line === first + 1 && frame.source && frame.source.path === childSource, { line: frame.line, source: frame.source });
+    const args = await evaluate(child, frame.id, "args.Length", "watch");
+    check("its arguments read in its session", args.ok && args.result === "1", args);
+    const childOutput = () => ext.traffic.slice(from).filter((t) => t.sid === parent.id && t.dir === "<-" && t.m.type === "event" && t.m.event === "output").map((t) => t.m.body.output).join("");
+    check("nothing of the child has run: it has printed nothing", !/\[child\]/.test(childOutput()), childOutput());
+
+    const beforeContinue = ext.traffic.length;
+    await child.customRequest("continue", { threadId: stopped.m.body.threadId });
+    const childEnd = await until("the child's exit", () => ext.traffic.find((t, i) => i >= beforeContinue && t.sid === child.id && t.dir === "<-" && t.m.type === "event" && t.m.event === "exited"), 30000);
+    // Its code is the parent's to reap: an attached session reports 0, as every attach does
+    // on Linux (ROADMAP §4E, exit codes); the parent's session reports the real one below.
+    check("the child's session sees it exit", !!childEnd, childEnd.m.body);
+    const parentEnd = await until("the parent's exit", () => ext.traffic.find((t, i) => i >= beforeContinue && t.sid === parent.id && t.dir === "<-" && t.m.type === "event" && t.m.event === "exited"), 30000);
+    check("the parent waited for it and returns its code", parentEnd.m.body.exitCode === 7 && /\[parent\] child exited with 7/.test(childOutput()) && /\[child\] started by parent/.test(childOutput()), { exit: parentEnd.m.body, output: childOutput() });
+    await until("no active session", () => !vscode.debug.activeDebugSession, 15000);
+  } finally {
+    listening.dispose();
+    clearBreakpoints();
+  }
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
     prefix = `${name}: `;
     try {
       await session(check);

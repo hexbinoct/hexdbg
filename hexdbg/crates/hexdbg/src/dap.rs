@@ -281,6 +281,8 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
         log_exceptions: std::sync::atomic::AtomicBool::new(true),
         log_modules: std::sync::atomic::AtomicBool::new(false),
         reverse: Mutex::new(HashMap::new()),
+        start_debugging: std::sync::atomic::AtomicBool::new(false),
+        child_settings: Mutex::new(None),
         memory_references: std::sync::atomic::AtomicBool::new(false),
         invalidated_event: std::sync::atomic::AtomicBool::new(false),
     });
@@ -292,7 +294,10 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
             .name("hexdbg-events".into())
             .spawn(move || {
                 while let Ok(ev) = events.recv() {
-                    adapter.forward(ev);
+                    match ev {
+                        DebugEvent::ChildProcess(child) => Adapter::open_child_session(&adapter, child),
+                        ev => adapter.forward(ev),
+                    }
                 }
             })
             .expect("spawn event thread");
@@ -410,6 +415,12 @@ struct Adapter {
     run_in_terminal: std::sync::atomic::AtomicBool,
     /// Requests this adapter sent the client (`runInTerminal`), by seq, awaiting a response.
     reverse: Mutex<HashMap<i64, std::sync::mpsc::Sender<Value>>>,
+    /// The client's `supportsStartDebuggingRequest`: it opens sessions this adapter asks for.
+    start_debugging: std::sync::atomic::AtomicBool,
+    /// With `autoAttachChildProcesses`: the configuration this session began with, which a
+    /// child's session inherits its settings from (`children::INHERITED`), and whether it was
+    /// a launch.
+    child_settings: Mutex<Option<(Value, bool)>>,
 }
 
 /// One file, one key: Windows paths compare without case and with either separator;
@@ -544,6 +555,90 @@ impl Adapter {
         rx.recv_timeout(wait).ok()
     }
 
+    /// `autoAttachChildProcesses` (`children.rs`; off by default): watch the debuggee for the
+    /// .NET processes it starts, when the client can open sessions for them. Asked of a client
+    /// that cannot, or on a system it is not built for, the session goes on without it and
+    /// says so on the console; a value that is not a boolean is the launch's error.
+    fn child_watching(&self, args: &Value, launched: bool) -> Result<(), String> {
+        let on = match &args["autoAttachChildProcesses"] {
+            Value::Null => false,
+            Value::Bool(b) => *b,
+            other => return Err(format!("autoAttachChildProcesses {other} in the configuration is not true or false")),
+        };
+        let refusal = if !on {
+            None
+        } else if cfg!(not(any(target_os = "linux", target_os = "macos"))) {
+            Some("child processes are debugged on Linux and macOS only")
+        } else if !self.start_debugging.load(Ordering::Relaxed) {
+            Some("the client does not open sessions for child processes (supportsStartDebuggingRequest)")
+        } else {
+            None
+        };
+        if let Some(why) = refusal {
+            self.writer.event("output", json!({ "category": "console", "output": format!("hexdbg: autoAttachChildProcesses: {why}; only this process is debugged.\n") }));
+        }
+        let watch = on && refusal.is_none();
+        *self.child_settings.lock().unwrap() = watch.then(|| (args.clone(), launched));
+        self.engine.request(Request::AutoAttachChildren(watch)).map(|_| ()).map_err(|e| e.to_string())
+    }
+
+    /// A child the engine found (`DebugEvent::ChildProcess`): ask the client to open a session
+    /// for it (`startDebugging`), and let it go when that session's adapter says it has
+    /// attached, the client refuses, or the hold runs out. On its own thread: the client
+    /// answers only once the child's session has started, and events keep flowing meanwhile.
+    fn open_child_session(adapter: &Arc<Adapter>, child: engine::ChildProcess) {
+        let adapter = adapter.clone();
+        let fallback = child.clone();
+        let spawned = std::thread::Builder::new().name("hexdbg-child".into()).spawn(move || {
+            let console = |text: String| adapter.writer.event("output", json!({ "category": "console", "output": text }));
+            let Some((parent, launched)) = adapter.child_settings.lock().unwrap().clone() else {
+                child.abandon();
+                return;
+            };
+            let name = child.name();
+            let rendezvous = if child.at_startup {
+                match crate::children::Rendezvous::listen() {
+                    Ok(r) => Some(r),
+                    Err(e) => {
+                        console(format!("hexdbg: child process {} ({name}): no rendezvous for its session ({e}); it is let go and attached to running.\n", child.pid));
+                        child.abandon();
+                        None
+                    }
+                }
+            } else {
+                console(format!("hexdbg: child process {} ({name}) was found with its runtime already started; what it ran before its session attached was not debugged.\n", child.pid));
+                None
+            };
+            let addr = rendezvous.as_ref().map(|r| r.addr());
+            let config = crate::children::child_configuration(&parent, &name, child.pid, addr.as_deref().zip(rendezvous.as_ref().map(|r| r.token.as_str())), launched);
+            let deadline = std::time::Instant::now() + engine::CHILD_HOLD;
+            // The child's adapter calls back before the client answers (it answers once that
+            // session's attach has), so the wait for it runs beside the request.
+            let released = rendezvous.map(|r| {
+                let child = child.clone();
+                std::thread::spawn(move || match r.wait(deadline) {
+                    Some(true) => child.release(),
+                    _ => child.abandon(),
+                })
+            });
+            match adapter.ask_client("startDebugging", json!({ "request": "attach", "configuration": config }), engine::CHILD_HOLD) {
+                Some(answer) if answer["success"] == true => {}
+                answer => {
+                    let why = answer.as_ref().and_then(|a| a["message"].as_str().map(str::to_string)).unwrap_or_else(|| format!("no answer within {} s", engine::CHILD_HOLD.as_secs()));
+                    console(format!("hexdbg: the client did not open a session for child process {} ({name}): {why}; it runs undebugged.\n", child.pid));
+                    child.abandon();
+                }
+            }
+            if let Some(waiter) = released {
+                let _ = waiter.join();
+            }
+        });
+        if spawned.is_err() {
+            // No thread: the child is let go rather than left held.
+            fallback.abandon();
+        }
+    }
+
     /// `console: integratedTerminal` / `externalTerminal` (`terminal.rs`): the client runs
     /// this binary as a launcher in a terminal, the launcher calls back with its pid and
     /// waits, and the engine launches into it.
@@ -607,6 +702,7 @@ impl Adapter {
         match command {
             "initialize" => {
                 self.run_in_terminal.store(args["supportsRunInTerminalRequest"].as_bool().unwrap_or(false), Ordering::Relaxed);
+                self.start_debugging.store(args["supportsStartDebuggingRequest"].as_bool().unwrap_or(false), Ordering::Relaxed);
                 self.columns_from_1.store(args["columnsStartAt1"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
                 self.memory_references.store(args["supportsMemoryReferences"].as_bool().unwrap_or(false), Ordering::Relaxed);
                 self.invalidated_event.store(args["supportsInvalidatedEvent"].as_bool().unwrap_or(false), Ordering::Relaxed);
@@ -685,6 +781,10 @@ impl Adapter {
                     }
                 };
                 *self.configuration.lock().unwrap() = Some(args.clone());
+                if let Err(e) = self.child_watching(args, true) {
+                    self.writer.fail(request, &e);
+                    return false;
+                }
                 match args["console"].as_str().unwrap_or("internalConsole") {
                     kind @ ("integratedTerminal" | "externalTerminal") => {
                         let refusal = if !cfg!(unix) {
@@ -746,9 +846,23 @@ impl Adapter {
                 if !self.take_console_settings(request) {
                     return false;
                 }
-                self.attached_by_pid.store(true, Ordering::Relaxed);
+                if let Err(e) = self.child_watching(args, false) {
+                    self.writer.fail(request, &e);
+                    return false;
+                }
+                // A child's session, opened by its parent's adapter (`children.rs`): a child of
+                // a launched program goes with it, as the program does; one of an attached
+                // program is detached from, as that program is.
+                let private = &args[crate::children::PRIVATE_KEY];
+                self.attached_by_pid.store(!private["parentLaunched"].as_bool().unwrap_or(false), Ordering::Relaxed);
                 *self.configuration.lock().unwrap() = Some(args.clone());
-                self.reply(request, self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering, func_eval }), |_| None);
+                let attached = self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering, func_eval });
+                // Attached or not, the parent's adapter lets the child go now: held any
+                // longer it would only hang.
+                if let Err(e) = crate::children::release_parent_hold(private, attached.is_ok()) {
+                    self.writer.event("output", json!({ "category": "console", "output": format!("hexdbg: could not tell the parent's debugger that this process is attached ({e}); it lets the process go after {} s\n", engine::CHILD_HOLD.as_secs()) }));
+                }
+                self.reply(request, attached, |_| None);
                 false
             }
             "setBreakpoints" => {
@@ -1301,6 +1415,8 @@ impl Adapter {
                     self.writer.event("output", json!({ "category": "console", "output": format!("{text}\n") }));
                 }
             }
+            // Taken by the events thread before `forward` (`open_child_session`).
+            DebugEvent::ChildProcess(child) => child.abandon(),
             DebugEvent::ModuleRemoved(m) => self.writer.event("module", json!({ "reason": "removed", "module": { "id": m.id, "name": m.name } })),
             DebugEvent::LoadedSource(source) => {
                 if let Some(r) = source.reference {

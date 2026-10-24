@@ -25,7 +25,9 @@ time and opens its window for about a minute. **It never starts the installed VS
 matters: on 2026-09-24 the installed copy refused to launch with "Code is currently being
 updated" because its updater held a mutex, and a portable build has no updater.
 `HEXDBG_SMOKE_CODE=path/to/Code.exe` runs a specific build instead;
-`HEXDBG_SMOKE_VERSION` picks another download.
+`HEXDBG_SMOKE_VERSION` picks another download. `HEXDBG_SMOKE_ONLY=children,terminal` runs
+only the named sessions (the names `run()` in `test/suite.js` gives them), for working on one;
+a merge runs them all.
 
 On macOS and Linux the adapter is `target/release/hexdbg` (no `.exe`; `extension.js` picks
 by platform), and the portable build needs `@vscode/test-electron` 3.x: VS Code 1.110+
@@ -208,6 +210,20 @@ and the IP moves to the next row. An instruction breakpoint at the call, mid-lin
 `customRequest` (the view's gutter calls an internal service), is verified and stops with reason
 `instruction breakpoint` at the call. The program prints `total=9`. 180 checks with the others.
 VS Code sends `setInstructionBreakpoints` with an empty list at every session's configuration.
+
+**Session 14, `difftest/corpus/Children`** (2026-10-24, `autoAttachChildProcesses`): `Parent`
+starts `dotnet Child.dll` and waits. A breakpoint on the first statement of the child's `Main`
+is set through the editor API before the launch. VS Code's `initialize` says
+`supportsStartDebuggingRequest`; the adapter sends `startDebugging` -- an `attach` named
+`Child (<pid>)` with the child's pid, the parent's `justMyCode` and `autoAttachChildProcesses`,
+and the hold's rendezvous (the child was caught at its runtime's startup) -- and **VS Code
+itself** answers it by opening a session whose `parentSession` is the parent's, with a second
+adapter process, which attaches by that pid. The child stops at the breakpoint on its own
+`Main`'s first line, `args.Length` reads 1 there, and nothing of the child has been printed;
+continued, the child's session sees it exit and the parent's prints and exits with the child's
+code, 7. The tracker now records each message's session (`sid` in `traffic.json`), since one
+run holds two adapters at once. With the watcher switched off the session fails waiting for
+`startDebugging`.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a

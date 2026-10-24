@@ -256,6 +256,64 @@ until a scenario asks.
 Attach (`DebugActiveProcess` on a running pid) is the spike's path and stays as it was,
 including the module poll. It is the second request, not the first milestone.
 
+**Child processes (2026-10-24, `autoAttachChildProcesses`, off by default).** A debuggee
+that starts another .NET program gets the program debugged in a session of its own, the way
+VS Code's JavaScript debugger does for Node's children: the adapter sends DAP's
+`startDebugging` reverse request (client capability `supportsStartDebuggingRequest`) with an
+`attach` to the child's pid, and the client starts a second adapter process for it. The
+engine's half (`engine/src/children.rs`) notices the child and holds it at its runtime's
+startup, using the launch path's own mechanism from the outside:
+
+```
+watcher thread: the debuggee's tree (/proc/<pid>/task/*/children), looked at every 1 ms
+  when the newest pid (/proc/loadavg) has changed, else every 50 ms
+new descendant -> RegisterForRuntimeStartup(pid)   (no attach; nothing else)
+its runtime reaches PAL_NotifyRuntimeStarted -> our callback: DebugEvent::ChildProcess,
+  and the callback blocks -- the runtime waits for it to return, transport up, no managed
+  code run
+the child's adapter: DebugActiveProcess(pid) from its own process, then "TOKEN attached"
+  on a loopback rendezvous the configuration names -> ChildProcess::release -> returns
+```
+
+Measured, and recorded so nobody re-derives them:
+
+- **A registration in one process holds the runtime for a debugger in another.** The
+  announcement goes to whoever made the named semaphores for the pid (`debugger.cpp`
+  `Debugger::Startup`, after the transport and the RC thread are up), and the attach is the
+  same `DebugActiveProcess` whoever makes it. 40 of 40 runs stopped on the first statement of
+  the child's `Main`.
+- **The window is 10-18 ms** from a `dotnet Child.dll` fork to its debugger transport (ten
+  runs, linux-x64, load 5 on 4 cores). A 10 ms poll missed 1 in 20; the 1 ms look gated on
+  the newest pid missed 0 of 40, and 1 of 40 with four busy loops beside it.
+- **dbgshim calls back at once, holding nothing, for a runtime whose transport is already
+  up** (its `IsCoreClrProcessReady`: the `clr-debug-pipe-<pid>-<key>-in` file). So a child
+  first seen with that file present -- `<key>` its start time, `/proc/<pid>/stat` field 22 --
+  is not registered for: it is announced as *found late* (`at_startup: false`), its session
+  attaches to it running, and the parent's console says what it ran was not debugged. The
+  first version took the immediate callback for a hold and announced a running child as
+  caught.
+- **A runtime whose announcement was answered waits for a debugger, forever.** It marks
+  itself attached (`MarkDebuggerAttachedInternal`) and blocks at its first debugger event
+  until one connects: released with no debugger, the child hung (40 s, measured). A debugger
+  attaching after the release still works and finds `Main` not yet run. So a child no
+  session attaches to -- the client refused, the attach failed, no word within 30 s, the
+  parent's session ended -- is **abandoned**: the engine attaches and detaches once
+  (`children::let_go`, through an `Engine` of its own) and it runs on undebugged. A child
+  still held when its parent exits or its parent's session ends (a launcher that starts a
+  child and returns) is given 5 s for the session being opened for it, then abandoned, and
+  the session's end waits for the let-go: an adapter that exited holding a child would leave
+  it waiting forever. That path is not driven by a test.
+
+A child given to a session is not descended into: its own children are its session's (the
+configuration passes `autoAttachChildProcesses` down with the other debugging settings, not
+`program`/`args`/`env`). A child of a launched program is terminated with its session's
+`disconnect`, as the program is; one of an attached program is detached from. The child's
+`exited` code is 0, as for every attach on Linux (the parent reaps it; its session shows
+the real code). macOS is built on `ps` (no pid counter, a 50 ms look, so fewer children are
+caught at startup) and not run; Windows is not built (said on the console). Neither oracle
+has the feature (netcoredbg and sharpdbg: no `startDebugging`, no child-process code); vsdbg
+has none either.
+
 ## 6. Symbols: the portable PDB reader
 
 There is no dependency to lean on here: the .NET reader is `System.Reflection.Metadata`,
