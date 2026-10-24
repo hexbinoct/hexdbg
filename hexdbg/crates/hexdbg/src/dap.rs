@@ -378,6 +378,16 @@ impl Adapter {
         self.source_map.lock().unwrap().to_built(path).unwrap_or_else(|| path.to_string())
     }
 
+    /// A column the client sent, 1-based as the PDB and the engine count.
+    fn engine_column(&self, column: u32) -> u32 {
+        column + u32::from(!self.columns_from_1.load(Ordering::Relaxed))
+    }
+
+    /// A 1-based column, as the client counts.
+    fn client_column(&self, column: u32) -> u32 {
+        column - u32::from(!self.columns_from_1.load(Ordering::Relaxed) && column > 0)
+    }
+
     /// The configuration's `sourceFileMap`, kept for the session; false when the request
     /// was refused for it.
     fn take_source_map(&self, request: &Value) -> bool {
@@ -420,6 +430,9 @@ impl Adapter {
         if let Some(l) = s.line {
             b["line"] = json!(l);
         }
+        if let Some(c) = s.column {
+            b["column"] = json!(self.client_column(c));
+        }
         if let Some(m) = &s.message {
             b["message"] = json!(m);
         }
@@ -429,7 +442,6 @@ impl Adapter {
         b
     }
 
-    /// Returns true when the session is over and the loop should exit.
     /// DAP `cancel`, on the reader thread: a cancellable request still pending is answered
     /// `cancelled` -- at once if it has not started, and through the engine if it is running,
     /// which aborts the func-eval it is waiting on. The cancel itself always succeeds.
@@ -484,6 +496,7 @@ impl Adapter {
         self.engine.request(Request::LaunchHeld(cfg, held))
     }
 
+    /// Returns true when the session is over and the loop should exit.
     fn handle(&self, request: &Value) -> bool {
         let command = request["command"].as_str().unwrap_or("");
         let args = &request["arguments"];
@@ -655,6 +668,8 @@ impl Adapter {
                         .filter_map(|b| {
                             b["line"].as_u64().map(|l| LineBreakpoint {
                                 line: l as u32,
+                                // An inline breakpoint (VS Code's Shift+F9), 1-based for the engine.
+                                column: b["column"].as_u64().map(|c| self.engine_column(c as u32)),
                                 condition: non_empty(&b["condition"]),
                                 hit_condition: non_empty(&b["hitCondition"]),
                                 log_message: non_empty(&b["logMessage"]),

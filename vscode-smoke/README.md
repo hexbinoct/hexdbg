@@ -164,6 +164,12 @@ into the new terminal, the breakpoint after the program's `Console.ReadLine()` s
 `name` reading `"smoke"`, and the program's output went to the terminal, not the Debug Console.
 With sessions 8 and 9, merged: see the run recorded in NEXT.md.
 
+**Session 11, `difftest/corpus/Goto`, an inline breakpoint** (2026-10-24): a
+`SourceBreakpoint` set through the editor API at the column of `n * 2` in
+`new[] { count }.Select(n => n * 2).Sum()` -- what Shift+F9 sets -- goes out with that `column`,
+binds at it, and the stop is inside the lambda with `n` in scope; `breakpointLocations` for the
+line offers the statement and the lambda body.
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the

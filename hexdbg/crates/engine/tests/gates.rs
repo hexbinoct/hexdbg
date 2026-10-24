@@ -83,13 +83,15 @@ fn a_hit_condition_counts_the_hits_a_condition_passed_and_a_replacement_starts_a
 
     // Before the module loads, resolved from the program's PDB: the loop body binds to
     // itself; the comment above `var wrapped` moves down to that declaration; a range
-    // over the loop answers the `for` initialiser, the body's `{` (Roslyn gives a block's
-    // brace a point of its own) and the body; a range past the end of the file, nothing.
+    // over the loop answers the `for` initialiser, its condition and its increment (the
+    // inline positions on the header's line, 2026-10-24), the body's `{` (Roslyn gives a
+    // block's brace a point of its own) and the body; a range past the end of the file,
+    // nothing.
     let declaration = line_containing(&source, "var wrapped = new Queue<int>();");
     let header = line_containing(&source, "for (var i = 1; i <= 4; i++)");
     assert_eq!(views.locations(views.enqueue, None), vec![(views.enqueue, 13)]);
     assert_eq!(views.locations(declaration - 2, None), vec![(declaration, 9)]);
-    assert_eq!(views.locations(header, Some(views.enqueue)), vec![(header, 14), (header + 1, 9), (views.enqueue, 13)]);
+    assert_eq!(views.locations(header, Some(views.enqueue)), vec![(header, 14), (header, 25), (header, 33), (header + 1, 9), (views.enqueue, 13)]);
     assert_eq!(views.locations(100_000, Some(100_100)), vec![]);
 
     // Every second hit: iterations 2 and 4.

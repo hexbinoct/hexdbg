@@ -1487,7 +1487,7 @@ impl Controller {
     /// A `breakpoint` event that keeps the breakpoint verified and gives it a message:
     /// how a gate that could not be applied is reported, at the stop it takes instead.
     fn breakpoint_says(&self, id: u32, message: String) {
-        self.emit(DebugEvent::Breakpoint(BreakpointStatus { id, verified: true, line: self.breakpoints.line_of(id), message: Some(message), source: None }));
+        self.emit(DebugEvent::Breakpoint(BreakpointStatus { id, verified: true, line: self.breakpoints.line_of(id), column: None, message: Some(message), source: None }));
     }
 
     /// The gates of one breakpoint hit, id by id: the condition first (a hit it refuses is

@@ -31,6 +31,7 @@
 //            breakpoint in the copy binds, the frame and the editor name the copy.
 //   terminal -- difftest's Terminal corpus with `console: "integratedTerminal"`: runInTerminal,
 //            the program reads what the test types in VS Code's terminal.
+//   inline -- the Goto corpus: a breakpoint at a lambda body's column binds and stops in it.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -264,7 +265,9 @@ async function smokeSession(check) {
     const one = await session.customRequest("breakpointLocations", { source: { path: source }, line: logLine + 1 });
     check("breakpointLocations answers the logpoint line", one.breakpoints.length === 1 && one.breakpoints[0].line === logLine + 1 && one.breakpoints[0].column > 1, one);
     const range = await session.customRequest("breakpointLocations", { source: { path: source }, line: logLine - 1, endLine: hitLine + 1 });
-    check("breakpointLocations over the loop answers each line once", range.breakpoints.map((b) => b.line).join(",") === [logLine - 1, logLine, logLine + 1, hitLine + 1].join(","), range);
+    // Every line with code, in order; the `for` header with its three statements (its inline
+    // positions, 2026-10-24), every other line once.
+    check("breakpointLocations over the loop answers each line, the for header's three parts", range.breakpoints.map((b) => b.line).join(",") === [logLine - 1, logLine - 1, logLine - 1, logLine, logLine + 1, hitLine + 1].join(","), range);
     const none = await session.customRequest("breakpointLocations", { source: { path: source }, line: 100000 });
     check("breakpointLocations past the end answers nothing", none.breakpoints.length === 0, none);
   } catch (e) {
@@ -1013,12 +1016,50 @@ async function terminalSession(check) {
   terminal.dispose();
 }
 
+// ---- session 11: an inline breakpoint (a column) -----------------------------------------
+
+/**
+ * The Goto corpus's `repeat_lambda` line, `new[] { count }.Select(n => n * 2).Sum()`: a
+ * breakpoint VS Code sets at the lambda body's column (what Shift+F9 sets) goes out with that
+ * `column`, binds there, and stops inside the lambda with `n` in scope; `breakpointLocations`
+ * offers both places on the line.
+ */
+async function inlineSession(check) {
+  const source = path.join(GOTO_DIR, "Program.cs");
+  const program = path.join(GOTO_DIR, "bin", "Debug", "net10.0", "Goto.dll");
+  const line0 = lineOf(source, "BREAK: repeat_lambda");
+  const text = fs.readFileSync(source, "utf8").split(/\r?\n/)[line0];
+  const body0 = text.indexOf("n * 2");
+  clearBreakpoints();
+  const uri = vscode.Uri.file(source);
+  vscode.debug.addBreakpoints([new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(line0, body0)))]);
+
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: inline", program));
+  const stop = (await until("the inline breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  const sent = ext.traffic.slice(from).find((t) => t.dir === "->" && t.m.command === "setBreakpoints" && t.m.arguments.source.path === source);
+  check("VS Code sent the breakpoint's column", sent && sent.m.arguments.breakpoints.length === 1 && sent.m.arguments.breakpoints[0].column === body0 + 1, sent && sent.m.arguments);
+  const answered = ext.traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "setBreakpoints" && t.m.request_seq === (sent && sent.m.seq));
+  check("it binds at that column", answered && answered.m.body.breakpoints[0].verified && answered.m.body.breakpoints[0].column === body0 + 1, answered && answered.m.body);
+  const frame = (await topFrame(session, stop.threadId))[0];
+  check("the stop is inside the lambda, on that line", stop.reason === "breakpoint" && frame.line === line0 + 1 && !/Repeat\(\)$/.test(frame.name), frame);
+  const n = await evaluate(session, frame.id, "n", "watch");
+  check("the lambda's parameter is in scope", n.ok && /^\d+$/.test(n.result), n);
+  const locations = await session.customRequest("breakpointLocations", { source: { path: source }, line: line0 + 1 });
+  check("breakpointLocations offers the statement and the lambda body", locations.breakpoints.length === 2 && locations.breakpoints[1].column === body0 + 1, locations);
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId: stop.threadId });
+  await waitForEnd(beforeContinue);
+  clearBreakpoints();
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);

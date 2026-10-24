@@ -678,6 +678,32 @@ impl PortablePdb {
     /// moves down: a line without code has no statement to move to. One entry per span (a
     /// span carried twice keeps its lowest offset, as `resolve_line` does), in method order,
     /// then source order.
+    /// Where a breakpoint at `line`:`column` binds (DAP's inline breakpoint, VS Code's Shift+F9):
+    /// the statement starting exactly there, in whichever method holds it -- a lambda's body,
+    /// a `for` header's condition -- else the innermost statement whose span covers the
+    /// position; every method carrying that span (a field initialiser compiled into each
+    /// constructor). Empty when nothing on the line is there: the caller falls back to the
+    /// line's rule (`resolve_line`). Columns 1-based, as the PDB has them.
+    pub fn resolve_column(&self, document: usize, line: u32, column: u32) -> Vec<(u32, SequencePoint)> {
+        let on_line = self.statements_on_line(document, line);
+        let span = |p: &SequencePoint| (p.start_line, p.start_column, p.end_line, p.end_column);
+        let at = (line, column as u16);
+        let chosen = on_line
+            .iter()
+            .find(|(_, p)| p.start_line == line && u32::from(p.start_column) == column)
+            .or_else(|| {
+                on_line
+                    .iter()
+                    .filter(|(_, p)| (p.start_line, p.start_column) <= at && at <= (p.end_line, p.end_column))
+                    .min_by_key(|(_, p)| (p.end_line - p.start_line, i64::from(p.end_column) - i64::from(p.start_column)))
+            })
+            .map(|(_, p)| span(p));
+        match chosen {
+            Some(s) => on_line.into_iter().filter(|(_, p)| span(p) == s).collect(),
+            None => Vec::new(),
+        }
+    }
+
     pub fn statements_on_line(&self, document: usize, line: u32) -> Vec<(u32, SequencePoint)> {
         let mut out = Vec::new();
         for (i, points) in self.sequence_points.iter().enumerate() {

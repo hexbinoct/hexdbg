@@ -36,6 +36,9 @@ use crate::{Error, Result};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LineBreakpoint {
     pub line: u32,
+    /// An inline breakpoint's column (1-based): the statement starting there, in whatever
+    /// method holds it (`PortablePdb::resolve_column`). `None`: the line's rule.
+    pub column: Option<u32>,
     pub condition: Option<String>,
     pub hit_condition: Option<String>,
     /// A logpoint: written at the hit, in place of a stop.
@@ -231,6 +234,8 @@ pub struct BreakpointStatus {
     pub verified: bool,
     /// The line the breakpoint will stop on, when known.
     pub line: Option<u32>,
+    /// The column of the statement an inline breakpoint bound to.
+    pub column: Option<u32>,
     pub message: Option<String>,
     /// The document a line breakpoint bound to, as the PDB names it. A request may spell
     /// the file relatively (`../Program.cs`) and two documents may share a name, so the
@@ -242,6 +247,7 @@ pub struct BreakpointStatus {
 struct Requested {
     id: u32,
     line: u32,
+    column: Option<u32>,
     condition: Option<String>,
     hit: HitGate,
     log_message: Option<String>,
@@ -288,7 +294,8 @@ pub struct FunctionBound {
 
 /// What binding one requested line in one module came to.
 enum Binding {
-    Bound(u32),
+    /// The line it binds to, and the column where it was asked for one.
+    Bound(u32, Option<u32>),
     /// Resolved to code the debugger will not stop in (`skipped_by_jmc`).
     Skipped,
     None,
@@ -370,12 +377,13 @@ impl Breakpoints {
     fn function_status(&self, f: &FunctionRequested, any_symbols: bool) -> BreakpointStatus {
         let first = self.function_bound.iter().find(|b| b.id == f.id);
         match first {
-            Some(b) => BreakpointStatus { id: f.id, verified: true, line: Some(b.line), message: f.hit.message(), source: None },
+            Some(b) => BreakpointStatus { id: f.id, verified: true, line: Some(b.line), column: None, message: f.hit.message(), source: None },
             None => BreakpointStatus {
                 id: f.id,
                 verified: false,
                 source: None,
                 line: None,
+                column: None,
                 message: Some(match &f.error {
                     Some(e) => e.clone(),
                     None if any_symbols => format!("No function matching '{}' was found in a module with symbols.", f.name),
@@ -530,6 +538,7 @@ impl Breakpoints {
                 Requested {
                     id: self.next_id,
                     line: r.line,
+                    column: r.column,
                     condition: r.condition.clone(),
                     hit: HitGate::parse(r.hit_condition.as_deref()),
                     log_message: r.log_message.clone(),
@@ -541,7 +550,7 @@ impl Breakpoints {
 
         let mut statuses: Vec<BreakpointStatus> = requested
             .iter()
-            .map(|r| BreakpointStatus { id: r.id, verified: false, line: None, message: None, source: None })
+            .map(|r| BreakpointStatus { id: r.id, verified: false, line: None, column: None, message: None, source: None })
             .collect();
 
         // Bind against every loaded module that owns the document.
@@ -551,9 +560,10 @@ impl Breakpoints {
             let document = module.pdb.as_ref().map(|pdb| pdb.documents()[doc].name.clone());
             for (r, status) in requested.iter().zip(statuses.iter_mut()) {
                 match self.bind_line(module_idx, module, doc, r) {
-                    Binding::Bound(line) => {
+                    Binding::Bound(line, column) => {
                         status.verified = true;
                         status.line = Some(line);
+                        status.column = column;
                         status.source = document.clone();
                     }
                     Binding::Skipped => skipped.push(r.id),
@@ -571,7 +581,13 @@ impl Breakpoints {
                         if status.verified {
                             continue;
                         }
-                        if let Some(hit) = pdb.resolve_line(doc, r.line).first() {
+                        let at_column = r.column.and_then(|c| pdb.resolve_column(doc, r.line, c).first().map(|(_, p)| (p.start_line, p.start_column as u32)));
+                        if let Some((line, column)) = at_column {
+                            status.verified = true;
+                            status.line = Some(line);
+                            status.column = Some(column);
+                            status.source = Some(pdb.documents()[doc].name.clone());
+                        } else if let Some(hit) = pdb.resolve_line(doc, r.line).first() {
                             status.verified = true;
                             status.line = Some(hit.line);
                             status.source = Some(pdb.documents()[doc].name.clone());
@@ -629,6 +645,18 @@ impl Breakpoints {
                         out.push(location);
                     }
                 }
+                // Every other statement starting on the line, in whatever method holds it --
+                // a lambda's body, a `for` header's parts: where an inline breakpoint
+                // (`LineBreakpoint::column`) can go, and what VS Code offers one at.
+                for (_, point) in pdb.statements_on_line(doc, l) {
+                    if point.start_line != l {
+                        continue;
+                    }
+                    let location = location_of(&point);
+                    if !out.contains(&location) {
+                        out.push(location);
+                    }
+                }
             }
         };
         for (module_idx, doc) in modules.find_document(path) {
@@ -660,16 +688,17 @@ impl Breakpoints {
                     continue;
                 }
                 match self.bind_line(module_idx, module, doc, r) {
-                    Binding::Bound(line) => changed.push(BreakpointStatus {
+                    Binding::Bound(line, column) => changed.push(BreakpointStatus {
                         id: r.id,
                         verified: true,
                         line: Some(line),
+                        column,
                         message: r.hit.message(),
                         source: Some(pdb.documents()[doc].name.clone()),
                     }),
                     // Answered verified from the PDB before the module loaded; now that
                     // the method's just-my-code status is known the answer changes.
-                    Binding::Skipped => changed.push(BreakpointStatus { id: r.id, verified: false, line: None, message: Some(SKIPPED_MESSAGE.to_string()), source: None }),
+                    Binding::Skipped => changed.push(BreakpointStatus { id: r.id, verified: false, line: None, column: None, message: Some(SKIPPED_MESSAGE.to_string()), source: None }),
                     Binding::None => {}
                 }
             }
@@ -686,18 +715,29 @@ impl Breakpoints {
 
     fn bind_line(&mut self, module_idx: usize, module: &Module, doc: usize, r: &Requested) -> Binding {
         let Some(pdb) = module.pdb.as_ref() else { return Binding::None };
-        let hits = pdb.resolve_line(doc, r.line);
+        // An inline breakpoint binds to the statement at its column; the line's rule when
+        // nothing on the line is there.
+        let at_column: Vec<(u32, u32, u32, u32)> = r
+            .column
+            .map(|c| pdb.resolve_column(doc, r.line, c).into_iter().map(|(token, p)| (token, p.il_offset, p.start_line, p.start_column as u32)).collect())
+            .unwrap_or_default();
+        let column = at_column.first().map(|&(_, _, _, c)| c);
+        let hits: Vec<(u32, u32, u32)> = if at_column.is_empty() {
+            pdb.resolve_line(doc, r.line).into_iter().map(|h| (h.method_token, h.il_offset, h.line)).collect()
+        } else {
+            at_column.iter().map(|&(t, o, l, _)| (t, o, l)).collect()
+        };
         let mut outcome = Binding::None;
-        for hit in hits {
-            if skipped_by_jmc(module, hit.method_token, self.just_my_code) {
+        for (method_token, il_offset, line) in hits {
+            if skipped_by_jmc(module, method_token, self.just_my_code) {
                 if matches!(outcome, Binding::None) {
                     outcome = Binding::Skipped;
                 }
                 continue;
             }
-            match self.create(module, module_idx, r.id, hit.method_token, hit.il_offset, hit.line) {
-                Ok(()) => outcome = Binding::Bound(hit.line),
-                Err(e) => eprintln!("hexdbg: breakpoint {} at {}:{} did not bind: {e}", r.id, module.name, hit.line),
+            match self.create(module, module_idx, r.id, method_token, il_offset, line) {
+                Ok(()) => outcome = Binding::Bound(line, column),
+                Err(e) => eprintln!("hexdbg: breakpoint {} at {}:{} did not bind: {e}", r.id, module.name, line),
             }
         }
         outcome
