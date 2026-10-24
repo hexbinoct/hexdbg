@@ -2197,6 +2197,34 @@ impl Interpreter {
 
         let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
 
+        // **The receiver the caller of the whole interpretation handed in, as the program
+        // would be given it.** A struct copy the caller holds arrives as the value (a method
+        // a reference type declares) or as a pointer to it pinned here (a value type's own
+        // method, [`Interpreter::pin`]) -- neither of which the program can be handed, a
+        // pointer into this interpreter least of all, and the value is boxed into this heap
+        // by the dispatch below. Where *this* frame -- the outermost, whose answer is the
+        // whole answer -- is offered to the implementation to make in the program, or made
+        // there because it has no IL, its receiver is the copy itself as it was on entry,
+        // which the implementation boxes in the program (`EVALUATOR.md` section 8 question
+        // 10, step 5); a frame inside it never is, since what it did to the copy would be
+        // lost to the frames that read the copy after it.
+        let outward_this = if self.frames.is_empty() && !has_caller {
+            match arguments.first() {
+                Some(Value::ByRef(ManagedPtr::Pinned(i))) => self.pinned.get(*i as usize).cloned(),
+                Some(copy @ Value::Struct { .. }) => Some(copy.clone()),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let outward = |arguments: &[Value]| -> Vec<Value> {
+            let mut out = arguments.to_vec();
+            if let (Some(this), Some(first)) = (&outward_this, out.first_mut()) {
+                *first = this.clone();
+            }
+            out
+        };
+
         // `callvirt` null-checks its receiver before anything else (III.4.2), and C# emits
         // it for every instance call whether or not the method is virtual -- which is the
         // whole reason `this.P` on a null reference is a NullReferenceException and not a
@@ -2323,14 +2351,14 @@ impl Interpreter {
         // in the debuggee instead (`Memory::placeholder_call`), where the JIT compiled what
         // this IL only stands in for; otherwise it is refused as it always was.
         if let Some(refusal) = &body.placeholder {
-            if let Some(made) = memory.placeholder_call(method, &instantiation, &arguments, refusal).map_err(ExecError::Memory)? {
+            if let Some(made) = memory.placeholder_call(method, &instantiation, &outward(&arguments), refusal).map_err(ExecError::Memory)? {
                 return self.made(memory, made);
             }
         }
         refuse_placeholder(&body)?;
 
         if body.il.is_empty() {
-            let made = memory.call_out(method, &instantiation, &arguments).map_err(ExecError::Memory)?;
+            let made = memory.call_out(method, &instantiation, &outward(&arguments)).map_err(ExecError::Memory)?;
             return self.made(memory, made);
         }
 
@@ -2362,14 +2390,14 @@ impl Interpreter {
             }
         }
 
-        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &arguments).map_err(ExecError::Memory)? {
+        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &outward(&arguments)).map_err(ExecError::Memory)? {
             Entered::Made(made) => return self.made(memory, made),
             Entered::Interpret(mark) => mark,
         };
         if self.frames.len() as u32 >= self.budget.max_frames {
             return Err(ExecError::Budget("call frames"));
         }
-        let kept = mark.map(|mark| (mark, instantiation.clone(), arguments.clone()));
+        let kept = mark.map(|mark| (mark, instantiation.clone(), outward(&arguments)));
         trace_call(memory, self.frames.len(), method, &arguments);
         let base = self.frames.len();
         self.push_frame(method, body, instantiation, arguments);

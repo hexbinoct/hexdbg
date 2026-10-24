@@ -764,9 +764,10 @@ impl Stopped {
             Source::Expression { frame, expression } => eval::evaluate(expression, &self.frames[*frame].1, &self.process.modules),
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
-                // A field of a struct copy the evaluation holds is read from the copy.
+                // A member of a struct copy the evaluation holds is read from the copy: a field,
+                // or a property whose getter is interpreted against it.
                 let value = match self.resolve(parent) {
-                    Err(Error::Copy(copy)) => return copy.field(name),
+                    Err(Error::Copy(copy)) => return eval::getter::copy_member(&copy, name, &self.process.modules, Some(&raw_frame)),
                     other => other?,
                 };
                 // The field first, then the property: a row that was *built* by running a
@@ -777,7 +778,7 @@ impl Stopped {
                 // what made it visible.
                 match values::member(&value, name, &self.process.modules, Some(&raw_frame)) {
                     Ok(v) => Ok(v),
-                    Err(no_field) => match eval::getter::read_instance(&value, name, &self.process.modules, Some(&raw_frame)) {
+                    Err(no_field) => match eval::getter::read_row(&value, name, &self.process.modules, Some(&raw_frame)) {
                         Some(read) => read,
                         None => Err(no_field),
                     },
@@ -812,7 +813,14 @@ impl Stopped {
         match source {
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
-                let value = self.resolve(parent)?;
+                let value = match self.resolve(parent) {
+                    // A static of a struct copy's type (its `Static members` node): the static.
+                    Err(Error::Copy(copy)) => {
+                        return values::static_named(&copy.ty, name, &self.process.modules, Some(&raw_frame))
+                            .unwrap_or_else(|| Err(Error::Message(values::struct_copy_write(&source_text(parent)))));
+                    }
+                    other => other?,
+                };
                 eval::field_target(&value, name, name, &self.process.modules, Some(&raw_frame))
             }
             Source::Expression { frame, expression } => eval::evaluate_target(expression, &self.frames[*frame].1, &self.process.modules),
@@ -853,7 +861,11 @@ impl Stopped {
     /// reads, which C# refuses (CS1612) and Visual Studio refuses with C#'s words.
     fn copy_receiver(&mut self, source: &Source) -> Option<String> {
         let (parent, text) = copy_parent(source)?;
-        matches!(self.resolve(&parent), Err(Error::Copy(_))).then_some(text)
+        let raw_frame = self.frames[parent.frame()].1.frame.clone();
+        match self.resolve(&parent) {
+            Err(Error::Copy(copy)) if !copy_static(&copy, source, &self.process.modules, &raw_frame) => Some(text),
+            _ => None,
+        }
     }
 
     /// The property a write to `source` assigns through its setter (step 5), read fresh: a
@@ -984,11 +996,9 @@ impl Stopped {
                         c::members_of_type(&peeled.ty, Members::Instance, &self.process.modules, &mut names);
                     }
                 }
-                Err(Error::Copy(copy)) => {
-                    for (name, _) in copy.fields {
-                        names.insert(name, "field");
-                    }
-                }
+                // A struct copy: its type's members, as a live struct's (its properties and
+                // methods run against the copy since 2026-10-24).
+                Err(Error::Copy(copy)) => c::members_of_type(&copy.ty, Members::Instance, &self.process.modules, &mut names),
                 Err(Error::Synthetic { type_name, .. }) if type_name == "string" => {
                     if let Ok(ty) = eval::instantiate::named_type("System.String", &self.process.modules) {
                         c::members_of_type(&ty, Members::Instance, &self.process.modules, &mut names);
@@ -1590,8 +1600,12 @@ impl Controller {
                 let _replay = funceval::ReplayGuard::open();
                 let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
                     let frame = &s.frames[idx].1;
-                    let value = funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules))?;
-                    funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| d.value)
+                    match funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules)) {
+                        // A struct copy's presentation, rendered as an evaluate renders it.
+                        Err(Error::Copy(copy)) => Ok(funceval::as_rendering(|| values::copy_text(&copy, &s.process.modules, Some(&frame.frame)))),
+                        Err(e) => Err(e),
+                        Ok(value) => funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| d.value),
+                    }
                 });
                 match read {
                     Ok(text) => Ok(text),
@@ -2584,6 +2598,19 @@ impl Stopped {
         self.process.threads.iter().find(|(id, _)| *id == thread_id).map(|(_, t)| t.clone()).ok_or_else(|| Error::State(format!("no thread with id {thread_id}")))
     }
 
+    /// A value read for a client, rendered inside the request's replay: a live value as
+    /// `values::variable` renders it, a struct copy as `values::copy_variable` does -- its
+    /// presentation can need a call too (a `ToString` interpreted against it), which has to be
+    /// recorded in the round that read it.
+    fn render_read(&mut self, name: String, read: Result<ComPtr<ICorDebugValue>>, source: &Source) -> Result<Variable> {
+        let raw_frame = self.frames[source.frame()].1.frame.clone();
+        match read {
+            Ok(v) => Ok(values::variable(name, &v, source.clone(), &self.process.modules, &mut self.values, Some(&raw_frame))),
+            Err(Error::Copy(copy)) => Ok(values::copy_variable(name, &copy, source.clone(), &self.process.modules, &mut self.values, Some(&raw_frame))),
+            Err(e) => Err(e),
+        }
+    }
+
     /// The children a `variables` request lists for a node that is not lazy.
     fn children_of(&mut self, node: &Node, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
         match node {
@@ -2609,6 +2636,9 @@ impl Stopped {
                     // A struct copy the evaluation holds: its fields, from the copy read again.
                     Err(Error::Copy(copy)) => {
                         let raw_frame = self.frames[source.frame()].1.frame.clone();
+                        if matches!(node, Node::Statics { .. }) {
+                            return values::copy_statics(&copy, source, &self.process.modules, &mut self.values, Some(&raw_frame));
+                        }
                         return Ok(values::copy_children(&copy, source, &self.process.modules, &mut self.values, Some(&raw_frame)));
                     }
                     other => other?,
@@ -2692,10 +2722,14 @@ impl Controller {
         // `[DebuggerDisplay]` member its presentation runs is part of the same request,
         // and its calls are made (or offered) with the evaluation's own.
         let (result, noted, calls) = self.with_initializers(s, thread_id, allow, Some(&expression), Vec::new(), |s| {
-            let evaluated = funceval::with_calls(|| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules))?;
+            let evaluated = match funceval::with_calls(|| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules)) {
+                // A struct copy is rendered here, in the round, as a live value is below.
+                Err(Error::Copy(copy)) => return Ok((None, s.render_read(expression.clone(), Err(Error::Copy(copy)), &source)?)),
+                other => other?,
+            };
             let raw_frame = s.frames[idx].1.frame.clone();
             let v = values::variable(expression.clone(), &evaluated.value, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame));
-            Ok((evaluated, v))
+            Ok((Some(evaluated), v))
         });
         // The user asked for this value: reading its parts again later (expanding it) is
         // the same request, so under `onRequest` those reads may make the calls it made.
@@ -2722,7 +2756,7 @@ impl Controller {
             Ok((evaluated, mut v)) => {
                 // Section 8 question 3's flag. It rides on the engine's `Variable` and not
                 // on the DAP response, which has no field for it.
-                v.may_be_uninitialised = evaluated.may_be_uninitialised.is_some();
+                v.may_be_uninitialised = evaluated.is_some_and(|e| e.may_be_uninitialised.is_some());
                 if !doubts.is_empty() {
                     return Ok(offer(s, &v.value, v.type_name, doubts));
                 }
@@ -2730,7 +2764,6 @@ impl Controller {
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
             Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None }),
-            Err(Error::Copy(copy)) => Ok(values::copy_variable(expression, &copy, source, &mut s.values)),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
@@ -2809,15 +2842,13 @@ impl Controller {
             // Rendered inside the replay (step 4), so a presentation's calls are this
             // request's too.
             let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), pending, |s| {
-                let v = funceval::with_calls(|| s.resolve(&source))?;
-                let raw_frame = s.frames[frame].1.frame.clone();
-                Ok(values::variable(name.clone(), &v, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame)))
+                let v = funceval::with_calls(|| s.resolve(&source));
+                s.render_read(name.clone(), v, &source)
             });
             s.values.offer_calls = false;
             return Ok(vec![match read {
                 Ok(v) => v,
                 Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None },
-                Err(Error::Copy(copy)) => values::copy_variable(name, &copy, source, &mut s.values),
                 Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None },
             }]);
         }
@@ -3218,8 +3249,9 @@ impl Controller {
         let thread_id = s.frames[parent.frame()].0;
         let _replay = funceval::ReplayGuard::open();
         let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&receiver), Vec::new(), |s| funceval::with_calls(|| s.resolve(&parent)));
+        let raw_frame = s.frames[parent.frame()].1.frame.clone();
         match read {
-            Err(Error::Copy(_)) => Err(Error::Message(values::struct_copy_write(&receiver))),
+            Err(Error::Copy(copy)) if !copy_static(&copy, target, &s.process.modules, &raw_frame) => Err(Error::Message(values::struct_copy_write(&receiver))),
             _ => Ok(()),
         }
     }
@@ -3450,9 +3482,8 @@ impl Controller {
         let thread_id = s.frames[source.frame()].0;
         let _replay = funceval::ReplayGuard::open();
         let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), Vec::new(), |s| {
-            let fresh = funceval::with_calls(|| s.resolve(&source))?;
-            let raw_frame = s.frames[source.frame()].1.frame.clone();
-            Ok(values::variable(name.clone(), &fresh, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame)))
+            let fresh = funceval::with_calls(|| s.resolve(&source));
+            s.render_read(name.clone(), fresh, &source)
         });
         s.values.offer_calls = false;
         if s.process.func_eval.mode == FuncEvalMode::OnRequest {
@@ -3461,7 +3492,6 @@ impl Controller {
         match read {
             // A property whose getter computes its value answers with no live value behind it.
             Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None }),
-            Err(Error::Copy(copy)) => Ok(values::copy_variable(name, &copy, source, &mut s.values)),
             other => other,
         }
     }
@@ -4845,6 +4875,12 @@ fn source_text(source: &Source) -> String {
 /// The value a write's target is a part of, and how a user would write it: a row's parent,
 /// or what precedes `.Name` in a `setExpression` (`byName["unit"]` of `byName["unit"].X`).
 /// What `copy_receiver` asks about: whether that is a struct copy.
+/// Whether a write's target under a struct copy is a static of the copy's type -- a row of
+/// its `Static members` node -- which is a variable, written as any static is, not CS1612.
+fn copy_static(copy: &values::StructCopy, target: &Source, modules: &Modules, frame: &ComPtr<ICorDebugFrame>) -> bool {
+    matches!(target, Source::Member { name, .. } if values::static_named(&copy.ty, name, modules, Some(frame)).is_some())
+}
+
 fn copy_parent(source: &Source) -> Option<(Source, String)> {
     match source {
         Source::Member { parent, .. } => Some(((**parent).clone(), source_text(parent))),

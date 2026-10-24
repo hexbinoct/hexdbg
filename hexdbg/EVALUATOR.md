@@ -2652,6 +2652,93 @@ netcoredbg#239.
    each expansion making it). Both integration tests fail with `expression_value` switched
    off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
 
+   **Built 2026-10-24 (linux-x64): a struct copy's properties, its `ToString`, and a copy
+   passed on** (`values::Held`/`HeldField`/`HeldValue`, `StructCopy::ty`/`held`,
+   `copy_text`/`copy_properties`/`copy_statics`/`static_named`; `eval/memory.rs`
+   `hold`/`import`; `getter.rs` `This`, `interpret_on`, `copy_member`, `copy_receiver`,
+   `read_row`; `binder.rs` `CallThis`, `Receiver::Copy`, `copy_arg`, `type_names_of`;
+   `render.rs` `copy_to_string_text`; `session.rs` `render_read`, `copy_static`; `cil`
+   `invoke_with`'s outward receiver). The "not done" of the entry above, all three parts,
+   under the user's decision as it stands: a copy is read-only and never made in the
+   program to be shown.
+
+   *The design question, decided by what the copy is.* A copy kept only rendered fields; a
+   getter, a `ToString` or a call needs the struct as a `cil::Value::Struct`. Of the options
+   -- property rows computed eagerly when the copy is built, or the path re-run and the
+   getter run in the same `DebuggeeMemory` -- neither was taken, because a third is what the
+   rest of the engine already does: the copy now carries the struct itself (`Held`), its
+   interpreter ids replaced by what they stand for (the `ICorDebugType`, each field's class
+   and token, the live object values, numbers as stacked, strings built, nested structs), and
+   any interpretation at the stop takes it back (`DebuggeeMemory::import`: `intern_field`
+   keys an instance field by its token, `intern` an object by its address, so a `ldfld` in
+   the getter finds the field under the id it resolves). The copy is still rebuilt by
+   re-reading its path on every read, so `Held` never outlives a `Continue`: a replay round
+   re-reads the path and re-imports, as every value is re-read. Eager rows were rejected on
+   evidence of the step-4 machinery: a getter's call must be recorded in the round of the
+   *row* that needs it -- inside the copy's build, an `onRequest` offer would have made the
+   copy itself the lazy row.
+
+   *What is built.* (1) **Properties**: a copy expands to its fields, then the instance
+   properties its type declares that no field stands for (`listed_on`, as a live struct's),
+   each read by `property_row` -- the live rows' function, with `This::Copy` -- so a getter
+   that needs a call is recorded for the replay under `always` and offered by name under
+   `onRequest`, never under `never`; then its type's `Static members` where it has statics,
+   as a live struct's expansion offers them. A member read through a copy (`x.Key`, a row
+   re-read) is its field, else its property interpreted against it, else a static field of its
+   type. (2) **A receiver, an argument**: a call, an indexer or `ToString()` on a copy binds on
+   its type and runs with the copy as `this` -- the `&` a value type's own method takes,
+   pinned (`Interpreter::pin`, kept for exactly this and unused until now), or the value for a
+   method a reference type declares, which the `callvirt` boxes in the interpreter's heap; a
+   copy as an argument is typed as its struct (assignable to its type and interfaces, not
+   `object`, as for a struct the program holds) and passed as the `Value::Struct` it was.
+   **Escalation reaches the copy**: where the outermost frame of such an interpretation is
+   made in the program (no IL, or step 3), its receiver is the copy as it was on entry, which
+   step 5 boxes in the program (`invoke_with`'s outward receiver; a frame inside it is never
+   handed the copy, since what it did to the copy would be lost to the frames reading it
+   after). The box is an argument of a made call, as step 5 boxes a copy argument today; the
+   copy is never shown as a box. (3) **`ToString` as the presentation**: where the copy's type
+   has no `[DebuggerDisplay]`, its `ToString` override interpreted against the copy, rendered
+   inside the request's round (`render_read`; an evaluate's and a lazy expansion's copy used
+   to be rendered after the replay had closed), offered by name under `onRequest` where it
+   needs a call, nothing run under `never`. Logpoint holes render a copy the same way.
+   **As an operand** a copy is what a struct the program holds is: the fold binds no
+   user-defined operator for either, so both are refused with one sentence (tested) -- the
+   remaining gap is operators, not copies.
+
+   *Found and fixed on the way*: a row an expansion listed through a **generic base** could
+   not be read again -- `SortedSet<T>.Min` under a `TreeSet<T>` answered "does not contain a
+   field named 'Min'" when expanded, because `read_instance`'s walk stops at a TypeSpec base.
+   Rows are now re-read as they were listed (`getter::read_row`: that walk first, then the
+   type hierarchy with each level's arguments). The expression path is unchanged (a watch of
+   `sorted._set.Min` still refuses; recorded in the fragments entry as not done).
+
+   *Measured.* `views` (`onRequest`): the four `SortedSet<KeyValuePair<string,int>>.Min`
+   rows are offered by name for `KeyValuePair.ToString` (the recorded class "a struct's
+   presentation that needs a call, offered", `expected`); the offer makes it with the copy
+   boxed, `{[a, 1]}`, and expands to `key`, `value`, `Key`, `Value` -- netcoredbg's four.
+   `graphs`: the `MethodHandle` (`RuntimeMethodHandle`, 2 rows) and
+   `System.IRuntimeMethodInfo.Value` (`RuntimeMethodHandleInternal`: `m_handle`, `Value`,
+   `Static members`, 3) copies now **agree with netcoredbg's counts** in both hexdbg arms --
+   the recorded "expands to its FIELDS, not its properties" `gap` entries no longer match (left
+   for the prune). The note there guessed netcoredbg's third row was `IsNullHandle`; that is a
+   method, and from the source the third is the `Static members` node for the static property
+   `EmptyHandle` (netcoredbg's own row not seen: its adapter exits expanding that deep).
+   `collections`, `generics`, `shapes`, `nc-variables`, `nc-evalarraysindexers`: green, nothing
+   moved. In the corpus (`FuncEval`'s `Copies`, appended): `Copies.Prices["tea"]` is
+   `{3 EUR}`, expanding to `Amount 3`, `Currency "EUR"`, `Doubled 6`, `Locked 103` (a lock:
+   made with the copy boxed); `.Plus(2)` `{5 EUR}`, `[4]` 12, `.ToString()` `"3 EUR"`,
+   `.GetHashCode()` made as `ValueType.GetHashCode` on a box, `Copies.Total(tea, cake)` 8;
+   `Copies.Purse.Cash` under `onRequest` `{7 EUR}` with `Locked` offered, under `never`
+   `{FuncEval.Money}`.
+
+   *Tests.* `cargo test` 370 -> **375**, warning-free: `tests/funceval_copies.rs` +5 (a
+   copy's properties against the copy and CS1612 on a property row; a receiver, an indexer,
+   `ToString`, `GetHashCode`, an argument, an operand; the rows by mode; `views`' `Min`
+   through a generic base, offered, made, expanded; `graphs`' statics), each failing with the
+   change switched off. *Not done*: a `[DebuggerDisplay]` fragment naming a copy's property or
+   method (the display still renders from fields only, else `{Ns.Type}`); a property declared
+   by a generic base read by name in an expression; user-defined operators (for any struct).
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
