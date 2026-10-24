@@ -607,7 +607,8 @@ fn continue_chain(
     // Only the first link can be refused because the root read as a default; see the same
     // comment in `mod.rs`'s chain walk.
     let mut taken = 0usize;
-    for link in links {
+    let mut links = links.into_iter().peekable();
+    while let Some(link) = links.next() {
         let note = if taken == 0 { origin.clone() } else { None };
         taken += 1;
         match link {
@@ -624,6 +625,11 @@ fn continue_chain(
                         Err(Error::Copy(inner)) => Carried::Copy(inner),
                         Err(e) => return Err(e),
                     };
+                    continue;
+                }
+                // A computed string's `Length`: its UTF-16 length, as `String.Length` counts.
+                if let (Carried::Computed(CsValue::String(text)), "Length") = (&current, name.as_str()) {
+                    current = Carried::Computed(CsValue::Int(text.encode_utf16().count() as i32));
                     continue;
                 }
                 let Carried::Live(value) = &current else {
@@ -659,8 +665,18 @@ fn continue_chain(
                     Err(no_field) => match super::getter::read_instance(value, &name, modules, raw_frame) {
                         Some(Ok(v)) => Carried::Live(v),
                         Some(Err(Error::Synthetic { value, type_name })) => {
-                            match super::parse_primitive(&value, &type_name) {
+                            // A string the getter built arrives rendered, as a C# literal.
+                            let parsed = if type_name == "string" { super::string_literal(&value).map(CsValue::String) } else { super::parse_primitive(&value, &type_name) };
+                            match parsed {
                                 Some(cs) => Carried::Computed(cs),
+                                // The answer only when nothing follows it: a member after it
+                                // is refused, never dropped (`Kind.Length` answered "polygon"
+                                // until 2026-10-24).
+                                None if links.peek().is_some() => {
+                                    return Err(Error::Unsupported(format!(
+                                        "'{name}' is a computed '{type_name}', and what follows it is read only from a live value"
+                                    )))
+                                }
                                 None => return Err(Error::Synthetic { value, type_name }),
                             }
                         }

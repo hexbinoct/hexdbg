@@ -252,3 +252,18 @@ fn a_program_type_is_the_handles_type_object() {
     assert_eq!(s.answer("nums.Min()"), "1");
 }
 
+
+/// A member after a property whose getter computes its value (a string the interpreter
+/// built, a number): `Polygonal.Kind.Length` is the length of `"polygon"`, 7 -- until
+/// 2026-10-24 the chain walk returned the getter's result as the whole answer, `"polygon"`,
+/// and dropped `.Length` (found by the display-fragments work). Through the binder's walk
+/// too (`KindOf(...)` is a call). A member a computed value does not answer is refused,
+/// never dropped.
+#[test]
+fn a_member_after_a_computed_property_is_read_not_dropped() {
+    let s = Stop::at("FuncEval", "funceval", "always");
+    assert_eq!(s.answer("FuncEval.Dispatch.Polygonal.Kind.Length"), "7");
+    assert_eq!(s.answer("FuncEval.Dispatch.KindOf(FuncEval.Dispatch.Polygonal).Length"), "7");
+    let e = s.eval("FuncEval.Dispatch.Polygonal.Kind.NoSuchMember").unwrap_err().to_string();
+    assert!(!e.contains("polygon"), "{e}");
+}

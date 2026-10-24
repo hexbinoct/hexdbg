@@ -473,7 +473,8 @@ fn walk_steps(
     // step runs only if the first handed back a different value, and that value's nulls
     // are its own.
     let mut taken = 0usize;
-    for step in steps {
+    let mut steps = steps.into_iter();
+    while let Some(step) = steps.next() {
         let note = if taken == 0 { uninitialised.clone() } else { None };
         taken += 1;
         match step {
@@ -499,7 +500,16 @@ fn walk_steps(
                 current = match values::member(&current, &member, modules, raw_frame) {
                     Ok(v) => v,
                     Err(no_field) => match getter::read_instance(&current, &member, modules, raw_frame) {
-                        Some(read) => read?,
+                        Some(Ok(v)) => v,
+                        // A computed result -- a string the getter built, a number, a
+                        // struct copy -- is the answer only when nothing follows it. Until
+                        // 2026-10-24 it was returned whatever followed, so
+                        // `Polygonal.Kind.Length` answered "polygon".
+                        Some(Err(computed @ (Error::Synthetic { .. } | Error::Copy(_)))) if !steps.as_slice().is_empty() => {
+                            let rest: Vec<Step> = steps.collect();
+                            return Ok((after_computed(computed, rest, expr, frame, modules)?, None));
+                        }
+                        Some(Err(e)) => return Err(e),
                         None => return Err(grown(no_field, &note)),
                     },
                 };
@@ -520,6 +530,38 @@ fn walk_steps(
         }
     }
     Ok((current, uninitialised))
+}
+
+/// The rest of a chain after a member that answered with a computed value rather than a
+/// live one: a string's `Length` (its UTF-16 length, as `String.Length` counts), a field of
+/// a struct copy (`values::StructCopy`, read through it and walked on if it is live), and a
+/// refusal for anything else -- never the computed value standing in for the whole chain.
+/// `Ok` is never reached: an answer that is itself computed arrives as its marker error, as
+/// every computed answer does.
+fn after_computed(mut computed: Error, rest: Vec<Step>, expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+    let mut rest = rest.into_iter();
+    while let Some(step) = rest.next() {
+        computed = match (computed, step) {
+            (Error::Copy(copy), Step::Member(member)) => match copy.field(&member) {
+                Ok(live) => return Ok(walk_steps(live, rest.collect(), None, expr, frame, modules)?.0),
+                Err(e @ (Error::Synthetic { .. } | Error::Copy(_))) => e,
+                Err(e) => return Err(e),
+            },
+            // A computed string arrives rendered, as a C# literal; read back, it is the text.
+            (Error::Synthetic { value, type_name }, Step::Member(member)) if member == "Length" && type_name == "string" => match string_literal(&value) {
+                Some(text) => synthetic(&CsValue::Int(text.encode_utf16().count() as i32)),
+                None => return Err(Error::Unsupported(format!("'{expr}' is not evaluated: the string's length could not be read"))),
+            },
+            (Error::Synthetic { type_name, .. }, Step::Member(member)) => {
+                return Err(Error::Unsupported(format!(
+                    "'{expr}' is not evaluated: '{member}' is read from a computed '{type_name}', and only a live value has members"
+                )))
+            }
+            (_, Step::Index(_)) => return Err(Error::Unsupported(format!("'{expr}' is not evaluated: a computed value cannot be indexed"))),
+            (other, _) => return Err(other),
+        };
+    }
+    Err(computed)
 }
 
 /// Grow a bare null reference into the sentence that says where the null came from. Any
