@@ -525,7 +525,14 @@ async function attachSession(check) {
   }
 
   // The same, by `processName` (2026-10-24): `dotnet Smoke.dll attach` answers to "Smoke".
-  const byName = childProcess.spawn(dotnet, [program, "attach"], { cwd: path.dirname(program), stdio: ["ignore", "pipe", "pipe"] });
+  // Run as a copy named for this run, so another run's Smoke on the same machine (another
+  // checkout's smoke test) is not a second match: the copy answers to its own name only.
+  const unique = `Smoke${process.pid}`;
+  const copyDir = fs.mkdtempSync(path.join(require("os").tmpdir(), "hexdbg-byname-"));
+  for (const [from, to] of [["Smoke.dll", `${unique}.dll`], ["Smoke.pdb", `${unique}.pdb`], ["Smoke.runtimeconfig.json", `${unique}.runtimeconfig.json`]]) {
+    fs.copyFileSync(path.join(path.dirname(program), from), path.join(copyDir, to));
+  }
+  const byName = childProcess.spawn(dotnet, [path.join(copyDir, `${unique}.dll`), "attach"], { cwd: copyDir, stdio: ["ignore", "pipe", "pipe"] });
   let out2 = "";
   byName.stdout.on("data", (d) => (out2 += d));
   let exit2 = null;
@@ -533,7 +540,7 @@ async function attachSession(check) {
   try {
     await until("the second program to start", () => /\[smoke\] pid/.test(out2), 30000);
     const from = ext.traffic.length;
-    const ok = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], { type: "hexdbg", request: "attach", name: "hexdbg smoke: attach by name", processName: "Smoke", justMyCode: true });
+    const ok = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], { type: "hexdbg", request: "attach", name: "hexdbg smoke: attach by name", processName: unique, justMyCode: true });
     check("attach by processName accepted", ok);
     const s = (await until("the stop after attach by name", () => eventAfter("stopped", from), 60000)).body;
     const session = vscode.debug.activeDebugSession;
@@ -545,6 +552,7 @@ async function attachSession(check) {
     check("the program attached by name exited 0", exit2 === 0 && /\[smoke\] attached True/.test(out2), { exit2, out2 });
   } finally {
     if (exit2 === null) byName.kill();
+    fs.rmSync(copyDir, { recursive: true, force: true });
   }
 }
 
