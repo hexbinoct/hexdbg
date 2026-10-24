@@ -58,6 +58,12 @@ diagnostics protocol's `ResumeRuntime`, caught before its first line); **`hexdbg
 (DAP over TCP, loopback); symbol-server misses remembered for a day; managed data breakpoints
 found to be Windows-only in the runtime source. vscode-smoke **207/207**.
 
+**Then:** **DAP `restart` in the same session** (`supportsRestartRequest`; VS Code's restart is
+now the request, not a new adapter); **null-conditional `?.` / `?[`, `??` over a class, and an
+operator inside a primitive expression** (agent; every answer checked against the .NET 10
+compiler; `nc-evaluate` 88 more divergences closed per arm -- the Phase 1 catch-all now covers no
+row an oracle answers). `cargo test` 437+ green, vscode-smoke 207/207.
+
 **Questions waiting for the user (none blocks anything merged):**
 1. `wip/spans-2026-10-24/` -- two more JIT placeholders, which cross "the rest stay refused".
 2. writeMemory: offered, but only inside a primitive value the stop has shown. Keep, or drop the capability?
@@ -73,6 +79,9 @@ found to be Windows-only in the runtime source. vscode-smoke **207/207**.
    value); a trace leaving the program stopped at `max_hits` (default 100); refused cells as
    `<error: ...>`; MCP `evaluate` counting as an explicit request (`repl`) and a snapshot as an
    implicit read; structured rows (`structuredContent`). DESIGN.md §11.
+10. difftest verdicts: netcoredbg's `error CS0019: ` prefix on an identical refusal is `expected`
+   in the user-defined-operators rows and `gap` (on hexdbg) in the neighbouring `??` rows of
+   `nc-evaluate.json` -- one cause, two verdicts. Which should both be?
 9. Assignment in the Debug Console (`x = 5`): EVALUATOR.md says "no assignment inside expressions
    beyond what `setExpression` already routes to `set`" -- routing a top-level assignment typed in
    the REPL to that same `set` is the user's call.
