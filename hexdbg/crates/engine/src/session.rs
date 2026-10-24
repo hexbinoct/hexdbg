@@ -4713,9 +4713,26 @@ fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
     code as i32
 }
 
-#[cfg(not(windows))]
+/// Linux: the status the PAL reaped, kept by `exitcode`'s `waitpid` -- waited for briefly,
+/// since `ExitProcess` can arrive before the reap. 0 when it is not known: a process this
+/// engine did not create (an attach, a launch in a terminal) is not its to reap.
+#[cfg(target_os = "linux")]
 fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
-    // dbgshim forked the child; its status is reaped by the PAL. Not reported yet.
+    let deadline = Instant::now() + Duration::from_millis(500);
+    loop {
+        if let Some(code) = crate::exitcode::exit_code() {
+            return code;
+        }
+        if Instant::now() >= deadline {
+            return 0;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// macOS: not read (`exitcode.rs` says why).
+#[cfg(all(unix, not(target_os = "linux")))]
+fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
     0
 }
 

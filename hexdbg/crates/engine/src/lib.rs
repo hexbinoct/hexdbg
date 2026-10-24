@@ -11,6 +11,8 @@ mod completions;
 mod condition;
 mod display;
 mod error;
+#[cfg(target_os = "linux")]
+mod exitcode;
 mod format;
 pub mod eval;
 mod frames;

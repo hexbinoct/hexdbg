@@ -210,6 +210,8 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
         let _swap = StdioSwap::install(&stdin.read, &stdout.write, &stderr.write)?;
         shim.create_process_for_launch(&cmdline, env.as_deref(), cfg.cwd.as_deref())?
     };
+    #[cfg(target_os = "linux")]
+    crate::exitcode::track(suspended.pid);
     // Our copies of the child's ends must close, or EOF never arrives on the readers.
     drop(stdin.read);
     drop(stdout.write);

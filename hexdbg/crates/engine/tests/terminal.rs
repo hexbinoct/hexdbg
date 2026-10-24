@@ -81,3 +81,28 @@ fn a_held_process_is_launched_with_its_console() {
     assert!(out.contains("[terminal] hello terminal"), "{out}");
     let _ = holder.wait();
 }
+
+/// The exit code of a program the engine launched (`exitcode.rs`, Linux): the status the
+/// PAL reaps, kept by the `waitpid` the test binary exports. Under the internal console the
+/// read answers null, so `Main` returns `"(end of input)".Length`.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_launched_program_reports_its_exit_code() {
+    let dll = built("Terminal");
+    let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
+    engine
+        .request(Request::Launch(LaunchConfig {
+            program: dll.clone(),
+            args: vec![],
+            cwd: Some(dll.parent().unwrap().to_path_buf()),
+            env: vec![],
+            stop_at_entry: false,
+            just_my_code: true,
+            step_filtering: true,
+            func_eval: Default::default(),
+        }))
+        .expect("launch");
+    engine.request(Request::ConfigurationDone).unwrap();
+    let (code, _) = wait_exit(&events, WAIT);
+    assert_eq!(code, "(end of input)".len() as i32);
+}
