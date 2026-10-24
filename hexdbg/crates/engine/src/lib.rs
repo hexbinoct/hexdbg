@@ -9,6 +9,7 @@ mod browsable;
 mod collections;
 mod completions;
 mod condition;
+mod disasm;
 mod display;
 mod error;
 #[cfg(target_os = "linux")]
@@ -33,13 +34,14 @@ pub mod symbols;
 mod types;
 mod values;
 
-pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, LineBreakpoint};
+pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, InstructionBreakpoint, LineBreakpoint};
 pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};
 pub use launch::{program_argv, HeldLaunch, LaunchConfig, OutputChunk};
 pub use procs::find_process_by_name;
 pub use memory::MemoryRead;
+pub use disasm::Instruction;
 pub use module::{ModuleSummary, SourceSummary};
 pub use session::{DebugEvent, CANCELLED, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
 pub use symbols::SymbolSettings;

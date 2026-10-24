@@ -41,6 +41,8 @@ use crate::{Error, Result};
 pub enum StopReason {
     Entry,
     Breakpoint(Vec<u32>),
+    /// Instruction breakpoints only (DAP's `instruction breakpoint`); ranked as a breakpoint.
+    InstructionBreakpoint(Vec<u32>),
     Step,
     Pause,
     Exception { description: String },
@@ -69,14 +71,14 @@ impl StopReason {
             match r {
                 StopReason::Exception { .. } => 4,
                 StopReason::Entry => 3,
-                StopReason::Breakpoint(_) => 2,
+                StopReason::Breakpoint(_) | StopReason::InstructionBreakpoint(_) => 2,
                 StopReason::Pause => 1,
                 StopReason::Step | StopReason::Goto | StopReason::Restart => 0,
             }
         }
         match (self, other) {
-            (StopReason::Step, StopReason::Breakpoint(_)) => true,
-            (StopReason::Breakpoint(_), StopReason::Step) => false,
+            (StopReason::Step, StopReason::Breakpoint(_) | StopReason::InstructionBreakpoint(_)) => true,
+            (StopReason::Breakpoint(_) | StopReason::InstructionBreakpoint(_), StopReason::Step) => false,
             _ => rank(self) > rank(other),
         }
     }
@@ -163,6 +165,10 @@ pub enum Request {
     SetBreakpoints { path: String, breakpoints: Vec<LineBreakpoint> },
     /// Replace the function breakpoints; an empty list clears them.
     SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
+    /// Replace the instruction breakpoints (DAP `setInstructionBreakpoints`). A new
+    /// address binds only at a stop, in the code of a method the stop can name
+    /// (`disasm.rs`).
+    SetInstructionBreakpoints(Vec<crate::breakpoints::InstructionBreakpoint>),
     /// Where a breakpoint on a line, or any line of a range, of a document would bind.
     BreakpointLocations { path: String, line: u32, end_line: Option<u32> },
     /// DAP `restartFrame`: the top frame back to its method's first statement.
@@ -188,6 +194,9 @@ pub enum Request {
     SetExpression { expression: String, value: String, frame_id: Option<u32> },
     Continue,
     Step { kind: StepKind, thread_id: u32 },
+    /// A step of one machine instruction (DAP `granularity: "instruction"`): over a call,
+    /// into one, or out of the method, stopping wherever the next instruction is.
+    StepInstruction { kind: StepKind, thread_id: u32 },
     Pause,
     Disconnect { terminate: bool },
     /// Replace the exception filters; an empty list clears them.
@@ -220,6 +229,10 @@ pub enum Request {
     /// applies to; a separate request rather than a `LaunchConfig` field so that the
     /// configuration every caller already builds is unchanged. Nothing by default.
     SymbolSettings(crate::symbols::SymbolSettings),
+    /// `count` instructions from the `instruction_offset`th around `address + offset` (DAP
+    /// `disassemble`, `disasm.rs`): the native code of the methods this stop can name,
+    /// decoded, and an invalid row for every byte it cannot.
+    Disassemble { address: u64, offset: i64, instruction_offset: i64, count: usize },
 }
 
 #[derive(Debug, Clone)]
@@ -233,6 +246,9 @@ pub struct StackFrame {
     pub column: u32,
     pub end_line: u32,
     pub end_column: u32,
+    /// The frame's native instruction pointer (DAP `instructionPointerReference`): the next
+    /// instruction in the top frame, the return address in the others.
+    pub instruction_pointer: Option<u64>,
 }
 
 #[derive(Debug, Clone)]
@@ -392,6 +408,7 @@ pub enum Reply {
     Memory(MemoryRead),
     /// A write made: where it started and how many bytes it wrote.
     Written { address: u64, bytes: usize },
+    Disassembly(Vec<crate::disasm::Instruction>),
 }
 
 enum Msg {
@@ -1444,7 +1461,7 @@ impl Controller {
                 }
                 let stop_ids = self.run_gates(&mut (), ids, |_, _, cond| condition_holds(cond, thread, &process.modules), |this, _, id, message| this.log_point(id, message, thread, &process.modules));
                 if !stop_ids.is_empty() {
-                    return Ok(Some((thread.clone(), StopReason::Breakpoint(stop_ids))));
+                    return Ok(Some((thread.clone(), self.breakpoint_reason(stop_ids))));
                 }
                 // Nothing to stop for: every id was gated off, logged, or no longer ours.
             }
@@ -1577,6 +1594,16 @@ impl Controller {
     /// user's stop. The stop is a temporary one, taken apart again afterwards; its controller
     /// is the last callback's (a func-eval ends on its own `EvalComplete`), which is the one
     /// the caller then continues or stops on.
+    /// The reason a stop at breakpoint ids is reported with: an instruction breakpoint's
+    /// own when every id is one.
+    fn breakpoint_reason(&self, ids: Vec<u32>) -> StopReason {
+        if self.breakpoints.all_instructions(&ids) {
+            StopReason::InstructionBreakpoint(ids)
+        } else {
+            StopReason::Breakpoint(ids)
+        }
+    }
+
     fn gates_with_calls(&mut self, process: Process, controller: ComPtr<ICorDebugController>, work: GateWork) -> Gated {
         let thread_id = thread_id_of(&work.thread);
         let mut s = Stopped {
@@ -1597,7 +1624,7 @@ impl Controller {
             return None;
         }
         let (process, controller) = s.resume();
-        let stop = (!stop_ids.is_empty()).then(|| (work.thread, StopReason::Breakpoint(stop_ids)));
+        let stop = (!stop_ids.is_empty()).then(|| (work.thread, self.breakpoint_reason(stop_ids)));
         Some((process, controller, stop))
     }
 
@@ -1785,6 +1812,22 @@ impl Controller {
                 self.program_symbols = symbols;
                 Ok(Reply::Breakpoints(statuses))
             }
+            Request::SetInstructionBreakpoints(requests) => {
+                let statuses = match &mut self.state {
+                    State::Stopped(s) => {
+                        let tid = s.thread_id;
+                        let _ = s.walk(tid);
+                        let mut index = crate::disasm::CodeIndex::of_frames(s.frames.iter().map(|(_, f)| f));
+                        index.add_all_callees(&s.process.modules);
+                        let process = s.process.attached.process.clone();
+                        self.breakpoints.set_instructions(&requests, |address| index.site(&process, address))
+                    }
+                    _ => self.breakpoints.set_instructions(&requests, |address| {
+                        Err(format!("0x{address:x}: an instruction breakpoint is bound at a stop, where the engine knows which method's code the address is in"))
+                    }),
+                };
+                Ok(Reply::Breakpoints(statuses))
+            }
             Request::SetFunctionBreakpoints(requests) => {
                 let statuses = self.synchronised(|this, modules| this.breakpoints.set_functions(&requests, modules));
                 Ok(Reply::Breakpoints(statuses))
@@ -1861,6 +1904,7 @@ impl Controller {
                             column: info.column,
                             end_line: info.end_line,
                             end_column: info.end_column,
+                            instruction_pointer: crate::disasm::native_ip(&info.frame),
                         }
                     })
                     .collect();
@@ -1975,6 +2019,7 @@ impl Controller {
                 Ok(Reply::Done)
             }
             Request::Step { kind, thread_id } => self.step(kind, thread_id),
+            Request::StepInstruction { kind, thread_id } => self.step_instruction(kind, thread_id),
             Request::StepInTargets { frame_id } => {
                 let s = self.stopped_mut()?;
                 let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
@@ -2038,6 +2083,15 @@ impl Controller {
                 let s = self.stopped_mut()?;
                 let (address, bytes) = memory::write(&s.process.attached.process, &mut s.values, &s.process.modules, address, offset, &data)?;
                 Ok(Reply::Written { address, bytes })
+            }
+            Request::Disassemble { address, offset, instruction_offset, count } => {
+                let s = self.stopped_mut()?;
+                // The stopped thread's frames at least; any other thread the client has
+                // walked is known too.
+                let tid = s.thread_id;
+                s.walk(tid)?;
+                let mut index = crate::disasm::CodeIndex::of_frames(s.frames.iter().map(|(_, f)| f));
+                crate::disasm::disassemble(&s.process.attached.process, &mut index, &s.process.modules, address, offset, instruction_offset, count).map(Reply::Disassembly)
             }
         }
     }
@@ -2495,6 +2549,53 @@ impl Controller {
         let range = statement_range(frame, &s.process.modules).ok_or_else(|| Error::Message("the frame has no statement to step in from".into()))?;
         let plan = TargetPlan { type_name: chosen.type_name, method: chosen.method, depth, module: frame.module.unwrap_or(usize::MAX), method_token: frame.method_token, range, skip };
         self.step_toward(StepKind::Into, thread_id, Some(plan))
+    }
+
+    /// A step of one instruction (`disasm.rs`): a stepper over the native range of the
+    /// instruction at the IP (`SetRangeIL(FALSE)`), or a step out, reported wherever it
+    /// lands. Not a just-my-code stepper: the runtime refuses to stop a JMC stepper in a
+    /// prolog, an epilog or unmapped code (`CordbStepper::SetUnmappedStopMask`), and those
+    /// are instructions too; so a step into a call stops at the callee's first instruction,
+    /// user code or not, as a step in a native debugger does. No follow-up: the step plan is
+    /// the runtime's.
+    fn step_instruction(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
+        let mut s = self.take_stopped()?;
+        s.process.deferred_stops.clear();
+        s.process.deferred_gates.clear();
+        let result = (|| -> Result<ComPtr<ICorDebugStepper>> {
+            let thread = if thread_id == s.thread_id || thread_id == 0 {
+                s.thread.clone()
+            } else {
+                s.process.threads.iter().find(|(id, _)| *id == thread_id).map(|(_, t)| t.clone()).ok_or_else(|| Error::State(format!("no thread {thread_id}")))?
+            };
+            let tid = if thread_id == 0 { s.thread_id } else { thread_id };
+            let range = match kind {
+                StepKind::Out => None,
+                StepKind::Over | StepKind::Into => {
+                    let top = *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to step from".into()))?;
+                    Some(crate::disasm::instruction_range(&s.process.attached.process, &s.frames[top].1.frame)?)
+                }
+            };
+            trace(|| format!("Step {kind:?} by instruction, native range {range:x?}"));
+            instruction_stepper(&thread, kind, range)
+        })();
+        match result {
+            Ok(stepper) => {
+                let tid = s.thread_id;
+                let (mut process, controller) = s.resume();
+                process.steppers.push(stepper);
+                process.async_step = None;
+                process.step_plan = None;
+                self.state = State::Running(process);
+                self.continue_on(&controller)?;
+                self.emit(DebugEvent::Continued { thread_id: tid });
+                Ok(Reply::Done)
+            }
+            Err(e) => {
+                self.state = State::Stopped(s);
+                Err(e)
+            }
+        }
     }
 
     fn step_toward(&mut self, kind: StepKind, thread_id: u32, target: Option<TargetPlan>) -> Result<Reply> {
@@ -4355,6 +4456,25 @@ fn make_stepper(thread: &ComPtr<ICorDebugThread>, kind: StepKind, range: Option<
                 }
                 None => com_call!(stepper, Step, step_in)?,
             }
+        }
+    }
+    Ok(stepper)
+}
+
+/// A stepper for one instruction: over or into the native range `range`, or out.
+fn instruction_stepper(thread: &ComPtr<ICorDebugThread>, kind: StepKind, range: Option<(u32, u32)>) -> Result<ComPtr<ICorDebugStepper>> {
+    let stepper = com_get!(thread, CreateStepper => ICorDebugStepper)?;
+    com_call!(stepper, SetInterceptMask, INTERCEPT_NONE)?;
+    if let Ok(s2) = stepper.cast::<ICorDebugStepper2>() {
+        let _ = com_call!(s2, SetJMC, 0);
+    }
+    com_call!(stepper, SetUnmappedStopMask, STOP_PROLOG | STOP_EPILOG | STOP_NO_MAPPING_INFO | STOP_OTHER_UNMAPPED)?;
+    com_call!(stepper, SetRangeIL, 0)?;
+    match (kind, range) {
+        (StepKind::Out, _) | (_, None) => com_call!(stepper, StepOut)?,
+        (_, Some((start, end))) => {
+            let r = COR_DEBUG_STEP_RANGE { startOffset: start, endOffset: end };
+            com_call!(stepper, StepRange, i32::from(kind == StepKind::Into), &r, 1)?;
         }
     }
     Ok(stepper)
