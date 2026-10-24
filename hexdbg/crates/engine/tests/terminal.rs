@@ -21,8 +21,13 @@ use engine::{Engine, HeldLaunch, LaunchConfig, LineBreakpoint, Reply, Request, S
 
 const WAIT: Duration = Duration::from_secs(60);
 
+/// One debuggee at a time: two ICorDebug sessions starting at once in one test process
+/// collide (`gates.rs`, 2026-09-25; here `DebugActiveProcess` failed under a full run).
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn a_held_process_is_launched_with_its_console() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let dll = built("Terminal");
     let source = repo_root().join("difftest/corpus/Terminal/Program.cs");
     let cfg = LaunchConfig {
@@ -88,6 +93,7 @@ fn a_held_process_is_launched_with_its_console() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_launched_program_reports_its_exit_code() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let dll = built("Terminal");
     let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
     engine
