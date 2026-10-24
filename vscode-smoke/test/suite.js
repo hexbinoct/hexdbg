@@ -578,7 +578,17 @@ async function attachSession(check) {
     let exit3 = null;
     paused.on("exit", (code) => (exit3 = code));
     try {
-      await until("the paused program's diagnostics socket", () => fs.readdirSync("/tmp").some((n) => n.startsWith(`dotnet-diagnostic-${paused.pid}-`)), 30000);
+      // Its socket is named for its pid and start time (field 22 of /proc/<pid>/stat): a dead
+      // process's socket under the same pid does not count.
+      const socketOf = () => {
+        try {
+          const start = fs.readFileSync(`/proc/${paused.pid}/stat`, "utf8").split(") ")[1].split(" ")[19];
+          return fs.existsSync(`/tmp/dotnet-diagnostic-${paused.pid}-${start}-socket`);
+        } catch {
+          return false;
+        }
+      };
+      await until("the paused program's diagnostics socket", socketOf, 30000);
       const from = ext.traffic.length;
       const ok = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], { type: "hexdbg", request: "attach", name: "hexdbg smoke: attach paused", processId: paused.pid, justMyCode: true });
       check("attach to a process paused at startup accepted", ok);

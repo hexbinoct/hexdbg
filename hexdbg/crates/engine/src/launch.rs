@@ -314,12 +314,17 @@ pub fn paused_at_startup(pid: u32) -> Option<PathBuf> {
     if debugger_up {
         return None;
     }
-    // The runtime makes its socket under its own TMPDIR, `/tmp` without one.
+    // The runtime makes its socket under its own TMPDIR, `/tmp` without one, named for its
+    // pid and its start time (`/proc/<pid>/stat` field 22, the disambiguation key): a
+    // socket a dead process left under the same pid is another name (measured 2026-10-24: a
+    // container restart reused pids, and the first match by pid alone was a dead socket).
     let dir = var("TMPDIR").filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-    let prefix = format!("dotnet-diagnostic-{pid}-");
-    std::fs::read_dir(&dir).ok()?.flatten().map(|e| e.path()).find(|p| {
-        p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix) && n.ends_with("-socket"))
-    })
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // Fields after the command name, which is in parentheses and may hold spaces: the start
+    // time is the 20th of them (field 22 overall).
+    let start_time = stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.to_string();
+    let socket = dir.join(format!("dotnet-diagnostic-{pid}-{start_time}-socket"));
+    socket.exists().then_some(socket)
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -337,7 +342,17 @@ pub fn resume_runtime(socket: &Path) -> Result<()> {
     use std::io::Write;
     use std::os::unix::net::UnixStream;
     let failed = |e: std::io::Error| Error::Message(format!("the paused process could not be resumed through {}: {e}", socket.display()));
-    let mut stream = UnixStream::connect(socket).map_err(failed)?;
+    // The socket's file exists from its `bind`, a moment before the runtime listens on it
+    // (measured: vscode-smoke attaching as soon as the file appeared was refused), so a
+    // refusal is retried for a while.
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let mut stream = loop {
+        match UnixStream::connect(socket) {
+            Ok(s) => break s,
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused && std::time::Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            Err(e) => return Err(failed(e)),
+        }
+    };
     stream.set_read_timeout(Some(Duration::from_secs(10))).map_err(failed)?;
     let mut message = Vec::with_capacity(20);
     message.extend_from_slice(b"DOTNET_IPC_V1\0");
