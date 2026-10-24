@@ -316,7 +316,7 @@ pub fn serve(log: Option<&str>) -> i32 {
 fn cancellable(command: &str) -> bool {
     matches!(
         command,
-        "evaluate" | "variables" | "stackTrace" | "scopes" | "threads" | "completions" | "stepInTargets" | "gotoTargets" | "exceptionInfo" | "modules" | "loadedSources" | "source" | "breakpointLocations" | "readMemory"
+        "evaluate" | "variables" | "stackTrace" | "scopes" | "threads" | "completions" | "stepInTargets" | "gotoTargets" | "exceptionInfo" | "modules" | "loadedSources" | "source" | "breakpointLocations" | "readMemory" | "disassemble"
     )
 }
 
@@ -523,6 +523,13 @@ impl Adapter {
                         // against what this stop showed (`engine::memory`).
                         "supportsReadMemoryRequest": true,
                         "supportsWriteMemoryRequest": true,
+                        // The JIT's code for the methods a stop can name, decoded; every
+                        // frame carries its native instruction pointer (`engine::disasm`).
+                        "supportsDisassembleRequest": true,
+                        // `granularity: "instruction"` on next/stepIn/stepOut, and
+                        // breakpoints at an instruction of the disassembly.
+                        "supportsSteppingGranularity": true,
+                        "supportsInstructionBreakpoints": true,
                         // The two filters every .NET adapter offers, with vsdbg's ids and
                         // defaults: a client that enables nothing gets user-unhandled.
                         "exceptionBreakpointFilters": [
@@ -757,6 +764,9 @@ impl Adapter {
                             if let Some(path) = &f.source {
                                 frame["source"] = self.source_json(path, f.source_reference);
                             }
+                            if let Some(ip) = f.instruction_pointer {
+                                frame["instructionPointerReference"] = json!(memory_reference_text(ip));
+                            }
                             frame
                         }).collect::<Vec<_>>(),
                         "totalFrames": total,
@@ -825,9 +835,11 @@ impl Adapter {
                     _ => StepKind::Out,
                 };
                 let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
-                // `stepIn` with a `targetId` from `stepInTargets`: into that call only.
-                let step = match (kind, args["targetId"].as_u64()) {
-                    (StepKind::Into, Some(target_id)) => Request::StepInTarget { thread_id, target_id: target_id as u32 },
+                // `stepIn` with a `targetId` from `stepInTargets`: into that call only. A step
+                // of one instruction (the disassembly view's) is the machine's: no target.
+                let step = match (kind, args["targetId"].as_u64(), args["granularity"].as_str()) {
+                    (_, _, Some("instruction")) => Request::StepInstruction { kind, thread_id },
+                    (StepKind::Into, Some(target_id), _) => Request::StepInTarget { thread_id, target_id: target_id as u32 },
                     _ => Request::Step { kind, thread_id },
                 };
                 self.reply_before_events(request, || self.engine.request(step), |_| None);
@@ -967,6 +979,55 @@ impl Adapter {
                 });
                 false
             }
+            "setInstructionBreakpoints" => {
+                let mut requests = Vec::new();
+                let mut references = Vec::new();
+                for b in args["breakpoints"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                    let address = match parse_memory_reference(&b["instructionReference"]) {
+                        Ok(a) => a.wrapping_add_signed(b["offset"].as_i64().unwrap_or(0)),
+                        Err(e) => {
+                            self.writer.fail(request, &e);
+                            return false;
+                        }
+                    };
+                    references.push(address);
+                    requests.push(engine::InstructionBreakpoint {
+                        address,
+                        condition: b["condition"].as_str().filter(|c| !c.trim().is_empty()).map(str::to_string),
+                        hit_condition: b["hitCondition"].as_str().filter(|c| !c.trim().is_empty()).map(str::to_string),
+                    });
+                }
+                self.reply(request, self.engine.request(Request::SetInstructionBreakpoints(requests)), |r| match r {
+                    Reply::Breakpoints(statuses) => Some(json!({
+                        "breakpoints": statuses.iter().zip(&references).map(|(s, address)| {
+                            let mut b = json!({ "id": s.id, "verified": s.verified, "instructionReference": memory_reference_text(*address) });
+                            if let Some(m) = &s.message {
+                                b["message"] = json!(m);
+                            }
+                            b
+                        }).collect::<Vec<_>>()
+                    })),
+                    _ => None,
+                });
+                false
+            }
+            "disassemble" => {
+                let address = match parse_memory_reference(&args["memoryReference"]) {
+                    Ok(a) => a,
+                    Err(e) => {
+                        self.writer.fail(request, &e);
+                        return false;
+                    }
+                };
+                let offset = args["offset"].as_i64().unwrap_or(0);
+                let instruction_offset = args["instructionOffset"].as_i64().unwrap_or(0);
+                let count = args["instructionCount"].as_u64().unwrap_or(0) as usize;
+                self.reply(request, self.engine.request(Request::Disassemble { address, offset, instruction_offset, count }), |r| match r {
+                    Reply::Disassembly(rows) => Some(json!({ "instructions": rows.iter().map(|i| self.instruction_json(i)).collect::<Vec<_>>() })),
+                    _ => None,
+                });
+                false
+            }
             "writeMemory" => {
                 let address = match parse_memory_reference(&args["memoryReference"]) {
                     Ok(a) => a,
@@ -1037,6 +1098,7 @@ impl Adapter {
                 let (name, ids, description) = match reason {
                     StopReason::Entry => ("entry", vec![], None),
                     StopReason::Breakpoint(ids) => ("breakpoint", ids, None),
+                    StopReason::InstructionBreakpoint(ids) => ("instruction breakpoint", ids, None),
                     StopReason::Step => ("step", vec![], None),
                     StopReason::Pause => ("pause", vec![], None),
                     StopReason::Goto => ("goto", vec![], None),
@@ -1094,6 +1156,31 @@ impl Adapter {
 
     /// `memoryReference` on a variable, an evaluation or a set: where the value's bytes are,
     /// for a client that said it understands one.
+    /// DAP's `DisassembledInstruction`: an undecodable row is `??` with `presentationHint`
+    /// `invalid`, and carries its address only.
+    fn instruction_json(&self, i: &engine::Instruction) -> Value {
+        let mut row = json!({ "address": format!("0x{:016x}", i.address), "instruction": i.text });
+        if !i.bytes.is_empty() {
+            row["instructionBytes"] = json!(i.bytes.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" "));
+        }
+        if let Some(symbol) = &i.symbol {
+            row["symbol"] = json!(symbol);
+        }
+        if i.invalid {
+            row["presentationHint"] = json!("invalid");
+        }
+        if i.line > 0 {
+            if let Some(path) = &i.source {
+                row["location"] = self.source_json(path, i.source_reference);
+            }
+            row["line"] = json!(i.line);
+            row["column"] = json!(i.column);
+            row["endLine"] = json!(i.end_line);
+            row["endColumn"] = json!(i.end_column);
+        }
+        row
+    }
+
     fn memory_reference(&self, body: &mut Value, v: &engine::Variable) {
         if let Some(address) = v.memory_reference.filter(|_| self.memory_references.load(Ordering::Relaxed)) {
             body["memoryReference"] = json!(memory_reference_text(address));

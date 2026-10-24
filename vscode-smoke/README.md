@@ -164,6 +164,20 @@ into the new terminal, the breakpoint after the program's `Console.ReadLine()` s
 `name` reading `"smoke"`, and the program's output went to the terminal, not the Debug Console.
 With sessions 8 and 9, merged: see the run recorded in NEXT.md.
 
+**Session 11, `difftest/corpus/Disasm`** (2026-10-24, `disassemble`, stepping granularity,
+instruction breakpoints): `initialize` advertises the three capabilities and the top frame
+carries an `instructionPointerReference`. **VS Code's own "Open Disassembly View"**
+(`debug.action.openDisassemblyView`) then sends `disassemble` itself -- measured: around the
+reference with `instructionOffset: -200, instructionCount: 400`, then pages of 50 and 100 as
+the view settles -- and the answer has exactly the rows asked for, the row at the IP on the
+breakpoint's line in `Program.cs`, the loop's call ending `; Disasm.Program.Add(int a, int b)`,
+and `??` rows marked `invalid`, one per byte, before the method. `workbench.action.debug.stepOver`
+with the view open sends `next` with `granularity: "instruction"` (VS Code chooses that itself),
+and the IP moves to the next row. An instruction breakpoint at the call, mid-line, set through
+`customRequest` (the view's gutter calls an internal service), is verified and stops with reason
+`instruction breakpoint` at the call. The program prints `total=9`. 180 checks with the others.
+VS Code sends `setInstructionBreakpoints` with an empty list at every session's configuration.
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the

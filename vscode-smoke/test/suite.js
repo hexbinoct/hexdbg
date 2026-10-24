@@ -31,6 +31,9 @@
 //            breakpoint in the copy binds, the frame and the editor name the copy.
 //   terminal -- difftest's Terminal corpus with `console: "integratedTerminal"`: runInTerminal,
 //            the program reads what the test types in VS Code's terminal.
+//   disasm -- difftest's Disasm corpus: VS Code's disassembly view (disassemble around the
+//            frame's instructionPointerReference), a step by instruction from it, and an
+//            instruction breakpoint mid-line.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -43,6 +46,7 @@ const SMOKE_DIR = path.join(REPO, "vscode-smoke", "debuggee");
 const FUNCEVAL_DIR = path.join(REPO, "difftest", "corpus", "FuncEval");
 const GOTO_DIR = path.join(REPO, "difftest", "corpus", "Goto");
 const MEMORY_DIR = path.join(REPO, "difftest", "corpus", "Memory");
+const DISASM_DIR = path.join(REPO, "difftest", "corpus", "Disasm");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -1013,12 +1017,82 @@ async function terminalSession(check) {
   terminal.dispose();
 }
 
+// ---- session 11: the Disasm corpus ------------------------------------------------------
+
+/**
+ * The JIT's code through the editor's own disassembly view: "Open Disassembly View" on the
+ * stop makes VS Code send `disassemble` around the frame's `instructionPointerReference`
+ * itself (several hundred rows, most before the IP); "Step Over" with that view focused sends
+ * `granularity: "instruction"`; an instruction breakpoint (set here through the session, as
+ * the view's gutter would) stops with reason `instruction breakpoint`.
+ */
+async function disasmSession(check) {
+  const source = path.join(DISASM_DIR, "Program.cs");
+  const program = path.join(DISASM_DIR, "bin", "Debug", "net10.0", "Disasm.dll");
+  check("program is built", fs.existsSync(program), program);
+  clearBreakpoints();
+  const callLine = lineOf(source, "BREAK: call");
+  vscode.debug.addBreakpoints([breakpointAt(source, callLine)]);
+
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: disasm", program));
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  const threadId = stop.threadId;
+  check("stopped at the breakpoint", stop.reason === "breakpoint", stop);
+  const init = ext.traffic.find((t, i) => i >= from && t.dir === "<-" && t.m.type === "response" && t.m.command === "initialize");
+  const caps = (init && init.m.body) || {};
+  check("initialize advertises disassemble, stepping granularity and instruction breakpoints", caps.supportsDisassembleRequest === true && caps.supportsSteppingGranularity === true && caps.supportsInstructionBreakpoints === true, caps);
+  const frame = (await topFrame(session, threadId))[0];
+  check("the frame carries an instructionPointerReference", /^0x[0-9a-f]+$/.test(frame.instructionPointerReference || ""), frame);
+  const ip = BigInt(frame.instructionPointerReference);
+
+  // VS Code's own view asks.
+  const beforeView = ext.traffic.length;
+  await vscode.commands.executeCommand("debug.action.openDisassemblyView");
+  const answered = await until("VS Code's disassemble", () => ext.traffic.slice(beforeView).find((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "disassemble" && t.m.success && (t.m.body.instructions || []).some((r) => BigInt(r.address) === ip)), 30000);
+  const asked = ext.traffic.slice(beforeView).find((t) => t.dir === "->" && t.m.command === "disassemble" && t.m.seq === answered.m.request_seq);
+  const rows = answered.m.body.instructions;
+  check("the view's disassemble is answered with exactly the rows it asked for", asked && rows.length === asked.m.arguments.instructionCount, asked && asked.m.arguments);
+  const at = rows.findIndex((r) => BigInt(r.address) === ip);
+  check("the row at the IP is the breakpoint's line, in Program.cs", rows[at].line === callLine + 1 && /Program\.cs$/.test((rows[at].location || {}).path || ""), rows[at]);
+  const call = rows.findIndex((r, i) => i > at && / ; Disasm\.Program\.Add\(int a, int b\)$/.test(r.instruction));
+  check("the call to Add is named", call > at, rows.slice(at, at + 10));
+  check("rows before the method are invalid, one per byte", rows[0].presentationHint === "invalid" && rows[0].instruction === "??" && BigInt(rows[1].address) - BigInt(rows[0].address) === 1n, rows.slice(0, 2));
+  check("failures none from disassemble", !ext.traffic.slice(beforeView).some((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "disassemble" && !t.m.success), null);
+
+  // Step over, from the view: one instruction.
+  const beforeStep = ext.traffic.length;
+  await vscode.commands.executeCommand("workbench.action.debug.stepOver");
+  const stepped = (await until("the step stop", () => eventAfter("stopped", beforeStep), 30000)).body;
+  const next = ext.traffic.slice(beforeStep).find((t) => t.dir === "->" && t.m.command === "next");
+  check("VS Code steps by instruction from the disassembly view", next && next.m.arguments.granularity === "instruction", next && next.m.arguments);
+  const afterStep = (await topFrame(session, threadId))[0];
+  check("the step moved the IP one instruction", stepped.reason === "step" && BigInt(afterStep.instructionPointerReference) === BigInt(rows[at + 1].address), { stepped, ip: afterStep.instructionPointerReference, expected: rows[at + 1].address });
+
+  // An instruction breakpoint at the call, mid-line.
+  const set = await session.customRequest("setInstructionBreakpoints", { breakpoints: [{ instructionReference: frame.instructionPointerReference, offset: Number(BigInt(rows[call].address) - ip) }] });
+  check("the instruction breakpoint is verified", set.breakpoints.length === 1 && set.breakpoints[0].verified, set);
+  const hit = await andStop(session, "continue", { threadId }, "the instruction breakpoint");
+  const atCall = (await topFrame(session, threadId))[0];
+  check("it stops as an instruction breakpoint, at the call", hit.reason === "instruction breakpoint" && BigInt(atCall.instructionPointerReference) === BigInt(rows[call].address), { hit, ip: atCall.instructionPointerReference });
+
+  await session.customRequest("setInstructionBreakpoints", { breakpoints: [] });
+  clearBreakpoints();
+  await sleep(500);
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId });
+  await waitForEnd(beforeContinue);
+  check("the program ran to its end", /\[disasm\] total=9/.test(outputAfter(from)), outputAfter(from));
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["disasm", disasmSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);

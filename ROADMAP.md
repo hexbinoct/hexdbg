@@ -138,7 +138,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Breakpoint resolution | `breakpointLocations` | **Done 2026-09-25**: answers the span each line would bind to, from the PDB before the module loads. Stops silently-misplaced breakpoints |
 | Autocomplete | `completions` | **Done 2026-10-24** (`engine::completions`): locals, `this`'s members and the frame class's statics; after `expr.` the receiver's instance members over its hierarchy (a struct copy's fields); after `Type.` its statics -- read without running anything in the program in any mode. VS Code's Debug Console drives it (vscode-smoke). |
 | Step-in targets | `stepInTargets` | **Done 2026-10-24** (`session::call_targets`/`target_follow_up`): the calls left in the statement, in the order they run (just-my-code: the frame's own module; step filtering: no accessors or operators); `stepIn` with a `targetId` stops only in that call -- out of the others, on into the statement, at the next statement if it is never made; the n-th of several same-named calls by count. Neither oracle supports it. |
-| Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |
+| Stepping granularity | `statement` / `line` / `instruction` | **`instruction` done 2026-10-24** (`supportsSteppingGranularity`; `session::step_instruction`): `next`/`stepIn`/`stepOut` with `granularity: "instruction"` run one machine instruction -- a stepper over the native range of the instruction at the IP (`SetRangeIL(FALSE)`, the length from the decoder, §4E), a step out for `stepOut` -- and stop wherever that lands, with no follow-up. **Not a just-my-code stepper**: the runtime refuses any unmapped-stop mask on one (`CordbStepper::SetUnmappedStopMask`, E_INVALIDARG), so a JMC stepper cannot stop in a prolog, an epilog or unmapped code, which are instructions too. Measured (linux-x64, corpus `Disasm`): over steps one row at a time, a call included (the callee runs, the stop is the instruction after it); into a call stops at the callee's first instruction, `push rbp`, in the prolog, before any line, the caller's IP the return address; out stops at the return address, mid-line, before the result is stored. So at this granularity just-my-code and step filtering do not apply -- a step into a framework call lands in the framework, as in a native debugger; a choice made here, not the user's, and open to change. `statement`/`line` stay the source step. VS Code sends `instruction` by itself when the disassembly view has focus (vscode-smoke session 11). Neither oracle supports it. |
 | Restart | `restart`, `restartFrame` | |
 | Hover eval | `supportsEvaluateForHovers` | |
 | Value formatting | `supportsValueFormattingOptions` | **Done 2026-10-24** (`engine::format`): DAP `format.hex` on `evaluate`/`variables` (integral values at the type's width, two's complement, a char as `0x0041 'A'`), and Visual Studio's watch specifiers `, h` / `, d` / `, nq`; applied to the answer, never inside an evaluation. Neither oracle supports it. |
@@ -292,9 +292,58 @@ moving.
   fail with its half switched off) and vscode-smoke's session 6 (the real "Jump to Cursor").
   Not done: the other two machines are unmeasured (the out-of-handler codes assume
   funclets); a target in a method version replaced by Edit and Continue is the runtime's
-  `CORDBG_E_SET_IP_IMPOSSIBLE`, untested; `instructionPointerReference` is not sent.
+  `CORDBG_E_SET_IP_IMPOSSIBLE`, untested. (`instructionPointerReference` is sent since
+  2026-10-24, `disassemble` below.)
 - Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`)
-- Instruction breakpoints, `disassemble`
+- **Instruction breakpoints, `disassemble`, `instructionPointerReference`** -- **done
+  2026-10-24** (`engine/src/disasm.rs`; `supportsDisassembleRequest`,
+  `supportsInstructionBreakpoints`). Every frame of jitted code carries its native IP
+  (`ICorDebugNativeFrame::GetIP`, a native offset, placed in the code's chunks from
+  `ICorDebugCode2::GetCodeChunks`, so hot/cold split code is two regions). `disassemble`
+  decodes the JIT's code around `memoryReference + offset`, `instructionOffset` rows away, and
+  answers exactly `instructionCount` rows. **Only code the engine can name is decoded**:
+  CoreCLR's ICorDebug has no address-to-method lookup (`ICorDebugProcess6::GetCode` would be
+  it, and `CordbProcess` does not implement `ICorDebugProcess6`, read in `di/rspriv.h`), so the
+  known code is every frame of the walked threads plus the jitted code of the methods their IL
+  calls (`MethodDef`, a `MethodSpec`'s method, a `MemberRef` by type full name and method name
+  in the loaded modules). Every other byte is a `??` row with `presentationHint: "invalid"`,
+  one per byte at its own address: x86 cannot be decoded backwards, and decoding from a guessed
+  start shows instructions the processor never runs. A row carries its bytes (read through
+  `ICorDebugProcess::ReadMemory`, which hides our breakpoint patches), Intel-syntax text
+  (iced-x86 1.21; arm64 through yaxpeax-arm 0.5, **unverified against a live process -- this
+  box is linux-x64; a unit test on known encodings is the only evidence**), DAP's `symbol` --
+  **the method the instruction is in**, which is what DAP defines `symbol` as; VS Code 1.138
+  does not show it -- and, where the IL-to-native map gives an IL offset and the PDB a visible
+  sequence point at or before it, `location`/`line`/`column`/`endLine`/`endColumn` (none in
+  the prolog, the epilog or a hidden point). **A call is named only where it provably lands**:
+  its target followed through the program's memory -- an indirect call's cell, then up to four
+  unconditional jumps (a precode's `jmp [rip+x]` and its cell) -- and named, in the instruction
+  text as `call ...  ; Ns.Type.Method(...)`, only when it arrives exactly at a known method's
+  entry; never from the IL token alone (the brief asked for the name as `symbol`; DAP's
+  `symbol` is the row's own location, so the target went into the text, as Visual Studio shows
+  it). Measured: a call to a method not yet jitted lands in the prestub and is not named (the
+  corpus calls `Add` once first for that reason); the interpolated string's calls into
+  CoreLib (`DefaultInterpolatedStringHandler`) are not named either -- unexplained, not
+  investigated. Instruction breakpoints: `ICorDebugCode::CreateBreakpoint` on the method's
+  **native** code object takes a native offset (`CordbCode::CreateBreakpoint`: "if this is a
+  native code object, units are bytes of native code"), and the runtime binds it (measured:
+  stops mid-line at a `call`). An address binds only at a stop, in known code, at an
+  instruction's first byte; otherwise unverified with why. A hit is matched by COM identity
+  (the callback hands back the object `CreateBreakpoint` made), because its native offset can
+  equal an IL offset of the same method (with the identity match switched off the test's stop
+  came back as the line breakpoint's, `Breakpoint([1])`); reported as `instruction breakpoint` when every id hit is one;
+  `condition` and `hitCondition` as on a line. Neither oracle implements any of it (netcoredbg
+  and sharpdbg advertise none of the three capabilities; their sources have no handler), so no
+  difftest knob; frames gain a field difftest does not capture (`basics`, `stepping` re-run
+  green). Evidence: `engine/tests/disasm.rs` on the new `corpus/Disasm` (rows tile the code and
+  their bytes are `readMemory`'s; the row at the IP has the frame's line; the call names `Add`;
+  `??` rows before the method; a step of one instruction three ways; an instruction breakpoint
+  mid-line, its refusals, re-set and clear -- each test shown failing with its half switched
+  off), unit tests of both decoders and of the row window, and vscode-smoke session 11, where
+  **VS Code's own disassembly view** sends the requests. Not done: arm64 run live (and its
+  calls, which go through a register, are not followed); a method reached only by address
+  (no frame calls it) stays `??`; instruction breakpoints set before a stop, or surviving a
+  re-JIT, are not rebound; `resolveSymbols` is ignored (names are always resolved).
 - **`readMemory` / `writeMemory`, and `memoryReference`** -- **done 2026-10-24**
   (`engine/src/memory.rs`; `supportsReadMemoryRequest`, `supportsWriteMemoryRequest`). A
   variable, an evaluation and a set's response carry a `memoryReference` (`0x` and hex, sent
@@ -813,7 +862,8 @@ fallback. Turns "can't step into that" into "can."
 **Phase 6 — Execution control.** Set next statement → restart frame → data breakpoints
 → thread freeze → disassembly / memory. *(2026-10-24: set next statement done, §4E; restart
 frame is next. Also 2026-10-24, out of order: `readMemory` / `writeMemory` and
-`memoryReference` done, §4E; `disassemble` is not.)*
+`memoryReference` done, §4E; and `disassemble`, instruction breakpoints and instruction
+stepping, §4E/§4A.)*
 
 **Phase 7 — Targets.** Pipe / SSH transport → multi-process → dump debugging (ClrMD
 second backend) → optionally .NET Framework.

@@ -50,6 +50,35 @@ pub struct FunctionBreakpoint {
     pub hit_condition: Option<String>,
 }
 
+/// An instruction breakpoint as the client asked for it (DAP `setInstructionBreakpoints`):
+/// an address in a method's jitted code, its `instructionReference` plus `offset`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InstructionBreakpoint {
+    pub address: u64,
+    pub condition: Option<String>,
+    pub hit_condition: Option<String>,
+}
+
+/// What an instruction breakpoint's address resolved to: the method's native code, the
+/// instruction's native offset in it, and the method's name for the status.
+pub(crate) struct NativeSite {
+    pub code: ComPtr<ICorDebugCode>,
+    pub offset: u32,
+    pub method: String,
+}
+
+/// An instruction breakpoint set, bound or refused.
+struct InstructionSet {
+    id: u32,
+    address: u64,
+    condition: Option<String>,
+    hit: HitGate,
+    hits: u64,
+    raw: Option<ComPtr<ICorDebugFunctionBreakpoint>>,
+    /// Why it is not bound, or what it is bound in.
+    message: String,
+}
+
 /// A hit condition as set: parsed, absent, or refused with the reason the breakpoint
 /// carries in its message. A refused one never gates silently: the stop path stops on
 /// it and says so again, as it does for a condition that failed to evaluate.
@@ -304,6 +333,7 @@ pub struct Breakpoints {
     bound: Vec<Bound>,
     functions: Vec<FunctionRequested>,
     function_bound: Vec<FunctionBound>,
+    instructions: Vec<InstructionSet>,
     /// The session's setting, for the skip rule; set by every `set_source`.
     just_my_code: bool,
 }
@@ -439,11 +469,71 @@ impl Breakpoints {
         Ok(())
     }
 
+    /// Replace the instruction breakpoints. An address already set keeps its id and its
+    /// binding and takes the new condition and hit condition, its count starting again; one
+    /// no longer asked for is deactivated. A new address is bound through `resolve` -- the
+    /// code of a method the stop can name, at an instruction's first byte -- with
+    /// `ICorDebugCode::CreateBreakpoint` on the method's native code, whose offset is then
+    /// a native offset (`CordbCode::CreateBreakpoint`: "if this is a native code object,
+    /// units are bytes of native code"); otherwise it is answered unverified with why.
+    pub(crate) fn set_instructions(&mut self, requests: &[InstructionBreakpoint], mut resolve: impl FnMut(u64) -> std::result::Result<NativeSite, String>) -> Vec<BreakpointStatus> {
+        let mut kept: Vec<InstructionSet> = Vec::with_capacity(requests.len());
+        let mut old = std::mem::take(&mut self.instructions);
+        for r in requests {
+            let set = match old.iter().position(|o| o.address == r.address && o.raw.is_some()) {
+                Some(pos) => {
+                    let mut o = old.remove(pos);
+                    o.condition = r.condition.clone();
+                    o.hit = HitGate::parse(r.hit_condition.as_deref());
+                    o.hits = 0;
+                    o
+                }
+                None => {
+                    self.next_id += 1;
+                    let (raw, message) = match resolve(r.address) {
+                        Ok(site) => match com_get!(site.code, CreateBreakpoint => ICorDebugFunctionBreakpoint, site.offset) {
+                            Ok(raw) => (Some(raw), format!("{}+0x{:x}", site.method, site.offset)),
+                            Err(e) => (None, format!("The runtime refused a breakpoint at 0x{:x} ({}+0x{:x}): {e}", r.address, site.method, site.offset)),
+                        },
+                        Err(why) => (None, why),
+                    };
+                    InstructionSet { id: self.next_id, address: r.address, condition: r.condition.clone(), hit: HitGate::parse(r.hit_condition.as_deref()), hits: 0, raw, message }
+                }
+            };
+            kept.push(set);
+        }
+        for o in old {
+            if let Some(raw) = o.raw {
+                let _ = com_call!(raw, base.Activate, 0);
+            }
+        }
+        self.instructions = kept;
+        self.instructions
+            .iter()
+            .map(|i| BreakpointStatus {
+                id: i.id,
+                verified: i.raw.is_some(),
+                line: None,
+                message: if i.raw.is_some() { i.hit.message().or_else(|| Some(i.message.clone())) } else { Some(i.message.clone()) },
+                source: None,
+            })
+            .collect()
+    }
+
+    /// Whether every id is an instruction breakpoint's: the stop is then DAP's
+    /// `instruction breakpoint`.
+    pub fn all_instructions(&self, ids: &[u32]) -> bool {
+        !ids.is_empty() && ids.iter().all(|id| self.instructions.iter().any(|i| i.id == *id))
+    }
+
     /// What gates a stop at a breakpoint id, line or function; `None` for an id this
     /// session no longer owns.
     pub fn gate_of(&self, id: u32) -> Option<Gate> {
         if let Some(r) = self.sources.iter().flat_map(|s| s.lines.iter()).find(|r| r.id == id) {
             return Some(Gate { condition: r.condition.clone(), hit: r.hit.clone(), log_message: r.log_message.clone() });
+        }
+        if let Some(i) = self.instructions.iter().find(|i| i.id == id) {
+            return Some(Gate { condition: i.condition.clone(), hit: i.hit.clone(), log_message: None });
         }
         self.functions.iter().find(|f| f.id == id).map(|f| Gate { condition: f.condition.clone(), hit: f.hit.clone(), log_message: None })
     }
@@ -454,6 +544,10 @@ impl Breakpoints {
         if let Some(r) = self.sources.iter_mut().flat_map(|s| s.lines.iter_mut()).find(|r| r.id == id) {
             r.hits += 1;
             return r.hits;
+        }
+        if let Some(i) = self.instructions.iter_mut().find(|i| i.id == id) {
+            i.hits += 1;
+            return i.hits;
         }
         match self.functions.iter_mut().find(|f| f.id == id) {
             Some(f) => {
@@ -469,7 +563,15 @@ impl Breakpoints {
     /// identity, which is what the callback carries reliably; a line breakpoint on a
     /// method's first line and a function breakpoint on the method share an offset and
     /// are both reported.
+    ///
+    /// An instruction breakpoint is matched by COM identity instead -- the callback hands
+    /// back the object `CreateBreakpoint` made -- because its offset is a native offset,
+    /// which may equal some IL offset of the same method by chance.
     pub fn hit_ids(&self, bp: &ComPtr<ICorDebugBreakpoint>, modules: &Modules) -> Vec<u32> {
+        let native: Vec<u32> = self.instructions.iter().filter(|i| i.raw.as_ref().is_some_and(|raw| raw.same_object(bp))).map(|i| i.id).collect();
+        if !native.is_empty() {
+            return native;
+        }
         let Ok(fbp) = bp.cast::<ICorDebugFunctionBreakpoint>() else { return Vec::new() };
         let Ok(function) = com_get!(fbp, GetFunction => ICorDebugFunction) else { return Vec::new() };
         let mut offset = 0u32;
@@ -491,6 +593,7 @@ impl Breakpoints {
     pub fn take_all(&mut self) -> Vec<ComPtr<ICorDebugFunctionBreakpoint>> {
         let mut out: Vec<ComPtr<ICorDebugFunctionBreakpoint>> = self.bound.drain(..).map(|b| b.raw).collect();
         out.extend(self.function_bound.drain(..).map(|b| b.raw));
+        out.extend(self.instructions.drain(..).filter_map(|i| i.raw));
         out
     }
 
