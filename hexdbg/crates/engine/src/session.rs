@@ -220,6 +220,16 @@ pub enum Request {
     /// applies to; a separate request rather than a `LaunchConfig` field so that the
     /// configuration every caller already builds is unchanged. Nothing by default.
     SymbolSettings(crate::symbols::SymbolSettings),
+    /// The agent surface (`agent.rs`, experimental): the top `frames` frames of a thread
+    /// (the stopped one when `None`), each frame's locals expanded `depth` levels below
+    /// them, as text cut to `budget` characters. Read through `variables`, as a client's
+    /// expansion of the tree is, so it says what the tree says.
+    Snapshot { thread_id: Option<u32>, frames: usize, depth: usize, budget: usize },
+    /// The agent surface's trace (`agent.rs`, experimental): resume, collect a row at each
+    /// hit of a line until the rows are full, the program exits or something else stops it,
+    /// and answer the table. Answered when the trace ends, so it holds the controller as a
+    /// func-eval does: other requests wait, and a `cancel` ends it.
+    Trace(crate::agent::TraceSpec),
 }
 
 #[derive(Debug, Clone)]
@@ -392,6 +402,8 @@ pub enum Reply {
     Memory(MemoryRead),
     /// A write made: where it started and how many bytes it wrote.
     Written { address: u64, bytes: usize },
+    Snapshot(String),
+    Trace(crate::agent::TraceTable),
 }
 
 enum Msg {
@@ -1133,6 +1145,8 @@ struct Controller {
     exception_filters: ExceptionFilters,
     /// Requests that arrived while a func-eval was pumping events; answered after it.
     postponed: Vec<Msg>,
+    /// The trace a `Request::Trace` is collecting, while it runs (`agent.rs`).
+    trace: Option<TraceRun>,
     /// A func-eval is pumping events: a breakpoint hit whose gates may make calls cannot run
     /// them now, and is deferred (`Process::deferred_gates`).
     evaluating: bool,
@@ -1143,6 +1157,17 @@ struct Controller {
     cancel: std::sync::Arc<Cancel>,
     /// What the session may fetch, from the last `SymbolSettings` request.
     symbol_settings: crate::symbols::SymbolSettings,
+}
+
+/// A trace being collected (`Request::Trace`): its breakpoint id, what to evaluate, and
+/// what it has so far.
+struct TraceRun {
+    id: u32,
+    expressions: Vec<String>,
+    max_hits: usize,
+    rows: Vec<crate::agent::TraceRow>,
+    /// Set by the hit, the exit or the failed condition that ended it.
+    end: Option<crate::agent::TraceEnd>,
 }
 
 /// A breakpoint hit whose gates may make calls in the program: the thread that hit it and
@@ -1174,6 +1199,7 @@ impl Controller {
             launch_cfg: None,
             exception_filters: ExceptionFilters::default(),
             postponed: Vec::new(),
+            trace: None,
             evaluating: false,
             goto_places: Vec::new(),
             symbol_settings: Default::default(),
@@ -1431,7 +1457,7 @@ impl Controller {
                 // func-eval, which needs the process in hand: the hit is left for
                 // `handle_event` -- or, while a func-eval is pumping events, for after it.
                 // Under `never` nothing runs and the gates are read here, as before.
-                let gated = ids.iter().any(|id| self.breakpoints.gate_of(*id).is_some_and(|g| g.condition.is_some() || g.log_message.is_some()));
+                let gated = ids.iter().any(|id| self.breakpoints.gate_of(*id).is_some_and(|g| g.condition.is_some() || g.log_message.is_some() || g.trace));
                 if gated && process.func_eval.mode != FuncEvalMode::Never {
                     let work = GateWork { thread: thread.clone(), ids };
                     if self.evaluating {
@@ -1442,7 +1468,16 @@ impl Controller {
                     }
                     return Ok(None);
                 }
-                let stop_ids = self.run_gates(&mut (), ids, |_, _, cond| condition_holds(cond, thread, &process.modules), |this, _, id, message| this.log_point(id, message, thread, &process.modules));
+                let stop_ids = self.run_gates(
+                    &mut (),
+                    ids,
+                    |_, _, cond| condition_holds(cond, thread, &process.modules),
+                    |this, _, id, message| this.log_point(id, message, thread, &process.modules),
+                    |_, _, expressions| {
+                        let top = frames::walk(thread, &process.modules).ok().and_then(|f| f.into_iter().next());
+                        (thread_id_of(thread), expressions.iter().map(|e| crate::agent::Cell::from_hole(hole(e, top.as_ref(), &process.modules))).collect())
+                    },
+                );
                 if !stop_ids.is_empty() {
                     return Ok(Some((thread.clone(), StopReason::Breakpoint(stop_ids))));
                 }
@@ -1526,6 +1561,7 @@ impl Controller {
         ids: Vec<u32>,
         mut holds: impl FnMut(&mut Self, &mut C, &str) -> Result<bool>,
         mut log: impl FnMut(&mut Self, &mut C, u32, &str),
+        mut collect: impl FnMut(&mut Self, &mut C, &[String]) -> (u32, Vec<crate::agent::Cell>),
     ) -> Vec<u32> {
         let mut stop_ids = Vec::with_capacity(ids.len());
         for id in ids {
@@ -1535,6 +1571,15 @@ impl Controller {
                 match holds(self, cx, cond) {
                     Ok(true) => {}
                     Ok(false) => continue,
+                    // A trace's condition the same, its words the trace's end: the client
+                    // has no breakpoint by that id to hear them on.
+                    Err(e) if gate.trace => {
+                        if let Some(t) = self.trace.as_mut() {
+                            t.end.get_or_insert(crate::agent::TraceEnd::ConditionFailed(format!("the condition was '{cond}'; the error returned was '{e}'")));
+                        }
+                        stop_ids.push(id);
+                        continue;
+                    }
                     Err(e) => {
                         // netcoredbg's answer, and vsdbg's: a condition that cannot be
                         // evaluated stops, and the breakpoint says why, rather than the run
@@ -1560,6 +1605,20 @@ impl Controller {
             }
             if let Some(message) = &gate.log_message {
                 log(self, cx, id, message);
+                continue;
+            }
+            // A trace's hit (`agent.rs`): its row, from the holes a logpoint would fill; a
+            // stop only at the hit that fills the last row. A trace that has ended already
+            // (another thread's hit at the same synchronisation point) collects nothing.
+            if gate.trace {
+                let Some(expressions) = self.trace.as_ref().filter(|t| t.id == id && t.end.is_none()).map(|t| t.expressions.clone()) else { continue };
+                let (thread_id, cells) = collect(self, cx, &expressions);
+                let Some(t) = self.trace.as_mut() else { continue };
+                t.rows.push(crate::agent::TraceRow { hit: hits, thread_id, cells });
+                if t.rows.len() >= t.max_hits {
+                    t.end = Some(crate::agent::TraceEnd::MaxHits);
+                    stop_ids.push(id);
+                }
                 continue;
             }
             stop_ids.push(id);
@@ -1591,7 +1650,16 @@ impl Controller {
             values: ValueTable::new(self.generation),
             return_value: None,
         };
-        let stop_ids = self.run_gates(&mut s, work.ids, |this, s, cond| this.condition_with_calls(s, cond), |this, s, id, message| this.log_point_with_calls(s, id, message));
+        let stop_ids = self.run_gates(
+            &mut s,
+            work.ids,
+            |this, s, cond| this.condition_with_calls(s, cond),
+            |this, s, id, message| this.log_point_with_calls(s, id, message),
+            |this, s, expressions| {
+                let top = s.walk(s.thread_id).ok().and_then(|f| f.first().copied());
+                (s.thread_id, expressions.iter().map(|e| crate::agent::Cell::from_hole(this.hole_with_calls(s, top, e))).collect())
+            },
+        );
         // The program went away while a condition's call ran: `on_exit` has said so.
         if !matches!(self.state, State::Transition) {
             return None;
@@ -1617,34 +1685,37 @@ impl Controller {
     /// override or a `[DebuggerDisplay]` with a body is the value's text, its calls made in
     /// the hole's own replay. `log_point` (`never`) renders with no code run, as before.
     fn log_point_with_calls(&mut self, s: &mut Stopped, id: u32, message: &str) {
-        let thread_id = s.thread_id;
-        let top = s.walk(thread_id).ok().and_then(|f| f.first().copied());
-        let text = logpoint::render(message, |expr| match top {
-            None => Err("no managed frame to evaluate in".to_string()),
-            Some(idx) => {
-                let _replay = funceval::ReplayGuard::open();
-                let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
-                    let frame = &s.frames[idx].1;
-                    match funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules)) {
-                        // A struct copy's presentation, rendered as an evaluate renders it.
-                        Err(Error::Copy(copy)) => Ok(funceval::as_rendering(|| values::copy_text(&copy, &s.process.modules, Some(&frame.frame)))),
-                        Err(e) => Err(e),
-                        Ok(value) => funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| d.value),
-                    }
-                });
-                match read {
-                    Ok(text) => Ok(text),
-                    Err(Error::Synthetic { value, .. }) => Ok(value),
-                    Err(Error::Copy(copy)) => Ok(copy.text()),
-                    Err(e) => Err(e.to_string()),
-                }
-            }
-        });
+        let top = s.walk(s.thread_id).ok().and_then(|f| f.first().copied());
+        let text = logpoint::render(message, |expr| self.hole_with_calls(s, top, expr));
         let (source, line) = match top {
             Some(idx) => (s.frames[idx].1.source_path.clone(), Some(s.frames[idx].1.line).filter(|l| *l > 0)),
             None => (None, None),
         };
         self.emit(DebugEvent::Log { text: format!("{text}\n"), source, line: line.or_else(|| self.breakpoints.line_of(id)) });
+    }
+
+    /// One logpoint `{hole}` with calls (`log_point_with_calls`), and one cell of a trace's
+    /// row (`agent.rs`): evaluated in the frame `top` indexes as a `repl` evaluate is, and
+    /// rendered as one is (step 4); the refusal's text where it is refused.
+    fn hole_with_calls(&mut self, s: &mut Stopped, top: Option<usize>, expr: &str) -> std::result::Result<String, String> {
+        let Some(idx) = top else { return Err("no managed frame to evaluate in".to_string()) };
+        let thread_id = s.frames[idx].0;
+        let _replay = funceval::ReplayGuard::open();
+        let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
+            let frame = &s.frames[idx].1;
+            match funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules)) {
+                // A struct copy's presentation, rendered as an evaluate renders it.
+                Err(Error::Copy(copy)) => Ok(funceval::as_rendering(|| values::copy_text(&copy, &s.process.modules, Some(&frame.frame)))),
+                Err(e) => Err(e),
+                Ok(value) => funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| d.value),
+            }
+        });
+        match read {
+            Ok(text) => Ok(text),
+            Err(Error::Synthetic { value, .. }) => Ok(value),
+            Err(Error::Copy(copy)) => Ok(copy.text()),
+            Err(e) => Err(e.to_string()),
+        }
     }
 
     /// The hits held while code ran in the program, before the process is resumed: a stop
@@ -1678,15 +1749,7 @@ impl Controller {
     /// line is still written (`logpoint.rs`).
     fn log_point(&self, id: u32, message: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) {
         let top = frames::walk(thread, modules).ok().and_then(|f| f.into_iter().next());
-        let text = logpoint::render(message, |expr| match &top {
-            None => Err("no managed frame to evaluate in".to_string()),
-            Some(frame) => match eval::evaluate(expr, frame, modules) {
-                Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| d.value).map_err(|e| e.to_string()),
-                Err(Error::Synthetic { value, .. }) => Ok(value),
-                Err(Error::Copy(copy)) => Ok(copy.text()),
-                Err(e) => Err(e.to_string()),
-            },
-        });
+        let text = logpoint::render(message, |expr| hole(expr, top.as_ref(), modules));
         let (source, line) = match &top {
             Some(frame) => (frame.source_path.clone(), Some(frame.line).filter(|l| *l > 0)),
             None => (None, None),
@@ -1757,6 +1820,9 @@ impl Controller {
 
     fn on_exit(&mut self, process: &ComPtr<ICorDebugProcess>) {
         let code = exit_code(process);
+        if let Some(t) = self.trace.as_mut() {
+            t.end.get_or_insert(crate::agent::TraceEnd::Exited(code));
+        }
         self.state = State::Exited;
         self.emit(DebugEvent::Exited { code });
         self.emit(DebugEvent::Terminated);
@@ -1953,27 +2019,7 @@ impl Controller {
                 let raw_frame = s.frames[idx].1.frame.clone();
                 Ok(Reply::Evaluate(values::variable(expression, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
             }
-            Request::Continue => {
-                let s = self.take_stopped()?;
-                let thread_id = s.thread_id;
-                let (process, controller) = s.resume();
-                // Another thread's hit from the same synchronisation point, or one that
-                // arrived while code ran in the program: report it without resuming, since
-                // the process has not run since -- a hit whose gates were deferred has them
-                // run first (`next_held`).
-                let Some((process, controller, held)) = self.next_held(process, controller) else {
-                    return Ok(Reply::Done);
-                };
-                if let Some((thread, reason)) = held {
-                    self.emit(DebugEvent::Continued { thread_id });
-                    self.stop_on(process, thread, controller, reason);
-                    return Ok(Reply::Done);
-                }
-                self.state = State::Running(process);
-                self.continue_on(&controller)?;
-                self.emit(DebugEvent::Continued { thread_id });
-                Ok(Reply::Done)
-            }
+            Request::Continue => self.resume().map(|()| Reply::Done),
             Request::Step { kind, thread_id } => self.step(kind, thread_id),
             Request::StepInTargets { frame_id } => {
                 let s = self.stopped_mut()?;
@@ -1985,35 +2031,14 @@ impl Controller {
                 Ok(Reply::StepInTargets(targets.into_iter().enumerate().map(|(i, t)| StepInTarget { id: i as u32, label: t.label }).collect()))
             }
             Request::StepInTarget { thread_id, target_id } => self.step_into_target(thread_id, target_id),
-            Request::Pause => {
-                let state = std::mem::replace(&mut self.state, State::Transition);
-                let State::Running(process) = state else {
-                    self.state = state;
-                    return Err(Error::State("the program is not running".into()));
-                };
-                let raw = process.attached.process.clone();
-                if let Err(e) = com_call!(raw, base.Stop, 0) {
-                    self.state = State::Running(process);
-                    return Err(e.into());
-                }
-                let (thread_id, thread) = process.threads.first().cloned().ok_or_else(|| Error::State("no managed thread to report".into()))?;
-                let controller = raw.cast::<ICorDebugController>()?;
-                self.generation += 1;
-                self.state = State::Stopped(Stopped {
-                    process,
-                    thread,
-                    thread_id,
-                    controller,
-                    reason: StopReason::Pause,
-                    generation: self.generation,
-                    frames: Vec::new(),
-                    walked: HashMap::new(),
-                    values: ValueTable::new(self.generation),
-                    return_value: None,
-                });
-                self.emit(DebugEvent::Stopped { reason: StopReason::Pause, thread_id });
-                Ok(Reply::Done)
+            Request::Pause => self.pause().map(|()| Reply::Done),
+            Request::Snapshot { thread_id, frames, depth, budget } => {
+                let mut s = self.take_stopped()?;
+                let r = self.snapshot(&mut s, thread_id, frames, depth, budget);
+                self.put_back(s);
+                r.map(Reply::Snapshot)
             }
+            Request::Trace(spec) => self.trace(spec).map(Reply::Trace),
             Request::Disconnect { terminate } => {
                 self.disconnect(terminate);
                 Ok(Reply::Done)
@@ -2038,6 +2063,209 @@ impl Controller {
                 let s = self.stopped_mut()?;
                 let (address, bytes) = memory::write(&s.process.attached.process, &mut s.values, &s.process.modules, address, offset, &data)?;
                 Ok(Reply::Written { address, bytes })
+            }
+        }
+    }
+
+    /// `continue`: resume from the stop -- or report the next stop held behind it without
+    /// resuming, since the process has not run since: another thread's hit from the same
+    /// synchronisation point, or one that arrived while code ran in the program (a hit whose
+    /// gates were deferred has them run first, `next_held`).
+    fn resume(&mut self) -> Result<()> {
+        let s = self.take_stopped()?;
+        let thread_id = s.thread_id;
+        let (process, controller) = s.resume();
+        let Some((process, controller, held)) = self.next_held(process, controller) else {
+            return Ok(());
+        };
+        if let Some((thread, reason)) = held {
+            self.emit(DebugEvent::Continued { thread_id });
+            self.stop_on(process, thread, controller, reason);
+            return Ok(());
+        }
+        self.state = State::Running(process);
+        self.continue_on(&controller)?;
+        self.emit(DebugEvent::Continued { thread_id });
+        Ok(())
+    }
+
+    /// `pause`: stop the running process and report it stopped on its first thread.
+    fn pause(&mut self) -> Result<()> {
+        let state = std::mem::replace(&mut self.state, State::Transition);
+        let State::Running(process) = state else {
+            self.state = state;
+            return Err(Error::State("the program is not running".into()));
+        };
+        let raw = process.attached.process.clone();
+        if let Err(e) = com_call!(raw, base.Stop, 0) {
+            self.state = State::Running(process);
+            return Err(e.into());
+        }
+        let (thread_id, thread) = process.threads.first().cloned().ok_or_else(|| Error::State("no managed thread to report".into()))?;
+        let controller = raw.cast::<ICorDebugController>()?;
+        self.generation += 1;
+        self.state = State::Stopped(Stopped {
+            process,
+            thread,
+            thread_id,
+            controller,
+            reason: StopReason::Pause,
+            generation: self.generation,
+            frames: Vec::new(),
+            walked: HashMap::new(),
+            values: ValueTable::new(self.generation),
+            return_value: None,
+        });
+        self.emit(DebugEvent::Stopped { reason: StopReason::Pause, thread_id });
+        Ok(())
+    }
+
+    // -------------------------------------------------------------- the agent surface
+
+    /// `Request::Snapshot` (`agent.rs`): the frames, then each frame's locals as the
+    /// variables tree lists them, each row expanded through `variables` -- the request a
+    /// client's click sends, under the same func-eval rules -- to `depth` levels below the
+    /// locals. A lazy row (an offer the setting made instead of a call) is shown as offered
+    /// and not opened, since opening it is what runs the call; `Raw View` and `Static
+    /// members` are listed and not opened. Reading stops once the budget is spent.
+    fn snapshot(&mut self, s: &mut Stopped, thread_id: Option<u32>, frames: usize, depth: usize, budget: usize) -> Result<String> {
+        use crate::agent::{Budget, MIN_SNAPSHOT_BUDGET};
+        if budget < MIN_SNAPSHOT_BUDGET {
+            return Err(Error::Message(format!("a snapshot's budget is at least {MIN_SNAPSHOT_BUDGET} characters; {budget} was asked for")));
+        }
+        let thread_id = thread_id.unwrap_or(s.thread_id);
+        let indices = s.walk(thread_id)?;
+        let shown = frames.min(indices.len());
+        let mut out = Budget::new(budget);
+        let stop = if thread_id == s.thread_id { format!(" stopped ({})", reason_text(&s.reason)) } else { String::new() };
+        out.line(format!("thread {thread_id}{stop}; {shown} of {} frames, depth {depth}", indices.len()));
+        for (n, &idx) in indices.iter().take(frames).enumerate() {
+            let info = &s.frames[idx].1;
+            let at = match &info.source_path {
+                Some(path) if info.line > 0 => format!(" at {path}:{}", info.line),
+                _ => String::new(),
+            };
+            if !out.line(format!("#{n} {}{at}", info.name)) {
+                break;
+            }
+            let reference = s.values.add(Node::Locals { frame: idx });
+            match self.variables(s, reference, 0, None) {
+                Ok(locals) => self.snapshot_rows(s, &locals, 1, depth, &mut out),
+                Err(e) => {
+                    out.line(format!("  <unavailable: {e}>"));
+                }
+            }
+            if out.full() {
+                break;
+            }
+        }
+        Ok(out.finish())
+    }
+
+    fn snapshot_rows(&mut self, s: &mut Stopped, rows: &[Variable], level: usize, depth: usize, out: &mut crate::agent::Budget) {
+        use crate::agent::{variable_line, SNAPSHOT_CHILDREN};
+        for v in rows {
+            let grouping = v.type_name.is_empty() && v.value.is_empty() && (v.name == "Raw View" || v.name == "Static members");
+            let open = v.reference != 0 && !v.lazy && !grouping && level <= depth;
+            if !out.line(variable_line(level, &v.name, &v.type_name, &v.value, v.reference != 0 && !open, v.lazy)) {
+                return;
+            }
+            if !open {
+                continue;
+            }
+            match self.variables(s, v.reference, 0, Some(SNAPSHOT_CHILDREN)) {
+                Ok(children) => {
+                    let listed = children.len().min(SNAPSHOT_CHILDREN);
+                    self.snapshot_rows(s, &children[..listed], level + 1, depth, out);
+                    let elements = v.indexed.map_or(0, |n| n as usize);
+                    let unlisted = (children.len() - listed).max(elements.saturating_sub(SNAPSHOT_CHILDREN));
+                    if unlisted > 0 && !out.full() {
+                        out.line(format!("{}... ({unlisted} more not shown)", "  ".repeat(level + 1)));
+                    }
+                }
+                Err(e) => {
+                    out.line(format!("{}<unavailable: {e}>", "  ".repeat(level + 1)));
+                }
+            }
+            if out.full() {
+                return;
+            }
+        }
+    }
+
+    /// `Request::Trace` (`agent.rs`): bind the line as a breakpoint whose gate collects a
+    /// row (`run_gates`), resume, and pump events here until the trace ends -- the rows full
+    /// (the program stopped at that hit), the program gone, another stop, the timeout or a
+    /// cancel (the program paused) -- then unbind it and answer the table.
+    fn trace(&mut self, spec: crate::agent::TraceSpec) -> Result<crate::agent::TraceTable> {
+        use crate::agent::{TraceTable, MAX_TRACE_HITS};
+        if spec.max_hits == 0 || spec.max_hits > MAX_TRACE_HITS {
+            return Err(Error::Message(format!("a trace's max_hits is from 1 to {MAX_TRACE_HITS}; {} was asked for", spec.max_hits)));
+        }
+        let stopped = match &self.state {
+            State::Stopped(_) => true,
+            State::Running(_) if self.config_done => false,
+            State::Running(_) => return Err(Error::State("the program is held for configuration; send configurationDone before a trace".into())),
+            _ => return Err(Error::State("no program to trace: launch or attach first".into())),
+        };
+        let just_my_code = self.launch_cfg.as_ref().map(|c| c.just_my_code).unwrap_or(true);
+        let symbols = self.program_symbols.take();
+        let condition = spec.condition.clone().filter(|c| !c.trim().is_empty());
+        let status = self.synchronised(|this, modules| this.breakpoints.set_trace(&spec.path, spec.line, condition, modules, symbols.as_ref(), just_my_code));
+        self.program_symbols = symbols;
+        if !status.verified {
+            self.synchronised(|this, _| this.breakpoints.clear_trace());
+            return Err(Error::Message(format!("{}:{} cannot be traced: {}", spec.path, spec.line, status.message.unwrap_or_else(|| "the line does not bind".into()))));
+        }
+        self.trace = Some(TraceRun { id: status.id, expressions: spec.expressions.clone(), max_hits: spec.max_hits, rows: Vec::new(), end: None });
+        let ran = self.run_trace(stopped, spec.timeout);
+        self.synchronised(|this, _| this.breakpoints.clear_trace());
+        let run = self.trace.take().expect("the trace's own state");
+        ran?;
+        Ok(TraceTable {
+            source: status.source.unwrap_or(spec.path),
+            line: status.line.unwrap_or(spec.line),
+            expressions: run.expressions,
+            rows: run.rows,
+            end: run.end.unwrap_or(crate::agent::TraceEnd::Exited(0)),
+        })
+    }
+
+    fn run_trace(&mut self, stopped: bool, timeout: Duration) -> Result<()> {
+        use crate::agent::TraceEnd;
+        if stopped {
+            self.resume()?;
+        }
+        let deadline = Instant::now() + timeout;
+        loop {
+            let ended = match &self.state {
+                State::Stopped(s) => Some(TraceEnd::Stopped(reason_text(&s.reason))),
+                // `on_exit` has recorded the code.
+                State::Exited | State::Idle => Some(TraceEnd::Exited(0)),
+                _ => None,
+            };
+            if let Some(end) = ended {
+                self.trace.as_mut().expect("a trace").end.get_or_insert(end);
+                return Ok(());
+            }
+            let interrupted = if self.cancel.requested() {
+                Some(TraceEnd::Cancelled)
+            } else if Instant::now() >= deadline {
+                Some(TraceEnd::TimedOut)
+            } else {
+                None
+            };
+            if let Some(end) = interrupted {
+                self.trace.as_mut().expect("a trace").end = Some(end);
+                return self.pause();
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.msgs.recv_timeout(left.min(CANCEL_POLL)) {
+                Ok(Msg::Event(ev)) => self.handle_event(ev),
+                Ok(Msg::Output(chunk)) => self.emit(DebugEvent::Output(chunk)),
+                Ok(request @ Msg::Request(..)) => self.postponed.push(request),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Err(Error::State("the engine's channel closed during a trace".into())),
             }
         }
     }
@@ -4771,10 +4999,38 @@ fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
 /// A breakpoint condition, evaluated in the stopping thread's top frame from inside the
 /// callback. Nothing here resumes the process; the frame and every value read through it
 /// are dropped before the caller decides whether to.
+/// One logpoint `{hole}` with no code run in the program (`log_point`, `never`), and one cell
+/// of a trace's row in that mode (`agent.rs`): the evaluator `evaluate` uses, rendered as
+/// the value layer renders a watch; the refusal's text where it is refused.
+fn hole(expr: &str, top: Option<&FrameInfo>, modules: &Modules) -> std::result::Result<String, String> {
+    match top {
+        None => Err("no managed frame to evaluate in".to_string()),
+        Some(frame) => match eval::evaluate(expr, frame, modules) {
+            Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| d.value).map_err(|e| e.to_string()),
+            Err(Error::Synthetic { value, .. }) => Ok(value),
+            Err(Error::Copy(copy)) => Ok(copy.text()),
+            Err(e) => Err(e.to_string()),
+        },
+    }
+}
+
 fn condition_holds(cond: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<bool> {
     let frames = frames::walk(thread, modules)?;
     let top = frames.first().ok_or_else(|| Error::State("no managed frame to evaluate the condition in".into()))?;
     condition::holds(cond, top, modules)
+}
+
+/// A stop's reason as a snapshot's heading and a trace's end name it.
+fn reason_text(reason: &StopReason) -> String {
+    match reason {
+        StopReason::Entry => "entry".into(),
+        StopReason::Breakpoint(_) => "breakpoint".into(),
+        StopReason::Step => "step".into(),
+        StopReason::Pause => "pause".into(),
+        StopReason::Exception { description } => format!("exception: {description}"),
+        StopReason::Goto => "goto".into(),
+        StopReason::Restart => "restart".into(),
+    }
 }
 
 fn short_type_name(full: &str) -> String {

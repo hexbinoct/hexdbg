@@ -1,9 +1,10 @@
 //! The hexdbg engine: sessions, launch, breakpoints, stepping, frames, scopes, values.
 //!
 //! No protocol types live here. The `hexdbg` binary is a thin DAP front door over
-//! [`Engine`], and `ROADMAP.md` §5's in-process agent host will be a second one
-//! (`DESIGN.md` §1, §2).
+//! [`Engine`], and `hexdbg mcp` a second one, for agents: `ROADMAP.md` §5's snapshot and
+//! trace, experimental (`agent.rs`, `DESIGN.md` §1, §2, §11).
 
+pub mod agent;
 mod breakpoints;
 mod browsable;
 mod collections;
@@ -33,6 +34,7 @@ pub mod symbols;
 mod types;
 mod values;
 
+pub use agent::{Cell, TraceEnd, TraceRow, TraceSpec, TraceTable};
 pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, LineBreakpoint};
 pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
