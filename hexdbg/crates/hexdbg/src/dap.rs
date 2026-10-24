@@ -62,8 +62,8 @@ fn non_empty(v: &Value) -> Option<String> {
 }
 
 /// DAP's `ExceptionDetails`: the message only when there is one, and the inner exception
-/// as the one-element array the schema makes it. No `stackTrace`: the frames are the
-/// structured answer and a rendered trace is a func-eval away (Phase 3).
+/// as the one-element array the schema makes it; `stackTrace` when the func-eval setting
+/// let the `StackTrace` property be read (`always`).
 fn exception_details_json(details: &ExceptionDetails) -> Value {
     let mut body = json!({
         "fullTypeName": details.full_type_name,
@@ -75,6 +75,9 @@ fn exception_details_json(details: &ExceptionDetails) -> Value {
     }
     if let Some(inner) = &details.inner {
         body["innerException"] = json!([exception_details_json(inner)]);
+    }
+    if let Some(trace) = &details.stack_trace {
+        body["stackTrace"] = json!(trace);
     }
     body
 }

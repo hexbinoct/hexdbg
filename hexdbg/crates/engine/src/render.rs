@@ -252,6 +252,24 @@ fn resolve_type(name: &str, first: usize, modules: &Modules) -> Option<(usize, u
 /// was thrown.") -- with the call escalation needs made where the session's setting makes
 /// one. Where the property cannot be read, the stored `_message`, which is what was shown
 /// before step 4 and what netcoredbg shows.
+/// An exception's `StackTrace` property, read as `exception_message` reads `Message`, for
+/// `exceptionInfo`'s `details.stackTrace` (Visual Studio Code's exception widget shows it).
+/// The getter builds the text with a `System.Diagnostics.StackTrace`, whose frames come from
+/// the runtime, so it is a call: made under `always`, absent under `onRequest` and `never`.
+/// Nothing is put in its place: the exception's frames are in its `_stackTrace` bytes, and
+/// the stop's frames are not the exception's once it has been caught and rethrown.
+pub(crate) fn exception_stack_trace(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<String> {
+    if funceval::mode() == crate::settings::FuncEvalMode::Never {
+        return None;
+    }
+    match funceval::rendering_code(|| getter::display_member(exception, "StackTrace", false, modules, None)) {
+        Some(Ok(Got::Live(text))) => values::string_text(&text).ok().flatten(),
+        Some(Ok(Got::Computed { text: Some(t), .. })) => Some(t),
+        _ => None,
+    }
+    .filter(|t| !t.is_empty())
+}
+
 pub(crate) fn exception_message(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<String> {
     let stored = || values::member(exception, "_message", modules, None).ok().and_then(|m| values::string_text(&m).ok().flatten());
     if funceval::mode() == crate::settings::FuncEvalMode::Never {

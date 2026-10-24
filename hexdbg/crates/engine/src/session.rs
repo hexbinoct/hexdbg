@@ -268,6 +268,11 @@ pub struct ExceptionDetails {
     /// invented.
     pub message: Option<String>,
     pub inner: Option<Box<ExceptionDetails>>,
+    /// The `StackTrace` property, as the program would answer it, on the outermost exception
+    /// only, and only where `exceptionInfo` may read it (`render::exception_stack_trace`): a
+    /// call under `always`; absent otherwise, never rebuilt from the frames, which are the
+    /// stop's and not the exception's once it has been rethrown.
+    pub stack_trace: Option<String>,
 }
 
 /// One condition of an exception filter. Empty matches every type.
@@ -2143,7 +2148,7 @@ impl Controller {
         }
         let details = match &exception {
             Some(e) => exception_details(e, &process.modules, 0),
-            None => ExceptionDetails { full_type_name: full_type_name.clone(), type_name: short_type_name(&full_type_name), message: None, inner: None },
+            None => ExceptionDetails { full_type_name: full_type_name.clone(), type_name: short_type_name(&full_type_name), message: None, inner: None, stack_trace: None },
         };
         // vsdbg's wording, which netcoredbg also uses: the text a client puts in the stop
         // banner, and the description the exception pane shows with the message added.
@@ -2757,7 +2762,9 @@ impl Controller {
         let (read, _, _) = self.with_initializers(s, thread_id, allow, Some("$exception.Message"), Vec::new(), |s| {
             let exception = com_get!(thread, GetCurrentException => ICorDebugValue)?;
             let modules = &s.process.modules;
-            Ok(exception_details_with(&exception, modules, 0, &|e| render::exception_message(e, modules)))
+            let mut details = exception_details_with(&exception, modules, 0, &|e| render::exception_message(e, modules));
+            details.stack_trace = render::exception_stack_trace(&exception, modules);
+            Ok(details)
         });
         s.values.offer_calls = false;
         if let Ok(details) = read {
@@ -4650,7 +4657,7 @@ fn exception_details_with(exception: &ComPtr<ICorDebugValue>, modules: &Modules,
     } else {
         None
     };
-    ExceptionDetails { type_name: short_type_name(&full_type_name), full_type_name, message: text, inner }
+    ExceptionDetails { type_name: short_type_name(&full_type_name), full_type_name, message: text, inner, stack_trace: None }
 }
 
 /// The runtime's just-my-code status for the frame's method: what `apply_jmc` set from
