@@ -451,9 +451,9 @@ impl Adapter {
         column - u32::from(!self.columns_from_1.load(Ordering::Relaxed) && column > 0)
     }
 
-    /// The configuration's `sourceFileMap`, kept for the session; false when the request
-    /// was refused for it.
-    fn take_source_map(&self, request: &Value) -> bool {
+    /// The configuration's settings for what the client is shown -- `sourceFileMap`, and
+    /// `logging` -- kept for the session; false when the request was refused for one.
+    fn take_console_settings(&self, request: &Value) -> bool {
         // `logging`, read with the rest of the configuration's console settings.
         let logging = &request["arguments"]["logging"];
         self.log_exceptions.store(logging["exceptions"].as_bool().unwrap_or(true), Ordering::Relaxed);
@@ -648,7 +648,7 @@ impl Adapter {
                     self.writer.fail(request, &e);
                     return false;
                 }
-                if !self.take_source_map(request) {
+                if !self.take_console_settings(request) {
                     return false;
                 }
                 let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
@@ -733,7 +733,7 @@ impl Adapter {
                     self.writer.fail(request, &e);
                     return false;
                 }
-                if !self.take_source_map(request) {
+                if !self.take_console_settings(request) {
                     return false;
                 }
                 self.attached_by_pid.store(true, Ordering::Relaxed);
