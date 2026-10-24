@@ -2636,8 +2636,14 @@ netcoredbg#239.
    answers a computed string's `Length` and refuses a computed value it cannot carry when
    links follow. `Polygonal.Kind.Length` and `KindOf(Polygonal).Length` answer 7
    (`funceval_dispatch.rs` `a_member_after_a_computed_property_is_read_not_dropped`, failing
-   before); `Operators.Count.Length` is refused (an `int` has no `Length`). The root static
-   property route the record suspected is not measured.
+   before); `Operators.Count.Length` is refused (an `int` has no `Length`). **The root static
+   property route the record suspected: measured, the same wrong answer, fixed** --
+   `FuncEval.StaticChains.Computed.Length` (a static property computing `"abcde"`, appended to
+   the corpus) answered `"abcde"` under `always`: `type_static`'s `?` returned the getter's
+   computed result as the whole chain, and a bare identifier naming a computed static of the
+   frame's class went down the not-found path carrying it. Both now hand the rest of the chain
+   to `after_computed` (`StaticRead::Computed`); `Computed.Length` answers 5
+   (`a_member_after_a_computed_static_property_is_read_not_dropped`, failing before).
 
    *Tests.* `cargo test` 340 -> **344**, warning-free: `display` +2 (the path/expression
    split, which refusals are the program's answer), `tests/funceval_fragments.rs` +2

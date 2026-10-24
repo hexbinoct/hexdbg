@@ -402,6 +402,15 @@ fn evaluate_chain_reporting(
                 uninitialised = read.may_be_uninitialised;
                 read.value
             }
+            // A static property of the frame's class whose getter computed its value: the
+            // answer when nothing follows, and what the rest is read from when something
+            // does -- not a name that was not found.
+            Err(computed @ (Error::Synthetic { .. } | Error::Copy(_))) => {
+                if steps.is_empty() {
+                    return Err(computed);
+                }
+                return Ok((after_computed(computed, steps, expr, frame, modules)?, None));
+            }
             Err(not_found) => {
                 // `Ns.Type.Nested.member`: the leading dotted chain names a type (by simple
                 // name, relative to the frame's namespace, nested in the frame's class or
@@ -435,6 +444,12 @@ fn evaluate_chain_reporting(
                             "'{}' is read from a computed value, and only a live value has members",
                             chain.get(used).map_or("", String::as_str)
                         )));
+                    }
+                    Some((StaticRead::Computed(computed), used)) => {
+                        if steps.len() + 1 == used {
+                            return Err(computed);
+                        }
+                        return Ok((after_computed(computed, steps.into_iter().skip(used - 1).collect(), expr, frame, modules)?, None));
                     }
                     None => return Err(not_found),
                 }
@@ -1001,6 +1016,10 @@ fn synthesize_int(n: i32, _frame: &FrameInfo, _modules: &Modules, _from: &ComPtr
 enum StaticRead {
     Live(Resolved),
     Constant(CsValue),
+    /// A static property whose getter computed its value (a string it built, a struct
+    /// copy): carried as its marker error, so a member after it is read from it
+    /// (`after_computed`) rather than the value standing in for the chain.
+    Computed(Error),
 }
 
 /// What a leading dotted chain turned out to name.
@@ -1301,7 +1320,11 @@ fn type_static(chain: &[String], expr: &str, frame: &FrameInfo, modules: &Module
     // name still refuses below, which is why this asks for the property specifically rather
     // than reusing `class_has_accessor`'s "property or method".
     if let Some(read) = getter::read_static(&class, member, modules, Some(&frame.frame)) {
-        return read.map(|value| Some((StaticRead::Live(Resolved { value, may_be_uninitialised: None }), next + 1)));
+        return match read {
+            Ok(value) => Ok(Some((StaticRead::Live(Resolved { value, may_be_uninitialised: None }), next + 1))),
+            Err(computed @ (Error::Synthetic { .. } | Error::Copy(_))) => Ok(Some((StaticRead::Computed(computed), next + 1))),
+            Err(e) => Err(e),
+        };
     }
     let type_name = meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
     if values::class_has_accessor(&class, member, modules) {

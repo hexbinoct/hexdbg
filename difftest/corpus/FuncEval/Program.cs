@@ -1037,3 +1037,16 @@ public sealed class Scoped
 {
     public int Value = 1;
 }
+
+/// <summary>
+/// A static property whose getter computes a string, at the root of a chain: a member after
+/// it is read from the computed value, never dropped (2026-10-24; a member after a computed
+/// *instance* property was dropped, <c>Polygonal.Kind.Length</c> answering "polygon").
+/// Appended, so no line above moves.
+/// </summary>
+public static class StaticChains
+{
+    public static string Word = "abc";
+
+    public static string Computed => Word + "de";
+}

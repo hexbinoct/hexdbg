@@ -267,3 +267,18 @@ fn a_member_after_a_computed_property_is_read_not_dropped() {
     let e = s.eval("FuncEval.Dispatch.Polygonal.Kind.NoSuchMember").unwrap_err().to_string();
     assert!(!e.contains("polygon"), "{e}");
 }
+
+/// The same at the root of a chain: a static property whose getter computes a string,
+/// then a member of it (`Computed.Length` is 5, `"abcde"`'s length), in every mode that
+/// answers the getter -- never the getter's result standing in for the chain.
+#[test]
+fn a_member_after_a_computed_static_property_is_read_not_dropped() {
+    for mode in ["never", "always"] {
+        let s = Stop::at("FuncEval", "funceval", mode);
+        let length = s.eval("FuncEval.StaticChains.Computed.Length").map(|v| v.value);
+        assert!(!matches!(&length, Ok(v) if v.contains("abcde")), "{mode}: {length:?}");
+        if mode == "always" {
+            assert_eq!(length.unwrap(), "5", "{mode}");
+        }
+    }
+}
