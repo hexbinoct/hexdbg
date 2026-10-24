@@ -4387,6 +4387,55 @@ is new and has no scenario. The coverage is the engine's `tests/modules.rs` (two
 `ppdb`'s corpus test, and vscode-smoke's sixth session, where VS Code itself sends the `source`
 request when it opens the stop.
 
+### Awaiting callers: hexdbg's `[Async]` frames, and a scenario where they are deterministic (2026-10-24, linux-x64)
+
+hexdbg now lists an async method's awaiting callers below the physical frames, read off the
+heap (ROADMAP §4E, DESIGN.md §7), as `[Async] Ns.Type.Method(params)` at the await each is
+suspended on. That moves `frames` rows wherever an async continuation runs on a pool thread
+and the capture's 20 frames reach the bottom; the five async scenarios were run live on the
+change (`asynciter`, `stepping`, `nc-asyncstepping`, `nc-nojmcasyncstepping`,
+`nc-asynclambdaevaluate`) and triaged per class:
+
+- **`nc-asyncstepping`, 4 rows, `expected`**: at steps 11, 17, 23 and 29 hexdbg lists 12
+  frames against netcoredbg's 9 -- the two-against-one bottom of the pool thread (Dispatch,
+  StartCallback) and `[Async] ...Program.Main(string[] args)` on lines 40, 43, 46, 47, the
+  same lines sharpdbg's synthetic caller frame shows at the same steps. The other steps reach
+  the 20-frame cap first and their recorded counts still hold; on this platform the old 9-vs-11
+  entries at those four steps no longer match (stale, for `difftest.stale`; the other
+  platforms' archives still carry them until they re-dump).
+- **`asynciter`, `flaky`**: at `after_await` (after `Task.Yield`) whether `Main` has
+  registered its continuation when the pool thread stops is the debuggee's timing -- the
+  race already recorded for sharpdbg's synthetic frame on this path, both shapes `flaky` --
+  so hexdbg lists 6 or 7 frames. The new 5-vs-7 entry is `flaky`, and the 5-vs-6 entry is
+  flipped from `expected` to `flaky` so neither shape prunes the other, as was done for
+  sharpdbg on 2026-09-15.
+- `stepping`, `nc-nojmcasyncstepping`, `nc-asynclambdaevaluate`: nothing moved on the hexdbg
+  pairing (`stepping`'s async `Main` is awaited by the synthesized entry point blocked in
+  `GetResult`, not a state machine, so it has no caller; the others reach the cap). The six
+  untriaged `stepping` rows of this run are on the netcoredbg-vs-sharpdbg pairing (sharpdbg
+  ran `Main`'s continuation inline, 4 frames) and are not this change's.
+
+**`asyncchain` is new** (`corpus/AsyncChain`): `Inner` stopped 200 ms after a `Task.Delay`,
+awaited by `Middle` (its second await), `Outer` (its third, after one in a `try` and one in
+its `finally`) and `Main`; then `Fanned`, awaited through `Task.WhenAll`'s promise. 36 entries
+and 3 rules, each class's wording taken from `asynciter`'s where the class is the same: the
+.NET 9 bottom of stack under a timer (`expected`); sharpdbg's pending-breakpoint wording and
+frame naming (rules, `expected`), its `success: true` for a failed lookup (`gap`); hexdbg's
+early-verified breakpoints, the `error: ` prefix and frame naming (`expected`). The frame
+counts are the finding. **At `inner` sharpdbg's three synthetic callers and hexdbg's three
+`[Async]` frames agree line and column for line and column (`Middle` 48, `Outer` 40, `Main`
+24)** -- two independent reconstructions of the same heap. **At `fanned` sharpdbg lists no
+caller**: its walk follows `StateMachine`/`m_stateMachine`/`m_action` fields and delegate
+targets, not a promise's own `m_continuationObject`, so `Main` awaiting `WhenAll` is not found;
+hexdbg lists `Main` on the `WhenAll` line. Against netcoredbg, which lists no logical frames,
+sharpdbg's `fanned` rows differ only in the physical bottom (`expected`), and hexdbg's frame
+counts at all three stops are `expected`: the frames are right and netcoredbg's list is not
+wrong, only less. Confirmed by a live re-run of `asyncchain`, `asynciter` and
+`nc-asyncstepping`, all three green -- and that `asynciter` run caught the other shape of the
+race (hexdbg 6 frames, no `[Async] Main`), the flipped entry matching. The chain itself is checked where it is deterministic by
+`engine/tests/async_stack.rs`, including the locals of the `[Async]` frames, which no scenario
+captures (the harness reads scopes on the top frame only).
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

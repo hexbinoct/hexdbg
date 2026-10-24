@@ -74,11 +74,11 @@
     },
     "154324c74f14646f": {
       "left": "5 items",
-      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.Thread.StartCallback() as the bottom frame (sharpdbg does too); netcoredbg stops at WorkerThreadStart. The composition of the bottom of a pool thread, not a different stop.",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.Thread.StartCallback() as the bottom frame (sharpdbg does too); netcoredbg stops at WorkerThreadStart. The composition of the bottom of a pool thread, not a different stop. 2026-10-24: flipped from expected to flaky. hexdbg now lists the awaiting caller [Async] AsyncIter.Program.Main() below these six frames when Main's continuation is registered by the time the pool thread stops (the 5-vs-7 sibling on this path), which is the debuggee's timing; 6 is the shape when it is not yet, so either count can appear and expected would be pruned by the run that showed the other.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[3].frames",
       "right": "6 items",
-      "verdict": "expected"
+      "verdict": "flaky"
     },
     "156089ca76b7e07a": {
       "left": "\"error: The name 'after' does not exist in the current context\"",
@@ -127,6 +127,14 @@
       "path": ".stops[3].evaluate.label.result",
       "right": "\"error: The name 'label' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "2fbea0b7d1db07d4": {
+      "left": "5 items",
+      "note": "2026-10-24: hexdbg's awaiting-caller frame (ROADMAP 4E, frames::async_callers). At the after_await stop on a pool thread hexdbg lists its six physical frames (StartCallback at the bottom, the 5-vs-6 entry on this path) and below them [Async] AsyncIter.Program.Main() on its 'await AddAsync(2, 3, collected)' line, read off the heap: AddAsync's task's m_continuationObject is Main's state machine box. netcoredbg lists no awaiting callers. Whether Main has registered that continuation when the pool thread stops is the debuggee's timing -- Task.Yield's continuation races Main's AwaitUnsafeOnCompleted -- the same race sharpdbg's synthetic Main frame shows on this path, so hexdbg lists 6 or 7. flaky, value-keyed (5 vs 7), with the 6-frame sibling flipped from expected to flaky so neither shape prunes the other. The frame itself is right where it appears (Main, on the await it is suspended on); corpus/AsyncChain and engine/tests/async_stack.rs check the chain where it is deterministic.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].frames",
+      "right": "7 items",
+      "verdict": "flaky"
     },
     "3af165d6b96dfaea": {
       "left": "13",
