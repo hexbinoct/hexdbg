@@ -9,6 +9,7 @@
 //! hexdbg --launch-held ADDR TOKEN -- PROGRAM ARGS...   (internal: the terminal launcher)
 //! ```
 
+mod children;
 mod dap;
 mod envfile;
 mod srcmap;

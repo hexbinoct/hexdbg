@@ -6,6 +6,7 @@
 
 mod breakpoints;
 mod browsable;
+mod children;
 mod collections;
 mod completions;
 mod condition;
@@ -35,6 +36,7 @@ mod types;
 mod values;
 
 pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, InstructionBreakpoint, LineBreakpoint};
+pub use children::{ChildProcess, HOLD as CHILD_HOLD};
 pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};

@@ -487,7 +487,7 @@ moving.
   task); the `SynchronizationContext`/`TaskScheduler` continuation shapes, a `List` of
   several awaiters and the no-PDB naming are in the walk but untested; a frame past the
   20th is cut off in difftest's captures like any other.
-- Multi-process: `dotnet run` launching a child, attach-by-name (**attach by `processName` done 2026-10-24**, `engine::procs`: the executable's name or, under `dotnet`, the assembly's; one match or a refusal naming them; Linux and macOS), auto-attach to children
+- Multi-process: `dotnet run` launching a child, attach-by-name (**attach by `processName` done 2026-10-24**, `engine::procs`: the executable's name or, under `dotnet`, the assembly's; one match or a refusal naming them; Linux and macOS), auto-attach to children (**done 2026-10-24**, §4F "Child processes")
 
 ### F. Targets & transports
 
@@ -498,6 +498,41 @@ moving.
 - **Remote transports** — `pipeTransport`. vsdbg's SSH / docker story is a real reason
   people stay on it. sharpdbg lacks this too (their issue #14).
 - Startup-suspend / wait-for-debugger (`DOTNET_DefaultDiagnosticPortSuspend`)
+- **Child processes** (Phase 7 multi-process) -- **done 2026-10-24** for Linux, as a launch
+  or attach setting `autoAttachChildProcesses` (**default false here; js-debug's
+  `autoAttachChildProcesses` defaults to true, vsdbg has no such feature -- the default is
+  the user's call**). A .NET process the debuggee starts, directly or through processes that
+  are not .NET (`Process.Start("dotnet", "Child.dll")`, `dotnet run`, a test host), is noticed
+  from `/proc` (`engine/src/children.rs`: the tree every 1 ms when the newest pid has
+  changed, every 50 ms otherwise), registered for with dbgshim's `RegisterForRuntimeStartup`
+  -- nothing attaches -- and held in the startup callback, transport up and no managed code
+  run; the adapter sends `startDebugging` (an `attach` to its pid with the parent's debugging
+  settings and a loopback rendezvous, `crates/hexdbg/src/children.rs`); VS Code opens a child
+  session with a second adapter, which attaches and says so; the hold is released and the
+  child's breakpoints bind before its `Main`. DESIGN.md §5 records the four measured facts:
+  a registration in one process holds a runtime for a debugger in another; the window from
+  fork to transport is 10-18 ms (1 ms look: 40 of 40 caught, 1 of 40 missed under four busy
+  loops); dbgshim calls back at once, holding nothing, when the transport is already up, so a
+  child first seen so is announced **found late** (attached running; the console says its
+  early code was not debugged); and a runtime whose announcement was answered waits for a
+  debugger forever, so a child no session attaches to is attached-and-detached once and runs
+  on. **Evidence:** neither oracle has the feature (netcoredbg, sharpdbg: no
+  `startDebugging`, no child-process code). Tests: `engine/tests/children.rs` (caught at
+  startup and stopped on `Main`'s first statement by a second engine, nothing printed;
+  abandoned and let go; not watched unless asked; a child already running found late; the
+  first, second and fourth fail with the watcher, the hold's let-go or the watcher off),
+  corpus `Children/Parent` + `Children/Child`, unit tests of the tree walk, the inherited
+  configuration and the rendezvous token; vscode-smoke session 14 (VS Code receives
+  `startDebugging`, opens the child session as the parent's child, which stops at the child's
+  breakpoint with its arguments readable; fails at the `startDebugging` wait with the watcher
+  off). **Not done:** macOS is built on `ps` and not run (no pid counter: a 50 ms look, fewer
+  children caught at startup); Windows not built (the console says so); the child session's
+  `exited` code is 0 as for every attach (its parent reaps it; the parent's session has the
+  real one); the terminate-on-disconnect of a launched parent's child is the launch path's
+  and not driven by a test; a runtime that goes from its transport to its announcement in the
+  microseconds between the watcher's look and its registration would be announced as caught
+  though not held (not seen); an abandoned child's let-go session leaves an idle controller
+  thread behind.
 - **Explicitly out of scope**, so nobody wanders in: Mono / Unity (different wire
   protocol), Blazor WASM (different protocol again).
 

@@ -124,7 +124,7 @@ impl CallBack {
 
 /// Unguessable enough for a loopback rendezvous that lives for seconds: std's per-process
 /// random hash keys, mixed with the time and the pid.
-fn random_token() -> String {
+pub(crate) fn random_token() -> String {
     use std::hash::{BuildHasher, Hasher};
     let mut out = String::new();
     for i in 0..2u64 {

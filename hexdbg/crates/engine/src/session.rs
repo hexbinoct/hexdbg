@@ -108,6 +108,10 @@ pub enum DebugEvent {
     /// vsdbg's `Exception thrown: 'T' in M.dll`, which the protocol layer writes to the
     /// console when the launch's `logging.exceptions` asks.
     ExceptionThrown { text: String },
+    /// A .NET process the debuggee started (`children.rs`), when the session was asked to
+    /// watch for them (`Request::AutoAttachChildren`): caught at its runtime's startup and
+    /// held there until [`crate::ChildProcess::release`], or found already running.
+    ChildProcess(crate::children::ChildProcess),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -229,6 +233,10 @@ pub enum Request {
     /// applies to; a separate request rather than a `LaunchConfig` field so that the
     /// configuration every caller already builds is unchanged. Nothing by default.
     SymbolSettings(crate::symbols::SymbolSettings),
+    /// Whether the next launch or attach watches the debuggee for the .NET processes it
+    /// starts (`children.rs`; DAP `autoAttachChildProcesses`). Sent before the `Launch` or
+    /// `Attach` it applies to, as `SymbolSettings` is. Off by default.
+    AutoAttachChildren(bool),
     /// `count` instructions from the `instruction_offset`th around `address + offset` (DAP
     /// `disassemble`, `disasm.rs`): the native code of the methods this stop can name,
     /// decoded, and an invalid row for every byte it cannot.
@@ -1160,6 +1168,10 @@ struct Controller {
     cancel: std::sync::Arc<Cancel>,
     /// What the session may fetch, from the last `SymbolSettings` request.
     symbol_settings: crate::symbols::SymbolSettings,
+    /// From the last `AutoAttachChildren` request: watch the debuggee's children.
+    watch_children: bool,
+    /// The watcher of the debuggee's children while it runs (`children.rs`).
+    children: Option<crate::children::Watcher>,
 }
 
 /// A breakpoint hit whose gates may make calls in the program: the thread that hit it and
@@ -1194,6 +1206,8 @@ impl Controller {
             evaluating: false,
             goto_places: Vec::new(),
             symbol_settings: Default::default(),
+            watch_children: false,
+            children: None,
         }
     }
 
@@ -1783,6 +1797,7 @@ impl Controller {
     }
 
     fn on_exit(&mut self, process: &ComPtr<ICorDebugProcess>) {
+        self.children = None;
         let code = exit_code(process);
         self.state = State::Exited;
         self.emit(DebugEvent::Exited { code });
@@ -1798,6 +1813,10 @@ impl Controller {
             Request::Attach { pid, just_my_code, step_filtering, func_eval } => self.attach(pid, just_my_code, step_filtering, func_eval),
             Request::SymbolSettings(settings) => {
                 self.symbol_settings = settings;
+                Ok(Reply::Done)
+            }
+            Request::AutoAttachChildren(on) => {
+                self.watch_children = on;
                 Ok(Reply::Done)
             }
             Request::FuncEvalSettings => match &self.state {
@@ -2444,6 +2463,7 @@ impl Controller {
             Some(held) => launch::launch_held(&self.shim, held, sink)?,
             None => launch::launch(&self.shim, &cfg, sink, otx)?,
         };
+        self.watch_children_of(&attached);
         self.launch_cfg = Some(cfg.clone());
         self.state = State::Running(Process {
             attached,
@@ -2489,6 +2509,7 @@ impl Controller {
             let _ = tx.send(Msg::Event(e));
         });
         let attached = launch::attach(&self.shim, pid, sink)?;
+        self.watch_children_of(&attached);
         let cfg = LaunchConfig {
             program: std::path::PathBuf::new(),
             args: Vec::new(),
@@ -2526,6 +2547,22 @@ impl Controller {
             init_failed: HashMap::new(),
         });
         Ok(Reply::Done)
+    }
+
+    /// Start watching the debuggee's children when the session asked for it. A watcher that
+    /// cannot start is said on the console, not the launch's failure: the program itself is
+    /// being debugged.
+    fn watch_children_of(&mut self, attached: &Attached) {
+        self.children = None;
+        if !self.watch_children {
+            return;
+        }
+        let mut pid = 0u32;
+        let started = com_call!(attached.process, GetID, &mut pid).map_err(Error::from).and_then(|_| crate::children::watch(pid, &self.shim.path, self.events.clone()));
+        match started {
+            Ok(watcher) => self.children = Some(watcher),
+            Err(e) => self.emit(DebugEvent::Output(OutputChunk { stderr: true, text: format!("hexdbg: child processes will not be debugged: {e}\n") })),
+        }
     }
 
     fn step(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
@@ -2666,6 +2703,8 @@ impl Controller {
     }
 
     fn disconnect(&mut self, terminate: bool) {
+        // The watcher lets every child it still holds go: its session is ending.
+        self.children = None;
         let process = match std::mem::replace(&mut self.state, State::Transition) {
             State::Running(p) => Some(p),
             State::Stopped(s) => {

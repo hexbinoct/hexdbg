@@ -9,6 +9,11 @@
 use std::fs::File;
 use std::time::{Duration, Instant};
 
+/// The CoreCLR module mapped in `pid` now, if any: one look, no wait.
+pub fn find_coreclr(pid: u32) -> Option<String> {
+    imp::find_coreclr(pid)
+}
+
 /// The runtime has to be up before ICorDebug can attach. Poll the process's module list
 /// rather than guessing a sleep duration.
 pub fn wait_for_coreclr(pid: u32, timeout: Duration) -> Option<String> {
