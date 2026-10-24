@@ -1,0 +1,964 @@
+From 5dc7572e0b35e7049b4810ce35da40868bcbc7d1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 24 Oct 2026 20:25:57 +0000
+Subject: [PATCH] Interpreter answers GetArrayDataReference and Unsafe.Add:
+ LINQ's span path with a lambda
+
+MemoryMarshal.GetArrayDataReference<T>(T[]) is the JIT's ldelema at 0 (a null
+check, then element 0's address with no range check) and Unsafe.Add<T>(ref T,
+int|nint|nuint) is source + offset * sizeof(T). Both are answered by the
+interpreter where the result is a pointer it already represents: an element
+pointer (debuggee or built array), moved by whole elements, and any pointer
+moved by zero. Everything else stays the placeholder's refusal. A read or write
+through an element pointer past the end (an empty array's element 0, Add past
+the last element) is refused, never reported as an IndexOutOfRangeException.
+
+linq under always: nums.Any/All/Count/First with a lambda answer true/true/3/5,
+sharpdbg's values; toSort.Sort reaches the catch rule in ArraySortHelper.Sort.
+Under onRequest/never, people.FindIndex(p => p.Initial == 'C') answers 2 with
+no call (String.get_Chars at index 0 is Add by zero). linq triaged (19
+entries, three classes) and confirmed live green; collections, views,
+comparer, gates, usings, nc-evalarraysindexers, nc-extensionmethods green.
+
+Admitted under the 2026-09-24 line for JIT placeholders (EVALUATOR.md section 8
+question 10, "Built 2026-10-24 ... a span over the program's array"), which
+also records a found-not-fixed: TryGetSpan's type comparison answers false for
+string element types. cargo test 348 -> 356.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XCk2VYVwUw7U6jjGnbEtrB
+---
+ difftest/README.md                           |  17 +++
+ difftest/corpus/Linq/Program.cs              |  32 ++++
+ difftest/scenarios/adjudications/linq.json   | 152 +++++++++++++++++++
+ hexdbg/EVALUATOR.md                          |  78 ++++++++++
+ hexdbg/crates/cil/src/interp.rs              |  48 ++++--
+ hexdbg/crates/cil/src/memory.rs              |  20 +++
+ hexdbg/crates/cil/tests/interpret.rs         | 139 +++++++++++++++++
+ hexdbg/crates/engine/src/eval/memory.rs      |  23 ++-
+ hexdbg/crates/engine/tests/funceval_spans.rs | 149 ++++++++++++++++++
+ hexdbg/crates/engine/tests/linq.rs           |   8 +-
+ 10 files changed, 649 insertions(+), 17 deletions(-)
+ create mode 100644 hexdbg/crates/engine/tests/funceval_spans.rs
+
+diff --git a/difftest/README.md b/difftest/README.md
+index bc5fd92..eb413ee 100644
+--- a/difftest/README.md
++++ b/difftest/README.md
+@@ -4364,6 +4364,23 @@ netcoredbg says `__Canon` (`gap` on netcoredbg), and `byName["unit"]` shown `(1,
+ `nc-evalarraysindexers` stayed green because its `dictmsmi[...].i` always-arm rows now agree
+ with both oracles outright -- the `gap` entries that held them are stale, left for the prune.
+ 
++**A span over the program's array (2026-10-24): `GetArrayDataReference` and `Unsafe.Add`
++answered by the interpreter.** EVALUATOR.md section 8 question 10, "Built 2026-10-24 ... a
++span over the program's array". Counted first: in `captures-run4` only `linq`'s always arm
++names `GetArrayDataReference`, and only `linq` and `collections` name `Unsafe.Add` or
++`String.get_Chars`. `linq` live, 19 entries, three classes: the four lambda rows on a
++`List<int>` (`nums.Any`/`All`/`Count`/`First`) answer true/true/3/5, **sharpdbg's values**
++and the program's locals (`gap` on netcoredbg, which does not parse a lambda);
++`toSort.Sort((a, b) => ...)` moves to the catch
++rule in `ArraySortHelper<T>.Sort` -- the program wraps the lambda's division by zero in an
++`InvalidOperationException`, sharpdbg's answer, and the interpreter runs no `catch` (`gap`
++on hexdbg, as `youngest.Apply(p => p.Age / (p.Age - 27))`); and in the onRequest arm
++`people.FindIndex(p => p.Initial == 'C')` answers 2 with no call, `Unsafe.Add` moved by zero
++being the pointer itself (`gap` on netcoredbg). Confirmed live green. `collections`, `views`,
++`comparer`, `gates`, `usings`, `nc-evalarraysindexers` and `nc-extensionmethods` live: green,
++nothing moved. The entries quoting the `GetArrayDataReference` wall are stale, left for the
++prune.
++
+ ## Reported upstream
+ 
+ Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
+diff --git a/difftest/corpus/Linq/Program.cs b/difftest/corpus/Linq/Program.cs
+index a60c786..4d22d57 100644
+--- a/difftest/corpus/Linq/Program.cs
++++ b/difftest/corpus/Linq/Program.cs
+@@ -171,3 +171,35 @@ public sealed class Person(string name, int age, Address home)
+         }
+     }
+ }
++
++/// <summary>
++/// Appended 2026-10-24, so no line above moves: LINQ's span fast path over empty storage and
++/// over an array. <c>TryGetSpan</c> takes a <c>List</c>'s or an array's elements as a span
++/// built from <c>MemoryMarshal.GetArrayDataReference</c> -- for an empty array "where element
++/// 0 would have been", which is never read -- and <c>Unsafe.Add</c> by the start.
++/// <c>Spans.Empty.Any(n =&gt; n &gt; 0)</c> is false, <c>Spans.Empty.All(...)</c> true,
++/// <c>Spans.NoInts.Count(...)</c> 0, <c>Spans.Some.Count(n =&gt; n &gt; 5)</c> 2 and
++/// <c>Spans.Some.First(n =&gt; n &gt; 5)</c> 8. Initialised by a module initializer, so every
++/// mode reads the same values at the stop; nothing here prints.
++/// </summary>
++public static class Spans
++{
++    public static readonly List<int> Empty = new List<int>();
++    public static readonly int[] NoInts = Array.Empty<int>();
++    public static readonly int[] Some = { 4, 8, 15 };
++
++    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
++    static Spans()
++    {
++    }
++
++    internal static void Touch()
++    {
++    }
++}
++
++internal static class SpansInitializer
++{
++    [System.Runtime.CompilerServices.ModuleInitializer]
++    internal static void Initialize() => Spans.Touch();
++}
+diff --git a/difftest/scenarios/adjudications/linq.json b/difftest/scenarios/adjudications/linq.json
+index 6893a91..855ed11 100644
+--- a/difftest/scenarios/adjudications/linq.json
++++ b/difftest/scenarios/adjudications/linq.json
+@@ -512,6 +512,14 @@
+       "right": "True",
+       "verdict": "gap"
+     },
++    "1950a804d06df914": {
++      "left": "False",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.First(n => n > 4).success",
++      "right": "True",
++      "verdict": "gap"
++    },
+     "19706f8ce9b016d7": {
+       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+       "note": "hexdbg-always/net10.0 (funcEval always), the wall after the Type-identity one (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4): nums.Any / All / Count / First with a lambda, and toSort.Sort with one, get past source.GetType() == typeof(...) now and stop at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer (not made as a leaf, as recorded), where every enclosing frame takes the lambda written in the expression, which has no delegate in the program -- so no call can stand in. Predicted before the run by reading the source, and measured. sharpdbg answers them (true, true, 3, 5; the sort throws); netcoredbg does not parse a lambda. Gap on hexdbg: a lambda as a delegate in the program is not built.",
+@@ -760,6 +768,14 @@
+       "right": "True",
+       "verdict": "gap"
+     },
++    "2551973b956a3ab1": {
++      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
++      "right": "<absent>",
++      "verdict": "gap"
++    },
+     "2592649dccb6bd36": {
+       "left": "<absent>",
+       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+@@ -840,6 +856,14 @@
+       "right": "'int'",
+       "verdict": "gap"
+     },
++    "28ce734857430d63": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Count(n => n > 3).type",
++      "right": "'int'",
++      "verdict": "gap"
++    },
+     "28fddf396e663f18": {
+       "left": "'int'",
+       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+@@ -896,6 +920,14 @@
+       "right": "113",
+       "verdict": "expected"
+     },
++    "2c9973b130944e1c": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Any(n => n > 8).type",
++      "right": "'bool'",
++      "verdict": "gap"
++    },
+     "2c9a400245268a2d": {
+       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+@@ -1728,6 +1760,14 @@
+       "right": "'2'",
+       "verdict": "gap"
+     },
++    "53082955905d13c1": {
++      "left": "<absent>",
++      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), Unsafe.Add moved by zero (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): p.Initial is => Name[0], and String.get_Chars is Unsafe.Add(ref _firstChar, (nint)(uint)index), the JIT placeholder this row was found on (2026-09-24). Unsafe.Add<T>(ref T, ...) is now answered by the interpreter where its result is a pointer it represents exactly -- an element pointer moved by whole elements, and any pointer moved by zero, which is itself -- so index 0 reads _firstChar with no call, and the row answers 2 under onRequest where it was offered as a call to String.get_Chars: sharpdbg's value, and the always arm's. A non-zero index into a string is still the placeholder (an address our heap does not have) and still a call. netcoredbg cannot parse the lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
++      "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').result",
++      "right": "'2'",
++      "verdict": "gap"
++    },
+     "5333149260835022": {
+       "left": "'{System.Collections.Generic.List<int>}'",
+       "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+@@ -1776,6 +1816,14 @@
+       "right": "'bool'",
+       "verdict": "gap"
+     },
++    "553bdf24f0f60d39": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.First(n => n > 4).type",
++      "right": "'int'",
++      "verdict": "gap"
++    },
+     "55783259e10615ce": {
+       "left": "<absent>",
+       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Under always, Environment.CurrentManagedThreadId -- an FCall, unreadable here because the stopped thread has no Thread object -- is made in the program, so the LINQ iterator's constructor completes; the iterator is then an object this evaluation built in its own heap (section 8 question 8), and as the intermediate of a chain (`.Count()`, `.Sum()`, `.First()` on it) it is refused: 'its result is a new ... that this evaluation built and the program does not have'. The call was made; the wall moved to the built-intermediate rule. gap on hexdbg.",
+@@ -2152,6 +2200,14 @@
+       "right": "'3'",
+       "verdict": "gap"
+     },
++    "6a54ef5e8a76ef7b": {
++      "left": "False",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.All(n => n > 0).success",
++      "right": "True",
++      "verdict": "gap"
++    },
+     "6a93a7ce94b0d53a": {
+       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
+@@ -2392,6 +2448,14 @@
+       "right": "'7'",
+       "verdict": "gap"
+     },
++    "72c7502170b3c198": {
++      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
++      "note": "hexdbg-always/net10.0 (funcEval always), the wall after GetArrayDataReference (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): with the placeholder answered as ldelema at element 0 and Unsafe.Add as an element pointer moved by whole elements, toSort.Sort((a, b) => ...) now runs as far as the comparison: new Span<T>(_items, 0, _size), MemoryExtensions.Sort, ArraySortHelper<T>.Sort, whose try calls the lambda, and the lambda divides by zero. The program's catch there wraps it in an InvalidOperationException (sharpdbg's answer: 'Evaluation threw System.InvalidOperationException'); the interpreter runs no catch, so it refuses by the catch rule ('the lambda failed inside a try block in ArraySortHelper<T>.Sort (IL_0002) that has a catch handler, so if it threw, the program would have handled it'), as youngest.Apply(p => p.Age / (p.Age - 27)) is, and List<T>.Sort cannot be made in its place because it takes the lambda. Nothing is written: toSort is unchanged. gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).message",
++      "right": "\"'toSort.Sort((a, b) => a.Length / (b.Length - b.Length))' is not evaluated: the lambda failed inside a try block in 'System.Collections.Generic.ArraySortHelper`1.Sort' (IL_0002) that has a catch handler, so if it threw, the program would have handled it: Attempted to divide by zero; and 'System.Collections.Generic.List`1.Sort', the call it was reached from, cannot be made in the program in its place: its argument 1 is a lambda written in the expression, which has no delegate in the program\"",
++      "verdict": "gap"
++    },
+     "7480bfbc3720d05a": {
+       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+@@ -2568,6 +2632,14 @@
+       "right": "'int'",
+       "verdict": "gap"
+     },
++    "7c6b8bd5d4e391b6": {
++      "left": "False",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Any(n => n > 8).success",
++      "right": "True",
++      "verdict": "gap"
++    },
+     "7c982036d5796a6f": {
+       "left": "False",
+       "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse.",
+@@ -2648,6 +2720,14 @@
+       "right": "'true'",
+       "verdict": "gap"
+     },
++    "80d6a87484b17c6a": {
++      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Count(n => n > 3).message",
++      "right": "<absent>",
++      "verdict": "gap"
++    },
+     "818af08c614d63b6": {
+       "left": "'error: 0xADDR'",
+       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+@@ -3024,6 +3104,14 @@
+       "right": "<absent>",
+       "verdict": "gap"
+     },
++    "90843ec999668efb": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.All(n => n > 0).type",
++      "right": "'bool'",
++      "verdict": "gap"
++    },
+     "91bbb1246e600371": {
+       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+       "note": "hexdbg-always/net10.0 (funcEval always), the wall after the Type-identity one (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4): nums.Any / All / Count / First with a lambda, and toSort.Sort with one, get past source.GetType() == typeof(...) now and stop at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer (not made as a leaf, as recorded), where every enclosing frame takes the lambda written in the expression, which has no delegate in the program -- so no call can stand in. Predicted before the run by reading the source, and measured. sharpdbg answers them (true, true, 3, 5; the sort throws); netcoredbg does not parse a lambda. Gap on hexdbg: a lambda as a delegate in the program is not built.",
+@@ -3496,6 +3584,14 @@
+       "right": "\"'nums.Count(n => n > 3)' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret; it is not run in the program instead: 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' returns a reference (a managed pointer), which a func-eval cannot hand back; and 'System.Linq.Enumerable.Count', the call it was reached from, cannot be made in the program in its place: its argument 2 is a lambda written in the expression, which has no delegate in the program\"",
+       "verdict": "gap"
+     },
++    "a8c3a8a4e86ec944": {
++      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Any(n => n > 8).message",
++      "right": "<absent>",
++      "verdict": "gap"
++    },
+     "a8e69546a374508d": {
+       "left": "<absent>",
+       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+@@ -4136,6 +4232,14 @@
+       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+       "verdict": "expected"
+     },
++    "c3ee710d21812d6d": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Any(n => n > 8).result",
++      "right": "'true'",
++      "verdict": "gap"
++    },
+     "c40bdc41a8684966": {
+       "left": "<absent>",
+       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+@@ -4264,6 +4368,14 @@
+       "right": "True",
+       "verdict": "gap"
+     },
++    "c9b1ac0cc9ebb1ba": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Count(n => n > 3).result",
++      "right": "'3'",
++      "verdict": "gap"
++    },
+     "ca12b69dfc8e62a6": {
+       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
+@@ -4280,6 +4392,14 @@
+       "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' run in the program; expand to run it>\"",
+       "verdict": "expected"
+     },
++    "ca44baa13c1738fd": {
++      "left": "<absent>",
++      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), Unsafe.Add moved by zero (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): p.Initial is => Name[0], and String.get_Chars is Unsafe.Add(ref _firstChar, (nint)(uint)index), the JIT placeholder this row was found on (2026-09-24). Unsafe.Add<T>(ref T, ...) is now answered by the interpreter where its result is a pointer it represents exactly -- an element pointer moved by whole elements, and any pointer moved by zero, which is itself -- so index 0 reads _firstChar with no call, and the row answers 2 under onRequest where it was offered as a call to String.get_Chars: sharpdbg's value, and the always arm's. A non-zero index into a string is still the placeholder (an address our heap does not have) and still a call. netcoredbg cannot parse the lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
++      "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').type",
++      "right": "'int'",
++      "verdict": "gap"
++    },
+     "cb6a23e8e42cd695": {
+       "left": "'error: 0xADDR'",
+       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+@@ -4728,6 +4848,14 @@
+       "right": "'int'",
+       "verdict": "gap"
+     },
++    "e5c095a45d3a5cd8": {
++      "left": "False",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.Count(n => n > 3).success",
++      "right": "True",
++      "verdict": "gap"
++    },
+     "e633e25228adc9fc": {
+       "left": "False",
+       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+@@ -5008,6 +5136,14 @@
+       "right": "True",
+       "verdict": "gap"
+     },
++    "f3c31cf39879bf14": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.All(n => n > 0).result",
++      "right": "'true'",
++      "verdict": "gap"
++    },
+     "f4f48f3e60e9c72b": {
+       "left": "<absent>",
+       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. Math.PI, a const: netcoredbg answers \"The name 'Math.PI' does not exist in the current context\"; sharpdbg answers 3.141592653589793. gap on netcoredbg.",
+@@ -5016,6 +5152,22 @@
+       "right": "'double'",
+       "verdict": "gap"
+     },
++    "f5a6daf7a52dc8f2": {
++      "left": "<absent>",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.First(n => n > 4).result",
++      "right": "'5'",
++      "verdict": "gap"
++    },
++    "f5edcee8e58cb3d5": {
++      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
++      "note": "hexdbg-always/net10.0 (funcEval always), a span over the program's array (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a span over the program's array'): nums.Any / All / Count / First with a lambda on a List<int> now answer true / true / 3 / 5, sharpdbg's values and the program's own locals (anyOver8, allOver0, countOver3, firstOver4). They stopped at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer, with the lambda in every enclosing frame. The interpreter now answers that placeholder itself as ldelema at element 0 (the JIT's expansion: a null check and element 0's address, no range check) and Unsafe.Add<T>(ref T, ...) as that element pointer moved by whole elements -- both pointers it already represents, admitted under the 2026-09-24 line for JIT placeholders -- so LINQ's span fast path, the lambda included, is interpreted whole; GetType() is still made in the program. netcoredbg cannot parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "path": ".stops[0].evaluate.nums.First(n => n > 4).message",
++      "right": "<absent>",
++      "verdict": "gap"
++    },
+     "f666f22398d89947": {
+       "left": "True",
+       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
+diff --git a/hexdbg/EVALUATOR.md b/hexdbg/EVALUATOR.md
+index 63428e0..00029a0 100644
+--- a/hexdbg/EVALUATOR.md
++++ b/hexdbg/EVALUATOR.md
+@@ -2646,6 +2646,84 @@ netcoredbg#239.
+    each expansion making it). Both integration tests fail with `expression_value` switched
+    off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
+ 
++   **Built 2026-10-24 (linux-x64): a span over the program's array -- two more JIT
++   placeholders answered by the interpreter** (`cil` `JitIntrinsic::ArrayDataReference`/
++   `AddElements`, `interp.rs` `past_the_end`; `eval/memory.rs` `jit_intrinsic`). NEXT.md's
++   item 2, the wall the `linq` always rows stopped at: `nums.Any`/`All`/`Count`/`First` with a
++   lambda on a `List<int>`, and `toSort.Sort` with one, got past `GetType() == typeof(...)`
++   (item 4 above) and stopped at `MemoryMarshal.GetArrayDataReference`, a placeholder
++   returning a managed pointer, which no func-eval hands back; every enclosing frame takes
++   the lambda, so escalation had nothing to make. *Counted first*: in `captures-run4` only
++   `linq`'s always arm names it (5 rows); `Unsafe.Add` or `String.get_Chars` only `linq` and
++   `collections`.
++
++   *What, and why it is the 2026-09-24 line applied, not a new rule.* The line: an admitted
++   placeholder's answer is a question about a value the interpreter already holds in its
++   own representation, which the JIT's body only spells at machine level; an address is not
++   one, reinterpreting storage is not. **`GetArrayDataReference<T>(T[])`** is, by the JIT's
++   own expansion (`importercalls.cpp`, 10.0.13: a null check, then `gtNewArrayIndexAddr(array,
++   0)` with the range check cleared), `ldelema` at 0 -- a `ManagedPtr::Element` (or
++   `BuiltElement`), which the interpreter already makes; a null array throws the program's
++   `NullReferenceException`. **`Unsafe.Add<T>(ref T, int | nint | nuint)`** is `source +
++   offset * sizeof(T)` (`NI_SRCS_UNSAFE_Add`), answered only where the sum is again a pointer
++   the interpreter represents: an element pointer moved by whole elements (a `ref T` into a
++   `T[]`, or by covariance into an array of `T`-sized elements -- `string[]` as `object[]`,
++   `int[]` as `uint[]` -- so the element size is `sizeof(T)` and the sum is an index), and
++   any pointer moved by zero, which is itself. Refused, with the placeholder's sentence as
++   before: a non-zero offset on anything but an element pointer (a string's `_firstChar`, a
++   local, a field), an index below 0, `Add<T>(void*, int)` (it arrives as a native int), and
++   the non-generic `GetArrayDataReference(Array)` (it has a body). **Past the end**: an empty
++   array's "where element 0 would have been" (CoreLib's own contract: never dereferenced),
++   or `Add` beyond the last element, makes a pointer that compares and moves like any; a read
++   or write through it is undefined in the program and is refused (`past_the_end`), never
++   reported as an `IndexOutOfRangeException` the program would not have thrown -- the
++   interpreter's built-array read through such a pointer used to say exactly that. **The
++   record said otherwise once**: the 2026-09-24 note on `people.FindIndex(p => p.Initial ==
++   'C')` called answering `Unsafe.Add` "a section 8 decision like IsNullRef's, not taken",
++   and the decision that day listed two placeholders and "the rest stay refused". These two
++   are admitted under that decision's stated line at the coordinator's direction; if the
++   user reads the list as closed, each is one match arm in `jit_intrinsic` to take out.
++
++   *Measured* (`always` unless said). `nums.Any(n => n > 8)` true, `All(n => n > 0)` true,
++   `Count(n => n > 3)` 3, `First(n => n > 4)` 5 -- **sharpdbg's values**, the program's own
++   locals; LINQ's span fast path, lambda included, interpreted whole after the made
++   `GetType()`. `toSort.Sort((a, b) => ...)` reaches the comparison (`new Span<T>(_items, 0,
++   _size)`, `ArraySortHelper<T>.Sort`'s `try`), the lambda divides by zero, and the catch rule
++   refuses it (the program wraps it in `InvalidOperationException`, sharpdbg's answer); the
++   list is untouched. Under `onRequest` and `never` these rows are unchanged: `GetType()`'s
++   `GetMethodTable` is still a call (offered; refused). **And one row moved under
++   `onRequest`/`never`**: `String.get_Chars` is `Unsafe.Add(ref _firstChar, index)`, so
++   `people.FindIndex(p => p.Initial == 'C')` (`Name[0]`) answers 2 with no call, where it was
++   offered as a call to `get_Chars`; `Name[1]` is still the placeholder. `nums.Contains(9)`
++   and `Array.IndexOf(words, words[1])` still answer through the made `IndexOf` (the next
++   wall inside is `Unsafe.As<T, int>(ref ...)`, reinterpretation, refused). `span[3]` on a
++   program `Span` over `stackalloc` stays refused (its `_reference` is not an element
++   pointer). Scenarios live: `linq` (19 entries, three classes, difftest/README.md),
++   `collections`, `views`, `comparer`, `gates`, `usings`, `nc-evalarraysindexers`,
++   `nc-extensionmethods` green with nothing to triage.
++
++   *Found, not fixed (item 4's, measured here).* With these two switched off, `words.Count(w
++   => w.Length < 3)`, `words.Any(...)` and `toSort.Any(...)` answered anyway while
++   `people.Any(...)` and an `int[]`'s stopped at `GetArrayDataReference`: for a `string`
++   element type `TryGetSpan`'s `GetType() == typeof(TSource[])` and `== typeof(List<TSource>)`
++   both came out **false**, and LINQ took its enumerator path -- a wrong intermediate that
++   the final answers do not show (both paths compute the same value), so item 4's
++   "`words.Count` answers 2" was right by the slow path. From the code only, not measured:
++   `type_identity` keys `System.String` as `ee` when ICorDebug gives `ELEMENT_TYPE_STRING` and
++   as `t<module>:<typedef>` when it gives a `CLASS` (the same for `System.Object`), so the
++   same type compares unequal depending on where it came from. No expression the binder
++   accepts shows it directly (`AsSpan<T>(T[])` and `GetType() == typeof` do not bind), so it
++   is left with a recorded symptom and no test.
++
++   *Tests.* `cargo test` 348 -> **356**, warning-free: `cil` +4 (element 0 and `Add` by an
++   `int` and a backwards `nint`, the same pointer `ldelema` makes; null throws; past the end
++   refused on an empty array and after `Add`; `Add` on a local by one and before element 0
++   is the placeholder's refusal, by zero the local), `tests/funceval_spans.rs` +4 (the four
++   rows and `Spans.Some`, `words`, `people`; empty storage -- `Spans.Empty`/`NoInts`, appended
++   to `corpus/Linq` with a module initializer -- made and never read; the sort at the catch
++   rule; a string's first character under `never`). Each fails with its half switched off.
++   `linq.rs` now asserts the `Initial` row answers and `Name[1]` is refused.
++
+ ## 9. Kick-off checklist, 2026-09-11
+ 
+ 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
+diff --git a/hexdbg/crates/cil/src/interp.rs b/hexdbg/crates/cil/src/interp.rs
+index 65bbac1..fedffd9 100644
+--- a/hexdbg/crates/cil/src/interp.rs
++++ b/hexdbg/crates/cil/src/interp.rs
+@@ -244,6 +244,18 @@ const INVALID_CAST: &str = "System.InvalidCastException";
+ const DIVIDE_BY_ZERO: &str = "System.DivideByZeroException";
+ const ARITHMETIC: &str = "System.ArithmeticException";
+ 
++/// A read or write through an element pointer outside its array. `ldelema` never makes one
++/// (it throws first); `MemoryMarshal.GetArrayDataReference` on an empty array and
++/// `Unsafe.Add` past the end do, and in the program a read through either is undefined --
++/// whatever lies past the array's data -- so it is refused, never answered and never
++/// reported as an `IndexOutOfRangeException` the program would not have thrown.
++fn past_the_end<E>() -> ExecError<E> {
++    ExecError::Refused(
++        "reading or writing through a pointer past the end of an array (what 'GetArrayDataReference' gives for an empty array, or 'Unsafe.Add' moved beyond its last element), which the program never does either: what lies there is not an element"
++            .to_string(),
++    )
++}
++
+ pub struct Interpreter {
+     pub budget: Budget,
+     spent: u64,
+@@ -1476,9 +1488,13 @@ impl Interpreter {
+             ManagedPtr::Field { obj, field } => {
+                 memory.read_field(*obj, *field).map_err(ExecError::Memory)
+             }
+-            ManagedPtr::Element { array, index } => {
+-                memory.read_element(*array, &[*index]).map_err(ExecError::Memory)
+-            }
++            ManagedPtr::Element { array, index } => match memory.read_element(*array, &[*index]) {
++                Ok(value) => Ok(value),
++                // Only a pointer `ldelema` did not make can be outside its array: what
++                // `GetArrayDataReference` gives for an empty one, or `Unsafe.Add` past the end.
++                Err(_) if *index >= memory.array_length(*array).map_err(ExecError::Memory)? => Err(past_the_end()),
++                Err(e) => Err(ExecError::Memory(e)),
++            },
+             ManagedPtr::Local { frame, slot } => {
+                 let frame = self.frame_by_id(*frame).ok_or_else(returned_frame)?;
+                 frame
+@@ -1520,11 +1536,9 @@ impl Interpreter {
+                 Built::Box { value, .. } => Ok(value.clone()),
+                 _ => Err(ExecError::Invalid("a pointer into a box that is not one".to_string())),
+             },
+-            ManagedPtr::BuiltElement { array, index } => self
+-                .built_items(*array)?
+-                .get(*index as usize)
+-                .cloned()
+-                .ok_or_else(|| thrown(INDEX_OUT_OF_RANGE)),
++            // `element_at` checks the index before `ldelema` makes one of these, so one
++            // outside its array was made by `GetArrayDataReference` or `Unsafe.Add`.
++            ManagedPtr::BuiltElement { array, index } => self.built_items(*array)?.get(*index as usize).cloned().ok_or_else(past_the_end),
+         }
+     }
+ 
+@@ -1629,7 +1643,7 @@ impl Interpreter {
+                         *slot = value;
+                         Ok(())
+                     }
+-                    None => Err(thrown(INDEX_OUT_OF_RANGE)),
++                    None => Err(past_the_end()),
+                 },
+                 _ => Err(ExecError::Invalid("an element store into something that is not a built array".to_string())),
+             },
+@@ -2304,6 +2318,22 @@ impl Interpreter {
+                 (JitIntrinsic::AsObject, [reference @ (Value::Obj(_) | Value::Built(_) | Value::Str(_) | Value::Lambda(_))]) => {
+                     Some(reference.clone())
+                 }
++                // `ldelema` at 0 without the range check; the expansion's null check throws.
++                (JitIntrinsic::ArrayDataReference, [Value::Obj(array)]) if array.is_null() => return Err(thrown(NULL_REFERENCE)),
++                (JitIntrinsic::ArrayDataReference, [Value::Obj(array)]) => Some(Value::ByRef(ManagedPtr::Element { array: *array, index: 0 })),
++                (JitIntrinsic::ArrayDataReference, [Value::Built(array)]) if matches!(self.heap.get(*array as usize), Some(Built::Array { .. })) => {
++                    Some(Value::ByRef(ManagedPtr::BuiltElement { array: *array, index: 0 }))
++                }
++                (JitIntrinsic::AddElements, [Value::ByRef(ptr), offset @ (Value::I32(_) | Value::NativeInt(_))]) => {
++                    let offset = offset.as_i64().unwrap_or_default();
++                    let moved = |index: u32| u32::try_from(i64::from(index) + offset).ok();
++                    match ptr {
++                        _ if offset == 0 => Some(Value::ByRef(ptr.clone())),
++                        ManagedPtr::Element { array, index } => moved(*index).map(|index| Value::ByRef(ManagedPtr::Element { array: *array, index })),
++                        ManagedPtr::BuiltElement { array, index } => moved(*index).map(|index| Value::ByRef(ManagedPtr::BuiltElement { array: *array, index })),
++                        _ => None,
++                    }
++                }
+                 _ => None,
+             };
+             if answer.is_some() {
+diff --git a/hexdbg/crates/cil/src/memory.rs b/hexdbg/crates/cil/src/memory.rs
+index 7aa2605..b2e19c3 100644
+--- a/hexdbg/crates/cil/src/memory.rs
++++ b/hexdbg/crates/cil/src/memory.rs
+@@ -62,6 +62,26 @@ pub enum JitIntrinsic {
+     /// `Unsafe.As<T>(object)`: the same reference, unchecked. The JIT emits nothing for it.
+     /// Not `As<TFrom, TTo>(ref TFrom)`, which reinterprets storage.
+     AsObject,
++    /// `MemoryMarshal.GetArrayDataReference<T>(T[])` (admitted 2026-10-24 under the line
++    /// above): the JIT expands it to a null check and the address of element 0 with no
++    /// range check (`importercalls.cpp`, `NI_System_Runtime_InteropService_MemoryMarshal_
++    /// GetArrayDataReference`: `gtNewArrayIndexAddr(array, 0)` without `GTF_INX_RNGCHK`) --
++    /// `ldelema` at index 0, which the interpreter already represents as
++    /// [`crate::value::ManagedPtr::Element`]. A null array throws `NullReferenceException`,
++    /// as the expansion's null check does. On an empty array the pointer is "where element
++    /// 0 would have been", which CoreLib's own contract says is never dereferenced; reading
++    /// or writing through it is refused, not thrown. Not the non-generic
++    /// `GetArrayDataReference(Array)`, which has a body (`RawData`, `GetMethodTable`).
++    ArrayDataReference,
++    /// `Unsafe.Add<T>(ref T, int | nint | nuint)`: the JIT's `source + offset * sizeof(T)`
++    /// (`NI_SRCS_UNSAFE_Add`). Answered only where the result is again a pointer the
++    /// interpreter represents: an element pointer moved by whole elements (a `ref T` into a
++    /// `T[]` -- or, by array covariance, into an array whose elements are `T`'s size, a
++    /// `string[]` as `object[]`, an `int[]` as `uint[]` -- so `sizeof(T)` is the element
++    /// size and the sum is an index), and any pointer moved by zero, which is itself. A
++    /// byte offset, a pointer into anything but an array, and `Add<T>(void*, int)` stay
++    /// refused: those need an address, and our heap has none.
++    AddElements,
+ }
+ 
+ /// What a call the implementation made for the interpreter ([`Memory::call_out`],
+diff --git a/hexdbg/crates/cil/tests/interpret.rs b/hexdbg/crates/cil/tests/interpret.rs
+index c63e3f8..c987e14 100644
+--- a/hexdbg/crates/cil/tests/interpret.rs
++++ b/hexdbg/crates/cil/tests/interpret.rs
+@@ -1439,6 +1439,145 @@ fn as_on_a_box_hands_back_the_box_itself() {
+     assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(0))));
+ }
+ 
++/// `MemoryMarshal.GetArrayDataReference<T>(T[])` and `Unsafe.Add<T>(ref T, ...)` as the
++/// placeholders CoreLib's IL makes them (2026-10-24): token `F2` is the first, `F3` the
++/// second, each with a body that must never run.
++fn span_placeholders(arena: &mut Arena) -> (Token, Token) {
++    let mut define = |token: u32, method: u64, arguments: usize, question: JitIntrinsic| {
++        arena.map_token(Token(token), Resolved::Method(MethodId(method)));
++        let mut callee = body(vec![0x14, 0x7A], 0);
++        callee.arguments = vec![TypeId(0); arguments];
++        callee.placeholder = Some("the IL body of 'MemoryMarshal' or 'Unsafe' is a placeholder".to_string());
++        arena.define(MethodId(method), callee);
++        arena.jit_intrinsics.insert(MethodId(method), question);
++        Token(token)
++    };
++    let data = define(0x0A00_00F2, 3, 1, JitIntrinsic::ArrayDataReference);
++    let add = define(0x0A00_00F3, 4, 2, JitIntrinsic::AddElements);
++    (data, add)
++}
++
++fn one_argument(il: Vec<u8>, locals: usize) -> Body {
++    let mut entry = body(il, locals);
++    entry.arguments = vec![TypeId(0)];
++    entry
++}
++
++/// `GetArrayDataReference` is `ldelema` at 0 (the JIT's expansion: a null check, then the
++/// element's address with no range check), and `Unsafe.Add` moves that pointer by whole
++/// elements -- `new Span<T>(array, start, length)` then `span[i]`. Read through, each is the
++/// element; nothing is made in the program and no placeholder is offered to be.
++#[test]
++fn array_data_reference_is_element_zero_and_add_moves_by_elements() {
++    let mut arena = Arena::new();
++    let (data, add) = span_placeholders(&mut arena);
++    let array = arena.array(vec![Value::I32(10), Value::I32(20), Value::I32(30)]);
++    // ldarg.0; call GetArrayDataReference; ldind.i4; ret
++    let mut il = vec![0x02];
++    tok(&mut il, &[0x28], data.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(10))));
++    // ldarg.0; call GetArrayDataReference; ldc.i4.2; call Add; ldind.i4; ret -- an int offset
++    let mut il = vec![0x02];
++    tok(&mut il, &[0x28], data.0);
++    il.push(0x18);
++    tok(&mut il, &[0x28], add.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(30))));
++    // ldarg.0; ldc.i4.2; ldelema T; ldc.i4.m1; conv.i; call Add; ldind.i4; ret -- a native
++    // int offset, backwards
++    arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(3)));
++    let mut il = vec![0x02, 0x18];
++    tok(&mut il, &[0x8F], 0x0100_0001);
++    il.extend_from_slice(&[0x15, 0xD3]);
++    tok(&mut il, &[0x28], add.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(20))));
++    // ldarg.0; call GetArrayDataReference; ldc.i4.1; call Add; ldarg.0; ldc.i4.1; ldelema T;
++    // ceq; ret -- the same pointer `ldelema` makes
++    let mut il = vec![0x02];
++    tok(&mut il, &[0x28], data.0);
++    il.push(0x17);
++    tok(&mut il, &[0x28], add.0);
++    il.extend_from_slice(&[0x02, 0x17]);
++    tok(&mut il, &[0x8F], 0x0100_0001);
++    il.extend_from_slice(&[0xFE, 0x01, 0x2A]);
++    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(1))));
++    assert!(arena.call_outs.is_empty());
++    assert!(arena.placeholder_calls.is_empty());
++}
++
++/// A null array is the expansion's null check: the program's `NullReferenceException`.
++#[test]
++fn array_data_reference_of_null_throws_null_reference() {
++    let mut arena = Arena::new();
++    let (data, _) = span_placeholders(&mut arena);
++    // ldnull; call GetArrayDataReference; ldind.i4; ret
++    let mut il = vec![0x14];
++    tok(&mut il, &[0x28], data.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
++    assert!(err.contains("NullReferenceException"), "{err}");
++}
++
++/// Past the end -- an empty array's "where element 0 would have been", or `Add` beyond the
++/// last element -- the pointer exists, as in the program, and comparing it is fine; reading
++/// through it is undefined in the program, so it is refused, never answered and never
++/// reported as an `IndexOutOfRangeException` the program would not have thrown.
++#[test]
++fn a_pointer_past_the_end_of_an_array_is_refused_when_read() {
++    let mut arena = Arena::new();
++    let (data, add) = span_placeholders(&mut arena);
++    let empty = arena.array(vec![]);
++    let three = arena.array(vec![Value::I32(10), Value::I32(20), Value::I32(30)]);
++    // ldarg.0; call GetArrayDataReference; ldind.i4; ret
++    let mut il = vec![0x02];
++    tok(&mut il, &[0x28], data.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    let err = run(&mut arena, one_argument(il, 0), vec![Value::Obj(empty)]).unwrap_err();
++    assert!(err.contains("past the end of an array"), "{err}");
++    assert!(!err.contains("threw"), "{err}");
++    // ldarg.0; call GetArrayDataReference; ldc.i4.3; call Add; ldind.i4; ret
++    let mut il = vec![0x02];
++    tok(&mut il, &[0x28], data.0);
++    il.push(0x19);
++    tok(&mut il, &[0x28], add.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    let err = run(&mut arena, one_argument(il, 0), vec![Value::Obj(three)]).unwrap_err();
++    assert!(err.contains("past the end of an array"), "{err}");
++    assert!(!err.contains("threw"), "{err}");
++}
++
++/// What `Add` is not answered for: a pointer to a local moved by anything but zero (our
++/// frames have no layout), and an element pointer moved before element 0. Both are the
++/// placeholder's refusal, before its body could run. Moved by zero, any pointer is itself.
++#[test]
++fn add_outside_an_array_is_the_placeholders_refusal() {
++    let mut arena = Arena::new();
++    let (data, add) = span_placeholders(&mut arena);
++    let array = arena.array(vec![Value::I32(10)]);
++    // ldc.i4.7; stloc.0; ldloca.s 0; ldc.i4.1; call Add; ldind.i4; ret
++    let mut il = vec![0x1D, 0x0A, 0x12, 0x00, 0x17];
++    tok(&mut il, &[0x28], add.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    let err = run(&mut arena, body(il, 1), vec![]).unwrap_err();
++    assert!(err.contains("placeholder"), "{err}");
++    assert!(!err.contains("threw"), "{err}");
++    // ldc.i4.7; stloc.0; ldloca.s 0; ldc.i4.0; call Add; ldind.i4; ret
++    let mut il = vec![0x1D, 0x0A, 0x12, 0x00, 0x16];
++    tok(&mut il, &[0x28], add.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(7))));
++    // ldarg.0; call GetArrayDataReference; ldc.i4.m1; call Add; ldind.i4; ret
++    let mut il = vec![0x02];
++    tok(&mut il, &[0x28], data.0);
++    il.push(0x15);
++    tok(&mut il, &[0x28], add.0);
++    il.extend_from_slice(&[0x4A, 0x2A]);
++    let err = run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]).unwrap_err();
++    assert!(err.contains("placeholder"), "{err}");
++}
++
+ // ------------------------------------------------------------------ exception clauses
+ 
+ fn region(kind: HandlerKind, try_offset: u32, try_length: u32, handler_offset: u32, handler_length: u32) -> ExceptionRegion {
+diff --git a/hexdbg/crates/engine/src/eval/memory.rs b/hexdbg/crates/engine/src/eval/memory.rs
+index 0bf8049..0a28a4f 100644
+--- a/hexdbg/crates/engine/src/eval/memory.rs
++++ b/hexdbg/crates/engine/src/eval/memory.rs
+@@ -1283,15 +1283,26 @@ impl Memory for DebuggeeMemory<'_> {
+     /// generic arity is what tells `As<T>(object)` from `As<TFrom, TTo>(ref TFrom)`, which
+     /// reinterprets storage and stays refused. `AsPointer` is not here and never asked for:
+     /// our heap has no addresses to give.
++    ///
++    /// **And two more, 2026-10-24, under the same line**: `MemoryMarshal.
++    /// GetArrayDataReference<T>(T[])` is `ldelema` at 0 (an element pointer the interpreter
++    /// already makes), and `Unsafe.Add<T>(ref T, ...)` moves an element pointer by whole
++    /// elements to another element pointer. Both are what `Span<T>` and LINQ's span fast path
++    /// are made of (`new Span<T>(array, start, length)`, `span[i]`), and both are answered
++    /// only where the result is a pointer the interpreter represents exactly; the arity
++    /// tells the generic `GetArrayDataReference` from the `(Array)` overload, which has a
++    /// body. `Add<T>(void*, int)` shares `Add`'s arity, and reaches the interpreter with a
++    /// native int, not a managed pointer, so it is never answered.
+     fn jit_intrinsic(&mut self, method: MethodId) -> R<Option<JitIntrinsic>> {
+         let (module, token) = self.method_module(method)?;
+         let props = module.metadata.method_props(token)?;
+-        if module.metadata.type_def_full_name(props.class).ok().as_deref() != Some("System.Runtime.CompilerServices.Unsafe") {
+-            return Ok(None);
+-        }
+-        Ok(match (props.name.as_str(), types::method_generic_arity(&props.signature)) {
+-            ("IsNullRef", 1) => Some(JitIntrinsic::IsNullRef),
+-            ("As", 1) => Some(JitIntrinsic::AsObject),
++        let class = module.metadata.type_def_full_name(props.class).ok();
++        let arity = types::method_generic_arity(&props.signature);
++        Ok(match (class.as_deref(), props.name.as_str(), arity, types::method_arg_count(&props.signature)) {
++            (Some("System.Runtime.CompilerServices.Unsafe"), "IsNullRef", 1, _) => Some(JitIntrinsic::IsNullRef),
++            (Some("System.Runtime.CompilerServices.Unsafe"), "As", 1, _) => Some(JitIntrinsic::AsObject),
++            (Some("System.Runtime.CompilerServices.Unsafe"), "Add", 1, Some(2)) => Some(JitIntrinsic::AddElements),
++            (Some("System.Runtime.InteropServices.MemoryMarshal"), "GetArrayDataReference", 1, Some(1)) => Some(JitIntrinsic::ArrayDataReference),
+             _ => None,
+         })
+     }
+diff --git a/hexdbg/crates/engine/tests/funceval_spans.rs b/hexdbg/crates/engine/tests/funceval_spans.rs
+new file mode 100644
+index 0000000..92aaa0d
+--- /dev/null
++++ b/hexdbg/crates/engine/tests/funceval_spans.rs
+@@ -0,0 +1,149 @@
++//! LINQ's span fast path interpreted whole, with the lambda the expression wrote (2026-10-24,
++//! `EVALUATOR.md` section 8 question 10, "Built 2026-10-24 ... a span over the program's
++//! array"). `Enumerable.TryGetSpan` takes a `List<T>`'s or a `T[]`'s elements as a span made
++//! of `MemoryMarshal.GetArrayDataReference` and `Unsafe.Add`, two JIT placeholders that take
++//! or return a managed pointer: no func-eval can stand in for either, and every frame above
++//! them takes the lambda, so until they were answered the interpreter stopped there and
++//! escalation had nothing to make. They are answered now as element pointers -- `ldelema` at
++//! 0, and that pointer moved by whole elements -- which the interpreter already represents.
++//!
++//! On `linq`'s stop (`corpus/Linq`; `Spans` appended for the empty and array cases). The
++//! values are the program's own locals and sharpdbg's answers.
++
++mod common;
++
++use std::sync::mpsc::Receiver;
++use std::sync::{Mutex, MutexGuard};
++use std::time::Duration;
++
++use common::{built, marker_line, repo_root, wait_stopped};
++use engine::{DebugEvent, Engine, Error, EvalContext, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, Variable};
++
++/// One debuggee at a time (`gates.rs`, 2026-09-25).
++static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
++
++struct Stop {
++    engine: Engine,
++    _events: Receiver<DebugEvent>,
++    frame_id: u32,
++    _one: MutexGuard<'static, ()>,
++}
++
++impl Stop {
++    fn at(mode: &str) -> Stop {
++        let one = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
++        let dll = built("Linq");
++        let source = repo_root().join("difftest/corpus/Linq/Program.cs");
++        let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
++        engine
++            .request(Request::Launch(LaunchConfig {
++                program: dll.clone(),
++                args: vec![],
++                cwd: Some(dll.parent().unwrap().to_path_buf()),
++                env: vec![],
++                stop_at_entry: false,
++                just_my_code: true,
++                step_filtering: true,
++                func_eval: FuncEvalOverrides { mode: Some(mode.into()), timeout_ms: None },
++            }))
++            .expect("launch");
++        let line = marker_line(&source, "linq");
++        engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![LineBreakpoint { line, ..Default::default() }] }).unwrap();
++        engine.request(Request::ConfigurationDone).unwrap();
++        let (_, thread_id) = wait_stopped(&events, Duration::from_secs(60));
++        let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
++        Stop { engine, _events: events, frame_id: frames[0].id, _one: one }
++    }
++
++    fn eval(&self, expression: &str) -> Result<Variable, Error> {
++        match self.engine.request(Request::Evaluate { expression: expression.into(), frame_id: Some(self.frame_id), context: EvalContext::Watch }) {
++            Ok(Reply::Evaluate(v)) => Ok(v),
++            Ok(other) => panic!("unexpected reply {other:?}"),
++            Err(e) => Err(e),
++        }
++    }
++
++    fn answer(&self, expression: &str) -> String {
++        match self.eval(expression) {
++            Ok(v) => {
++                assert!(!v.lazy, "{expression} was offered, not answered: {}", v.value);
++                v.value
++            }
++            Err(e) => panic!("{expression}: {e}"),
++        }
++    }
++
++    fn refusal(&self, expression: &str) -> String {
++        match self.eval(expression) {
++            Ok(v) => panic!("{expression} answered {}", v.value),
++            Err(e) => e.to_string(),
++        }
++    }
++}
++
++impl Drop for Stop {
++    fn drop(&mut self) {
++        let _ = self.engine.request(Request::Disconnect { terminate: true });
++    }
++}
++
++/// The four `linq` rows that stopped at `GetArrayDataReference` under `always`, answering the
++/// program's own locals (`anyOver8`, `allOver0`, `countOver3`, `firstOver4`) -- sharpdbg's
++/// values; netcoredbg cannot parse a lambda. `GetType()` is still made in the program (the
++/// type comparison); everything after it is interpreted, the lambda included.
++#[test]
++fn a_lambda_over_a_lists_span_is_interpreted_whole() {
++    let s = Stop::at("always");
++    assert_eq!(s.answer("nums.Any(n => n > 8)"), "true");
++    assert_eq!(s.answer("nums.All(n => n > 0)"), "true");
++    assert_eq!(s.answer("nums.Count(n => n > 3)"), "3");
++    assert_eq!(s.answer("nums.First(n => n > 4)"), "5");
++    assert_eq!(s.answer("nums.Any(n => n > 9)"), "false");
++    // An array's branch: `ReadOnlySpan<T>(T[])`, `GetArrayDataReference` and no `Add`.
++    assert_eq!(s.answer("Spans.Some.Count(n => n > 5)"), "2");
++    assert_eq!(s.answer("Spans.Some.First(n => n > 5)"), "8");
++    assert_eq!(s.answer("words.Any(w => w.Length > 6)"), "true");
++    // Reference-type elements: the element read through the pointer is the program's object.
++    assert_eq!(s.answer("people.Any(p => p.Age > 40)"), "true");
++    assert_eq!(s.answer("people.Count(p => p.Home.City == \"Oslo\")"), "2");
++}
++
++/// Empty storage: a `List<int>` with no elements spans `s_emptyArray` and an array spans
++/// itself, and `GetArrayDataReference` on either is "where element 0 would have been" --
++/// made, compared, moved by zero, never read. The loops do not run.
++#[test]
++fn an_empty_span_is_made_and_never_read() {
++    let s = Stop::at("always");
++    assert_eq!(s.answer("Spans.Empty.Any(n => n > 0)"), "false");
++    assert_eq!(s.answer("Spans.Empty.All(n => n > 0)"), "true");
++    assert_eq!(s.answer("Spans.NoInts.Count(n => n > 0)"), "0");
++}
++
++/// `toSort.Sort(...)` now reaches the comparison: the lambda divides by zero inside
++/// `ArraySortHelper<T>.Sort`'s `try`, whose `catch` wraps it in the program's
++/// `InvalidOperationException` (sharpdbg's answer). The interpreter runs no `catch`, so the
++/// row is refused by the catch rule, past the placeholder it stopped at, and the list is not
++/// touched (`toSort` is sorted by nothing but the debugger).
++#[test]
++fn a_sort_whose_comparison_throws_reaches_the_catch_rule() {
++    let s = Stop::at("always");
++    let e = s.refusal("toSort.Sort((a, b) => a.Length / (b.Length - b.Length))");
++    assert!(e.contains("ArraySortHelper") && e.contains("catch handler"), "{e}");
++    assert!(!e.contains("GetArrayDataReference"), "{e}");
++    assert_eq!(s.answer("toSort[0]"), "\"ccc\"");
++}
++
++/// `Unsafe.Add` moved by zero is the pointer itself, whatever it points at: `String.get_Chars`
++/// is `Unsafe.Add(ref _firstChar, (nint)(uint)index)`, so a string's first character is read
++/// with no call -- under `never`, where nothing may be made -- and `linq`'s
++/// `people.FindIndex(p => p.Initial == 'C')` (`Initial => Name[0]`) answers the program's
++/// `indexInitialC`. Any other index into a string would need an address our heap does not
++/// have: still the placeholder, refused by name.
++#[test]
++fn a_strings_first_character_needs_no_call() {
++    let s = Stop::at("never");
++    assert_eq!(s.answer("people.FindIndex(p => p.Initial == 'C')"), "2");
++    assert_eq!(s.answer("youngest.Initial == 'B'"), "true");
++    let e = s.refusal("youngest.Name[1]");
++    assert!(e.contains("Unsafe.Add") && e.contains("placeholder"), "{e}");
++}
+diff --git a/hexdbg/crates/engine/tests/linq.rs b/hexdbg/crates/engine/tests/linq.rs
+index ef28bc0..d99f049 100644
+--- a/hexdbg/crates/engine/tests/linq.rs
++++ b/hexdbg/crates/engine/tests/linq.rs
+@@ -113,8 +113,12 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
+ 
+     // A computed property runs its getter, and `Name[0]` is `String.get_Chars`, whose body
+     // is `Unsafe.Add` -- a JIT placeholder of the `typeof(T).ToString(); throw` shape that
+-    // the exact `newobj; throw` match missed. It must be refused by name, never run.
+-    let err = eval("people.FindIndex(p => p.Initial == 'C')").unwrap_err().to_string();
++    // the exact `newobj; throw` match missed. It must never run. Since 2026-10-24 the
++    // interpreter answers `Unsafe.Add` where the result is a pointer it represents (moved by
++    // zero: the pointer itself), so index 0 reads `_firstChar` and the row answers the
++    // program's `indexInitialC`; any other index into a string is still refused by name.
++    assert_eq!(answer("people.FindIndex(p => p.Initial == 'C')"), answer("indexInitialC"));
++    let err = eval("people.FindIndex(p => p.Name[1] == 'y')").unwrap_err().to_string();
+     assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"), "{err}");
+ 
+     // A CALL on the parameter (2026-09-25): the binder's chain walk with its root already
+-- 
+2.43.0
+

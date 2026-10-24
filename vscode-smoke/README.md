@@ -135,7 +135,7 @@ reason `goto` on the same thread, the top frame is on the line jumped to and `va
 (the `value = 100` jumped over never ran, and the program prints `skipped=2`); `gotoTargets`
 on a one-line `for` header with its braced body lists its six statements by their text; and a
 `goto` from a `try` into its `catch` is refused with `CORDBG_E_CANT_SET_IP_INTO_CATCH` named.
-130 checks with session 6.
+133 checks with the others (2026-10-24, merged).
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
