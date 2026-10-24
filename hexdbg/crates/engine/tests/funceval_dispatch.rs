@@ -139,17 +139,33 @@ fn a_listings_base_row_runs_its_getter_virtually() {
 
 /// The rows `graphs` found under `TargetSite`: a `virtual` base getter that throws, and an
 /// `abstract` one with no body at all, each answered by the override.
+///
+/// The listing spends more than one request's 64 calls, so a row past the budget is offered
+/// by name; it is read here as a client reads one, by expanding the offer. Where the budget
+/// ends moves with what the interpreter answers alone (2026-10-24: a program `Type` compared
+/// with a type handle let `ReturnParameter`'s `Name` make its calls, and the base
+/// `ReturnType` row went past the budget).
 #[test]
 fn a_runtime_method_infos_base_rows_are_its_own() {
     let s = Stop::at("Graphs", "caught", "always");
     let rows = s.rows("error.TargetSite");
-    assert_eq!(row(&rows, "ReturnType (System.Reflection.MethodInfo)").value, "{System.Void}");
-    assert_eq!(row(&rows, "ReturnParameter (System.Reflection.MethodInfo)").value, row(&rows, "ReturnParameter").value);
+    let value = |name: &str| {
+        let r = row(&rows, name);
+        if !r.lazy {
+            return r.value.clone();
+        }
+        match s.engine.request(Request::Variables { reference: r.reference, start: 0, count: None }).unwrap() {
+            Reply::Variables(children) => children[0].value.clone(),
+            other => panic!("unexpected reply {other:?}"),
+        }
+    };
+    assert_eq!(value("ReturnType (System.Reflection.MethodInfo)"), "{System.Void}");
+    assert_eq!(value("ReturnParameter (System.Reflection.MethodInfo)"), value("ReturnParameter"));
     for name in ["ReturnTypeCustomAttributes (System.Reflection.MethodInfo)", "Attributes (System.Reflection.MethodBase)", "Name (System.Reflection.MemberInfo)"] {
-        let value = &row(&rows, name).value;
-        assert!(!value.contains("ran past the end") && !value.contains("NotImplementedException"), "{name}: {value}");
+        let v = value(name);
+        assert!(!v.contains("ran past the end") && !v.contains("NotImplementedException"), "{name}: {v}");
     }
-    assert_eq!(row(&rows, "Name (System.Reflection.MemberInfo)").value, "\"Boom\"");
+    assert_eq!(value("Name (System.Reflection.MemberInfo)"), "\"Boom\"");
 }
 
 /// An array of an enum named by a `TypeDef` holds the enum's zeroes, so `|=` on an element
@@ -238,3 +254,4 @@ fn a_program_type_is_the_handles_type_object() {
     assert_eq!(s.answer("nums.Max()"), "9");
     assert_eq!(s.answer("nums.Min()"), "1");
 }
+
