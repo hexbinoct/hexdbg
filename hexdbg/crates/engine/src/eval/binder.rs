@@ -72,7 +72,8 @@ enum Link {
     /// `a[0]`, `dict["c"]`, `grid[i, j]`: the arguments as written, because an indexer
     /// binds them the way a call binds its own (M4). Phase 1 keeps its integer-literal
     /// form; this one has to carry the expressions.
-    Index { args: Vec<Expr>, span: Span },
+    /// `?[` is the null-conditional form (C# §12.8.13).
+    Index { args: Vec<Expr>, span: Span, null_conditional: bool },
     Call { name: String, type_args: Vec<TypeRef>, args: Vec<Expr>, null_conditional: bool, span: Span },
 }
 
@@ -92,6 +93,10 @@ enum Root {
     /// `Calc1()`, `stGetInt(111)`, `test2<int>(10)`: the call *is* the root, so the method
     /// is looked up in the frame's own class rather than on a receiver.
     BareCall { name: String, type_args: Vec<TypeRef>, args: Vec<Expr>, span: Span },
+    /// `(a?.b).c`: a parenthesised null-conditional chain with more after it. The
+    /// parentheses end what `?.` short-circuits (C# §12.8.8), so the inner chain is
+    /// evaluated on its own -- null when it short-circuits -- and the rest applies to that.
+    Group(Box<Expr>),
 }
 
 struct Chain {
@@ -125,7 +130,24 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
     // `string.Empty`, `int.MaxValue`: Phase 1 refuses a keyword root on its shape, because
     // it names a framework type and that walk only looks in the frame's own module.
     let keyword_root = matches!(root, Root::Keyword(_));
-    (has_call || has_type_args || has_index_expr || keyword_root).then_some(Chain { root, links })
+    // `a?.b`, `a?[0]`: Phase 1 refuses either on its shape (2026-10-24).
+    let null_conditional = matches!(root, Root::Group(_))
+        || links.iter().any(|l| match l {
+            Link::Member { null_conditional, .. } | Link::Index { null_conditional, .. } | Link::Call { null_conditional, .. } => *null_conditional,
+        });
+    (has_call || has_type_args || has_index_expr || keyword_root || null_conditional).then_some(Chain { root, links })
+}
+
+/// Whether a chain's own spine -- its members, indexes and calls, not their arguments --
+/// has a `?.` or a `?[` in it.
+fn conditional_spine(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Member { receiver, null_conditional, .. } | ExprKind::Index { receiver, null_conditional, .. } => {
+            *null_conditional || conditional_spine(receiver)
+        }
+        ExprKind::Invoke { callee, .. } => conditional_spine(callee),
+        _ => false,
+    }
 }
 
 /// Whether the index is the integer literal Phase 1's own walk accepts.
@@ -142,13 +164,16 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
         ExprKind::PseudoVar(name) => Some(Root::Name { name: name.clone(), type_args: Vec::new() }),
         ExprKind::PredefinedType(k) => Some(Root::Keyword(k.text().to_string())),
         ExprKind::Literal(lit) => Some(Root::Literal(lit.clone())),
+        // A null-conditional chain in parentheses with something after them is its own
+        // chain: what `?.` skips stops at the parenthesis.
+        ExprKind::Paren(inner) if !links.is_empty() && conditional_spine(inner) => Some(Root::Group(inner.clone())),
         ExprKind::Paren(inner) => walk(inner, links),
         ExprKind::Member { receiver, name, type_args, null_conditional } => {
             links.push(Link::Member { name: name.clone(), type_args: type_args.clone(), null_conditional: *null_conditional });
             walk(receiver, links)
         }
-        ExprKind::Index { receiver, args, null_conditional: false } if !args.is_empty() => {
-            links.push(Link::Index { args: args.clone(), span: expr.span });
+        ExprKind::Index { receiver, args, null_conditional } if !args.is_empty() => {
+            links.push(Link::Index { args: args.clone(), span: expr.span, null_conditional: *null_conditional });
             walk(receiver, links)
         }
         ExprKind::Invoke { callee, args } => {
@@ -204,6 +229,12 @@ enum Carried {
     /// an argument, which is why it carries no type and takes no part in conversions beyond
     /// being applicable.
     Lambda(LambdaArg),
+    /// The answer of a null-conditional chain (C# §12.8.8, §12.8.13), whose C# type is not
+    /// its value's own: `null` of the type the rest of the chain would have had when it
+    /// short-circuits (`conditional_access_null?.member` is a null `conditional_access1`),
+    /// and a value-type answer lifted to `T?` when it does not (`child?.i_child` is the
+    /// `int?` 402). Always the end of a chain.
+    Typed { value: Option<CsValue>, type_name: String },
 }
 
 /// A lambda argument, owned: the AST outlives the argument list it was parsed from, and
@@ -258,6 +289,10 @@ fn as_value(walked: Result<Carried>, frame: &FrameInfo, modules: &Modules) -> Re
         )),
         Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
         Ok(Carried::Copy(_)) => Err(Error::Unsupported(String::new())),
+        // A null `string` is the one null-conditional answer the fold can use as it is
+        // (`test_null?.A ?? "none"`); a lifted `int?` or a null of a class it cannot.
+        Ok(Carried::Typed { value: None, type_name }) if type_name == "string" => Ok(CsValue::Null),
+        Ok(Carried::Typed { .. }) => Err(Error::Unsupported(String::new())),
         Err(e) => Err(e),
     }
 }
@@ -336,6 +371,13 @@ fn carried_result(carried: Carried) -> Result<ComPtr<ICorDebugValue>> {
         }),
         Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
         Carried::Copy(copy) => Err(Error::Copy(copy)),
+        Carried::Typed { value: None, type_name } => Err(Error::Synthetic { value: "null".to_string(), type_name }),
+        // The value as it renders on its own, under the lifted type: `402`, `int?` -- what
+        // a `Nullable<int>` the program holds renders as.
+        Carried::Typed { value: Some(v), type_name } => match super::synthetic(&v) {
+            Error::Synthetic { value, .. } => Err(Error::Synthetic { value, type_name }),
+            other => Err(other),
+        },
     }
 }
 
@@ -353,6 +395,11 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
         Root::Literal(lit) => Carried::Computed(
             primitive::literal(lit).map_err(|e| Error::Message(e.message()))?,
         ),
+        // `(a?.b).c`: the parenthesised chain on its own, short-circuit and all.
+        Root::Group(inner) => match chain_of(inner) {
+            Some(inner) => walk_chain(inner, source, frame, modules)?,
+            None => return Err(Error::State("a parenthesised null-conditional chain stopped being one".into())),
+        },
         // `Calc1()`, `stGetInt(111)`: looked up in the frame's own class, instance methods
         // through `this` and static ones without.
         Root::BareCall { name, type_args, args, span } => {
@@ -613,12 +660,39 @@ fn continue_chain(
     // Only the first link can be refused because the root read as a default; see the same
     // comment in `mod.rs`'s chain walk.
     let mut taken = 0usize;
+    // Whether a `?.` or `?[` has been passed without short-circuiting: the answer is then
+    // lifted to `T?` if it is a value type (§12.8.8).
+    let mut conditional = false;
     let mut links = links.into_iter().peekable();
     while let Some(link) = links.next() {
         let note = if taken == 0 { origin.clone() } else { None };
         taken += 1;
+        let link_conditional = match &link {
+            Link::Member { null_conditional, .. } | Link::Index { null_conditional, .. } | Link::Call { null_conditional, .. } => *null_conditional,
+        };
+        if link_conditional {
+            // **`?.` short-circuits the whole rest of the chain**: on a null receiver nothing
+            // after it is read, called or indexed, and the answer is a null of the type the
+            // rest would have had -- worked out from the receiver's type, not its value.
+            if let Some(receiver) = null_receiver(&current, source, modules)? {
+                let rest: Vec<Link> = std::iter::once(link).chain(links).collect();
+                return short_circuited(&receiver, &rest, source, frame, modules);
+            }
+            conditional = true;
+        }
+        // A parenthesised null-conditional chain's answer (`Root::Group`) has nothing more to
+        // read from it: a null of a class is C#'s null dereference, a `T?` is a struct this
+        // does not walk into.
+        if let Carried::Typed { value, type_name } = &current {
+            return Err(match (value, type_name.ends_with('?')) {
+                (None, false) => Error::Message(values::NULL_REFERENCE.to_string()),
+                _ => Error::Unsupported(format!(
+                    "'{source}' is not evaluated: a member of the computed '{type_name}' a null-conditional access answered is not read"
+                )),
+            });
+        }
         match link {
-            Link::Member { name, type_args, null_conditional } => {
+            Link::Member { name, type_args, null_conditional: _ } => {
                 // A member of a struct copy: read from the copy, as `byName["unit"].X` reads
                 // the field of the struct the lookup returned -- a field, or since 2026-10-24 a
                 // property whose getter is interpreted against the copy (`sorted._set.Min.Key`).
@@ -656,12 +730,6 @@ fn continue_chain(
                     return Err(Error::Message(format!(
                         "'{name}' is a member of a value, and a member cannot take type arguments"
                     )));
-                }
-                // `a?.b` on a null `a` is null *of a's type*: the live null is handed
-                // back, so the type column says `TestNested<char, int>` rather than
-                // `object`, which is what both oracles print and what the user declared.
-                if null_conditional && values::is_null_reference(value) {
-                    return Ok(Carried::Live(value.clone()));
                 }
                 if name == "Length" {
                     if let Some(n) = super::explained(values::array_length(value), &note)? {
@@ -701,7 +769,7 @@ fn continue_chain(
                     },
                 };
             }
-            Link::Index { args, span } => {
+            Link::Index { args, span, null_conditional: _ } => {
                 let quoted = span.slice(source).unwrap_or_default();
                 // A struct copy's indexer: a call with the copy as its receiver (2026-10-24).
                 if let Carried::Copy(copy) = &current {
@@ -732,6 +800,16 @@ fn continue_chain(
                         other => other,
                     })?);
                 }
+                // An index a null-conditional access computed is an `int?`, and an array's
+                // index converts from it only explicitly: C#'s CS0266.
+                if values::array_length(&value).ok().flatten().is_some() {
+                    if let Some(lifted) = evaluated.iter().find(|a| matches!(a.value, Carried::Typed { .. }) && a.type_name.ends_with('?')) {
+                        return Err(Error::Message(format!(
+                            "Cannot implicitly convert type '{}' to 'int'. An explicit conversion exists (are you missing a cast?)",
+                            lifted.type_name
+                        )));
+                    }
+                }
                 let by_position = match positions(&evaluated, frame, modules) {
                     Some(indices) => super::explained(values::element_by_position(&value, &indices, modules), &note)?,
                     None => None,
@@ -741,7 +819,7 @@ fn continue_chain(
                     None => super::explained(indexer_call(CallThis::Live(value.clone()), evaluated, quoted, source, frame, modules), &note)?,
                 };
             }
-            Link::Call { name, type_args, args, null_conditional, span } => {
+            Link::Call { name, type_args, args, null_conditional: _, span } => {
                 let quoted = span.slice(source).unwrap_or(&name);
                 // **A primitive receiver has no class to dispatch on.** `GetClass` on an
                 // `int`'s `ICorDebugType` fails with `CORDBG_E_CLASS_NOT_LOADED`, which is
@@ -768,9 +846,6 @@ fn continue_chain(
                     Carried::Lambda(_) => return Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
                     Carried::Live(value) => {
                         if values::is_null_reference(value) {
-                            if null_conditional {
-                                return Ok(Carried::Live(value.clone()));
-                            }
                             return Err(Error::Message(
                                 values::NULL_REFERENCE.to_string(),
                             ));
@@ -793,9 +868,6 @@ fn continue_chain(
                     // an intrinsic can answer, and it answers from the value we hold.
                     Carried::Computed(value) => {
                         if matches!(value, CsValue::Null) {
-                            if null_conditional {
-                                return Ok(Carried::Computed(CsValue::Null));
-                            }
                             return Err(Error::Message(
                                 values::NULL_REFERENCE.to_string(),
                             ));
@@ -823,6 +895,8 @@ fn continue_chain(
                             "'{quoted}' is not evaluated: the receiver returns no value"
                         )))
                     }
+                    // Refused above, before the link was matched.
+                    Carried::Typed { .. } => return Err(Error::State("a null-conditional answer reached a call".into())),
                     // A struct copy the evaluation holds (2026-10-24): bound on its type and run
                     // with the copy as `this`, taken back into the call's interpretation.
                     Carried::Copy(copy) => call_on_type(
@@ -840,7 +914,219 @@ fn continue_chain(
             }
         }
     }
-    Ok(current)
+    Ok(if conditional { lifted(current, frame, modules) } else { current })
+}
+
+// =========================================================================================
+// Null-conditional access (C# §12.8.8, §12.8.13)
+// =========================================================================================
+
+/// The answer of a null-conditional chain that did not short-circuit, at its C# type: a
+/// value of a value type is lifted to `T?` -- `child?.i_child` is the `int?` 402, and
+/// `array1?.Length` an `int?` -- while a reference (`conditional_access?.member`), a string
+/// and a `Nullable<T>` the program holds are already what the chain's type says.
+///
+/// A struct or an enum the program holds stays the live value it is, typed as itself rather
+/// than as `S?`: lifting it would turn an expandable value into a line of text, and a
+/// `Nullable<S>` with a value shows the same fields.
+fn lifted(current: Carried, frame: &FrameInfo, modules: &Modules) -> Carried {
+    match current {
+        Carried::Computed(v) if !matches!(v, CsValue::String(_) | CsValue::Null) => {
+            let type_name = format!("{}?", v.ty().name());
+            Carried::Typed { value: Some(v), type_name }
+        }
+        Carried::Live(value) if !values::is_null_reference(&value) => match super::primitive_of(&value, modules, frame) {
+            Some(cs) if !matches!(cs, CsValue::String(_) | CsValue::Null) => {
+                let type_name = format!("{}?", cs.ty().name());
+                Carried::Typed { value: Some(cs), type_name }
+            }
+            _ => Carried::Live(value),
+        },
+        other => other,
+    }
+}
+
+/// The static type of a null the next `?.` or `?[` would read through, or `None` when the
+/// receiver is not null. A live null carries the type it was declared as (a local's, a
+/// field's), which is what C# types the rest of the chain from.
+fn null_receiver(current: &Carried, source: &str, modules: &Modules) -> Result<Option<ComPtr<ICorDebugType>>> {
+    match current {
+        Carried::Live(v) if values::is_null_reference(v) => Ok(Some(values::peel(v)?.ty)),
+        Carried::Computed(CsValue::Null) => Err(Error::Unsupported(format!(
+            "'{source}' is not evaluated: it short-circuits on a null a call returned, whose declared type is not carried, so the type of the null it answers is not known"
+        ))),
+        Carried::Typed { value: None, type_name } if !type_name.ends_with('?') => match named_type_of(type_name, modules) {
+            Some(ty) => Ok(Some(ty)),
+            None => Err(Error::Unsupported(format!(
+                "'{source}' is not evaluated: it short-circuits on a null '{type_name}', which is not a type this can name again"
+            ))),
+        },
+        _ => Ok(None),
+    }
+}
+
+/// `?.` on a null: nothing after it is evaluated -- not a member, an index, an argument or a
+/// call -- and the answer is a null of the type the rest of the chain has, lifted to `T?`
+/// for a value type. The type is worked out from the receiver's static type by the members'
+/// declarations (a field's type, a property's or a method's return type), as the compiler
+/// works it out.
+fn short_circuited(receiver: &ComPtr<ICorDebugType>, rest: &[Link], source: &str, frame: &FrameInfo, modules: &Modules) -> Result<Carried> {
+    let mut ty = receiver.clone();
+    let mut links = rest.iter().peekable();
+    while let Some(link) = links.next() {
+        match static_step(&ty, link, source, frame, modules)? {
+            Some(next) => ty = next,
+            None if links.peek().is_none() => return Ok(Carried::Void),
+            None => return Err(Error::Message(format!("'{source}' is not evaluated: the receiver returns no value"))),
+        }
+    }
+    Ok(Carried::Typed { value: None, type_name: lifted_type_name(&ty, modules)? })
+}
+
+/// A type's C# name, with `?` added when it is a value type that is not already nullable.
+fn lifted_type_name(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<String> {
+    let name = types::type_name(ty, modules)?;
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et)?;
+    let value_type = et == ELEMENT_TYPE_VALUETYPE || (types::is_primitive(et) && et != ELEMENT_TYPE_STRING);
+    Ok(if value_type && !name.ends_with('?') { format!("{name}?") } else { name })
+}
+
+/// The type whose members a value of `ty` has: its own for a class or struct, the framework
+/// class for a C# primitive and a string, `System.Array` for an array.
+fn class_type(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<ComPtr<ICorDebugType>> {
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et)?;
+    let framework = match et {
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE => return Ok(ty.clone()),
+        ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY => Some("System.Array"),
+        other => types::keyword(other).and_then(instantiate::framework_name),
+    };
+    match framework {
+        Some(full) => instantiate::named_type(full, modules),
+        None => Ok(ty.clone()),
+    }
+}
+
+/// One link of a short-circuited chain, typed rather than evaluated: the type it hands on,
+/// or `None` for a call that returns nothing. A link that names nothing is refused with
+/// C#'s own sentence; one whose type depends on arguments that are not evaluated -- two
+/// overloads of one arity returning different types -- is refused by name.
+fn static_step(ty: &ComPtr<ICorDebugType>, link: &Link, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<Option<ComPtr<ICorDebugType>>> {
+    let lead = format!("'{source}' is not evaluated: it short-circuits to null, and ");
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et)?;
+    let is_array = et == ELEMENT_TYPE_SZARRAY || et == ELEMENT_TYPE_ARRAY;
+    let shown = types::type_name(ty, modules).unwrap_or_default();
+    let classed = class_type(ty, modules)?;
+    match link {
+        Link::Member { name, type_args, .. } => {
+            if !type_args.is_empty() {
+                return Err(Error::Message(format!("'{name}' is a member of a value, and a member cannot take type arguments")));
+            }
+            if is_array && name == "Length" {
+                return instantiate::named_type("System.Int32", modules).map(Some);
+            }
+            for (t, _, module_idx, td) in values::hierarchy(&classed, modules)? {
+                let Some(module) = modules.get(module_idx) else { continue };
+                let class_inst = types::type_parameters(&t).unwrap_or_default();
+                for fd in module.metadata.enum_fields(td)? {
+                    let f = module.metadata.field_props(fd)?;
+                    if f.name == *name {
+                        let mut pos = 1usize; // FIELD (0x06), then the type
+                        return instantiate::type_from_sig(module, &f.signature, &mut pos, &class_inst, &[], modules).map(Some);
+                    }
+                }
+                let getters = declared_on(&t, &format!("get_{name}"), modules).unwrap_or_default();
+                if let Some(getter) = getters.iter().find(|c| c.shape.is_empty() && c.method_arity == 0 && !c.is_static) {
+                    return return_type(getter, &[], modules);
+                }
+            }
+            Err(Error::Message(format!(
+                "'{shown}' does not contain a definition for '{name}' and no accessible extension method '{name}' accepting a first argument of type '{shown}' could be found"
+            )))
+        }
+        Link::Index { args, .. } => {
+            if is_array {
+                return Ok(Some(com_get!(ty, GetFirstTypeParameter => ICorDebugType)?));
+            }
+            let getter = indexer_getter(&classed, modules);
+            let all = candidates_on_type(&classed, &getter, modules);
+            if all.is_empty() {
+                return Err(Error::Message(format!("Cannot apply indexing with [] to an expression of type '{shown}'")));
+            }
+            let fitting: Vec<&Candidate> = all.iter().filter(|c| !c.is_static && c.shape.len() == args.len()).collect();
+            one_return_type(&fitting, &[], &lead, "indexer", args.len(), modules)
+        }
+        Link::Call { name, type_args, args, .. } => {
+            let all = candidates_on_type(&classed, name, modules);
+            if all.is_empty() {
+                return Err(if extension_candidates(name, modules).is_empty() {
+                    Error::Message(format!(
+                        "'{shown}' does not contain a definition for '{name}' and no accessible extension method '{name}' accepting a first argument of type '{shown}' could be found"
+                    ))
+                } else {
+                    Error::Unsupported(format!("{lead}'{name}' is an extension method, whose result type is not worked out without binding its arguments"))
+                });
+            }
+            let mut method_inst = Vec::with_capacity(type_args.len());
+            for written in type_args {
+                method_inst.push(instantiate::type_from_ast(written, frame, modules)?);
+            }
+            let fitting: Vec<&Candidate> = all.iter().filter(|c| c.shape.len() == args.len() && c.method_arity == type_args.len()).collect();
+            if let [only] = fitting.as_slice() {
+                if only.is_static {
+                    return Err(Error::Message(format!(
+                        "Member '{}.{name}()' cannot be accessed with an instance reference; qualify it with a type name instead",
+                        only.declaring
+                    )));
+                }
+            }
+            one_return_type(&fitting, &method_inst, &lead, name, args.len(), modules)
+        }
+    }
+}
+
+/// The one return type every fitting overload agrees on.
+fn one_return_type(
+    fitting: &[&Candidate],
+    method_inst: &[ComPtr<ICorDebugType>],
+    lead: &str,
+    what: &str,
+    arity: usize,
+    modules: &Modules,
+) -> Result<Option<ComPtr<ICorDebugType>>> {
+    let Some(first) = fitting.first() else {
+        return Err(Error::Message(format!("{lead}no overload of '{what}' takes {arity} arguments")));
+    };
+    let ty = return_type(first, method_inst, modules)?;
+    let name = |t: &Option<ComPtr<ICorDebugType>>| t.as_ref().map(|t| types::type_name(t, modules).unwrap_or_default());
+    for other in &fitting[1..] {
+        if name(&return_type(other, method_inst, modules)?) != name(&ty) {
+            return Err(Error::Unsupported(format!(
+                "{lead}its overloads of '{what}' taking {arity} arguments return different types, so which one it would have bound is not decided without its arguments, which C# does not evaluate here"
+            )));
+        }
+    }
+    Ok(ty)
+}
+
+/// A method's declared return type under the candidate's class arguments and the method
+/// arguments written; `None` for `void`.
+fn return_type(candidate: &Candidate, method_inst: &[ComPtr<ICorDebugType>], modules: &Modules) -> Result<Option<ComPtr<ICorDebugType>>> {
+    if types::returns_void(&candidate.signature) {
+        return Ok(None);
+    }
+    let module = modules.get(candidate.module_idx).ok_or_else(|| Error::State("module went away".into()))?;
+    let sig = &candidate.signature;
+    // II.23.2.1: the calling convention, a generic parameter count if GENERIC, the
+    // parameter count, then the return type.
+    let mut pos = 1usize;
+    if sig.first().is_some_and(|cc| cc & 0x10 != 0) {
+        types::compressed_at(sig, &mut pos);
+    }
+    types::compressed_at(sig, &mut pos);
+    instantiate::type_from_sig(module, sig, &mut pos, &candidate.class_args, method_inst, modules).map(Some)
 }
 
 // =========================================================================================
@@ -1108,16 +1394,7 @@ pub(super) fn index_by_positions(
         .iter()
         .map(|i| computed_argument(CsValue::Int(*i as i32), true, modules))
         .collect();
-    match indexer_call(CallThis::Live(value.clone()), args, quoted, quoted, frame, modules)? {
-        Carried::Live(v) => Ok(v),
-        Carried::Computed(v) => Err(super::synthetic(&v)),
-        Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
-        Carried::Copy(copy) => Err(Error::Copy(copy)),
-        Carried::Void => Err(Error::Synthetic {
-            value: "Expression has been evaluated and has no value".to_string(),
-            type_name: "void".to_string(),
-        }),
-    }
+    carried_result(indexer_call(CallThis::Live(value.clone()), args, quoted, quoted, frame, modules)?)
 }
 
 /// The name of a type's indexer getter: `get_Item`, unless `[DefaultMember]` renames it,
@@ -1168,7 +1445,7 @@ fn positions(args: &[Arg], frame: &FrameInfo, modules: &Modules) -> Option<Vec<i
         let value = match &arg.value {
             Carried::Computed(v) => v.clone(),
             Carried::Live(v) => super::primitive_of(v, modules, frame)?,
-            Carried::Void | Carried::Lambda(_) | Carried::Copy(_) => return None,
+            Carried::Void | Carried::Lambda(_) | Carried::Copy(_) | Carried::Typed { .. } => return None,
         };
         out.push(match value {
             CsValue::SByte(v) => i64::from(v),
@@ -2160,7 +2437,32 @@ fn argument_of_carried(carried: Carried, frame: &FrameInfo, modules: &Modules) -
         Carried::Void => Err(Error::Message("an expression that returns no value cannot be an operand".to_string())),
         Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
         Carried::Copy(copy) => Ok(copy_arg(copy, modules)),
+        typed @ Carried::Typed { .. } => Ok(typed_arg(typed, modules)),
     }
+}
+
+/// A null-conditional answer as an argument or an operand, typed as C# types it: `int?`
+/// reaches an `int?` parameter and not an `int` one, a null `conditional_access1` reaches
+/// what that class converts to. It stays `Typed`, so nothing reads a lifted `int?` as the
+/// `int` it holds -- the operator rules hand it back (`operand_type`), and an array index
+/// refuses it with CS0266.
+fn typed_arg(typed: Carried, modules: &Modules) -> Arg {
+    let Carried::Typed { type_name, .. } = &typed else { unreachable!("typed_arg takes a Typed") };
+    let type_name = type_name.clone();
+    let ty = if type_name.ends_with('?') { None } else { named_type_of(&type_name, modules) };
+    let mut assignable_to: Vec<String> = Vec::new();
+    if let Some(t) = &ty {
+        for (level, _, module_idx, td) in values::hierarchy(t, modules).unwrap_or_default() {
+            if let Ok(name) = types::type_name(&level, modules) {
+                assignable_to.push(name);
+            }
+            assignable_to.extend(interface_names(&level, module_idx, td, modules));
+        }
+        if is_reference(t) {
+            assignable_to.push("object".to_string());
+        }
+    }
+    Arg { type_name, assignable_to, ty, value: typed, constant: false }
 }
 
 /// An argument that names a parameter of a lambda whose body is being evaluated
@@ -2218,6 +2520,7 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
                     ))),
                     Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
                     Ok(Carried::Copy(copy)) => Ok(copy_arg(copy, modules)),
+                    Ok(typed @ Carried::Typed { .. }) => Ok(typed_arg(typed, modules)),
                     Err(e) => Err(e),
                 });
             }
@@ -2619,6 +2922,9 @@ fn better_operator(a: (&[String], &[OpConversion]), b: (&[String], &[OpConversio
 /// the sentence it had. Reached only after the fold has handed the expression back, so a
 /// primitive expression never comes here.
 fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<Carried>> {
+    if let Some((left, right)) = coalesce_operands(tree) {
+        return coalesce(tree, left, right, source, frame, modules);
+    }
     let (name, op, operands) = overloadable(tree)?;
     let quoted = tree.span.slice(source).unwrap_or(source);
     let lead = format!("'{quoted}' is not evaluated: ");
@@ -2637,8 +2943,11 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
             user_types.push(ty);
         }
     }
+    // Every operand a C# primitive, though the fold refused the expression: one of them is
+    // itself an operator over a program type -- `(testClass + 1) * 2` -- which `argument`
+    // made above, once. What is left is the predefined operator over primitives (2026-10-24).
     if user_types.is_empty() {
-        return None;
+        return predefined(op, args, &lead, source, frame, modules);
     }
 
     // §12.4.6: each operand type's own operators that apply, else its base's, and so on up.
@@ -2848,7 +3157,7 @@ fn predefined_run(
                     .ok_or_else(|| Error::Unsupported(format!("{lead}a converted '{}' could not be read back", operator.to)))?;
                 primitive::Operand::live(value)
             }
-            (None, Carried::Computed(value)) => primitive::Operand { value: value.clone(), constant: arg.constant },
+            (None, Carried::Computed(value)) => primitive::Operand::computed(value.clone(), arg.constant),
             (None, Carried::Live(value)) => match super::primitive_of(value, modules, frame) {
                 Some(cs) => primitive::Operand::live(cs),
                 None => return Err(refused),
@@ -2868,6 +3177,246 @@ fn predefined_run(
         Err(primitive::PrimError::Ambiguous { .. }) => Err(ambiguous),
         Err(e) => Err(Error::Message(e.message())),
     }
+}
+
+// =========================================================================================
+// `??` over a class (C# §12.12)
+// =========================================================================================
+
+fn coalesce_operands(tree: &Expr) -> Option<(&Expr, &Expr)> {
+    match &tree.kind {
+        ExprKind::Paren(inner) => coalesce_operands(inner),
+        ExprKind::Coalesce { left, right } => Some((left, right)),
+        _ => None,
+    }
+}
+
+/// What C# §12.12 asks of an operand's type.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Nullability {
+    /// The `null` literal, which has no type.
+    Literal,
+    /// A class, an interface, an array, `string`, `object`: null is one of its values.
+    Reference,
+    /// A value type that is not `Nullable<T>`: `int`, `decimal`, a struct, an enum.
+    Value,
+    /// `T?`: the lifted rules, which this does not model.
+    Nullable,
+}
+
+/// An operand's type as the `??` rules read it.
+struct Side {
+    name: String,
+    nullability: Nullability,
+    /// Its name and every type it converts to implicitly by a reference conversion.
+    assignable: Vec<String>,
+    ty: Option<ComPtr<ICorDebugType>>,
+}
+
+/// An evaluated operand's type. `None` for one with no value at all.
+fn side_of_arg(arg: &Arg, modules: &Modules, frame: &FrameInfo) -> Option<Side> {
+    let nullability = match &arg.value {
+        Carried::Computed(CsValue::Null) => Nullability::Literal,
+        Carried::Computed(CsValue::String(_)) => Nullability::Reference,
+        Carried::Computed(_) | Carried::Copy(_) => Nullability::Value,
+        Carried::Typed { type_name, .. } if type_name.ends_with('?') => Nullability::Nullable,
+        Carried::Typed { .. } => Nullability::Reference,
+        Carried::Live(value) => match super::primitive_of(value, modules, frame) {
+            // `primitive_of` reads a `string` that holds null as `Null`.
+            Some(CsValue::String(_) | CsValue::Null) => Nullability::Reference,
+            Some(_) => Nullability::Value,
+            None if arg.type_name.ends_with('?') => Nullability::Nullable,
+            None => match values::peel(value) {
+                Ok(peeled) if is_reference(&peeled.ty) => Nullability::Reference,
+                Ok(_) => Nullability::Value,
+                Err(_) => return None,
+            },
+        },
+        Carried::Void | Carried::Lambda(_) => return None,
+    };
+    let mut assignable = arg.assignable_to.clone();
+    if nullability == Nullability::Reference && !assignable.iter().any(|a| a == "object") {
+        assignable.push("object".to_string());
+    }
+    Some(Side { name: arg.type_name.clone(), nullability, assignable, ty: arg.ty.clone() })
+}
+
+/// A static type as a [`Side`].
+fn side_of_type(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<Side> {
+    let name = types::type_name(ty, modules)?;
+    let nullability = if is_reference(ty) {
+        Nullability::Reference
+    } else if name.ends_with('?') {
+        Nullability::Nullable
+    } else {
+        Nullability::Value
+    };
+    let mut assignable = vec![name.clone()];
+    if let Ok(classed) = class_type(ty, modules) {
+        for (level, _, module_idx, td) in values::hierarchy(&classed, modules).unwrap_or_default() {
+            if let Ok(n) = types::type_name(&level, modules) {
+                assignable.push(n);
+            }
+            assignable.extend(interface_names(&level, module_idx, td, modules));
+        }
+    }
+    if nullability == Nullability::Reference {
+        assignable.push("object".to_string());
+    }
+    assignable.dedup();
+    Ok(Side { name, nullability, assignable, ty: Some(ty.clone()) })
+}
+
+/// The type an operand *would* have, worked out without evaluating it: the right operand of
+/// `??` is evaluated only when the left is null (§12.12), yet the operator's applicability is
+/// a question about its type. A literal, a local or a field of `this`, and members, indexes
+/// and calls off one, typed by their declarations as a short-circuited `?.` chain is
+/// ([`static_step`]); `None` for anything else.
+fn static_side(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Side> {
+    match &expr.kind {
+        ExprKind::Literal(Literal::Null) => {
+            return Some(Side { name: "<null>".into(), nullability: Nullability::Literal, assignable: Vec::new(), ty: None });
+        }
+        ExprKind::Paren(inner) => return static_side(inner, source, frame, modules),
+        // `b ?? c` on the right of another `??`: its own type, by the same rule.
+        ExprKind::Coalesce { left, right } => {
+            let (a, b) = (static_side(left, source, frame, modules)?, static_side(right, source, frame, modules)?);
+            return match coalesce_rule(&a, &b, modules)? {
+                Ok(Coalesced::Left) => Some(a),
+                Ok(Coalesced::Right) => Some(b),
+                Err(_) => None,
+            };
+        }
+        _ => {}
+    }
+    let mut links = Vec::new();
+    let root = walk(expr, &mut links)?;
+    links.reverse();
+    let mut ty = match root {
+        Root::Literal(lit) => {
+            let value = primitive::literal(&lit).ok()?;
+            instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok()?
+        }
+        Root::Name { name, type_args } if type_args.is_empty() => {
+            // A local is read, not run; so is a field of `this`. Nothing else is looked at.
+            let locals = frames::locals(frame, modules).ok()?;
+            let value = match locals.iter().find(|(n, _)| *n == name) {
+                Some((_, v)) => v.clone(),
+                None => {
+                    let (_, this) = locals.iter().find(|(n, _)| n == "this")?;
+                    values::member(this, &name, modules, Some(&frame.frame)).ok()?
+                }
+            };
+            values::peel(&value).ok()?.ty
+        }
+        _ => return None,
+    };
+    for link in &links {
+        ty = static_step(&ty, link, source, frame, modules).ok()??;
+    }
+    side_of_type(&ty, modules).ok()
+}
+
+/// Whether either type declares a user-defined implicit conversion, which §12.12's "an
+/// implicit conversion exists" would have to count and this does not.
+fn declares_conversions(side: &Side, modules: &Modules) -> bool {
+    let Some(ty) = &side.ty else { return false };
+    if !super::conversion::user_type(&side.name) {
+        return false;
+    }
+    values::hierarchy(ty, modules)
+        .unwrap_or_default()
+        .iter()
+        .any(|(level, ..)| declared_on(level, "op_Implicit", modules).is_some_and(|c| !c.is_empty()))
+}
+
+/// Which operand's type a `??` takes.
+enum Coalesced {
+    Left,
+    Right,
+}
+
+/// §12.12's typing of `a ?? b`, from the two types alone: with `A` the type of `a`, a
+/// non-nullable value type is CS0019; else the result type is `A` if `b` converts to it,
+/// else `B` if `a` converts to that, else CS0019. `None` where a rule is not modelled: a
+/// `T?` operand (the lifted rules), a boxing conversion, a user-defined conversion.
+fn coalesce_rule(a: &Side, b: &Side, modules: &Modules) -> Option<std::result::Result<Coalesced, Error>> {
+    let refused = || Error::Message(format!("Operator '??' cannot be applied to operands of type '{}' and '{}'", a.name, b.name));
+    if a.nullability == Nullability::Nullable || b.nullability == Nullability::Nullable {
+        return None;
+    }
+    if a.nullability == Nullability::Value {
+        return Some(Err(refused()));
+    }
+    if declares_conversions(a, modules) || declares_conversions(b, modules) {
+        return None;
+    }
+    Some(match (a.nullability, b.nullability) {
+        (Nullability::Literal, Nullability::Reference) => Ok(Coalesced::Right),
+        (Nullability::Literal, _) => Err(refused()),
+        // A value-typed `b` reaches a reference `A` only by boxing, which is not modelled.
+        (_, Nullability::Value) if a.name == "object" || b.assignable.contains(&a.name) => return None,
+        (_, Nullability::Value) => Err(refused()),
+        (_, Nullability::Literal) => Ok(Coalesced::Left),
+        _ if b.name == a.name || b.assignable.contains(&a.name) => Ok(Coalesced::Left),
+        _ if a.assignable.contains(&b.name) => Ok(Coalesced::Right),
+        _ => Err(refused()),
+    })
+}
+
+/// `a ?? b` where an operand is a class or struct of the program's -- the shape the fold
+/// hands back -- as C# §12.12 types it: `a` is evaluated; `b` only when `a` is null, and its
+/// type otherwise worked out from its declarations ([`static_side`]). With `A` the type of
+/// `a`: a non-nullable value type is CS0019; else the result type is `A` if `b` converts to
+/// it, else `B` if `a` converts to that, else CS0019. A null answer is a null *of the result
+/// type*. Handed back (`None`) where a rule is not modelled: `T?` (the lifted rules), a
+/// boxing conversion, a user-defined conversion, an operand this cannot type.
+fn coalesce(tree: &Expr, left: &Expr, right: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<Carried>> {
+    let quoted = tree.span.slice(source).unwrap_or(source);
+    let a = match argument(left, source, frame, modules) {
+        Ok(a) => a,
+        Err(Error::Unsupported(m)) if m.is_empty() => return None,
+        Err(e) => return Some(Err(e)),
+    };
+    let a_side = side_of_arg(&a, modules, frame)?;
+    let a_is_null = match &a.value {
+        Carried::Live(v) => values::is_null_reference(v),
+        Carried::Computed(CsValue::Null) | Carried::Typed { value: None, .. } => true,
+        _ => false,
+    };
+    // `b` is evaluated only when it is needed: when `a` is null.
+    let (b, b_side) = if a_is_null && a_side.nullability != Nullability::Value {
+        let b = match argument(right, source, frame, modules) {
+            Ok(b) => b,
+            Err(Error::Unsupported(m)) if m.is_empty() => return None,
+            Err(e) => return Some(Err(e)),
+        };
+        let side = side_of_arg(&b, modules, frame)?;
+        (Some(b), side)
+    } else {
+        match static_side(right, source, frame, modules) {
+            Some(side) => (None, side),
+            None if a_side.nullability == Nullability::Value => return None,
+            None => {
+                let b_text = right.span.slice(source).unwrap_or_default();
+                return Some(Err(Error::Unsupported(format!(
+                    "'{quoted}' is not evaluated: '{b_text}' is evaluated only when the left operand is null, and its type is not worked out without evaluating it"
+                ))));
+            }
+        }
+    };
+    let result_type = match coalesce_rule(&a_side, &b_side, modules)? {
+        Ok(Coalesced::Left) => a_side.name.clone(),
+        Ok(Coalesced::Right) => b_side.name.clone(),
+        Err(e) => return Some(Err(e)),
+    };
+    let chosen = if a_is_null { b.map(|b| b.value) } else { Some(a.value) };
+    Some(Ok(match chosen {
+        Some(Carried::Live(v)) if values::is_null_reference(&v) => Carried::Typed { value: None, type_name: result_type },
+        Some(Carried::Computed(CsValue::Null) | Carried::Typed { value: None, .. }) => Carried::Typed { value: None, type_name: result_type },
+        Some(other) => other,
+        None => return Some(Err(Error::State("the right operand of '??' was needed and not evaluated".into()))),
+    }))
 }
 
 /// An operator expression the fold handed back, for `eval::evaluate_in`.
@@ -3049,6 +3598,12 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, 
         Carried::Void => Err(Error::Message(format!(
             "{lead}an expression that returns no value cannot be an argument"
         ))),
+        // A null of a class a null-conditional access answered is a null reference; a lifted
+        // `T?` is a `Nullable<T>`, a struct the interpreter's stack is not handed.
+        Carried::Typed { value: None, type_name } if !type_name.ends_with('?') => Ok(cil::Value::Obj(cil::Ref::NULL)),
+        Carried::Typed { type_name, .. } => Err(Error::Unsupported(format!(
+            "{lead}a '{type_name}' argument is a struct, and a struct on the interpreter's stack is not built"
+        ))),
         // A struct copy the evaluation holds: the struct it was, in this interpretation.
         Carried::Copy(copy) => match &copy.held {
             Ok(held) => memory.import(held).map_err(|e| Error::Unsupported(format!("{lead}{e}"))),
@@ -3101,8 +3656,23 @@ mod tests {
             Root::Literal(_) => "literal".to_string(),
             Root::BareCall { name, type_args, .. } if type_args.is_empty() => format!("bare call {name}"),
             Root::BareCall { name, type_args, .. } => format!("bare call {name}<{}>", type_args.len()),
+            Root::Group(_) => "group".to_string(),
         };
         Some((root, chain.links.len()))
+    }
+
+    /// A null-conditional chain is this walk's with no call in it (Phase 1 refuses `?.` on
+    /// its shape), and parentheses end what it short-circuits: `(a?.b).c` is a chain of its
+    /// own with `.c` after it, while `(a?.b)` alone and `(a.b).c` are read straight through.
+    #[test]
+    fn a_null_conditional_chain_is_this_walks_and_a_parenthesis_ends_it() {
+        assert_eq!(shape("a?.b"), Some(("name a".into(), 1)));
+        assert_eq!(shape("a?.b.c"), Some(("name a".into(), 2)));
+        assert_eq!(shape("a?[0]"), Some(("name a".into(), 1)));
+        assert_eq!(shape("a?[0].b?.c"), Some(("name a".into(), 3)));
+        assert_eq!(shape("(a?.b).c"), Some(("group".into(), 1)));
+        assert_eq!(shape("(a?.b)"), Some(("name a".into(), 1)));
+        assert_eq!(shape("(a.b).c"), None);
     }
 
     /// A predefined type keyword roots a chain of its own, with or without a call: it
@@ -3182,7 +3752,8 @@ mod tests {
         assert_eq!(rooted("p<int>.M()", "p"), Some(false));
         // Not this walk's shape at all: no call, no generic name, no index expression.
         assert_eq!(rooted("p.Name", "p"), None);
-        assert_eq!(rooted("p?.Name", "p"), None);
+        // A null-conditional chain is this walk's since 2026-10-24, and roots like any.
+        assert_eq!(rooted("p?.Name", "p"), Some(true));
     }
 
     /// A named argument binds by name and a `ref` argument writes back. Reading either

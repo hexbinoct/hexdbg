@@ -344,7 +344,7 @@ fn evaluate_in(
     // A primitive expression, or nothing this evaluator can do.
     let mut leaves = DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(tree, &mut leaves) {
-        Ok(operand) => Err(synthetic(&operand.value)),
+        Ok(operand) => Err(folded(&operand)),
         Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
         // Not primitive: an operator over a value of the program's own class or struct is a
@@ -705,7 +705,7 @@ impl Leaves for LambdaLeaves<'_> {
         };
         match evaluate_chain_from(live, expr, self.inner.text, frame, modules) {
             Ok(value) => match primitive_of(&value, modules, frame) {
-                Some(read) => Ok(Operand::live(read)),
+                Some(read) => Ok(read_operand(read)),
                 None => Err(FoldError::Leaf(not_a_primitive(text, &value, frame, modules))),
             },
             // `p.Name.Length` on a string is synthesized, as the chain walk does for a local.
@@ -925,7 +925,24 @@ impl Leaves for DebuggeeLeaves<'_> {
             // is more use than a sentence about operators, so it is carried out.
             Err(other) => return Err(FoldError::Leaf(other.to_string())),
         };
-        described.map(Operand::live).ok_or(FoldError::NotPrimitive)
+        described.map(read_operand).ok_or(FoldError::NotPrimitive)
+    }
+}
+
+/// A primitive read out of the debuggee as an operand. `primitive_of` answers `Null` only
+/// for a `string` that holds null, so that null is a `string` to the operators.
+fn read_operand(value: CsValue) -> Operand {
+    match value {
+        CsValue::Null => Operand::null_string(),
+        other => Operand::live(other),
+    }
+}
+
+/// A folded answer as the session renders it: a null `string` keeps its type.
+fn folded(operand: &Operand) -> Error {
+    match (&operand.value, operand.null_of) {
+        (CsValue::Null, Some(ty)) => Error::Synthetic { value: "null".into(), type_name: ty.name().to_string() },
+        (value, _) => synthetic(value),
     }
 }
 
@@ -948,7 +965,8 @@ pub(super) fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, fr
     // A null of any other reference type hands back. The *value* would be right and the
     // *type* would not: a synthetic carries only the name this module can give it, and
     // calling a null `coalesce_test_A` an `object` is a wrong answer rather than a missing
-    // one. `test_null ?? test_null` therefore stays a gap until M2 can name it.
+    // one. `test_null ?? test_null` is the binder's (`binder::coalesce`, §12.12, 2026-10-24),
+    // which types the null as the operator's result type.
     if values::is_null_reference(value) {
         return None;
     }

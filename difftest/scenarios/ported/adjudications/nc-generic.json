@@ -1456,6 +1456,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "6430f5f3b7d89f22": {
+      "left": "'VSCodeTestGeneric.Program.TestNested<char, int>'",
+      "note": "The static type reported for an expression whose value is null. `uninitialized?.uninitialized?.test3<string>(...)` and `testnested.uninitialized?.test3<string>(...)` short-circuit on a null receiver, and C# types the null as what `test3<C>` returns with C = string: a null `string` (12.8.8), which is what the .NET 10 compiler gives on a copy of the types (2026-10-24). netcoredbg reports the RECEIVER's type (`TestNested<char, int>`, `Nested<char, int>`) and sharpdbg 'object'. hexdbg reports the compiler's type, from the generic method's declared return type under the type argument written. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, null-conditional access): hexdbg used to answer the receiver's type exactly as netcoredbg does, so the two arms agreed on a wrong type.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized?.uninitialized?.test3<string>('c',456,\"cde\").type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
     "64ada5f71728bda6": {
       "left": "'error: 0xADDR'",
       "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
@@ -3391,6 +3399,14 @@
       "path": ".stops[2].set.Locals/ttt:p_i1 = 6666.type",
       "right": "'int'",
       "verdict": "expected"
+    },
+    "e16189ba09495dff": {
+      "left": "'VSCodeTestGeneric.Program.TestNested<char, int>.Nested<char, int>'",
+      "note": "The static type reported for an expression whose value is null. `uninitialized?.uninitialized?.test3<string>(...)` and `testnested.uninitialized?.test3<string>(...)` short-circuit on a null receiver, and C# types the null as what `test3<C>` returns with C = string: a null `string` (12.8.8), which is what the .NET 10 compiler gives on a copy of the types (2026-10-24). netcoredbg reports the RECEIVER's type (`TestNested<char, int>`, `Nested<char, int>`) and sharpdbg 'object'. hexdbg reports the compiler's type, from the generic method's declared return type under the type argument written. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, null-conditional access): hexdbg used to answer the receiver's type exactly as netcoredbg does, so the two arms agreed on a wrong type.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.uninitialized?.test3<string>('c',456,\"cde\").type",
+      "right": "'string'",
+      "verdict": "gap"
     },
     "e1776eab0c0c5c75": {
       "left": "False",

@@ -86,7 +86,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 }
             }
             let value = fold(operand, leaves)?;
-            Ok(Operand { value: primitive::unary(*op, &value)?, constant: value.constant })
+            Ok(Operand::computed(primitive::unary(*op, &value)?, value.constant))
         }
 
         ExprKind::Binary { op, left, right } => {
@@ -124,14 +124,11 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                         right: right_ty,
                     }));
                 }
-                return Ok(Operand { value: a.value, constant: a.constant });
+                return Ok(a);
             }
 
             let b = b?;
-            Ok(Operand {
-                value: primitive::binary(*op, &a, &b)?,
-                constant: a.constant && b.constant,
-            })
+            Ok(Operand::computed(primitive::binary(*op, &a, &b)?, a.constant && b.constant))
         }
 
         ExprKind::Conditional { condition, when_true, when_false } => {
@@ -151,13 +148,14 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             } else {
                 primitive::cast(common, &chosen.value)?
             };
-            Ok(Operand { value, constant: test.constant && chosen.constant })
+            Ok(Operand::computed(value, test.constant && chosen.constant))
         }
 
         ExprKind::Coalesce { left, right } => {
             let a = fold(left, leaves)?;
             let b = fold(right, leaves)?;
-            let (lt, rt) = (a.value.ty(), b.value.ty());
+            // The operands' own types, so a `string` that holds null is named `string`.
+            let (lt, rt) = (a.ty(), b.ty());
 
             // **`??` is about the left operand's type, not about its value.** `test_int ?? x`
             // is CS0019 whatever `test_int` holds, because an `int` can never be null and
@@ -182,7 +180,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 return Err(FoldError::NotPrimitive);
             };
             let value = fold(operand, leaves)?;
-            Ok(Operand { value: primitive::cast(target, &value.value)?, constant: value.constant })
+            Ok(Operand::computed(primitive::cast(target, &value.value)?, value.constant))
         }
 
         ExprKind::SizeOf(ty) => {
