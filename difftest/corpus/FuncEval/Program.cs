@@ -1050,3 +1050,48 @@ public static class StaticChains
 
     public static string Computed => Word + "de";
 }
+
+/// <summary>
+/// Step into a chosen call of a statement (DAP <c>stepInTargets</c>, 2026-10-24): three calls
+/// on one line, two of them to the same method, and a call the statement never makes. Runs
+/// only when the launch sets <c>FUNCEVAL_STEPTARGETS=1</c>, on a thread a module initializer
+/// starts, as <c>Conditions</c> does. Appended, so no line above moves.
+/// </summary>
+public static class StepTargets
+{
+    public static int Result;
+
+    public static int Inner(int n)
+    {
+        return n + 1; // BREAK: target_inner
+    }
+
+    public static int Outer(int a, int b)
+    {
+        return a * b; // BREAK: target_outer
+    }
+
+    public static int Never(int n)
+    {
+        return n - 1; // BREAK: target_never
+    }
+
+    internal static void Run()
+    {
+        Result = Outer(Inner(1), Inner(2)); // BREAK: targets
+        Result = Result > 100 ? Never(Result) : Result; // BREAK: targets_cond
+        Result += 1; // BREAK: targets_after
+    }
+}
+
+internal static class StepTargetsInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        if (Environment.GetEnvironmentVariable("FUNCEVAL_STEPTARGETS") == "1")
+        {
+            new Thread(StepTargets.Run) { Name = "steptargets" }.Start();
+        }
+    }
+}

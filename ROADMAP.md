@@ -137,7 +137,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Module list | `modules`, `loadedSources` | "Are symbols loaded?" UX |
 | Breakpoint resolution | `breakpointLocations` | **Done 2026-09-25**: answers the span each line would bind to, from the PDB before the module loads. Stops silently-misplaced breakpoints |
 | Autocomplete | `completions` | **Done 2026-10-24** (`engine::completions`): locals, `this`'s members and the frame class's statics; after `expr.` the receiver's instance members over its hierarchy (a struct copy's fields); after `Type.` its statics -- read without running anything in the program in any mode. VS Code's Debug Console drives it (vscode-smoke). |
-| Step-in targets | `stepInTargets` | Choosing which call in `a(b(c()))` |
+| Step-in targets | `stepInTargets` | **Done 2026-10-24** (`session::call_targets`/`target_follow_up`): the calls left in the statement, in the order they run (just-my-code: the frame's own module; step filtering: no accessors or operators); `stepIn` with a `targetId` stops only in that call -- out of the others, on into the statement, at the next statement if it is never made; the n-th of several same-named calls by count. Neither oracle supports it. |
 | Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |
 | Restart | `restart`, `restartFrame` | |
 | Hover eval | `supportsEvaluateForHovers` | |

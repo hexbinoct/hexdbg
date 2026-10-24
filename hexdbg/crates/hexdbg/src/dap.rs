@@ -264,6 +264,7 @@ impl Adapter {
                         "supportsVariablePaging": true,
                         "supportsValueFormattingOptions": true,
                         "supportsCompletionsRequest": true,
+                        "supportsStepInTargetsRequest": true,
                         // The two filters every .NET adapter offers, with vsdbg's ids and
                         // defaults: a client that enables nothing gets user-unhandled.
                         "exceptionBreakpointFilters": [
@@ -522,7 +523,20 @@ impl Adapter {
                     _ => StepKind::Out,
                 };
                 let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
-                self.reply_before_events(request, || self.engine.request(Request::Step { kind, thread_id }), |_| None);
+                // `stepIn` with a `targetId` from `stepInTargets`: into that call only.
+                let step = match (kind, args["targetId"].as_u64()) {
+                    (StepKind::Into, Some(target_id)) => Request::StepInTarget { thread_id, target_id: target_id as u32 },
+                    _ => Request::Step { kind, thread_id },
+                };
+                self.reply_before_events(request, || self.engine.request(step), |_| None);
+                false
+            }
+            "stepInTargets" => {
+                let frame_id = args["frameId"].as_u64().unwrap_or(0) as u32;
+                self.reply(request, self.engine.request(Request::StepInTargets { frame_id }), |r| match r {
+                    Reply::StepInTargets(targets) => Some(json!({ "targets": targets.iter().map(|t| json!({ "id": t.id, "label": t.label })).collect::<Vec<_>>() })),
+                    _ => None,
+                });
                 false
             }
             "pause" => {

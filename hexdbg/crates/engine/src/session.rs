@@ -155,6 +155,10 @@ pub enum Request {
     /// What a watch or the console can complete at `column` (1-based) of `text`
     /// (`completions.rs`): read without running anything in the program.
     Completions { frame_id: Option<u32>, text: String, column: usize },
+    /// The calls left in the statement a frame stands on, to step into one (`stepInTargets`).
+    StepInTargets { frame_id: u32 },
+    /// Step into one of them: `stepIn` with a `targetId`.
+    StepInTarget { thread_id: u32, target_id: u32 },
     SetVariable { reference: u32, name: String, value: String },
     SetExpression { expression: String, value: String, frame_id: Option<u32> },
     Continue,
@@ -322,6 +326,7 @@ pub enum Reply {
     ExceptionInfo(ExceptionInfo),
     FuncEvalSettings(FuncEvalSettings),
     Completions(Vec<crate::completions::CompletionItem>),
+    StepInTargets(Vec<StepInTarget>),
 }
 
 enum Msg {
@@ -500,6 +505,30 @@ struct StepPlan {
     /// The last follow-up stepped out of a callee without user code; the return from it
     /// resumes the step instead of stopping on the call site.
     filtered: bool,
+    /// A step into a chosen call of the statement (`stepInTargets`): stop only in it.
+    target: Option<TargetPlan>,
+}
+
+/// A step in that stops only in one call of the statement it starts from (DAP
+/// `stepInTargets`, 2026-10-24): which call, and the frame and statement it started in.
+#[derive(Clone)]
+struct TargetPlan {
+    type_name: String,
+    method: String,
+    depth: usize,
+    module: usize,
+    method_token: u32,
+    range: (u32, u32),
+    /// Calls of the same method to pass before this one (`Outer(Inner(1), Inner(2))`'s
+    /// second `Inner` passes one).
+    skip: usize,
+}
+
+/// A call left in the statement a frame stands on: one row of `stepInTargets`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepInTarget {
+    pub id: u32,
+    pub label: String,
 }
 
 /// A sequence point's source extent, the identity a source-level step moves between.
@@ -1273,18 +1302,24 @@ impl Controller {
                 // the runtime will read what the callee returned (`$returnValue`). Read it
                 // only for the stop that is reported: a follow-up step moves off it.
                 process.return_value = None;
-                if let Some(plan) = process.step_plan.take() {
+                if let Some(mut plan) = process.step_plan.take() {
                     let follow_up = step_follow_up(process, thread, *reason, &plan);
                     trace(|| {
                         let top = frames::walk(thread, &process.modules).ok().and_then(|f| f.into_iter().next());
                         let (name, ip, line) = top.map(|t| (t.name, t.ip, t.line)).unwrap_or_default();
                         format!("StepComplete reason={reason} plan={:?} filtered={} at {name} IL_{ip:04X} line {line} -> {:?}", plan.kind, plan.filtered, follow_up.as_ref().map(|f| f.map(|(k, r, filt)| format!("{k:?} {r:?} filtered={filt}"))))
                     });
+                    // A step into a chosen call: where the ordinary step would stop, go on
+                        // unless this is the call (`target_follow_up`).
+                    let follow_up = match (follow_up, plan.target.as_mut()) {
+                        (Ok(None), Some(target)) => Ok(target_follow_up(process, thread, target)),
+                        (other, _) => other,
+                    };
                     match follow_up {
                         Ok(Some((kind, range, filtered))) => {
                             let stepper = make_stepper(thread, kind, range)?;
                             process.steppers.push(stepper);
-                            process.step_plan = Some(StepPlan { kind: plan.kind, start: plan.start, filtered });
+                            process.step_plan = Some(StepPlan { kind: plan.kind, start: plan.start, filtered, target: plan.target.clone() });
                             return Ok(None);
                         }
                         Ok(None) => {}
@@ -1741,6 +1776,13 @@ impl Controller {
                 Ok(Reply::Done)
             }
             Request::Step { kind, thread_id } => self.step(kind, thread_id),
+            Request::StepInTargets { frame_id } => {
+                let s = self.stopped_mut()?;
+                let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
+                let targets = call_targets(&s.frames[idx].1, &s.process);
+                Ok(Reply::StepInTargets(targets.into_iter().enumerate().map(|(i, t)| StepInTarget { id: i as u32, label: t.label }).collect()))
+            }
+            Request::StepInTarget { thread_id, target_id } => self.step_into_target(thread_id, target_id),
             Request::Pause => {
                 let state = std::mem::replace(&mut self.state, State::Transition);
                 let State::Running(process) = state else {
@@ -2050,6 +2092,27 @@ impl Controller {
     }
 
     fn step(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
+        self.step_toward(kind, thread_id, None)
+    }
+
+    /// `stepIn` with a `targetId` (`stepInTargets`): a step in that stops only in that call
+    /// of the statement -- through the other calls before it, and at the next statement if
+    /// the call is never made.
+    fn step_into_target(&mut self, thread_id: u32, target_id: u32) -> Result<Reply> {
+        let s = self.stopped_mut()?;
+        let tid = if thread_id == 0 { s.thread_id } else { thread_id };
+        let top = *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to step from".into()))?;
+        let depth = s.walk(tid)?.len();
+        let frame = &s.frames[top].1;
+        let targets = call_targets(frame, &s.process);
+        let skip = targets.iter().take(target_id as usize).filter(|t| targets.get(target_id as usize).is_some_and(|c| c.method == t.method && c.type_name == t.type_name)).count();
+        let chosen = targets.into_iter().nth(target_id as usize).ok_or_else(|| Error::Message(format!("no step-in target {target_id} here")))?;
+        let range = statement_range(frame, &s.process.modules).ok_or_else(|| Error::Message("the frame has no statement to step in from".into()))?;
+        let plan = TargetPlan { type_name: chosen.type_name, method: chosen.method, depth, module: frame.module.unwrap_or(usize::MAX), method_token: frame.method_token, range, skip };
+        self.step_toward(StepKind::Into, thread_id, Some(plan))
+    }
+
+    fn step_toward(&mut self, kind: StepKind, thread_id: u32, target: Option<TargetPlan>) -> Result<Reply> {
         let mut s = self.take_stopped()?;
         // A step resumes the process, so another thread's hit held from the stop being
         // stepped from is no longer where it hit; reporting it after the step would name
@@ -2095,7 +2158,7 @@ impl Controller {
                 let (name, ip) = frame.map(|f| (f.name.clone(), f.ip)).unwrap_or_default();
                 format!("Step {kind:?} from {name} IL_{ip:04X}, async={}", match &async_step { Some(a) => format!("{:?} at {:?}", a.phase, a.breakpoints.iter().map(|(o, _)| format!("IL_{o:04X}")).collect::<Vec<_>>()), None => "none".into() })
             });
-            Ok((stepper, async_step, StepPlan { kind, start, filtered: false }))
+            Ok((stepper, async_step, StepPlan { kind, start, filtered: false, target }))
         })();
         match result {
             Ok((stepper, async_step, plan)) => {
@@ -4103,7 +4166,7 @@ fn async_breakpoint(process: &mut Process, thread: &ComPtr<ICorDebugThread>, bp:
             let (kind, range) = if waiting_below { (StepKind::Out, None) } else { (StepKind::Into, statement_range(top, &process.modules)) };
             let stepper = make_stepper(thread, kind, range)?;
             process.steppers.push(stepper);
-            process.step_plan = Some(StepPlan { kind: StepKind::Out, start: None, filtered: false });
+            process.step_plan = Some(StepPlan { kind: StepKind::Out, start: None, filtered: false, target: None });
             Ok(Some(None))
         }
     }
@@ -4145,6 +4208,121 @@ fn method_range(frame: &FrameInfo) -> Option<(u32, u32)> {
     let mut size = 0u32;
     com_call!(code, GetSize, &mut size).ok()?;
     Some((frame.ip.min(size), size))
+}
+
+/// A call `stepInTargets` lists: the method by its declaring type's name (generic arguments
+/// and arity dropped, so a call through `List<int>` matches `List`1`'s frame) and its name,
+/// and the label a client shows.
+struct CallTarget {
+    type_name: String,
+    method: String,
+    label: String,
+}
+
+/// The calls left in the statement `frame` stands on, in IL order -- the order they run
+/// (C# evaluates arguments first): every `call`, `callvirt` and `newobj` from the frame's IP
+/// to the statement's end. Under just-my-code only a method of the frame's own module (a
+/// step in stops nowhere else), and with step filtering no accessor or operator (a step in
+/// goes through those); never a compiler-generated name.
+fn call_targets(frame: &FrameInfo, process: &Process) -> Vec<CallTarget> {
+    let mut out = Vec::new();
+    let Some(module) = frame.module.and_then(|i| process.modules.get(i)) else { return out };
+    let Some((_, end)) = statement_range(frame, &process.modules) else { return out };
+    let Some(il) = frame_il(frame) else { return out };
+    let mut offset = frame.ip;
+    while offset < end && (offset as usize) < il.len() {
+        let Ok(decoded) = cil::opcode::decode(&il, offset) else { break };
+        let token = match decoded.instr {
+            cil::opcode::Instr::Call(t) | cil::opcode::Instr::CallVirt(t) | cil::opcode::Instr::NewObj(t) => Some(t.0),
+            _ => None,
+        };
+        offset = decoded.next;
+        let Some((type_name, method, own)) = token.and_then(|t| callee_name(module, t)) else { continue };
+        if (process.cfg.just_my_code && !own) || method.contains('<') || type_name.contains('<') {
+            continue;
+        }
+        if process.cfg.step_filtering && (method.starts_with("get_") || method.starts_with("set_") || method.starts_with("op_")) {
+            continue;
+        }
+        let short = type_name.rsplit(['.', '/', '+']).next().unwrap_or(&type_name).to_string();
+        let label = if method == ".ctor" { format!("new {short}") } else { format!("{short}.{method}") };
+        out.push(CallTarget { type_name, method, label });
+    }
+    out
+}
+
+/// A method token's declaring type (generic arguments and arity dropped) and name, and
+/// whether it is defined in this module.
+fn callee_name(module: &crate::module::Module, token: u32) -> Option<(String, String, bool)> {
+    let meta = &module.metadata;
+    let plain = |name: String| {
+        let name = name.split('<').next().unwrap_or(&name).to_string();
+        crate::types::strip_arity(&name).to_string()
+    };
+    match token >> 24 {
+        0x06 => {
+            let props = meta.method_props(token).ok()?;
+            Some((plain(meta.type_def_full_name(props.class).ok()?), props.name, true))
+        }
+        0x0A => {
+            let mr = meta.member_ref_props(token).ok()?;
+            let parent = match mr.parent >> 24 {
+                0x01 => meta.type_ref_full_name(mr.parent).ok()?,
+                0x02 => meta.type_def_full_name(mr.parent).ok()?,
+                0x1B => crate::types::type_name_from_sig(meta, &meta.type_spec_sig(mr.parent).ok()?, &[], &[]),
+                _ => return None,
+            };
+            let own = mr.parent >> 24 == 0x02;
+            Some((plain(parent), mr.name, own))
+        }
+        0x2B => {
+            let (method, _) = meta.method_spec_props(token).ok()?;
+            callee_name(module, method)
+        }
+        _ => None,
+    }
+}
+
+/// The IL of a frame's method.
+fn frame_il(frame: &FrameInfo) -> Option<Vec<u8>> {
+    let function = frame.function.as_ref()?;
+    let code = com_get!(function, GetILCode => ICorDebugCode).ok()?;
+    let mut size = 0u32;
+    com_call!(code, GetSize, &mut size).ok()?;
+    let mut il = vec![0u8; size as usize];
+    let mut read = 0u32;
+    com_call!(code, GetCode, 0, size, size, il.as_mut_ptr(), &mut read).ok()?;
+    il.truncate(read as usize);
+    Some(il)
+}
+
+/// Where a step into a chosen call goes when the ordinary step would stop: nowhere, in the
+/// call; out, in any other callee (the return resumes the step, `filtered`); on into the
+/// statement, back in the frame it started from with the statement not finished; and
+/// nowhere once the statement is -- the call was never made, and the step stops where the
+/// next statement starts, as a plain step in would have.
+fn target_follow_up(process: &Process, thread: &ComPtr<ICorDebugThread>, target: &mut TargetPlan) -> Option<(StepKind, Option<(u32, u32)>, bool)> {
+    let frames = frames::walk(thread, &process.modules).ok()?;
+    let top = frames.first()?;
+    if frames.len() > target.depth {
+        let module = top.module.and_then(|i| process.modules.get(i))?;
+        let props = module.metadata.method_props(top.method_token).ok()?;
+        let type_name = module.metadata.type_def_full_name(props.class).ok()?;
+        let type_name = crate::types::strip_arity(type_name.split('<').next().unwrap_or(&type_name)).to_string();
+        // An override reached through a `callvirt` has another declaring type: the name
+        // decides then, at the depth the call was made from.
+        if props.name == target.method && (type_name == target.type_name || frames.len() == target.depth + 1) {
+            if target.skip == 0 {
+                return None;
+            }
+            target.skip -= 1;
+        }
+        return Some((StepKind::Out, None, true));
+    }
+    if frames.len() == target.depth && top.module == Some(target.module) && top.method_token == target.method_token && (target.range.0..target.range.1).contains(&top.ip) {
+        return Some((StepKind::Into, statement_range(top, &process.modules), false));
+    }
+    None
 }
 
 fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
