@@ -632,6 +632,41 @@ impl PortablePdb {
         out
     }
 
+    /// The statements of `line` of `document`, by method: where execution could be moved to
+    /// on that line (DAP `gotoTargets`). Unlike [`resolve_line`](Self::resolve_line), which
+    /// picks one point of one method for a breakpoint, this keeps every visible point that
+    /// starts on the line -- a `for` header is three -- in every method with one, since the
+    /// method that matters is the one a thread is stopped in, which the caller knows and
+    /// this does not. A method with no point starting on the line answers the points whose
+    /// span covers it instead (the third line of a three-line call is that call). Nothing
+    /// moves down: a line without code has no statement to move to. One entry per span (a
+    /// span carried twice keeps its lowest offset, as `resolve_line` does), in method order,
+    /// then source order.
+    pub fn statements_on_line(&self, document: usize, line: u32) -> Vec<(u32, SequencePoint)> {
+        let mut out = Vec::new();
+        for (i, points) in self.sequence_points.iter().enumerate() {
+            let visible = |p: &&SequencePoint| !p.hidden && p.document == document;
+            let starting: Vec<&SequencePoint> = points.iter().filter(visible).filter(|p| p.start_line == line).collect();
+            let chosen = if starting.is_empty() {
+                points.iter().filter(visible).filter(|p| p.start_line < line && line <= p.end_line).collect()
+            } else {
+                starting
+            };
+            let mut mine: Vec<SequencePoint> = Vec::new();
+            for p in chosen {
+                let same_span = |q: &SequencePoint| (q.start_line, q.start_column, q.end_line, q.end_column) == (p.start_line, p.start_column, p.end_line, p.end_column);
+                match mine.iter_mut().find(|q| same_span(q)) {
+                    Some(q) if p.il_offset < q.il_offset => *q = *p,
+                    Some(_) => {}
+                    None => mine.push(*p),
+                }
+            }
+            mine.sort_by_key(|p| (p.start_line, p.start_column, p.il_offset));
+            out.extend(mine.into_iter().map(|p| (0x0600_0000 | (i as u32 + 1), p)));
+        }
+        out
+    }
+
     /// The locals in scope at `il_offset` of a method, in scope order (outermost first).
     /// Compiler-generated locals are included with `hidden: true` so the caller decides.
     pub fn locals_at(&self, method_token: u32, il_offset: u32) -> Vec<Local> {

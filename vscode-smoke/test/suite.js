@@ -18,6 +18,8 @@
 //            calls, escalation and rendering offered and made; (step 5) a string set and
 //            a property's setter run through setExpression and setVariable; and conditional
 //            breakpoints whose conditions make a call (one holds and stops, one does not).
+//   goto  -- difftest's Goto corpus: "Jump to Cursor" (gotoTargets/goto) over a statement,
+//            the goto stop and fresh values; a for header's targets; a refusal named.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -28,6 +30,7 @@ const REPO = path.resolve(__dirname, "..", "..");
 const LINQ_DIR = path.join(REPO, "difftest", "corpus", "Linq");
 const SMOKE_DIR = path.join(REPO, "vscode-smoke", "debuggee");
 const FUNCEVAL_DIR = path.join(REPO, "difftest", "corpus", "FuncEval");
+const GOTO_DIR = path.join(REPO, "difftest", "corpus", "Goto");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -639,12 +642,83 @@ async function funcEvalSession(check) {
   check("the object made to run it was never finalized", !/Probe finalizer ran/.test(printed), printed);
 }
 
+// ---- session 6: set next statement ------------------------------------------------------
+
+/**
+ * difftest's Goto corpus: VS Code's own "Jump to Cursor" (`debug.jumpToCursor`, which sends
+ * `gotoTargets` with the cursor's line and column and then `goto` for the focused frame's
+ * thread) moves the next statement over `value = 100`; the stop comes back with reason
+ * `goto` and the frame and values are re-read, not stale. Then `gotoTargets` and `goto`
+ * directly: a `for` header's six statements, and the runtime's refusal into a catch named.
+ */
+async function gotoSession(check) {
+  const source = path.join(GOTO_DIR, "Program.cs");
+  const program = path.join(GOTO_DIR, "bin", "Debug", "net10.0", "Goto.dll");
+  check("program is built", fs.existsSync(program), program);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "BREAK: skip_over")), breakpointAt(source, lineOf(source, "BREAK: in_try"))]);
+
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: goto", program));
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  const threadId = stop.threadId;
+  check("stopped at the breakpoint before the jump", stop.reason === "breakpoint", stop);
+  const init = ext.traffic.find((t, i) => i >= from && t.dir === "<-" && t.m.type === "response" && t.m.command === "initialize");
+  check("initialize advertises supportsGotoTargetsRequest", init && init.m.body && init.m.body.supportsGotoTargetsRequest === true, init && init.m.body);
+  // Let the UI focus the top frame, which is the thread "Jump to Cursor" moves.
+  await sleep(2000);
+
+  // The cursor inside `value += 1;`, then the editor's own command.
+  const land0 = lineOf(source, "BREAK: skip_land");
+  const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+  const column0 = fs.readFileSync(source, "utf8").split(/\r?\n/)[land0].indexOf("value += 1") + 2;
+  editor.selection = new vscode.Selection(land0, column0, land0, column0);
+  const beforeJump = ext.traffic.length;
+  await vscode.commands.executeCommand("debug.jumpToCursor");
+  const jumped = (await until("the goto stop", () => eventAfter("stopped", beforeJump), 30000)).body;
+  check("Jump to Cursor stops with reason goto on the same thread", jumped.reason === "goto" && jumped.threadId === threadId, jumped);
+  const asked = ext.traffic.slice(beforeJump).find((t) => t.dir === "->" && t.m.command === "gotoTargets");
+  check("VS Code sent gotoTargets with the cursor's line and column", asked && asked.m.arguments.line === land0 + 1 && asked.m.arguments.column === column0 + 1, asked && asked.m.arguments);
+  const answered = ext.traffic.slice(beforeJump).find((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "goto");
+  const stoppedAt = ext.traffic.findIndex((t, i) => i >= beforeJump && t.dir === "<-" && t.m.type === "event" && t.m.event === "stopped");
+  check("goto answered before its stopped event", answered && answered.m.success && ext.traffic.indexOf(answered) < stoppedAt, answered && answered.m);
+  await sleep(1000);
+  const frame = (await topFrame(session, threadId))[0];
+  check("the top frame is on the line jumped to", frame.line === land0 + 1, { got: frame.line, want: land0 + 1 });
+  const value = await evaluate(session, frame.id, "value", "watch");
+  check("the statement jumped over did not run (value = 1)", value.ok && value.result === "1", value);
+
+  // A `for` header and its braced body on one line: six statements, the cursor's column not given.
+  const loop0 = lineOf(source, "BREAK: repeat_loop");
+  const loop = await session.customRequest("gotoTargets", { source: { path: source }, line: loop0 + 1 });
+  check("gotoTargets lists a for header's statements", loop.targets.map((t) => t.label).join(" | ") === "var i = 0 | i < 2 | i++ | { | count += 100; | }", loop.targets);
+
+  // Into a catch from its try: the runtime's refusal, named.
+  const tryStop = await andStop(session, "continue", { threadId }, "the in_try stop");
+  check("stopped in the try", tryStop.reason === "breakpoint", tryStop);
+  const intoCatch = await session.customRequest("gotoTargets", { source: { path: source }, line: lineOf(source, "BREAK: in_catch") + 1 });
+  let refusal = "";
+  try {
+    await session.customRequest("goto", { threadId: tryStop.threadId, targetId: intoCatch.targets[0].id });
+  } catch (e) {
+    refusal = String(e && e.message);
+  }
+  check("a goto into a catch is refused with the runtime's code named", /CORDBG_E_CANT_SET_IP_INTO_CATCH/.test(refusal), refusal);
+
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId: tryStop.threadId });
+  await waitForEnd(beforeContinue);
+  check("the program ran to its end having skipped the statement", /skipped=2 repeated=211 guarded=12/.test(outputAfter(from)), outputAfter(from));
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["goto", gotoSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);

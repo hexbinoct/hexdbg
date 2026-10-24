@@ -13,6 +13,7 @@ mod error;
 pub mod eval;
 mod frames;
 mod funceval;
+mod goto;
 mod hitcount;
 mod launch;
 mod logpoint;
@@ -29,6 +30,6 @@ pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, 
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};
 pub use launch::{LaunchConfig, OutputChunk};
-pub use session::{DebugEvent, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, Reply, Request, Scope, StackFrame, StepKind, StopReason, ThreadSummary};
+pub use session::{DebugEvent, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepKind, StopReason, ThreadSummary};
 pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, SettingSource};
 pub use values::Variable;

@@ -258,6 +258,8 @@ impl Adapter {
                         "supportsExceptionFilterOptions": true,
                         "supportsDelayedStackTraceLoading": true,
                         "supportsVariablePaging": true,
+                        // Set next statement: VS Code's "Jump to Cursor".
+                        "supportsGotoTargetsRequest": true,
                         // The two filters every .NET adapter offers, with vsdbg's ids and
                         // defaults: a client that enables nothing gets user-unhandled.
                         "exceptionBreakpointFilters": [
@@ -550,7 +552,31 @@ impl Adapter {
                 self.writer.respond(request, None);
                 command == "disconnect"
             }
-            "source" | "modules" | "loadedSources" | "completions" | "restart" | "gotoTargets" => {
+            "gotoTargets" => {
+                // `source.path`, `line` and the cursor's `column` when the client sends it
+                // (VS Code always does); the engine narrows to the statement it falls in.
+                let path = args["source"]["path"].as_str().unwrap_or("").to_string();
+                let line = args["line"].as_u64().unwrap_or(0) as u32;
+                let column = args["column"].as_u64().map(|c| c as u32);
+                self.reply(request, self.engine.request(Request::GotoTargets { path, line, column }), |r| match r {
+                    Reply::GotoTargets(targets) => Some(json!({
+                        "targets": targets.iter().map(|t| json!({
+                            "id": t.id, "label": t.label, "line": t.line, "column": t.column, "endLine": t.end_line, "endColumn": t.end_column,
+                        })).collect::<Vec<_>>()
+                    })),
+                    _ => None,
+                });
+                false
+            }
+            "goto" => {
+                // The response goes out before the `stopped` (reason `goto`) the engine
+                // emits, in the order the specification gives.
+                let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
+                let target_id = args["targetId"].as_u64().unwrap_or(0) as u32;
+                self.reply_before_events(request, || self.engine.request(Request::Goto { thread_id, target_id }), |_| None);
+                false
+            }
+            "source" | "modules" | "loadedSources" | "completions" | "restart" => {
                 self.writer.fail(request, &format!("{command} is not implemented yet"));
                 false
             }
@@ -594,6 +620,7 @@ impl Adapter {
                     StopReason::Breakpoint(ids) => ("breakpoint", ids, None),
                     StopReason::Step => ("step", vec![], None),
                     StopReason::Pause => ("pause", vec![], None),
+                    StopReason::Goto => ("goto", vec![], None),
                     StopReason::Exception { description } => ("exception", vec![], Some(description)),
                 };
                 let mut body = json!({ "reason": name, "threadId": thread_id, "allThreadsStopped": true });

@@ -114,6 +114,16 @@ breakpoints whose conditions make a P/Invoke, `Calls.Abs(-7) == 7` and `== 8`: t
 stops on its line with nothing said on the breakpoint (the condition was read, not refused),
 the second lets the program run to its end. 104 checks.
 
+**Session 6, `difftest/corpus/Goto`** (2026-10-24, set next statement): `initialize`
+advertises `supportsGotoTargetsRequest`; with the cursor inside `value += 1;` VS Code's own
+"Jump to Cursor" (`debug.jumpToCursor`) sends `gotoTargets` with the cursor's line and column
+and then `goto` for the focused frame's thread; the `goto` response precedes a `stopped` with
+reason `goto` on the same thread, the top frame is on the line jumped to and `value` reads 1
+(the `value = 100` jumped over never ran, and the program prints `skipped=2`); `gotoTargets`
+on a one-line `for` header with its braced body lists its six statements by their text; and a
+`goto` from a `try` into its `catch` is refused with `CORDBG_E_CANT_SET_IP_INTO_CATCH` named.
+117 checks.
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the
