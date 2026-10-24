@@ -354,11 +354,15 @@ pub fn type_from_typespec(
 
 /// The type arguments a stopped frame runs under: the declaring class's, then the
 /// method's own. `ICorDebugILFrame2::EnumerateTypeParameters` hands back both in one
-/// list, and the class's arity says where to cut.
+/// list, and the class's arity says where to cut. A display's scope runs under its type's
+/// arguments and has no method of its own.
 pub fn frame_type_parameters(
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<(Vec<ComPtr<ICorDebugType>>, Vec<ComPtr<ICorDebugType>>)> {
+    if let Some(scope) = &frame.scope {
+        return Ok((types::type_parameters(&scope.ty)?, Vec::new()));
+    }
     let (Some(il), Some(module_idx)) = (&frame.il_frame, frame.module) else {
         return Ok((Vec::new(), Vec::new()));
     };

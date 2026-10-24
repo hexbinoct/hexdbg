@@ -398,6 +398,12 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
             }));
         }
         Root::Name { name, type_args } => {
+            // A display's scope: `Items.Count`, `Count.ToString()` are `this.Items...`.
+            if let Some(this) = super::implicit_this(name, frame, modules).filter(|_| type_args.is_empty()) {
+                let mut links = chain.links;
+                links.insert(0, Link::Member { name: name.clone(), type_args: Vec::new(), null_conditional: false });
+                return continue_chain(Carried::Live(this), links, None, source, frame, modules);
+            }
             let as_local = if type_args.is_empty() {
                 match locals.iter().find(|(n, _)| *n == *name) {
                     Some((_, v)) => Ok(Resolved { value: v.clone(), may_be_uninitialised: None }),
@@ -1923,10 +1929,12 @@ fn implicit_between(from: &str, to: &str) -> bool {
 /// an enclosing type's arguments are a prefix of the frame's class arguments — which is
 /// what lets `Program` be built from a frame inside `Program.TestGeneric<int, string>`
 /// without asking the runtime a second time.
+///
+/// A display's scope (`frames::TypeScope`) is its type's: the type itself as the value has it,
+/// then the types enclosing it.
 fn enclosing_types(frame: &FrameInfo, modules: &Modules) -> Vec<ComPtr<ICorDebugType>> {
     let mut out = Vec::new();
-    let Some(function) = frame.function.as_ref() else { return out };
-    let Ok(class) = com_get!(function, GetClass => ICorDebugClass) else { return out };
+    let Some(class) = frame.declaring_class() else { return out };
     let Ok((module, td)) = modules.for_class(&class) else { return out };
     let (class_args, _) = instantiate::frame_type_parameters(frame, modules).unwrap_or_default();
     let mut classes = vec![(class, td)];
@@ -1938,7 +1946,11 @@ fn enclosing_types(frame: &FrameInfo, modules: &Modules) -> Vec<ComPtr<ICorDebug
         }
         current = outer;
     }
-    for (class, td) in classes {
+    for (i, (class, td)) in classes.into_iter().enumerate() {
+        if let (0, Some(scope)) = (i, &frame.scope) {
+            out.push(scope.ty.clone());
+            continue;
+        }
         let arity = module.metadata.generic_param_names(td).unwrap_or_default().len();
         let args = if class_args.len() >= arity { &class_args[..arity] } else { &class_args[..0] };
         if let Ok(ty) = instantiate::instantiate(&class, args, modules) {

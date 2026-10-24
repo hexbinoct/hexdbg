@@ -909,3 +909,131 @@ internal static class DispatchInitializer
     [ModuleInitializer]
     internal static void Initialize() => Dispatch.Touch();
 }
+
+/// <summary>
+/// <c>[DebuggerDisplay]</c> fragments with arguments or operators (EVALUATOR.md section 8
+/// question 10, "Built 2026-10-24 ... display fragments"): a fragment that is not a member
+/// path is a C# expression, evaluated with the value as <c>this</c> under step 4's rules.
+/// Appended, so no line above moves; reached through <c>Fragments.Sample</c>, which a module
+/// initializer touches before <c>Main</c> runs, as <c>Writes.Sample</c> is, so every mode --
+/// <c>never</c> included -- lists the same values.
+/// </summary>
+public static class Fragments
+{
+    public static readonly Fragmented Sample = new Fragmented();
+
+    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
+    static Fragments()
+    {
+    }
+
+    internal static void Touch()
+    {
+    }
+}
+
+internal static class FragmentsInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize() => Fragments.Touch();
+}
+
+/// <summary>One field per shape, so expanding <c>Fragments.Sample</c> lists them all.</summary>
+public sealed class Fragmented
+{
+    public Indexed Indexed = new Indexed();
+    public Operators Operators = new Operators();
+    public Argued Argued = new Argued();
+    public LockedArgument Locked = new LockedArgument();
+    public Throwing Throwing = new Throwing();
+    public Bumping Bumping = new Bumping();
+    public Pair Pair = new Pair(3, 4);
+    public Scoped Scoped = new Scoped();
+}
+
+/// <summary>Indexes, interpreted alone: <c>first 4, last 6, b</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("first {Items[0]}, last {this.Items[Items.Length - 1]}, {Names[1],nq}")]
+public sealed class Indexed
+{
+    public int[] Items = { 4, 5, 6 };
+    public System.Collections.Generic.List<string> Names = new System.Collections.Generic.List<string> { "a", "b" };
+}
+
+/// <summary>Operators, one over a property with a body, interpreted alone:
+/// <c>7 false less</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("{Count + 1} {A == B} {A < B ? \"less\" : \"more\",nq}")]
+public sealed class Operators
+{
+    public int A = 2;
+    public int B = 3;
+
+    public int Count => A * B;
+}
+
+/// <summary>A call with an argument, interpreted alone: <c>picked second</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("picked {Pick(1),nq}")]
+public sealed class Argued
+{
+    public string First = "first";
+    public string Second = "second";
+
+    public string Pick(int i) => i == 0 ? First : Second;
+}
+
+/// <summary>A call with an argument behind a lock the interpreter will not take alone: made
+/// in the program. <c>sum 10</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("sum {Add(3)}")]
+public sealed class LockedArgument
+{
+    public int Base = 7;
+
+    public int Add(int more)
+    {
+        lock (this)
+        {
+            return Base + more;
+        }
+    }
+}
+
+/// <summary>A fragment that throws: the error takes its place, and the rest renders.</summary>
+[System.Diagnostics.DebuggerDisplay("ok {Divide(0)} {Base}")]
+public sealed class Throwing
+{
+    public int Base = 5;
+
+    public int Divide(int by) => Base / by;
+}
+
+/// <summary>A call that writes to the program (it adds to <c>Count</c>): offered saying so
+/// under <c>onRequest</c>, made under <c>always</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("bumped {Bump(2)}")]
+public sealed class Bumping
+{
+    public int Count;
+
+    public int Bump(int by) => Count += by;
+}
+
+/// <summary>A struct, held in place in its owner: <c>this</c> is that struct. <c>7</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("{X + Y}")]
+public struct Pair
+{
+    public int X;
+    public int Y;
+
+    public Pair(int x, int y)
+    {
+        X = x;
+        Y = y;
+    }
+}
+
+/// <summary>A fragment naming <c>Main</c>'s local <c>local</c>: not in a display's scope, which
+/// is the type's, so the evaluation refuses and the display falls back to
+/// <c>{FuncEval.Scoped}</c> in every mode.</summary>
+[System.Diagnostics.DebuggerDisplay("{Value + local}")]
+public sealed class Scoped
+{
+    public int Value = 1;
+}

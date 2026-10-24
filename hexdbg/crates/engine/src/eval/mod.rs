@@ -385,7 +385,12 @@ fn evaluate_chain_reporting(
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<(ComPtr<ICorDebugValue>, Option<UninitialisedStatic>)> {
-    let (name, steps) = phase1_chain(tree, expr)?;
+    let (name, mut steps) = phase1_chain(tree, expr)?;
+    // A display's scope: `Count` is `this.Count`, walked as that is.
+    if let Some(this) = implicit_this(&name, frame, modules) {
+        steps.insert(0, Step::Member(name));
+        return walk_steps(this, steps, None, expr, frame, modules);
+    }
 
     let locals = frames::locals(frame, modules)?;
     let mut skip = 0usize;
@@ -992,10 +997,14 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
     let Some(module_idx) = frame.module else { return Ok(TypePrefix::None) };
     let module = modules.get(module_idx).unwrap();
     let meta = &module.metadata;
-    let props = meta.method_props(frame.method_token)?;
+    // A display's scope is its type's; a frame's, its method's class.
+    let class = match &frame.scope {
+        Some(scope) => scope.td,
+        None => meta.method_props(frame.method_token)?.class,
+    };
 
     // The frame's class, then each type enclosing it, outermost last.
-    let mut enclosing = vec![props.class];
+    let mut enclosing = vec![class];
     while let Some(outer) = meta.enclosing_type(*enclosing.last().unwrap()) {
         enclosing.push(outer);
     }
@@ -1108,6 +1117,10 @@ fn imported_type(coded: u32, frame: &FrameInfo, module: &crate::module::Module, 
 /// them type by type, so two types of one scope that both declare the name are not
 /// reported as ambiguous, the first found answers.
 pub(super) fn static_imports(frame: &FrameInfo, modules: &Modules) -> Vec<(usize, u32, ComPtr<ICorDebugClass>)> {
+    // A display's scope has no `using` in force (`frames::TypeScope`).
+    if frame.scope.is_some() {
+        return Vec::new();
+    }
     let Some(module) = frame.module.and_then(|i| modules.get(i)) else { return Vec::new() };
     let Some(pdb) = &module.pdb else { return Vec::new() };
     let mut out = Vec::new();
@@ -1152,6 +1165,9 @@ fn imported_type_prefix(
     modules: &Modules,
 ) -> std::result::Result<Option<TypePrefix>, TypePrefix> {
     let Some(pdb) = &module.pdb else { return Ok(None) };
+    if frame.scope.is_some() {
+        return Ok(None);
+    }
     for scope in pdb.imports(frame.method_token) {
         // An alias in this scope first: C# consults a scope's using-alias directives before
         // the types its using-namespace directives bring in.
@@ -1262,6 +1278,20 @@ fn type_static(chain: &[String], expr: &str, frame: &FrameInfo, modules: &Module
     Err(Error::Message(format!("'{type_name}' does not contain a definition for '{member}'")))
 }
 
+/// In a display's scope (`frames::TypeScope`), the value a simple name is implicitly read
+/// from: `Count`, where the type has an instance property of that name and no field, is
+/// `this.Count`, and is walked exactly as that spelling is (the getter found as
+/// `getter::read_instance` finds it). `None` everywhere else -- in every frame of a stack,
+/// and for a field, a static or a type name, which resolve in a display's scope as they do
+/// in a frame.
+pub(super) fn implicit_this(name: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugValue>> {
+    let scope = frame.scope.as_ref()?;
+    if values::member(&scope.this, name, modules, Some(&frame.frame)).is_ok() {
+        return None;
+    }
+    getter::has_instance_property(&scope.this, name, modules).then(|| scope.this.clone())
+}
+
 /// An identifier that is not a local: a member of `this` (an instance field, or a static
 /// through it), else a static field of the method's declaring class.
 pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>)], frame: &FrameInfo, modules: &Modules) -> Result<Resolved> {
@@ -1271,19 +1301,17 @@ pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICor
             return Ok(Resolved { value: v, may_be_uninitialised: None });
         }
     }
-    if let Some(function) = &frame.function {
-        if let Ok(class) = com_get!(function, GetClass => ICorDebugClass) {
-            if let Some(read) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
-                return Ok(read);
-            }
-            if let Some(read) = getter::read_static(&class, name, modules, Some(&frame.frame)) {
-                return read.map(|value| Resolved { value, may_be_uninitialised: None });
-            }
-            if values::class_has_accessor(&class, name, modules) {
-                return Err(Error::Unsupported(format!(
-                    "'{name}' is not evaluated: it is a property or method, and those are Phase 3"
-                )));
-            }
+    if let Some(class) = frame.declaring_class() {
+        if let Some(read) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
+            return Ok(read);
+        }
+        if let Some(read) = getter::read_static(&class, name, modules, Some(&frame.frame)) {
+            return read.map(|value| Resolved { value, may_be_uninitialised: None });
+        }
+        if values::class_has_accessor(&class, name, modules) {
+            return Err(Error::Unsupported(format!(
+                "'{name}' is not evaluated: it is a property or method, and those are Phase 3"
+            )));
         }
     }
     // `using static System.Math;` then `PI`: a static of an imported type, after everything
