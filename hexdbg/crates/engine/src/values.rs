@@ -164,6 +164,43 @@ pub struct StructCopy {
     /// Its `[DebuggerDisplay]`, rendered from the copy's own fields where every fragment
     /// names one (`Point`'s `({X}, {Y})`); `None` shows the type in braces.
     pub display: Option<String>,
+    /// Its type, as the interpretation held it (`type_name` may be a display's `Type =`).
+    pub ty: ComPtr<ICorDebugType>,
+    /// The struct itself, as the interpretation held it, in a form any interpretation at
+    /// this stop takes back (`DebuggeeMemory::import`): what a getter, a `ToString` or a call
+    /// runs against (2026-10-24, the copy's properties, its receiver and argument uses). `Err`
+    /// says why it cannot be (a field holds an object the evaluation built, ...). Rebuilt with
+    /// the copy, by re-reading its path, so it never outlives a `Continue`.
+    pub held: std::result::Result<Held, String>,
+}
+
+/// A struct copy's value, independent of the interpretation that read it: the live objects
+/// its fields point to (valid until the next `Continue`, as every value of a stop is), its
+/// numbers as the evaluation stack held them, and its struct fields as copies of their own.
+#[derive(Clone)]
+pub struct Held {
+    pub ty: ComPtr<ICorDebugType>,
+    pub fields: Vec<HeldField>,
+}
+
+/// One instance field of a [`Held`] struct, by the class and token that declare it.
+#[derive(Clone)]
+pub struct HeldField {
+    pub module_idx: usize,
+    pub class: ComPtr<ICorDebugClass>,
+    pub token: u32,
+    pub value: HeldValue,
+}
+
+#[derive(Clone)]
+pub enum HeldValue {
+    Number(cil::Value),
+    Null,
+    /// A string this evaluation built (`cil::Value::Str`).
+    Str(String),
+    Object(ComPtr<ICorDebugValue>),
+    Struct(Held),
+    Type(ComPtr<ICorDebugType>),
 }
 
 #[derive(Clone)]
@@ -227,17 +264,62 @@ pub fn struct_copy_write(receiver: &str) -> String {
     format!("Cannot modify the return value of '{receiver}' because it is not a variable")
 }
 
-/// The row of a struct copy: its text, and a node that expands to its fields by reading
-/// `source` again.
-pub fn copy_variable(name: String, copy: &StructCopy, source: Source, table: &mut ValueTable) -> Variable {
-    let reference = if copy.fields.is_empty() { 0 } else { table.add(Node::Object { source, frame: None }) };
-    let named = (!copy.fields.is_empty()).then_some(copy.fields.len() as u32);
-    Variable { name, value: copy.text(), type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false }
+/// The row of a struct copy: its text, and a node that expands to its fields and properties
+/// by reading `source` again.
+///
+/// Its text is a presentation as a live value's is (`variable`, step 4): its
+/// `[DebuggerDisplay]`, else -- where a presentation may run code -- its `ToString()`
+/// override interpreted against the copy (2026-10-24; `KeyValuePair`'s `[a, 1]`), with a call
+/// that needs recorded for the request's replay to make, or the row offered by name where the
+/// table offers calls; else `{Ns.Type}`. Under `never` nothing runs and the text is the old one.
+pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Variable {
+    let (text, noted, calls) = if funceval::mode() == crate::settings::FuncEvalMode::Never {
+        (copy.text(), Vec::new(), Vec::new())
+    } else {
+        funceval::watch_all(|| funceval::as_rendering(|| copy_text(copy, modules, frame)))
+    };
+    let missing = noted.iter().any(|p| p.why == funceval::Why::Missing);
+    if table.offer_calls && (!calls.is_empty() || missing) {
+        let pending: Vec<funceval::Pending> = noted.into_iter().filter(|p| p.why == funceval::Why::Missing).collect();
+        let text = if calls.is_empty() { lazy_row_text(&funceval::missing_owner_names(&pending, modules)) } else { lazy_call_text(&calls) };
+        let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
+        return Variable { name, value: text, type_name: copy.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true };
+    }
+    let count = copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
+    let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
+    let named = (count > 0).then_some(count as u32);
+    Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false }
 }
 
-/// A struct copy's fields as rows, in metadata order, each under `source`'s path.
+/// A copy's presentation: its `[DebuggerDisplay]` where its type has one (rendered from its
+/// fields, or the type in braces where it could not be -- an attribute takes precedence over
+/// `ToString`, as `displayed` has it), else its `ToString()` override (`render.rs`).
+pub(crate) fn copy_text(copy: &StructCopy, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> String {
+    if copy.display.is_some() || matches!(display::lookup(&copy.ty, modules), Some((_, Some(_)))) {
+        return copy.text();
+    }
+    crate::render::copy_to_string_text(copy, modules, frame).unwrap_or_else(|| copy.text())
+}
+
+/// The properties a copy's expansion lists beside its fields: those its type declares that
+/// no field already stands for, as a live struct's expansion lists them (`listed_on`).
+fn copy_properties(copy: &StructCopy, modules: &Modules) -> Vec<crate::eval::getter::Listed> {
+    let shown: Vec<String> = copy.fields.iter().map(|(n, _)| n.clone()).collect();
+    let mut out = Vec::new();
+    for (t, _, module_idx, td) in hierarchy(&copy.ty, modules).unwrap_or_default() {
+        let Some(module) = modules.get(module_idx) else { continue };
+        out.extend(crate::eval::getter::listed_on(module, module_idx, td, &t, &shown, false));
+    }
+    out
+}
+
+/// A struct copy's fields as rows, in metadata order, each under `source`'s path; then its
+/// properties, each read by interpreting its getter against the copy (2026-10-24), under the
+/// rules a live value's property row is read by (`property_row`): a getter that needs a call
+/// has it recorded for the replay (`always`) or is offered by name (`onRequest`).
 pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Vec<Variable> {
-    copy.fields
+    let mut out: Vec<Variable> = copy
+        .fields
         .iter()
         .map(|(name, field)| {
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
@@ -246,20 +328,49 @@ pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, tabl
                 CopyField::Computed { value, type_name } => {
                     Variable { name: name.clone(), value: value.clone(), type_name: type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
                 }
-                CopyField::Copy(inner) => copy_variable(name.clone(), inner, child, table),
-                CopyField::Unavailable(why) => Variable {
-                    name: name.clone(),
-                    value: format!("<unavailable: {why}>"),
-                    type_name: String::new(),
-                    reference: 0,
-                    named: None,
-                    indexed: None,
-                    may_be_uninitialised: false,
-                    lazy: false,
-                },
+                CopyField::Copy(inner) => copy_variable(name.clone(), inner, child, modules, table, frame),
+                CopyField::Unavailable(why) => unavailable_row(name.clone(), why),
             }
         })
-        .collect()
+        .collect();
+    for listed in copy_properties(copy, modules) {
+        out.push(match &copy.held {
+            Ok(held) => property_row(&listed, &listed.name, crate::eval::getter::This::Copy(held), source, modules, table, frame),
+            Err(why) => unavailable_row(listed.name.clone(), &format!("the copy cannot be read back: {why}")),
+        });
+    }
+    // Its type's statics, as a live struct's expansion offers them (`raw_children`): they
+    // belong to the type, not to the copy, and are read as any static is.
+    let statics = static_field_count(&copy.ty, modules);
+    if statics > 0 {
+        let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false });
+    }
+    out
+}
+
+/// A static field of a type (or a base) by the name a row shows it under: a row of a struct
+/// copy's `Static members` node, read again, as `member` reads a live value's.
+pub(crate) fn static_named(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Option<Result<ComPtr<ICorDebugValue>>> {
+    for (t, _, module_idx, token) in hierarchy(ty, modules).ok()? {
+        let module = modules.get(module_idx)?;
+        for fd in module.metadata.enum_fields(token).ok()? {
+            let Ok(f) = module.metadata.field_props(fd) else { continue };
+            if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && display_field_name(&f.name) == name {
+                return Some(static_field_value(&t, fd, frame));
+            }
+        }
+    }
+    None
+}
+
+/// The `Static members` node of a struct copy: its type's statics.
+pub fn copy_statics(copy: &StructCopy, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Vec<Variable>> {
+    static_children(&copy.ty, source, frame, modules, table)
+}
+
+fn unavailable_row(name: String, why: &str) -> Variable {
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
 }
 
 pub struct ValueTable {
@@ -1552,7 +1663,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
         // is, and `read_static` never forces an initializer to make the number look right.
         for listed in crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, true) {
             let name = listed.name.clone();
-            out.push(property_row(&listed, &name, None, source, modules, table, frame));
+            out.push(property_row(&listed, &name, crate::eval::getter::This::None, source, modules, table, frame));
         }
     }
     Ok(out)
@@ -1975,7 +2086,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
                 listed.name.clone()
             };
             emitted.push(name.clone());
-            out.push(property_row(&listed, &name, Some(&peeled_receiver), source, modules, table, frame));
+            out.push(property_row(&listed, &name, crate::eval::getter::This::Live(&peeled_receiver), source, modules, table, frame));
         }
     }
     Ok(out)
@@ -1990,7 +2101,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
 fn property_row(
     listed: &crate::eval::getter::Listed,
     name: &str,
-    receiver: Option<&ComPtr<ICorDebugValue>>,
+    receiver: crate::eval::getter::This<'_>,
     source: &Source,
     modules: &Modules,
     table: &mut ValueTable,
@@ -2001,7 +2112,7 @@ fn property_row(
     // is how a value is re-read after a write, and `Link.Name (System.Object)` is not a
     // member path anything can follow.
     let child = Source::Member { parent: Box::new(source.clone()), name: listed.name.clone() };
-    let (read, noted, calls) = funceval::watch_all(|| funceval::with_calls(|| crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned())));
+    let (read, noted, calls) = funceval::watch_all(|| funceval::with_calls(|| crate::eval::getter::read_listed(listed, modules, frame, receiver)));
     // `onRequest`: a static the getter read as its default, in a type whose initializer may
     // not have run -- the answer it computed from that is in the same doubt as the static
     // itself, and is offered with what it reads (the evaluate path's rule, 2026-10-19).
@@ -2039,7 +2150,7 @@ fn property_row(
             Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
         }
         // A struct copy a getter computed: shown with its fields, read-only.
-        Err(crate::Error::Copy(copy)) => copy_variable(name, &copy, child, table),
+        Err(crate::Error::Copy(copy)) => copy_variable(name, &copy, child, modules, table, frame),
         Err(e) => Variable {
             name,
             value: format!("<unavailable: {e}>"),

@@ -48,8 +48,25 @@ pub(crate) fn to_string_text(
     if !funceval::rendering() {
         return None;
     }
+    to_string_on(getter::This::Live(value), ty, modules, frame)
+}
+
+/// The same for a struct copy the evaluation holds (`values::StructCopy`, 2026-10-24): its
+/// `ToString()` override interpreted against the copy, under the same rules -- a call it needs
+/// recorded for the replay, which makes it with the copy boxed as its receiver (step 5's box),
+/// or the row offered by name; nothing under `never`. The copy itself is never made in the
+/// program to be shown (the user's decision of 2026-10-24).
+pub(crate) fn copy_to_string_text(copy: &values::StructCopy, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Option<String> {
+    if !funceval::rendering() {
+        return None;
+    }
+    let held = copy.held.as_ref().ok()?;
+    to_string_on(getter::This::Copy(held), &copy.ty, modules, frame)
+}
+
+fn to_string_on(this: getter::This<'_>, ty: &ComPtr<ICorDebugType>, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Option<String> {
     let (module_idx, token, inst) = getter::to_string_override(ty, modules)?;
-    let read = funceval::rendering_code(|| getter::interpret(module_idx, token, &inst, Some(value.clone()), modules, frame, "", "ToString override"));
+    let read = funceval::rendering_code(|| getter::interpret_on(module_idx, token, &inst, this, modules, frame, "", "ToString override"));
     match read {
         Ok(Got::Live(text)) => values::string_text(&text).ok().flatten().map(|t| format!("{{{t}}}")),
         Ok(Got::Computed { text: Some(t), .. }) => Some(format!("{{{t}}}")),

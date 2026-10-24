@@ -2633,7 +2633,8 @@ impl DebuggeeMemory<'_> {
             // layer shows a live struct's (`values::display_field_name`).
             out.push((values::display_field_name(&props.name), self.copy_field(v, &declared, enum_of)?));
         }
-        let mut copy = values::StructCopy { type_name, fields: out, display: None };
+        let held = self.hold(value);
+        let mut copy = values::StructCopy { type_name, fields: out, display: None, ty: t.clone(), held };
         // Its `[DebuggerDisplay]`, where every fragment names one of its fields; a fragment
         // that needs anything more leaves the type in braces (a copy runs no code).
         if let Some((_, Some(spec))) = crate::display::lookup(&t, self.modules) {
@@ -2643,6 +2644,60 @@ impl DebuggeeMemory<'_> {
             }
         }
         Ok(Some(copy))
+    }
+
+    /// A struct copy as [`values::Held`]: the struct this interpretation holds, its ids
+    /// (type, fields, objects) replaced by what they stand for, so another interpretation at
+    /// this stop can take it back with [`Self::import`]. `Err` names the first part that
+    /// exists only in this interpretation.
+    fn hold(&self, value: &Value) -> std::result::Result<values::Held, String> {
+        let Value::Struct { ty, fields } = value else { return Err("it is not a struct".into()) };
+        let ty = self.type_at(*ty).map_err(|e| e.to_string())?;
+        let mut out = Vec::with_capacity(fields.len());
+        for (field, v) in fields {
+            let slot = self.field_at(*field).map_err(|e| e.to_string())?;
+            let (module, _) = self.modules.for_class(&slot.class).map_err(|e| e.to_string())?;
+            let module_idx = self.module_index(module).map_err(|e| e.to_string())?;
+            let value = match v {
+                Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => values::HeldValue::Number(v.clone()),
+                Value::Obj(r) if r.is_null() => values::HeldValue::Null,
+                Value::Obj(r) => match self.value_of(*r) {
+                    Some(live) => values::HeldValue::Object(live.clone()),
+                    None => return Err("a field holds a value the program does not hold".into()),
+                },
+                Value::Str(text) => values::HeldValue::Str(text.clone()),
+                Value::Struct { .. } => values::HeldValue::Struct(self.hold(v)?),
+                Value::TypeHandle(t) => values::HeldValue::Type(self.type_at(*t).map_err(|e| e.to_string())?),
+                Value::Built(_) => return Err("a field holds an object this evaluation built, which exists nowhere in the program".into()),
+                Value::Lambda(_) => return Err("a field holds a lambda written in the expression".into()),
+                Value::ByRef(_) => return Err("a field holds a managed pointer the evaluation holds".into()),
+                Value::FieldHandle(_) => return Err("a field holds a runtime handle the evaluation holds".into()),
+            };
+            out.push(values::HeldField { module_idx, class: slot.class.clone(), token: slot.token, value });
+        }
+        Ok(values::Held { ty, fields: out })
+    }
+
+    /// A struct copy another interpretation held ([`Self::hold`]), as this one's own
+    /// `Value::Struct`: its type and fields interned here, under the ids a `ldfld` in this
+    /// interpretation resolves to (`intern_field` keys an instance field by its token), and
+    /// its objects by address (`intern`), so it is the same struct to every body that reads it.
+    pub fn import(&mut self, held: &values::Held) -> R<Value> {
+        let ty = self.intern_type(held.ty.clone());
+        let mut fields = Vec::with_capacity(held.fields.len());
+        for f in &held.fields {
+            let id = self.intern_field(f.module_idx, f.class.clone(), None, f.token);
+            let value = match &f.value {
+                values::HeldValue::Number(n) => n.clone(),
+                values::HeldValue::Null => Value::Obj(Ref::NULL),
+                values::HeldValue::Str(text) => Value::Str(text.clone()),
+                values::HeldValue::Object(live) => Value::Obj(self.intern(live)),
+                values::HeldValue::Struct(inner) => self.import(inner)?,
+                values::HeldValue::Type(t) => Value::TypeHandle(self.intern_type(t.clone())),
+            };
+            fields.push((id, value));
+        }
+        Ok(Value::Struct { ty, fields })
     }
 
     /// One field of a struct copy, at the type the field declares.

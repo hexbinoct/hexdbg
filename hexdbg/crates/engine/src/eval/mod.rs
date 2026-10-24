@@ -548,8 +548,9 @@ fn walk_steps(
 }
 
 /// The rest of a chain after a member that answered with a computed value rather than a
-/// live one: a string's `Length` (its UTF-16 length, as `String.Length` counts), a field of
-/// a struct copy (`values::StructCopy`, read through it and walked on if it is live), and a
+/// live one: a string's `Length` (its UTF-16 length, as `String.Length` counts), a member of
+/// a struct copy (`values::StructCopy`: a field, or a property interpreted against the copy;
+/// read through it and walked on if it is live), and a
 /// refusal for anything else -- never the computed value standing in for the whole chain.
 /// `Ok` is never reached: an answer that is itself computed arrives as its marker error, as
 /// every computed answer does.
@@ -557,7 +558,7 @@ fn after_computed(mut computed: Error, rest: Vec<Step>, expr: &str, frame: &Fram
     let mut rest = rest.into_iter();
     while let Some(step) = rest.next() {
         computed = match (computed, step) {
-            (Error::Copy(copy), Step::Member(member)) => match copy.field(&member) {
+            (Error::Copy(copy), Step::Member(member)) => match getter::copy_member(&copy, &member, modules, Some(&frame.frame)) {
                 Ok(live) => return Ok(walk_steps(live, rest.collect(), None, expr, frame, modules)?.0),
                 Err(e @ (Error::Synthetic { .. } | Error::Copy(_))) => e,
                 Err(e) => return Err(e),

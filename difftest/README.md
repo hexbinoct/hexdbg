@@ -4366,6 +4366,18 @@ netcoredbg says `__Canon` (`gap` on netcoredbg), and `byName["unit"]` shown `(1,
 `nc-evalarraysindexers` stayed green because its `dictmsmi[...].i` always-arm rows now agree
 with both oracles outright -- the `gap` entries that held them are stale, left for the prune.
 
+**A struct copy's properties, its `ToString`, a copy passed on (2026-10-24, linux-x64).**
+EVALUATOR.md section 8 question 10, "Built 2026-10-24 ... a struct copy's properties". Run
+live: `views`, `graphs`, `nc-evalarraysindexers`, `collections`, `generics`, `shapes`,
+`nc-variables`. One class to triage: `views` 4 rows (onRequest arm), the `Min`/`MinInternal`/
+`Max`/`MaxInternal` copies offered by name for `KeyValuePair.ToString`, the recorded class "a
+struct's presentation that needs a call, offered" (`expected`). `graphs` went green with
+fewer divergences: the copies' row counts now agree with netcoredbg (2 and 3), so the "expands
+to its FIELDS" `gap` entries and `views`' two-row counts no longer match anything -- stale,
+left for the prune. The rest green with nothing new. `nc-evalarraysindexers`' always arm once
+failed to stop within 60 s while this box ran other suites; the quiet re-run was green (not
+recorded).
+
 ### Modules, loaded sources and embedded source: no knob (2026-10-24, linux-x64)
 
 hexdbg now answers `modules`, `loadedSources` and `source` (ROADMAP §4A, DESIGN.md §7). Before

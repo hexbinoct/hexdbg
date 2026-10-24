@@ -613,15 +613,24 @@ fn continue_chain(
         taken += 1;
         match link {
             Link::Member { name, type_args, null_conditional } => {
-                // A field of a struct copy: read from the copy, as `byName["unit"].X` reads
-                // the field of the struct the lookup returned.
+                // A member of a struct copy: read from the copy, as `byName["unit"].X` reads
+                // the field of the struct the lookup returned -- a field, or since 2026-10-24 a
+                // property whose getter is interpreted against the copy (`sorted._set.Min.Key`).
                 if let Carried::Copy(copy) = &current {
-                    current = match copy.field(&name) {
+                    current = match super::getter::copy_member(copy, &name, modules, raw_frame) {
                         Ok(v) => Carried::Live(v),
-                        Err(Error::Synthetic { value, type_name }) => match super::parse_primitive(&value, &type_name) {
-                            Some(cs) => Carried::Computed(cs),
-                            None => return Err(Error::Synthetic { value, type_name }),
-                        },
+                        Err(Error::Synthetic { value, type_name }) => {
+                            let parsed = if type_name == "string" { super::string_literal(&value).map(CsValue::String) } else { super::parse_primitive(&value, &type_name) };
+                            match parsed {
+                                Some(cs) => Carried::Computed(cs),
+                                None if links.peek().is_some() => {
+                                    return Err(Error::Unsupported(format!(
+                                        "'{name}' is a computed '{type_name}', and what follows it is read only from a live value"
+                                    )))
+                                }
+                                None => return Err(Error::Synthetic { value, type_name }),
+                            }
+                        }
                         Err(Error::Copy(inner)) => Carried::Copy(inner),
                         Err(e) => return Err(e),
                     };
@@ -688,6 +697,16 @@ fn continue_chain(
             }
             Link::Index { args, span } => {
                 let quoted = span.slice(source).unwrap_or_default();
+                // A struct copy's indexer: a call with the copy as its receiver (2026-10-24).
+                if let Carried::Copy(copy) = &current {
+                    let copy = copy.clone();
+                    let mut evaluated = Vec::with_capacity(args.len());
+                    for expr in &args {
+                        evaluated.push(argument(expr, source, frame, modules)?);
+                    }
+                    current = indexer_call(CallThis::Copy(copy), evaluated, quoted, source, frame, modules)?;
+                    continue;
+                }
                 let Carried::Live(value) = &current else {
                     return Err(Error::Unsupported(
                         "a computed value cannot be indexed".to_string(),
@@ -713,7 +732,7 @@ fn continue_chain(
                 };
                 current = match by_position {
                     Some(element) => Carried::Live(element),
-                    None => super::explained(indexer_call(&value, evaluated, quoted, source, frame, modules), &note)?,
+                    None => super::explained(indexer_call(CallThis::Live(value.clone()), evaluated, quoted, source, frame, modules), &note)?,
                 };
             }
             Link::Call { name, type_args, args, null_conditional, span } => {
@@ -798,12 +817,19 @@ fn continue_chain(
                             "'{quoted}' is not evaluated: the receiver returns no value"
                         )))
                     }
-                    Carried::Copy(copy) => {
-                        return Err(Error::Unsupported(format!(
-                            "'{quoted}' is not evaluated: its receiver is a copy of a '{}' the evaluation holds: {COPY_REFUSED}",
-                            copy.type_name
-                        )))
-                    }
+                    // A struct copy the evaluation holds (2026-10-24): bound on its type and run
+                    // with the copy as `this`, taken back into the call's interpretation.
+                    Carried::Copy(copy) => call_on_type(
+                        &copy.ty.clone(),
+                        Receiver::Copy(copy.clone()),
+                        &name,
+                        &type_args,
+                        &args,
+                        quoted,
+                        source,
+                        frame,
+                        modules,
+                    )?,
                 };
             }
         }
@@ -815,11 +841,14 @@ fn continue_chain(
 // Binding one call
 // =========================================================================================
 
-/// What a struct copy cannot yet be used for: an argument, a receiver, an operand.
-const COPY_REFUSED: &str = "a copy of a struct the evaluation holds is shown and its fields read, and nothing else is done with one yet";
-
-fn copy_argument(copy: &values::StructCopy) -> Error {
-    Error::Unsupported(format!("a copy of a '{}' the evaluation holds cannot be an argument: {COPY_REFUSED}", copy.type_name))
+/// A struct copy the evaluation holds as an argument (2026-10-24): typed as the struct it
+/// copies, assignable to what that type is (its own type and the interfaces it declares --
+/// not `object`, which only a box reaches, as for a struct the program holds), and passed to
+/// the call's interpretation as the `Value::Struct` it was.
+fn copy_arg(copy: values::StructCopy, modules: &Modules) -> Arg {
+    let type_name = types::type_name(&copy.ty, modules).unwrap_or_else(|_| copy.type_name.clone());
+    let assignable_to = type_names_of(&copy.ty, modules);
+    Arg { type_name, assignable_to, ty: Some(copy.ty.clone()), value: Carried::Copy(copy), constant: false }
 }
 
 /// How the call named its receiver, which C# treats as three different situations.
@@ -830,16 +859,27 @@ enum Receiver {
     Implicit(Option<ComPtr<ICorDebugValue>>),
     /// `T.M()`: no instance at all, so a non-static `M` is CS0120.
     None,
+    /// `copy.M()` on a struct copy the evaluation holds: written by the user, as `Instance`.
+    Copy(values::StructCopy),
 }
 
 impl Receiver {
-    fn into_value(self) -> Option<ComPtr<ICorDebugValue>> {
+    fn into_this(self) -> CallThis {
         match self {
-            Receiver::Instance(v) => Some(v),
-            Receiver::Implicit(v) => v,
-            Receiver::None => None,
+            Receiver::Instance(v) | Receiver::Implicit(Some(v)) => CallThis::Live(v),
+            Receiver::Copy(copy) => CallThis::Copy(copy),
+            Receiver::Implicit(None) | Receiver::None => CallThis::None,
         }
     }
+}
+
+/// What a bound call runs against.
+enum CallThis {
+    None,
+    Live(ComPtr<ICorDebugValue>),
+    /// A struct copy the evaluation holds (2026-10-24), taken back into the call's
+    /// interpretation (`DebuggeeMemory::import`), as a getter on it is (`getter::This::Copy`).
+    Copy(values::StructCopy),
 }
 
 /// A method the binder is considering.
@@ -913,11 +953,20 @@ fn call_on_type(
     // `WordCount()` inside a method has no first argument to hand it.
     let mut extension_receiver = None;
     if candidates.is_empty() {
-        if let Receiver::Instance(value) = &receiver {
-            candidates = extension_candidates(name, modules);
-            if !candidates.is_empty() {
-                extension_receiver = Some(argument_of_value(value.clone(), false, frame, modules)?);
+        match &receiver {
+            Receiver::Instance(value) => {
+                candidates = extension_candidates(name, modules);
+                if !candidates.is_empty() {
+                    extension_receiver = Some(argument_of_value(value.clone(), false, frame, modules)?);
+                }
             }
+            Receiver::Copy(copy) => {
+                candidates = extension_candidates(name, modules);
+                if !candidates.is_empty() {
+                    extension_receiver = Some(copy_arg(copy.clone(), modules));
+                }
+            }
+            Receiver::Implicit(_) | Receiver::None => {}
         }
     }
     if candidates.is_empty() {
@@ -928,6 +977,7 @@ fn call_on_type(
             Receiver::Instance(v) | Receiver::Implicit(Some(v)) => values::describe(v, modules, Some(&frame.frame))
                 .map(|d| d.type_name)
                 .unwrap_or_else(|_| type_display_name(ty, modules)),
+            Receiver::Copy(copy) => copy.type_name.clone(),
             _ => type_display_name(ty, modules),
         };
         // C#'s own CS1061, extension-method clause included: the scan above found no
@@ -974,7 +1024,7 @@ fn call_on_type(
     // instance method has `this` to hand and is still a static call. An extension method
     // is static *and* written through an instance, and that is its whole point.
     match (chosen.candidate.is_static, chosen.candidate.extension, &receiver) {
-        (true, false, Receiver::Instance(_)) => {
+        (true, false, Receiver::Instance(_) | Receiver::Copy(_)) => {
             return Err(Error::Message(format!(
                 "Member '{}.{name}()' cannot be accessed with an instance reference; qualify it with a type name instead",
                 chosen.candidate.declaring
@@ -991,7 +1041,7 @@ fn call_on_type(
         _ => {}
     }
 
-    let receiver = if chosen.candidate.extension { None } else { receiver.into_value() };
+    let receiver = if chosen.candidate.extension { CallThis::None } else { receiver.into_this() };
     run_call(&chosen, receiver, args, &lead, source, frame, modules)
 }
 
@@ -999,32 +1049,40 @@ fn call_on_type(
 /// is a property that takes arguments and in IL is a call to its getter. M4 is M2's getter
 /// interpretation with M3's argument binding, and this is the line where the two meet.
 fn indexer_call(
-    value: &ComPtr<ICorDebugValue>,
+    receiver: CallThis,
     args: Vec<Arg>,
     quoted: &str,
     source: &str,
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<Carried> {
-    if values::is_null_reference(value) {
-        return Err(Error::Message(values::NULL_REFERENCE.to_string()));
-    }
-    let peeled = values::peel(value)?;
-    let name = indexer_getter(&peeled.ty, modules);
+    let ty = match &receiver {
+        CallThis::Live(value) => {
+            if values::is_null_reference(value) {
+                return Err(Error::Message(values::NULL_REFERENCE.to_string()));
+            }
+            values::peel(value)?.ty
+        }
+        CallThis::Copy(copy) => copy.ty.clone(),
+        CallThis::None => return Err(Error::State("an indexer read with no receiver".into())),
+    };
+    let name = indexer_getter(&ty, modules);
     let lead = format!("'{quoted}' is not evaluated: ");
-    let candidates = candidates_on_type(&peeled.ty, &name, modules);
+    let candidates = candidates_on_type(&ty, &name, modules);
     if candidates.is_empty() {
         // C#'s CS0021, and the receiver is named the way it is everywhere else here: from
         // the value, so a generic type is spelt with its arguments.
-        let declaring = values::describe(value, modules, Some(&frame.frame))
-            .map(|d| d.type_name)
-            .unwrap_or_else(|_| type_display_name(&peeled.ty, modules));
+        let declaring = match &receiver {
+            CallThis::Live(value) => values::describe(value, modules, Some(&frame.frame)).map(|d| d.type_name).unwrap_or_else(|_| type_display_name(&ty, modules)),
+            CallThis::Copy(copy) => copy.type_name.clone(),
+            CallThis::None => type_display_name(&ty, modules),
+        };
         return Err(Error::Message(format!(
             "Cannot apply indexing with [] to an expression of type '{declaring}'"
         )));
     }
     let chosen = resolve_overload(&candidates, &[], &args, &name, &lead, modules)?;
-    run_call(&chosen, Some(value.clone()), args, &lead, source, frame, modules)
+    run_call(&chosen, receiver, args, &lead, source, frame, modules)
 }
 
 /// `receiver[1, 2]` with every index an integer literal -- Phase 1's shape -- on a receiver
@@ -1041,7 +1099,7 @@ pub(super) fn index_by_positions(
         .iter()
         .map(|i| computed_argument(CsValue::Int(*i as i32), true, modules))
         .collect();
-    match indexer_call(value, args, quoted, quoted, frame, modules)? {
+    match indexer_call(CallThis::Live(value.clone()), args, quoted, quoted, frame, modules)? {
         Carried::Live(v) => Ok(v),
         Carried::Computed(v) => Err(super::synthetic(&v)),
         Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
@@ -2063,7 +2121,7 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
             Carried::Computed(value) => Ok(computed_argument(value, false, modules)),
             Carried::Void => Err(Error::Message("an expression that returns no value cannot be an operand".to_string())),
             Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
-            Carried::Copy(copy) => Err(copy_argument(&copy)),
+            Carried::Copy(copy) => Ok(copy_arg(copy, modules)),
         };
     }
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
@@ -2129,7 +2187,7 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
                         "'{text}' returns no value, so it cannot be an argument"
                     ))),
                     Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
-                    Ok(Carried::Copy(copy)) => Err(copy_argument(&copy)),
+                    Ok(Carried::Copy(copy)) => Ok(copy_arg(copy, modules)),
                     Err(e) => Err(e),
                 });
             }
@@ -2224,6 +2282,20 @@ fn base_type_names(value: &ComPtr<ICorDebugValue>, modules: &Modules) -> Vec<Str
     out
 }
 
+/// A value type's own name and the interfaces it declares, as [`base_type_names`] lists
+/// them for a struct the program holds: what a struct copy is assignable to.
+fn type_names_of(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Vec<String> {
+    let mut out = Vec::new();
+    for (t, _, module_idx, td) in values::hierarchy(ty, modules).unwrap_or_default() {
+        if let Ok(name) = types::type_name(&t, modules) {
+            out.push(name);
+        }
+        out.extend(interface_names(&t, module_idx, td, modules));
+    }
+    out.dedup();
+    out
+}
+
 /// Whether a value of this type is a reference: a class, a string, an array, `object`.
 fn is_reference(ty: &ComPtr<ICorDebugType>) -> bool {
     let mut et = 0u32;
@@ -2283,7 +2355,7 @@ fn interface_names(
 
 fn run_call(
     chosen: &Bound,
-    receiver: Option<ComPtr<ICorDebugValue>>,
+    receiver: CallThis,
     args: Vec<Arg>,
     lead: &str,
     source: &str,
@@ -2302,22 +2374,31 @@ fn run_call(
     // arguments, handed to the interpreter so `!0` and `!!0` inside the body mean what
     // the call meant. Empty for a non-generic call, which is most of them.
     let instantiation = memory.instantiation(&candidate.class_args, &chosen.method_args);
+    let method = super::memory::method_id(candidate.module_idx, candidate.token);
+    let mut interpreter = cil::Interpreter::new(cil::Budget::default());
     let mut values_in: Vec<cil::Value> = Vec::new();
     if !candidate.is_static {
-        let Some(receiver) = receiver else {
-            return Err(Error::Message(format!(
-                "An object reference is required for the non-static field, method, or property '{}'",
-                candidate.declaring
-            )));
-        };
-        values_in.push(cil::Value::Obj(memory.intern(&receiver)));
+        match receiver {
+            CallThis::Live(receiver) => values_in.push(cil::Value::Obj(memory.intern(&receiver))),
+            // A struct copy: the `&` a value type's own method takes, pinned; the value for a
+            // method a reference type declares, which the `callvirt` boxes (`ToString` on a
+            // struct that does not override it).
+            CallThis::Copy(copy) => {
+                let held = copy.held.as_ref().map_err(|why| Error::Unsupported(format!("{lead}its receiver, a copy of a '{}' the evaluation holds, cannot be read back: {why}", copy.type_name)))?;
+                values_in.push(super::getter::copy_receiver(&mut memory, &mut interpreter, method, held).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?);
+            }
+            CallThis::None => {
+                return Err(Error::Message(format!(
+                    "An object reference is required for the non-static field, method, or property '{}'",
+                    candidate.declaring
+                )));
+            }
+        }
     }
     for (arg, param) in args.into_iter().zip(&chosen.params) {
         values_in.push(to_stack(arg, param, &mut memory, lead, source)?);
     }
 
-    let method = super::memory::method_id(candidate.module_idx, candidate.token);
-    let mut interpreter = cil::Interpreter::new(cil::Budget::default());
     // `invoke` rather than `run`: this must be exactly what a `callvirt` does, or an
     // overridden `ToString` would be answered by the base declaration the binder found and
     // `Object.ToString()` would never reach its intrinsic. `run` skips both.
@@ -2429,7 +2510,11 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, 
         Carried::Void => Err(Error::Message(format!(
             "{lead}an expression that returns no value cannot be an argument"
         ))),
-        Carried::Copy(copy) => Err(copy_argument(&copy)),
+        // A struct copy the evaluation holds: the struct it was, in this interpretation.
+        Carried::Copy(copy) => match &copy.held {
+            Ok(held) => memory.import(held).map_err(|e| Error::Unsupported(format!("{lead}{e}"))),
+            Err(why) => Err(Error::Unsupported(format!("{lead}its argument, a copy of a '{}' the evaluation holds, cannot be read back: {why}", copy.type_name))),
+        },
     }
 }
 

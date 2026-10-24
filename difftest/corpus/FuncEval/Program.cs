@@ -1095,3 +1095,86 @@ internal static class StepTargetsInitializer
         }
     }
 }
+
+/// <summary>
+/// A struct copy the evaluation holds, put to use (EVALUATOR.md section 8 question 10, "Built
+/// 2026-10-24 ... a copy's properties, its ToString, a call on it"): <c>Copies.Prices["tea"]</c>
+/// is a <c>Money</c> the interpreted indexer copies out of an entry, which nothing in the
+/// program holds. Its properties, its <c>ToString</c>, its indexer and its methods run against
+/// the copy, and it is passed on as an argument. Appended, so no line above moves; touched by a
+/// module initializer, as <c>Fragments</c> is, so every mode lists the same values.
+/// </summary>
+public static class Copies
+{
+    public static readonly System.Collections.Generic.Dictionary<string, Money> Prices = new System.Collections.Generic.Dictionary<string, Money>
+    {
+        ["tea"] = new Money(3, "EUR"),
+        ["cake"] = new Money(5, "EUR"),
+    };
+
+    /// <summary>A class whose property returns a copy with no call: listed implicitly, so its
+    /// rows follow the mode.</summary>
+    public static readonly Wallet Purse = new Wallet();
+
+    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
+    static Copies()
+    {
+    }
+
+    internal static void Touch()
+    {
+    }
+
+    public static int Total(Money a, Money b) => a.Amount + b.Amount;
+}
+
+public sealed class Wallet
+{
+    private readonly Money _cash = new Money(7, "EUR");
+
+    /// <summary>A copy of <c>_cash</c>, read by the interpreted getter: <c>{7 EUR}</c>.</summary>
+    public Money Cash => _cash;
+}
+
+internal static class CopiesInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize() => Copies.Touch();
+}
+
+/// <summary>No <c>[DebuggerDisplay]</c>: its <c>ToString</c> override is its presentation,
+/// <c>{3 EUR}</c>, interpreted alone.</summary>
+public readonly struct Money
+{
+    public Money(int amount, string currency)
+    {
+        Amount = amount;
+        Currency = currency;
+    }
+
+    public int Amount { get; }
+
+    public string Currency { get; }
+
+    /// <summary>A property with a body, interpreted against the copy: <c>6</c>.</summary>
+    public int Doubled => Amount * 2;
+
+    /// <summary>Behind a lock the interpreter will not take alone: made in the program, with the
+    /// copy boxed as its receiver. <c>103</c>.</summary>
+    public int Locked
+    {
+        get
+        {
+            lock (Copies.Prices)
+            {
+                return Amount + 100;
+            }
+        }
+    }
+
+    public int this[int times] => Amount * times;
+
+    public Money Plus(int more) => new Money(Amount + more, Currency);
+
+    public override string ToString() => Amount.ToString() + " " + Currency;
+}

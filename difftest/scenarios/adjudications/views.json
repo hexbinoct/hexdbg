@@ -224,6 +224,14 @@
       "right": "1 members; only here: Raw View",
       "verdict": "gap"
     },
+    "189dcdd51d1b6fc3": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "views, hexdbg/net10.0 (funcEval onRequest, hexdbg's default): SortedSet<KeyValuePair<string,int>>.Min and its three siblings, struct copies the interpreted getters return (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a struct copy's properties, its ToString, a call on it'), are now presented as a struct the program holds is (step 4): KeyValuePair's ToString override, interpreted against the copy, needs a call the interpreter cannot make alone, so the row is offered by name -- the class 'a struct's presentation that needs a call, offered' (generics' Point, ValueTuple): value <not evaluated: this needs a call to 'X.ToString' ...>, type kept, no namedVariables. The offer's expansion makes KeyValuePair.ToString in the program with the copy boxed as its receiver (step 5's box; the copy itself is never shown as a box, the user's decision) and answers {[a, 1]}, which expands to key, value, Key, Value -- netcoredbg's four rows. Until 2026-10-24 '{System.Collections.Generic.KeyValuePair<string, int>}' with two rows, no ToString run on a copy. netcoredbg runs no ToString. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[11:MinInternal].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Collections.Generic.KeyValuePair`2.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "19017b1086201052": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -1128,6 +1136,14 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "76ada53ba18a4c89": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "views, hexdbg/net10.0 (funcEval onRequest, hexdbg's default): SortedSet<KeyValuePair<string,int>>.Min and its three siblings, struct copies the interpreted getters return (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a struct copy's properties, its ToString, a call on it'), are now presented as a struct the program holds is (step 4): KeyValuePair's ToString override, interpreted against the copy, needs a call the interpreter cannot make alone, so the row is offered by name -- the class 'a struct's presentation that needs a call, offered' (generics' Point, ValueTuple): value <not evaluated: this needs a call to 'X.ToString' ...>, type kept, no namedVariables. The offer's expansion makes KeyValuePair.ToString in the program with the copy boxed as its receiver (step 5's box; the copy itself is never shown as a box, the user's decision) and answers {[a, 1]}, which expands to key, value, Key, Value -- netcoredbg's four rows. Until 2026-10-24 '{System.Collections.Generic.KeyValuePair<string, int>}' with two rows, no ToString run on a copy. netcoredbg runs no ToString. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[10:Min].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Collections.Generic.KeyValuePair`2.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "7710c8673dd3fd93": {
       "left": "'{Views.Point}'",
       "note": "[DebuggerDisplay] on Views.Point: netcoredbg renders '{Ns.Type}' for an annotated type, the recorded display class. This path used to be a hexdbg gap (it could not index a List<T> at all); now that the collection view answers a positional index without a func-eval, hexdbg evaluates points[1] and renders it by its display, so the remaining difference is the attribute, not the indexing. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): the display renders from fields alone (no member with a body), so step 4 runs nothing for it.",
@@ -2000,6 +2016,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "cd38f7abf3ab7b76": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "views, hexdbg/net10.0 (funcEval onRequest, hexdbg's default): SortedSet<KeyValuePair<string,int>>.Min and its three siblings, struct copies the interpreted getters return (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a struct copy's properties, its ToString, a call on it'), are now presented as a struct the program holds is (step 4): KeyValuePair's ToString override, interpreted against the copy, needs a call the interpreter cannot make alone, so the row is offered by name -- the class 'a struct's presentation that needs a call, offered' (generics' Point, ValueTuple): value <not evaluated: this needs a call to 'X.ToString' ...>, type kept, no namedVariables. The offer's expansion makes KeyValuePair.ToString in the program with the copy boxed as its receiver (step 5's box; the copy itself is never shown as a box, the user's decision) and answers {[a, 1]}, which expands to key, value, Key, Value -- netcoredbg's four rows. Until 2026-10-24 '{System.Collections.Generic.KeyValuePair<string, int>}' with two rows, no ToString run on a copy. netcoredbg runs no ToString. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[12:Max].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Collections.Generic.KeyValuePair`2.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "cda8365c5e5ead71": {
       "left": "'{Views.Point}'",
       "note": "A string-keyed indexer: 'dict[\"c\"]' is not a form the Phase 1 evaluator parses at all (it takes identifiers, member access and integer indexing). Distinct from the integer-index gap above -- that one is parsed and refused for needing a func-eval, this one is not parsed. The dictionary view names its children by rendered key, so the lookup has a route once the parser grows one.",
@@ -2471,6 +2495,14 @@
       "path": ".stops[0].evaluate.wrapped.result",
       "right": "'Count = 3'",
       "verdict": "gap"
+    },
+    "ff47dbe38174cbe1": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "views, hexdbg/net10.0 (funcEval onRequest, hexdbg's default): SortedSet<KeyValuePair<string,int>>.Min and its three siblings, struct copies the interpreted getters return (EVALUATOR.md section 8 question 10, 'Built 2026-10-24 ... a struct copy's properties, its ToString, a call on it'), are now presented as a struct the program holds is (step 4): KeyValuePair's ToString override, interpreted against the copy, needs a call the interpreter cannot make alone, so the row is offered by name -- the class 'a struct's presentation that needs a call, offered' (generics' Point, ValueTuple): value <not evaluated: this needs a call to 'X.ToString' ...>, type kept, no namedVariables. The offer's expansion makes KeyValuePair.ToString in the program with the copy boxed as its receiver (step 5's box; the copy itself is never shown as a box, the user's decision) and answers {[a, 1]}, which expands to key, value, Key, Value -- netcoredbg's four rows. Until 2026-10-24 '{System.Collections.Generic.KeyValuePair<string, int>}' with two rows, no ToString run on a copy. netcoredbg runs no ToString. The mode's contract: a listing is never a request.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[13:MaxInternal].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Collections.Generic.KeyValuePair`2.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
     }
   },
   "rules": []
