@@ -577,6 +577,10 @@ struct Process {
     /// The value the method a step just returned from handed back, read at the
     /// `StepComplete` that is about to be reported and moved into the `Stopped` it becomes.
     return_value: Option<ComPtr<ICorDebugValue>>,
+    /// A step over's breakpoints at the return addresses of the stepped statement's calls,
+    /// and what those calls returned so far (`returns.rs`); alive until the stop that ends
+    /// the step.
+    return_watch: Option<crate::returns::ReturnWatch>,
     /// Exceptions between their first-chance callback and their handler, by thread id.
     exceptions: HashMap<u32, ExceptionInFlight>,
     /// The last exception stop reported on each thread, what `exceptionInfo` answers.
@@ -740,6 +744,10 @@ struct Stopped {
     /// What the method a step just returned from returned, read at the `StepComplete`
     /// (`return_value_after_step_out`); `$returnValue` on the stopping thread's top frame.
     return_value: Option<ComPtr<ICorDebugValue>>,
+    /// What the calls a step over made returned, in order (`returns.rs`), when the step
+    /// stopped on the frame it started on: one `<Type>.<Method> returned` row each, and the
+    /// last is `$returnValue`.
+    step_returned: Vec<crate::returns::Returned>,
 }
 
 impl Stopped {
@@ -767,6 +775,25 @@ impl Stopped {
         if top {
             if let Some(returned) = &self.return_value {
                 out.push(("$returnValue".to_string(), returned.clone()));
+            } else if !self.step_returned.is_empty() {
+                // After a step over: `$returnValue` is the last call's, as after a step out
+                // it is the one call's; then a row per call, in the order they returned.
+                let rows: Vec<(String, ComPtr<ICorDebugValue>)> = self
+                    .step_returned
+                    .iter()
+                    .filter_map(|r| crate::returns::value_of(&r.answer, &self.thread).map(|v| (r.name.clone(), v)))
+                    .collect();
+                if let Some((_, last)) = rows.last() {
+                    out.push(("$returnValue".to_string(), last.clone()));
+                }
+                // Two calls of one method are two rows; the second is numbered, since a
+                // row is found again by its name when the client expands it.
+                let mut seen: Vec<String> = Vec::new();
+                for (name, value) in rows {
+                    let n = seen.iter().filter(|s| **s == name).count();
+                    seen.push(name.clone());
+                    out.push((if n == 0 { name } else { format!("{name} ({})", n + 1) }, value));
+                }
             }
         }
         out
@@ -1085,7 +1112,8 @@ impl Stopped {
                             c::members_of_type(&peeled.ty, Members::Instance, &self.process.modules, &mut names);
                         }
                     }
-                    if !name.starts_with('$') {
+                    // Not the debugger's own rows: `$returnValue`, `Square returned`.
+                    if !name.starts_with('$') && !name.contains(' ') {
                         names.insert(name, "variable");
                     }
                 }
@@ -1106,7 +1134,8 @@ impl Stopped {
             // The debugger's own rows are read-only: `$returnValue` is a register the
             // runtime read for us, and writing it would change the value the program is
             // about to use without any line of it saying so.
-            Some(Node::Locals { .. }) if name.starts_with('$') => {
+            // So are a step over's `<Type>.<Method> returned` rows (`returns.rs`).
+            Some(Node::Locals { frame }) if name.starts_with('$') || self.frames.get(frame).is_some_and(|(_, f)| f.pseudo.iter().any(|(n, _)| n == name)) => {
                 Err(Error::Message(format!("'{name}' is the debugger's own variable and cannot be set")))
             }
             Some(Node::Locals { frame }) => Ok(Source::Local { frame, name: name.to_string() }),
@@ -1139,9 +1168,10 @@ impl Stopped {
 
     /// Consume the stop: every frame and value handle goes with it.
     fn resume(self) -> (Process, ComPtr<ICorDebugController>) {
-        let Stopped { process, controller, frames, values, .. } = self;
+        let Stopped { process, controller, frames, values, step_returned, .. } = self;
         drop(frames);
         drop(values);
+        crate::returns::release(step_returned);
         (process, controller)
     }
 }
@@ -1468,6 +1498,21 @@ impl Controller {
         let _ = com_call!(thread, GetID, &mut thread_id);
         self.generation += 1;
         let return_value = process.return_value.take();
+        // A step over's calls are listed at the step's own stop, on the frame it stepped in;
+        // any other stop (a breakpoint or an exception in a callee, a pause, a step that
+        // left the method -- which has its own `$returnValue`) drops them. Either way the
+        // watch's breakpoints go with it.
+        let step_returned = match process.return_watch.take() {
+            Some(mut watch) if reason == StopReason::Step && return_value.is_none() && watch.thread_id() == thread_id => {
+                let frames = frames::walk(&thread, &process.modules).unwrap_or_default();
+                if frames.first().is_some_and(|top| watch.is_frame(top, frames.len())) {
+                    watch.take_returned()
+                } else {
+                    Vec::new()
+                }
+            }
+            _ => Vec::new(),
+        };
         let stopped = Stopped {
             process,
             thread,
@@ -1479,6 +1524,7 @@ impl Controller {
             walked: HashMap::new(),
             values: ValueTable::new(self.generation),
             return_value,
+            step_returned,
         };
         self.state = State::Stopped(stopped);
         trace(|| format!("Stopped {reason:?} on thread {thread_id}"));
@@ -1511,6 +1557,13 @@ impl Controller {
                 }
             }
             EventKind::Breakpoint { thread, breakpoint, .. } => {
+                // A step over's return-address breakpoint (`returns.rs`): read, never a stop.
+                // First, and by COM identity: its offset is native and may equal an IL
+                // offset an async step's or a line's breakpoint is matched on.
+                if let Some(watch) = process.return_watch.as_mut().filter(|w| w.owns(breakpoint)) {
+                    watch.hit(breakpoint, thread, &process.modules);
+                    return Ok(None);
+                }
                 if let Some(outcome) = async_breakpoint(process, thread, breakpoint)? {
                     return Ok(outcome);
                 }
@@ -1729,6 +1782,7 @@ impl Controller {
             walked: HashMap::new(),
             values: ValueTable::new(self.generation),
             return_value: None,
+            step_returned: Vec::new(),
         };
         let stop_ids = self.run_gates(
             &mut s,
@@ -2216,6 +2270,9 @@ impl Controller {
         }
         let (thread_id, thread) = process.threads.first().cloned().ok_or_else(|| Error::State("no managed thread to report".into()))?;
         let controller = raw.cast::<ICorDebugController>()?;
+        // A pause ends a step over as any stop does: its return watch goes (`stop_on`).
+        let mut process = process;
+        process.return_watch = None;
         self.generation += 1;
         self.state = State::Stopped(Stopped {
             process,
@@ -2228,6 +2285,7 @@ impl Controller {
             walked: HashMap::new(),
             values: ValueTable::new(self.generation),
             return_value: None,
+            step_returned: Vec::new(),
         });
         self.emit(DebugEvent::Stopped { reason: StopReason::Pause, thread_id });
         Ok(())
@@ -2537,6 +2595,7 @@ impl Controller {
         s.walked.clear();
         s.values = ValueTable::new(generation);
         s.return_value = None;
+        crate::returns::release(std::mem::take(&mut s.step_returned));
         self.generation = generation;
         if let Some(text) = goto::advisory(if can > 0 { can } else { set }) {
             self.emit(DebugEvent::Log { text, source: None, line: None });
@@ -2754,6 +2813,7 @@ impl Controller {
             step_plan: None,
             async_step: None,
             return_value: None,
+            return_watch: None,
             func_eval,
             initialised: HashSet::new(),
             init_failed: HashMap::new(),
@@ -2810,6 +2870,7 @@ impl Controller {
             step_plan: None,
             async_step: None,
             return_value: None,
+            return_watch: None,
             func_eval,
             initialised: HashSet::new(),
             init_failed: HashMap::new(),
@@ -2891,6 +2952,7 @@ impl Controller {
                 process.steppers.push(stepper);
                 process.async_step = None;
                 process.step_plan = None;
+                process.return_watch = None;
                 self.state = State::Running(process);
                 self.continue_on(&controller)?;
                 self.emit(DebugEvent::Continued { thread_id: tid });
@@ -2910,7 +2972,7 @@ impl Controller {
         // a stop that has moved on. Dropped, as a client stepping one thread expects.
         s.process.deferred_stops.clear();
         s.process.deferred_gates.clear();
-        let result = (|| -> Result<(Option<ComPtr<ICorDebugStepper>>, Option<AsyncStep>, StepPlan)> {
+        let result = (|| -> Result<(Option<ComPtr<ICorDebugStepper>>, Option<AsyncStep>, StepPlan, Option<crate::returns::ReturnWatch>)> {
             let thread = if thread_id == s.thread_id || thread_id == 0 {
                 s.thread.clone()
             } else {
@@ -2918,6 +2980,9 @@ impl Controller {
             };
             let tid = if thread_id == 0 { s.thread_id } else { thread_id };
             let top = s.walk(tid)?.first().copied();
+            // The physical depth, for the return watch: a hit is checked against
+            // `frames::walk`, which has no awaiting callers.
+            let depth = s.walk(tid)?.iter().filter(|&&i| s.frames[i].1.logical.is_none()).count();
             let frame = top.map(|i| &s.frames[i].1);
             let asynch = frame.and_then(|f| async_context(f, &s.process.modules));
             // At or past the last user line of an async method there is nothing left but
@@ -2930,6 +2995,11 @@ impl Controller {
             let (range, start) = match (kind, frame) {
                 (StepKind::Out, _) | (_, None) => (None, None),
                 (_, Some(frame)) => (statement_range(frame, &s.process.modules), span_at(frame, &s.process.modules)),
+            };
+            // A step over watches the statement's calls for what they return (`returns.rs`).
+            let watch = match (kind, frame, range, &target) {
+                (StepKind::Over, Some(frame), Some(range), None) => crate::returns::ReturnWatch::new(frame, tid, depth, range, &s.process.modules),
+                _ => None,
             };
             let mut async_step = None;
             let stepper = match (kind, asynch) {
@@ -2949,14 +3019,15 @@ impl Controller {
                 let (name, ip) = frame.map(|f| (f.name.clone(), f.ip)).unwrap_or_default();
                 format!("Step {kind:?} from {name} IL_{ip:04X}, async={}", match &async_step { Some(a) => format!("{:?} at {:?}", a.phase, a.breakpoints.iter().map(|(o, _)| format!("IL_{o:04X}")).collect::<Vec<_>>()), None => "none".into() })
             });
-            Ok((stepper, async_step, StepPlan { kind, start, filtered: false, target }))
+            Ok((stepper, async_step, StepPlan { kind, start, filtered: false, target }, watch))
         })();
         match result {
-            Ok((stepper, async_step, plan)) => {
+            Ok((stepper, async_step, plan, watch)) => {
                 let tid = s.thread_id;
                 let (mut process, controller) = s.resume();
                 process.steppers.extend(stepper);
                 process.async_step = async_step;
+                process.return_watch = watch;
                 process.step_plan = Some(plan);
                 self.state = State::Running(process);
                 self.continue_on(&controller)?;
@@ -2991,6 +3062,7 @@ impl Controller {
             // are deactivated so nothing of ours is left in it.
             let raw = process.attached.process.clone();
             let _ = com_call!(raw, base.Stop, 0);
+            process.return_watch = None;
             for b in self.breakpoints.take_all() {
                 let _ = com_call!(b, base.Activate, 0);
             }
@@ -4552,7 +4624,7 @@ fn call_values(eval: &ComPtr<ICorDebugEval>, args: &[funceval::CallArg]) -> Resu
 /// A made call's result, held so it outlives the next `Continue`: the strong handle the
 /// runtime hands back for an object (one is made where it is not a handle already), the
 /// bytes of a primitive, read now because a non-handle value is neutered by the next run.
-fn kept_answer(value: &ComPtr<ICorDebugValue>, name: &str) -> funceval::Answer {
+pub(crate) fn kept_answer(value: &ComPtr<ICorDebugValue>, name: &str) -> funceval::Answer {
     let et = values::element_type(value);
     if !matches!(et, Ok(ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR)) {
         if values::is_null_reference(value) {
@@ -5111,7 +5183,7 @@ fn call_targets(frame: &FrameInfo, process: &Process) -> Vec<CallTarget> {
 
 /// A method token's declaring type (generic arguments and arity dropped) and name, and
 /// whether it is defined in this module.
-fn callee_name(module: &crate::module::Module, token: u32) -> Option<(String, String, bool)> {
+pub(crate) fn callee_name(module: &crate::module::Module, token: u32) -> Option<(String, String, bool)> {
     let meta = &module.metadata;
     let plain = |name: String| {
         let name = name.split('<').next().unwrap_or(&name).to_string();
@@ -5142,7 +5214,7 @@ fn callee_name(module: &crate::module::Module, token: u32) -> Option<(String, St
 }
 
 /// The IL of a frame's method.
-fn frame_il(frame: &FrameInfo) -> Option<Vec<u8>> {
+pub(crate) fn frame_il(frame: &FrameInfo) -> Option<Vec<u8>> {
     let function = frame.function.as_ref()?;
     let code = com_get!(function, GetILCode => ICorDebugCode).ok()?;
     let mut size = 0u32;

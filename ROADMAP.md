@@ -254,6 +254,54 @@ moving.
   runtime reads the register at; the call is found by asking the runtime about each
   `call`/`callvirt` in the caller's IL, nearest the IP first. `void` and struct returns
   are the runtime's own refusal and show nothing. Neither oracle has it.
+- **Return values on a step over** — **Done 2026-10-24** (`engine/src/returns.rs`), Visual
+  Studio's Autos behaviour: after a step over a statement, `Locals` lists what each of its
+  calls returned, `$returnValue` first (the last call's, so the pseudo-variable keeps its
+  meaning) and then one row per call in the order they returned, e.g. `Program.Square
+  returned` = 25, `Program.Twice returned` = 8. The step-out path could not do this: the
+  runtime reads a value only at its call's return address, and a step over returns from
+  its calls inside the step. So before the step, every `call`/`callvirt` in the stepped
+  statement's IL range is asked for its live offset (`ICorDebugCode3::GetReturnValueLiveOffset`,
+  on the stepping frame's own native code: the runtime finds the native call from the JIT's
+  call-site map and decodes it, so no decoder of ours is involved; `void` and the structs it
+  will not read are its refusal there, so they get no breakpoint and no row), and a native
+  breakpoint goes at each offset (`ICorDebugCode::CreateBreakpoint`, as an instruction
+  breakpoint). A hit on the stepping frame -- same thread, same method, same stack range;
+  the depth where the runtime has no range -- reads `GetReturnValueForILOffset`, keeps the
+  value past the `Continue` (a strong handle on an object, the bytes of a primitive, made
+  again at the stop with `ICorDebugEval::CreateValue`, which runs nothing), removes that
+  call's breakpoints and continues without a stop; the stepper stays active and the step
+  goes on. A hit anywhere else (a recursive call through the same return address, another
+  thread, a lambda's own frame) is continued and ignored. Every breakpoint goes with the
+  stop that ends the step, whatever it is; the rows are listed only at a step stop on the
+  frame the step started on, so a breakpoint or an exception inside a callee, a pause, or a
+  step that leaves the method (today's step-out `$returnValue`) shows none. Matched by COM
+  identity before anything else, because the offset is native and an async step's or a
+  line's IL breakpoint in the same method may carry the same number. **The name** is VS's:
+  its documented Autos screenshot (learn.microsoft.com, "View return values in the Autos
+  window") shows `Program.<Main>$.__sumVars|0_0 returned` -- the declaring type and the
+  metadata name of the method, then "returned"; whether VS adds the namespace cannot be read
+  from it (a top-level program has none), so the type is the short name `stepInTargets`
+  labels already use, and the method name is the metadata's (`get_Name`, a local function's
+  `<Main>g__Local|0_0`), as VS shows it. Two calls of one method are two rows, the second
+  numbered (`Program.Square returned (2)`), because a row is found again by its name when a
+  client expands it. Read-only like the `$` names; not offered as completions. **Tests:**
+  `engine/tests/step_returns.rs` on corpus `Returns` (two calls 25 and 8, a void call,
+  a string, a recursive call where the deeper frame's 1 must not be taken for the stepping
+  frame's 2, a step interrupted by a callee's breakpoint and by an exception, and the next
+  step listing only its own call), each failing with its part switched off (no watch; no
+  frame check; rows taken at any stop); vscode-smoke's `linq` session checks the rows after
+  its `next` (`Person.get_Name returned` = `"Bo"`, `List.get_Count returned` = 3,
+  `DefaultInterpolatedStringHandler.ToStringAndClear returned` = the line's string, which is
+  `$returnValue`). **Measured:** `cargo test` 439, vscode-smoke 209/209; `stepping` and the
+  five ported stepping/break scenarios live and green with no row moved (difftest/README.md
+  "Return values on a step over": a landing records no `Locals`, and no evaluated landing
+  follows a step over a call). **Not done:** a step that throws into a handler of the same method lands in
+  the handler's funclet, which the runtime reports as another frame, so it lists nothing
+  (asserted as such); across an `await` that suspends, the calls after the resumption run
+  in another `MoveNext` invocation and are not listed; a step *in* that passes over
+  non-user calls and lands on the next line lists nothing (only `next` watches); a
+  `newobj` has no return value to read; a null reference's row is typed `object`.
 - `$exception` pseudo-variable — **done 2026-09-05** in `Locals`; **in `evaluate` since
   2026-10-04**, through the same `FrameInfo::pseudo` list as `$returnValue`.
 

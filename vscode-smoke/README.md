@@ -54,7 +54,9 @@ line of a multi-line statement stops on its first line, with the right source pa
 Console `people.Exists(p => p.Name.StartsWith("B"))` answers `true` (since func-eval's step 5,
 2026-10-20: the literal `"B"` is made in the program for the call that takes it -- until then
 this was the session's refusal); an expression with no value (`p => p.Age`) fails with a message
-rather than a crash; `next` moves past the statement; `continue` runs to `exited`/`terminated`.
+rather than a crash; `next` moves past the statement, and Locals then lists what its calls
+returned first (2026-10-24): `$returnValue` (the line's string) and a `<Type>.<Method>
+returned` row per call; `continue` runs to `exited`/`terminated`.
 
 **Session 2, `debuggee/`** (this folder's own program, one straight road past every stop):
 a conditional breakpoint (`i == 3`) stops once, with `i` and `total` right;

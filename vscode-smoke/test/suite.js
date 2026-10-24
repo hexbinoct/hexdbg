@@ -5,7 +5,8 @@
 //
 // Two sessions:
 //   linq  -- difftest's Linq corpus: stop, stack, locals, evaluate in every context
-//            (watch, hover, repl), lambdas over objects, a refusal, step over, run to end.
+//            (watch, hover, repl), lambdas over objects, a refusal, step over and what the
+//            line's calls returned, run to end.
 //   smoke -- vscode-smoke/debuggee: a conditional breakpoint, a logpoint, a hit-count
 //            breakpoint, breakpointLocations, breakpoints changed while running, step in /
 //            step out, a first-chance exception with exceptionInfo, pause in a spinning
@@ -231,6 +232,16 @@ async function linqSession(check) {
   check("next stops with reason step", stepped.reason === "step", stepped);
   const after = (await topFrame(session, threadId))[0];
   check("next moved past the statement", after.line > markerLine + 1, after.line);
+  // Return values on a step over (2026-10-24, ROADMAP §4C): what the statement's calls
+  // returned, listed first in Locals as VS lists them in Autos -- `$returnValue` the last
+  // (the interpolated string, built by `ToStringAndClear`), then a row per call.
+  const afterScopes = await session.customRequest("scopes", { frameId: after.id });
+  const afterLocals = (await session.customRequest("variables", { variablesReference: afterScopes.scopes[0].variablesReference })).variables;
+  const shown = afterLocals.map((v) => `${v.name}=${v.value}`);
+  const rv = afterLocals[0];
+  check("after next, $returnValue is the first row and is the line's string", !!rv && rv.name === "$returnValue" && rv.type === "string" && rv.value.startsWith("\"[linq] "), shown);
+  const built = afterLocals.find((v) => v.name === "DefaultInterpolatedStringHandler.ToStringAndClear returned");
+  check("after next, each call's value is a '<Type>.<Method> returned' row", !!built && !!rv && built.value === rv.value && afterLocals.some((v) => v.name === "Person.get_Name returned"), shown);
 
   const beforeContinue = ext.traffic.length;
   await session.customRequest("continue", { threadId });
