@@ -141,7 +141,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |
 | Restart | `restart`, `restartFrame` | |
 | Hover eval | `supportsEvaluateForHovers` | |
-| Value formatting | `supportsValueFormattingOptions` | hex/dec toggle |
+| Value formatting | `supportsValueFormattingOptions` | **Done 2026-10-24** (`engine::format`): DAP `format.hex` on `evaluate`/`variables` (integral values at the type's width, two's complement, a char as `0x0041 'A'`), and Visual Studio's watch specifiers `, h` / `, d` / `, nq`; applied to the answer, never inside an evaluation. Neither oracle supports it. |
 | Paged stacks | `supportsDelayedStackTraceLoading` | Perf on deep/async stacks |
 | Clipboard context | `supportsClipboardContext` | Copy-value without truncation |
 

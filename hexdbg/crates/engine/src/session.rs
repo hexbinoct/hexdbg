@@ -18,6 +18,7 @@ use icordebug::shim::DbgShim;
 use icordebug::*;
 use ppdb::PortablePdb;
 
+use crate::format;
 use crate::breakpoints::{same_breakpoint, BreakpointLocation, BreakpointStatus, Breakpoints, FunctionBreakpoint, HitGate, LineBreakpoint};
 use crate::condition;
 use crate::eval;
@@ -147,6 +148,10 @@ pub enum Request {
     Scopes { frame_id: u32 },
     Variables { reference: u32, start: usize, count: Option<usize> },
     Evaluate { expression: String, frame_id: Option<u32>, context: EvalContext },
+    /// A request whose answer is formatted as the client asked (DAP's `ValueFormat`): a
+    /// `Variables` or an `Evaluate` with `hex` set shows its integral values in hex
+    /// (`format.rs`).
+    Formatted { hex: bool, request: Box<Request> },
     SetVariable { reference: u32, name: String, value: String },
     SetExpression { expression: String, value: String, frame_id: Option<u32> },
     Continue,
@@ -1572,9 +1577,25 @@ impl Controller {
             }
             Request::Evaluate { expression, frame_id, context } => {
                 let mut s = self.take_stopped()?;
-                let r = self.evaluate(&mut s, expression, frame_id, context);
+                let r = self.evaluate_formatted(&mut s, expression, frame_id, context);
                 self.put_back(s);
                 r.map(Reply::Evaluate)
+            }
+            Request::Formatted { hex, request } => {
+                let answer = self.handle_request(*request)?;
+                Ok(match answer {
+                    Reply::Variables(mut vars) if hex => {
+                        format::hex_all(&mut vars);
+                        Reply::Variables(vars)
+                    }
+                    Reply::Evaluate(v) if hex => {
+                        let mut one = [v];
+                        format::hex_all(&mut one);
+                        let [v] = one;
+                        Reply::Evaluate(v)
+                    }
+                    other => other,
+                })
             }
             // Step 5 of section 8 question 10: a set is the user's explicit act, so in a mode
             // that makes calls what it needs run in the program runs (a setter, a new
@@ -2187,6 +2208,33 @@ impl Controller {
             FuncEvalMode::OnRequest => Allow::Offer,
             FuncEvalMode::Always => Allow::Run,
         }
+    }
+
+    /// `evaluate`, with a Visual Studio format specifier honoured (`x, h`, `x, d`, `s, nq`;
+    /// `format.rs`): the expression is evaluated without it, and the answer -- named as the
+    /// user wrote it -- is shown as it asks.
+    fn evaluate_formatted(&mut self, s: &mut Stopped, expression: String, frame_id: Option<u32>, context: EvalContext) -> Result<Variable> {
+        let Some((inner, spec)) = format::split(&expression) else {
+            return self.evaluate(s, expression, frame_id, context);
+        };
+        let inner = inner.to_string();
+        let mut v = self.evaluate(s, inner, frame_id, context)?;
+        v.name = expression;
+        match spec {
+            format::Specifier::Hex => {
+                if let Some(text) = format::hex(&v.value, &v.type_name) {
+                    v.value = text;
+                }
+            }
+            format::Specifier::NoQuotes => {
+                if let Some(text) = format::unquoted(&v.value, &v.type_name) {
+                    v.value = text;
+                }
+            }
+            // Decimal is how a value is shown; `hex_all` leaves a `, d` alone.
+            format::Specifier::Decimal => {}
+        }
+        Ok(v)
     }
 
     fn evaluate(&mut self, s: &mut Stopped, expression: String, frame_id: Option<u32>, context: EvalContext) -> Result<Variable> {

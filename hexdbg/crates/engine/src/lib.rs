@@ -10,6 +10,7 @@ mod collections;
 mod condition;
 mod display;
 mod error;
+mod format;
 pub mod eval;
 mod frames;
 mod funceval;

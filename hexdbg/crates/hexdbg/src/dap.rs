@@ -258,6 +258,7 @@ impl Adapter {
                         "supportsExceptionFilterOptions": true,
                         "supportsDelayedStackTraceLoading": true,
                         "supportsVariablePaging": true,
+                        "supportsValueFormattingOptions": true,
                         // The two filters every .NET adapter offers, with vsdbg's ids and
                         // defaults: a client that enables nothing gets user-unhandled.
                         "exceptionBreakpointFilters": [
@@ -473,7 +474,8 @@ impl Adapter {
                 let reference = args["variablesReference"].as_u64().unwrap_or(0) as u32;
                 let start = args["start"].as_u64().unwrap_or(0) as usize;
                 let count = args["count"].as_u64().filter(|&c| c > 0).map(|c| c as usize);
-                self.reply(request, self.engine.request(Request::Variables { reference, start, count }), |r| match r {
+                let inner = Request::Variables { reference, start, count };
+                self.reply(request, self.engine.request(formatted(args, inner)), |r| match r {
                     Reply::Variables(vars) => Some(json!({ "variables": vars.iter().map(variable_json).collect::<Vec<_>>() })),
                     _ => None,
                 });
@@ -485,7 +487,8 @@ impl Adapter {
                 // `repl` is the user asking; the func-eval setting's `onRequest` runs
                 // program code for it and for nothing else implicit.
                 let context = EvalContext::from_dap(args["context"].as_str());
-                self.reply(request, self.engine.request(Request::Evaluate { expression, frame_id, context }), |r| match r {
+                let inner = Request::Evaluate { expression, frame_id, context };
+                self.reply(request, self.engine.request(formatted(args, inner)), |r| match r {
                     Reply::Evaluate(v) => {
                         let mut body = json!({
                             "result": v.value,
@@ -656,4 +659,13 @@ fn variable_json(v: &engine::Variable) -> Value {
         out["presentationHint"] = json!({ "lazy": true });
     }
     out
+}
+
+/// A request wrapped in the client's `format` (DAP `ValueFormat`), where it asked for hex.
+fn formatted(args: &Value, request: Request) -> Request {
+    if args["format"]["hex"].as_bool() == Some(true) {
+        Request::Formatted { hex: true, request: Box::new(request) }
+    } else {
+        request
+    }
 }
