@@ -28,6 +28,7 @@ use crate::goto::{self, GotoPlace};
 pub use crate::goto::GotoTarget;
 use crate::settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings};
 use crate::logpoint;
+use crate::memory::{self, MemoryRead};
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
 use crate::module::{Module, ModuleSummary, Modules, SourceSummary};
 use crate::render;
@@ -195,6 +196,12 @@ pub enum Request {
     /// The text of a source embedded in a loaded module's symbols: by `reference` when it
     /// is not 0, else by `path`.
     Source { reference: u32, path: Option<String> },
+    /// `count` bytes from `address + offset` (DAP `readMemory`, `memory.rs`): what is
+    /// readable from the start, and how many after it are not.
+    ReadMemory { address: u64, offset: i64, count: u64 },
+    /// Write `data` at `address + offset` (DAP `writeMemory`), only inside the bytes of a
+    /// value this stop has shown whose bytes hold no object reference and no runtime header.
+    WriteMemory { address: u64, offset: i64, data: Vec<u8> },
 }
 
 #[derive(Debug, Clone)]
@@ -359,6 +366,9 @@ pub enum Reply {
     /// A source's text.
     Source(String),
     GotoTargets(Vec<GotoTarget>),
+    Memory(MemoryRead),
+    /// A write made: where it started and how many bytes it wrote.
+    Written { address: u64, bytes: usize },
 }
 
 enum Msg {
@@ -1895,6 +1905,15 @@ impl Controller {
             }
             Request::GotoTargets { path, line, column } => self.goto_targets(&path, line, column).map(Reply::GotoTargets),
             Request::Goto { thread_id, target_id } => self.goto(thread_id, target_id),
+            Request::ReadMemory { address, offset, count } => {
+                let s = self.stopped_mut()?;
+                memory::read(&s.process.attached.process, address, offset, count).map(Reply::Memory)
+            }
+            Request::WriteMemory { address, offset, data } => {
+                let s = self.stopped_mut()?;
+                let (address, bytes) = memory::write(&s.process.attached.process, &mut s.values, &s.process.modules, address, offset, &data)?;
+                Ok(Reply::Written { address, bytes })
+            }
         }
     }
 
@@ -2624,7 +2643,7 @@ impl Controller {
         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
-            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true }
+            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None }
         };
         match result {
             // Offered for its presentation (step 4): the value is in hand, its rendering is
@@ -2640,7 +2659,7 @@ impl Controller {
                 Ok(v)
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None }),
             Err(Error::Copy(copy)) => Ok(values::copy_variable(expression, &copy, source, &mut s.values)),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
@@ -2657,7 +2676,7 @@ impl Controller {
                     }
                 }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
-                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
+                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None })
             }
             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
             // placeholder, a method with no IL body), so it is offered; expanding the offer
@@ -2666,7 +2685,7 @@ impl Controller {
             // shown with the wall the last call left it at.
             Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
-                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
+                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None })
             }
             Err(e) => Err(e),
         }
@@ -2725,9 +2744,9 @@ impl Controller {
             s.values.offer_calls = false;
             return Ok(vec![match read {
                 Ok(v) => v,
-                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
+                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None },
                 Err(Error::Copy(copy)) => values::copy_variable(name, &copy, source, &mut s.values),
-                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
+                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None },
             }]);
         }
         // Listing a tree is never the user asking for program code to run -- unless it
@@ -3369,7 +3388,7 @@ impl Controller {
         }
         match read {
             // A property whose getter computes its value answers with no live value behind it.
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None }),
             Err(Error::Copy(copy)) => Ok(values::copy_variable(name, &copy, source, &mut s.values)),
             other => other,
         }
@@ -3563,6 +3582,8 @@ impl Controller {
         // While it pumps, a breakpoint hit whose gates would make calls is deferred
         // (`bookkeeping`): no evaluation is started inside another.
         let outer = std::mem::replace(&mut self.evaluating, true);
+        // The program runs: the GC may move what this stop's memory references point at.
+        s.values.forget_memory();
         let outcome = self.func_eval_pumped(s, thread, what, setup);
         self.evaluating = outer;
         outcome

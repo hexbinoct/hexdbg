@@ -203,6 +203,21 @@ left), and the stop is reported again, reason `goto`, on the moved thread. Done 
 nothing about the stop but its stop-scoped tables changes. `engine/tests/goto.rs` checks
 that an old frame id answers stale and that the new frame reads the moved IP.
 
+**An address is stop-scoped too, and shorter-lived than a handle (2026-10-24, `readMemory` /
+`writeMemory`, `memory.rs`).** A value's `memoryReference` is a raw address, which no
+generation can make answer "stale": the client may send it back at any time. Two rules keep
+that safe. A read is harmless whatever the address names, so `readMemory` takes any address
+while stopped and reads what is there. A write is not: it is checked against the regions
+the value table recorded as it handed references out (`ValueTable::note_region`: start,
+extent, what the bytes hold), which die with the table at a resume or a `goto` -- **and
+are forgotten earlier, at the start of every func-eval** (`Controller::func_eval`), because
+the program then runs, may allocate, and the GC may compact: an address read before a call
+can afterwards be another object's header. Within one stop nothing moves, so a region
+recorded since the program last ran is exactly what it says. A write lands only inside one
+whose bytes hold no object reference and no runtime header (ROADMAP §4E lists what is
+refused and why); `engine/tests/memory.rs` checks each class, and that a write after a
+func-eval is refused until the variable is read again.
+
 ## 5. Launch, attach, and `stopAtEntry`
 
 The spike started the debuggee as an ordinary child and attached once `coreclr` was mapped.
@@ -276,6 +291,7 @@ with `hexdbg/net10.0` as a third arm. For that the binary must handle:
 | `setFunctionBreakpoints` | added 2026-09-04 (README "Function breakpoints"). A name is `[Module!]Ns.Type.Method[(params)]`, matched as netcoredbg matches it: trailing segments of the method's full name, parameters against the signature's C# spelling when given. Bound in every module with symbols as it loads, on the method's first visible sequence point; a re-set keeps a still-present name's id and bindings. A `condition` is the one operator grammar in Phase 1 (`condition.rs`: comparisons, `!`, `&&`, `||`, parentheses over literals and what `evaluate` resolves, compared by value), evaluated in the callback; one that cannot be evaluated stops and says so on the breakpoint |
 | `breakpointLocations` | added 2026-09-25: for a line, or a range, of a document, the span of the sequence point the engine's own `resolve_line` would bind each line to (one per line and method, so a line with no code answers the line it moves down to; a range keeps only what starts inside it), from the loaded modules that own the document and the program's PDB before its module loads. Columns are the PDB's, 1-based |
 | `modules` / `loadedSources` / `source` | added 2026-10-24 (ROADMAP §4A). `modules`: every loaded module not since unloaded, in load order, paged by `startModule`/`moduleCount` with `totalModules`; its id is its index in the session (a path is not unique and a dynamic module has none), the same id in the `module` event (`new`, and now `removed` on unload); `symbolStatus` in netcoredbg's words, `symbolFilePath` the PDB read, `isOptimized` from `ICorDebugModule2::GetJITCompilerFlags` read in the load callback after the debugger's own override (so `false` for everything with symbols, `true` for the framework as it ships), `isUserCode`, `addressRange` from base and size. `loadedSources`: one `Source` per document of every loaded module's PDB, de-duplicated by path, each announced once as a `loadedSource` event when its module loads (VS Code's Loaded Scripts view reads both). `source`: the text of a document embedded in its PDB (`EmbeddedSource` custom debug information, raw DEFLATE when its leading int32 is positive, inflated by `ppdb`'s own inflater; a byte order mark picks the decoding), by `sourceReference` or, with none, by path; a document gets a reference only when it is embedded **and** its path is not a file here -- a CI build's `/_/...` -- so a local build's files still open from disk. Nothing is read from disk for a client; no decompilation |
+| `readMemory` / `writeMemory` | added 2026-10-24 (ROADMAP §4E). `memoryReference` on `variables`, `evaluate`, `setVariable` and `setExpression` answers, for a client that sent `supportsMemoryReferences`: `0x` and hex, a reference's target (an object's start, an array's first element, a string's first character), a value type's home, a pointer's pointee. `readMemory` answers the readable prefix of `offset`/`count` from it, base64, the rest of the count as `unreadableBytes`; `writeMemory` writes all of `data` or refuses with why, only where §4's region rule allows, then `invalidated` (`variables`). Base64 is the adapter's own (no dependency added) |
 | `configurationDone` | lets the process run |
 | `threads` | the managed threads the runtime announced, by OS id, named as netcoredbg names them (2026-09-04, README "The thread list"): the `Thread._name` field when set, else "Main Thread" for the launched process's first thread, else "<No name>" |
 | `stackTrace` | managed frames, `Ns.Type.Method(paramtypes)` naming, line/column from `ppdb`; internal (native transition) frames omitted in milestone 1 and noted |

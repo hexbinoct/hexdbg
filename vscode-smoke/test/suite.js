@@ -23,6 +23,10 @@
 //            loadedSources and their events.
 //   goto  -- difftest's Goto corpus: "Jump to Cursor" (gotoTargets/goto) over a statement,
 //            the goto stop and fresh values; a for header's targets; a refusal named.
+//   memory -- difftest's Memory corpus: memoryReference on variables and evaluations, and
+//            VS Code's own debug-memory file system reading and writing through them
+//            (readMemory/writeMemory): an array's elements, a string's characters, a
+//            refusal named, and the program printing what was written.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -34,6 +38,7 @@ const LINQ_DIR = path.join(REPO, "difftest", "corpus", "Linq");
 const SMOKE_DIR = path.join(REPO, "vscode-smoke", "debuggee");
 const FUNCEVAL_DIR = path.join(REPO, "difftest", "corpus", "FuncEval");
 const GOTO_DIR = path.join(REPO, "difftest", "corpus", "Goto");
+const MEMORY_DIR = path.join(REPO, "difftest", "corpus", "Memory");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -804,12 +809,95 @@ async function gotoSession(check) {
   check("the program ran to its end having skipped the statement", /skipped=2 repeated=211 guarded=12/.test(outputAfter(from)), outputAfter(from));
 }
 
+// ---- session 8: the Memory corpus -------------------------------------------------------
+
+/**
+ * A value's bytes through the editor's own client. VS Code serves memory references as files
+ * of its `vscode-debug-memory` scheme (what its "View Binary Data" opens in a hex editor), and
+ * reading or writing one makes VS Code send `readMemory` / `writeMemory` itself and read the
+ * answer as it does for that view -- the base64, `unreadableBytes`, `bytesWritten`. A range
+ * from 0 only: 1.138's provider appears (read from its bundle, not measured) to add a
+ * sub-range's start twice.
+ */
+async function memorySession(check) {
+  const source = path.join(MEMORY_DIR, "Program.cs");
+  const program = path.join(MEMORY_DIR, "bin", "Debug", "net10.0", "Memory.dll");
+  check("program is built", fs.existsSync(program), program);
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "BREAK: look"))]);
+
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: memory", program));
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  const threadId = stop.threadId;
+  check("stopped at the breakpoint", stop.reason === "breakpoint", stop);
+  const asked = ext.traffic.find((t, i) => i >= from && t.dir === "->" && t.m.command === "initialize");
+  check("VS Code says it supports memory references", asked && asked.m.arguments.supportsMemoryReferences === true, asked && asked.m.arguments);
+  const init = ext.traffic.find((t, i) => i >= from && t.dir === "<-" && t.m.type === "response" && t.m.command === "initialize");
+  const caps = (init && init.m.body) || {};
+  check("initialize advertises readMemory and writeMemory", caps.supportsReadMemoryRequest === true && caps.supportsWriteMemoryRequest === true, caps);
+
+  const frame = (await topFrame(session, threadId))[0];
+  const scopes = await session.customRequest("scopes", { frameId: frame.id });
+  const locals = (await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference })).variables;
+  const byName = (name) => locals.find((v) => v.name === name) || {};
+  const numbers = byName("numbers");
+  check("an array local carries a memoryReference", /^0x[0-9a-f]+$/.test(numbers.memoryReference || ""), numbers);
+  check("null carries none", byName("nothing").name === "nothing" && byName("nothing").memoryReference === undefined, byName("nothing"));
+  const watched = await session.customRequest("evaluate", { expression: "numbers", frameId: frame.id, context: "watch" });
+  check("an evaluation answers the same memoryReference", watched.memoryReference === numbers.memoryReference, watched);
+
+  const memoryUri = (reference, to) => vscode.Uri.from({ scheme: "vscode-debug-memory", authority: session.id, path: `/${encodeURIComponent(reference)}/memory.bin`, query: `range=0:${to}` });
+  const hex = (bytes) => Buffer.from(bytes).toString("hex");
+  const beforeRead = ext.traffic.length;
+  const elements = await vscode.workspace.fs.readFile(memoryUri(numbers.memoryReference, 12));
+  check("VS Code reads an int[]'s elements: 1, 2, 3", hex(elements) === "010000000200000003000000", hex(elements));
+  check("through a readMemory of its own", ext.traffic.slice(beforeRead).some((t) => t.dir === "->" && t.m.command === "readMemory" && t.m.arguments.memoryReference === numbers.memoryReference), null);
+  const text = byName("text");
+  const chars = await vscode.workspace.fs.readFile(memoryUri(text.memoryReference, 4));
+  check("a string's characters read as UTF-16", hex(chars) === "68006900", hex(chars));
+  const header = await session.customRequest("readMemory", { memoryReference: numbers.memoryReference, offset: -8, count: 8 });
+  check("the 8 bytes before the elements are the array's length", Buffer.from(header.data || "", "base64").toString("hex") === "0300000000000000", header);
+
+  // A write the way the hex editor makes one, into `numbers[1]` by its own reference.
+  const items = (await session.customRequest("variables", { variablesReference: numbers.variablesReference })).variables;
+  const second = items.find((v) => v.name === "[1]") || {};
+  const beforeWrite = ext.traffic.length;
+  let wrote = null;
+  try {
+    await vscode.workspace.fs.writeFile(memoryUri(second.memoryReference, 4), new Uint8Array([9, 0, 0, 0]));
+    wrote = true;
+  } catch (e) {
+    wrote = String(e && e.message);
+  }
+  check("VS Code writes an element through writeMemory", wrote === true, wrote);
+  const written = ext.traffic.slice(beforeWrite).find((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "writeMemory");
+  check("the write is answered with bytesWritten", written && written.m.success && written.m.body.bytesWritten === 4, written && written.m);
+  check("and the variables are invalidated", !!eventAfter("invalidated", beforeWrite), null);
+  const readBack = await evaluate(session, frame.id, "numbers[1]", "watch");
+  check("the element reads back as 9", readBack.ok && readBack.result === "9", readBack);
+  let refusal = "";
+  try {
+    await vscode.workspace.fs.writeFile(memoryUri(text.memoryReference, 2), new Uint8Array([0x79, 0]));
+  } catch (e) {
+    refusal = String(e && e.message);
+  }
+  const refused = ext.traffic.slice(beforeWrite).filter((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "writeMemory" && !t.m.success);
+  check("a write into a string's characters is refused, and why is said", refused.length === 1 && /immutable/.test(refused[0].m.message) && refusal !== "", { refusal, refused: refused.map((t) => t.m.message) });
+
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId });
+  await waitForEnd(beforeContinue);
+  check("the program holds what was written", /\[memory\] numbers=1,9,3 .*text=hi /.test(outputAfter(from)), outputAfter(from));
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession]]) {
     prefix = `${name}: `;
     try {
       await session(check);
