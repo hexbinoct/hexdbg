@@ -2861,6 +2861,14 @@ impl DebuggeeMemory<'_> {
         Some(!has.is_truthy())
     }
 
+    /// `default(S)` for a struct `S`: its zero ([`DebuggeeMemory::zero_of`]) as a copy the
+    /// evaluation holds -- shown read-only with its fields, as every struct copy is (the user's
+    /// 2026-10-24 decision). `None` where the zero is not a struct this can show.
+    pub(super) fn zeroed_copy_of(&mut self, ty: &ComPtr<ICorDebugType>) -> R<Option<values::StructCopy>> {
+        let zero = self.zero_of(ty)?;
+        self.struct_copy(&zero)
+    }
+
     /// The zero of a type, built from metadata alone: a primitive's zero, null for a
     /// reference, and for a struct a copy with every instance field at its own zero.
     fn zero_of(&mut self, ty: &ComPtr<ICorDebugType>) -> R<Value> {
@@ -3860,4 +3868,10 @@ fn rendered_arguments(name: &str) -> Option<Vec<String>> {
     }
     args.push(inner[start..].trim().to_string());
     Some(args)
+}
+
+/// [`DebuggeeMemory::zeroed_copy_of`] in a memory of its own, for `default(S)`.
+pub(super) fn zeroed_copy(ty: &ComPtr<ICorDebugType>, modules: &Modules, frame: &crate::frames::FrameInfo) -> std::result::Result<Option<values::StructCopy>, String> {
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
+    memory.zeroed_copy_of(ty).map_err(|e| e.0)
 }

@@ -1206,6 +1206,10 @@ fn lifted_type_name(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<Str
 
 /// The type whose members a value of `ty` has: its own for a class or struct, the framework
 /// class for a C# primitive and a string, `System.Array` for an array.
+pub(super) fn class_type_public(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<ComPtr<ICorDebugType>> {
+    class_type(ty, modules)
+}
+
 fn class_type(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<ComPtr<ICorDebugType>> {
     let mut et = 0u32;
     com_call!(ty, GetType, &mut et)?;
@@ -2215,7 +2219,7 @@ fn declared_chain_type(expr: &Expr, params: &[(String, LambdaParamType)], module
 /// The type a member of `ty` is declared with: an instance or static field's type, a
 /// parameterless getter's return type, an array's or string's `Length`. `None` where the
 /// type declares no such member or it is not one of these.
-fn declared_member_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+pub(super) fn declared_member_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
     let mut et = 0u32;
     com_call!(ty, GetType, &mut et).ok()?;
     if name == "Length" && (et == ELEMENT_TYPE_SZARRAY || et == ELEMENT_TYPE_STRING) {
@@ -2662,6 +2666,10 @@ fn implicit_between(from: &str, to: &str) -> bool {
 ///
 /// A display's scope (`frames::TypeScope`) is its type's: the type itself as the value has it,
 /// then the types enclosing it.
+pub(super) fn enclosing_types_of(frame: &FrameInfo, modules: &Modules) -> Vec<ComPtr<ICorDebugType>> {
+    enclosing_types(frame, modules)
+}
+
 fn enclosing_types(frame: &FrameInfo, modules: &Modules) -> Vec<ComPtr<ICorDebugType>> {
     let mut out = Vec::new();
     let Some(class) = frame.declaring_class() else { return out };

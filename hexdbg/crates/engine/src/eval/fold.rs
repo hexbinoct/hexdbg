@@ -89,6 +89,31 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             Ok(Operand::computed(primitive::unary(*op, &value)?, value.constant))
         }
 
+        // `x == default`: the literal takes the other operand's type (C# §12.8.21), and only
+        // `==` and `!=` take one -- every other operator is CS8310 over it, `&&` and `||` give
+        // it no target (CS8716), and `default == default` is CS8315. Each checked against the
+        // .NET 10 compiler (2026-10-24).
+        ExprKind::Binary { op, left, right } if is_default_literal(left) || is_default_literal(right) => {
+            use csharp_expr::ast::BinaryOp;
+            match op {
+                BinaryOp::Equal | BinaryOp::NotEqual => {}
+                BinaryOp::LogicalAnd | BinaryOp::LogicalOr => {
+                    return Err(FoldError::Leaf("There is no target type for the default literal.".to_string()))
+                }
+                other => {
+                    return Err(FoldError::Leaf(format!("Operator '{}' cannot be applied to operand 'default'", other.text())))
+                }
+            }
+            if is_default_literal(left) && is_default_literal(right) {
+                return Err(FoldError::Leaf(format!("Operator '{}' is ambiguous on operands 'default' and 'default'", op.text())));
+            }
+            let (known, written_left) = if is_default_literal(left) { (fold(right, leaves)?, false) } else { (fold(left, leaves)?, true) };
+            let zero = default_operand(known.ty())?;
+            let (a, b) = if written_left { (known, zero) } else { (zero, known) };
+            let constant = a.constant && b.constant;
+            Ok(Operand::computed(primitive::binary(*op, &a, &b)?, constant))
+        }
+
         ExprKind::Binary { op, left, right } => {
             use csharp_expr::ast::BinaryOp;
             let a = fold(left, leaves)?;
@@ -179,9 +204,20 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             let Some(target) = primitive_type(ty) else {
                 return Err(FoldError::NotPrimitive);
             };
+            // `(int)default`: the literal takes the cast's type (C# §12.8.21), a constant.
+            if is_default_literal(operand) {
+                return default_operand(target);
+            }
             let value = fold(operand, leaves)?;
             Ok(Operand::computed(primitive::cast(target, &value.value)?, value.constant))
         }
+
+        // `default(T)` of a C# primitive: its zero, a constant (§9.3); `default(string)` is a
+        // null *string*. Anything else -- a `T?`, a class, a struct -- is the caller's.
+        ExprKind::Default(Some(ty)) => match primitive_type(ty) {
+            Some(target) => default_operand(target),
+            None => Err(FoldError::NotPrimitive),
+        },
 
         ExprKind::SizeOf(ty) => {
             let size = primitive_type(ty).and_then(CsType::size_of).ok_or(FoldError::NotPrimitive)?;
@@ -196,6 +232,24 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
         ExprKind::Unchecked(inner) => fold(inner, leaves),
 
         _ => leaves.leaf(expr),
+    }
+}
+
+/// The `default` literal, with no type of its own: it takes one from where it is used.
+fn is_default_literal(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Default(None) => true,
+        ExprKind::Paren(inner) => is_default_literal(inner),
+        _ => false,
+    }
+}
+
+/// The zero of a C# primitive as a constant operand: `default(string)` is a null typed
+/// `string`, which the operators and the rendering keep.
+fn default_operand(target: CsType) -> FoldResult {
+    match target {
+        CsType::String => Ok(Operand { value: CsValue::Null, constant: true, null_of: Some(CsType::String) }),
+        other => super::names::zero_of(other).map(Operand::constant).ok_or(FoldError::NotPrimitive),
     }
 }
 

@@ -2992,6 +2992,52 @@ netcoredbg#239.
    extension fallback, the interface walk and the object-answering lambda off together, the
    three rows they carry probed failing).
 
+   **Built 2026-10-24 (linux-x64): `nameof` and `default`** (`eval/names.rs`; `eval/fold.rs`
+   `Default`, `is_default_literal`, `default_operand`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s
+   `NameOf`, `default_rooted`; `eval/memory.rs` `zeroed_copy_of`). Two everyday Debug Console
+   staples that fell to the Phase 1 catch-all; **no scenario asks either** (the scenarios were
+   grepped for every form in this entry and the next: none), so nothing recorded moves and the
+   order is the user's list.
+
+   *What, as C# says it.* **`nameof(x)`** (§12.8.23) is the constant string of `x`'s last
+   identifier; `x` is *bound* and never evaluated -- a parameter, a local (one that shadows a
+   field included), a member through `this`, a static, a method group, a type (by C#'s lookup,
+   `type_prefix`), a namespace, a member of a value or a type -- walked from declarations as
+   the null-conditional walk types a chain: a local's type is its value's, a field's or a
+   getter's is its declaration's, and no getter runs. It is a constant operand
+   (`nameof(arg_test) + "!"`). Refused in C#'s words: CS0103, CS1061, CS0117, CS8081 for a
+   literal, `this`, a call or a parenthesised name. **`default(T)`** (§9.3): a primitive's zero
+   as a constant (`default(char)` is `0 '\0'`, `default(string)` a null *string*), a null of a
+   reference type or of a `T?`, and **a struct's zero as a copy the evaluation holds**, shown
+   as the user's 2026-10-24 decision shows every struct copy -- read-only, expandable to its
+   fields, read through (`default(test_struct1_t).field_i1` is 0); a member of a null default
+   is the program's NullReferenceException. **The `default` literal** takes its type from a
+   cast (`(int)default`, `(string)default`) or from the other operand of `==`/`!=`
+   (`this_i == default`), and from nothing else: every other operator is CS8310 over it, `&&`,
+   `||` and a unary operator give it no target (CS8716), `default == default` is CS8315, bare
+   `default` CS8716 -- each measured against the compiler, which is how the first version's
+   `default + 1` = 1 was caught (C# refuses it). Nothing runs in the program for any of it, so
+   every mode answers alike.
+
+   *Checked against the compiler.* 54 expressions at `nc-evaluate`'s `BREAK4`
+   (`test_this_t.func`), compiled and run on a copy of the corpus types with the .NET 10 SDK, the
+   rejected lines' errors read off the build: hexdbg agrees on every value, type and refusal
+   but two, both deliberate. **`nameof(System.Console)`** is `"Console"` to the compiler (the
+   assembly is referenced) and **`nameof(System.nosuch)`** CS0234; at that stop
+   `System.Console.dll` is not loaded, so a debugger cannot tell the two apart and refuses both
+   with a sentence saying so ("no module the program has loaded declares ..."). And CS1061's
+   trailing "(are you missing a using directive or an assembly reference?)" is left off, as
+   the binder's own CS1061 leaves it.
+
+   *Approximation, recorded:* `nameof(local.Member)` types the local by the value it holds, the
+   runtime type, where C# uses the declared type; a member declared only on a subclass the
+   variable is not declared as is answered where C# says CS1061. A name with type arguments
+   (`nameof(List<int>)`) is refused by name.
+
+   *Tests.* `cargo test` 449 -> **450**: `tests/names.rs` +1 (the compiler's table in all three
+   modes; the namespace refusal; the zeroed copy expands), failing with `nameof` switched off
+   and again with `default(T)` of a primitive switched off. No scenario moves.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

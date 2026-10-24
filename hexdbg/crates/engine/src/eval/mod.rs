@@ -28,6 +28,7 @@ pub mod getter;
 pub mod instantiate;
 pub mod intrinsic;
 pub mod memory;
+pub mod names;
 pub mod primitive;
 
 use csharp_expr::ast::{Expr, ExprKind, Literal};
@@ -352,12 +353,65 @@ fn evaluate_in(
         Ok(operand) => Err(folded(&operand)),
         Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
+        // `default(S).field`: a member of the zeroed copy, read through it as a member of any
+        // copy is; a member of a null is the program's NullReferenceException (2026-10-24).
+        Err(FoldError::NotPrimitive) if default_rooted(tree).is_some() => {
+            let (ty, steps) = default_rooted(tree).expect("checked just above");
+            match names::default_of_type(ty, quoted, frame, modules) {
+                Error::Synthetic { value, .. } if value == "null" => Err(Error::Message(values::NULL_REFERENCE.to_string())),
+                computed => after_computed(computed, steps, quoted, frame, modules),
+            }
+        }
+        // `default(T)` of a type that is not a C# primitive: a null of it, or a zeroed copy of a
+        // struct (2026-10-24).
+        Err(FoldError::NotPrimitive) if matches!(unparenthesised(tree).kind, ExprKind::Default(Some(_))) => {
+            let ExprKind::Default(Some(ty)) = &unparenthesised(tree).kind else { unreachable!() };
+            Err(names::default_of_type(ty, quoted, frame, modules))
+        }
         // Not primitive: an operator over a value of the program's own class or struct is a
         // call to the operator it declares (C# §12.4.4), and the binder makes it.
         Err(FoldError::NotPrimitive) => match binder::evaluate_operator(tree, source, frame, modules) {
             Some(result) => result,
             None => Err(unsupported(quoted)),
         },
+    }
+}
+
+/// `default(T).a.b[0]`: the type and the member and literal-index steps after it, outermost
+/// last; `None` for anything else, a bare `default(T)` included.
+fn default_rooted(expr: &Expr) -> Option<(&csharp_expr::ast::TypeRef, Vec<Step>)> {
+    let mut steps = Vec::new();
+    let mut at = expr;
+    loop {
+        match &at.kind {
+            ExprKind::Member { receiver, name, type_args, null_conditional: false } if type_args.is_empty() => {
+                steps.push(Step::Member(name.clone()));
+                at = receiver;
+            }
+            ExprKind::Index { receiver, args, null_conditional: false } if !args.is_empty() => {
+                let mut indices = Vec::with_capacity(args.len());
+                for arg in args {
+                    let ExprKind::Literal(Literal::Int { value, .. }) = &arg.kind else { return None };
+                    indices.push(u32::try_from(*value).ok()?);
+                }
+                steps.push(Step::Index(indices));
+                at = receiver;
+            }
+            ExprKind::Paren(inner) => at = inner,
+            ExprKind::Default(Some(ty)) if !steps.is_empty() => {
+                steps.reverse();
+                return Some((ty, steps));
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// The expression inside any number of parentheses.
+fn unparenthesised(expr: &Expr) -> &Expr {
+    match &expr.kind {
+        ExprKind::Paren(inner) => unparenthesised(inner),
+        _ => expr,
     }
 }
 
@@ -946,6 +1000,20 @@ pub(super) struct DebuggeeLeaves<'a> {
 impl Leaves for DebuggeeLeaves<'_> {
     fn leaf(&mut self, expr: &Expr) -> FoldResult {
         let text = expr.span.slice(self.text).unwrap_or_default();
+        // `nameof(x)` is a constant string, bound and never evaluated (2026-10-24).
+        if let ExprKind::NameOf(inner) = &expr.kind {
+            return names::name_of(inner, self.text, self.frame, self.modules)
+                .map(|name| Operand::constant(CsValue::String(name)))
+                .map_err(|e| match e {
+                    Error::Message(m) => FoldError::Leaf(m),
+                    other => FoldError::Leaf(other.to_string()),
+                });
+        }
+        // `default` with no type and nothing to take one from (C#'s CS8716); a target-typed
+        // one is the fold's (a cast, an operator's other operand).
+        if let ExprKind::Default(None) = &expr.kind {
+            return Err(FoldError::Leaf("There is no target type for the default literal.".to_string()));
+        }
         // Shape decides here too: a leaf that is not a chain — a call, an indexer, a
         // generic name — is M2's or M3's and hands back, so the whole expression keeps the
         // one refusal sentence rather than acquiring a confusing one about its operand.
