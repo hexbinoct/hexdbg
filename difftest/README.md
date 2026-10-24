@@ -176,6 +176,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Stepping` | where a step lands: into a static method, a local function, a lambda, a property getter, an `await`, a `foreach` |
 | `Display` | `[DebuggerDisplay]`, one shape per local: `,nq`, escaped braces, an empty string, a fragment naming nothing, a fragment needing a call, inheritance, `Name`/`Type`, a generic, a self-reference, a struct, displayed array and list elements |
 | `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
+| `Embedded` | built as a CI package is: every source embedded in the PDB (`EmbedAllSources`) and the build directory mapped to `/_/Embedded` (`PathMap`), so the text exists only in the PDB. No scenario (below, "Modules, loaded sources and embedded source"); the engine's `modules.rs`, `ppdb`'s corpus test and vscode-smoke use it |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
@@ -4363,6 +4364,27 @@ netcoredbg says `__Canon` (`gap` on netcoredbg), and `byName["unit"]` shown `(1,
 `[DebuggerDisplay]` from the copy, sharpdbg's text (the recorded display class).
 `nc-evalarraysindexers` stayed green because its `dictmsmi[...].i` always-arm rows now agree
 with both oracles outright -- the `gap` entries that held them are stale, left for the prune.
+
+### Modules, loaded sources and embedded source: no knob (2026-10-24, linux-x64)
+
+hexdbg now answers `modules`, `loadedSources` and `source` (ROADMAP §4A, DESIGN.md §7). Before
+deciding whether the harness should capture them, both oracles were asked by hand with this
+client at a stop in `corpus/Embedded` (scratch script, not committed): **netcoredbg 3.2.0-1092
+fails all three** (`Failed command 'modules' : 0x80004001`, E_NOTIMPL, and advertises neither
+capability), **sharpdbg fails all three** ("Request 'modules' is not supported."). A knob would
+diff hexdbg against nothing, so there is none, and no negative control. Both oracles emit
+`module` events, but their ids are different things by design (netcoredbg the MVID, sharpdbg
+the path, hexdbg the session index) and the harness has never recorded module events; not
+added either. What both oracles do with a frame in an embedded document whose path exists
+nowhere (`/_/Embedded/Helper.cs`): the path only, sharpdbg with `sourceReference: 0` -- a client
+cannot show the code. hexdbg gives the frame a reference and serves the text.
+
+Nothing in the suite moves: every corpus document is a file on disk, so no frame or breakpoint
+gains a reference, and capabilities are not captured. `basics` and `threads` run live on the
+change, green with nothing new (the recorded `threads` count race only). `corpus/Embedded`
+is new and has no scenario. The coverage is the engine's `tests/modules.rs` (two live tests),
+`ppdb`'s corpus test, and vscode-smoke's sixth session, where VS Code itself sends the `source`
+request when it opens the stop.
 
 ## Reported upstream
 
