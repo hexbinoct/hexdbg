@@ -11,7 +11,8 @@
 //            step out, a first-chance exception with exceptionInfo, pause in a spinning
 //            loop, setVariable to end it, and the exit code.
 //   more  -- the same debuggee with `more`: a function breakpoint, setExpression, two
-//            threads stopping at one breakpoint, a step over an await, and a restart.
+//            threads stopping at one breakpoint, a step over an await and the [Async]
+//            frame of its awaiting caller, and a restart.
 //   attach -- the same debuggee with `attach`, started by the test and attached by pid.
 //   funceval -- difftest's FuncEval corpus with `funcEval: "onRequest"`: a static whose type
 //            initializer has not run is a lazy node, expanding it runs it, `repl` asks too;
@@ -409,10 +410,36 @@ async function moreSession(check) {
   threadId = s.threadId;
   frame = (await topFrame(session, threadId))[0];
   check("stopped on the await line", s.reason === "breakpoint" && frame.line === awaitLine + 1, { stop: s, line: frame.line });
+  const beforeStep = ext.traffic.length;
   s = await andStop(session, "next", { threadId }, "the step over the await");
   threadId = s.threadId;
   frame = (await topFrame(session, threadId))[0];
   check("next over the await lands on the line after it, in More", s.reason === "step" && /More/.test(frame.name) && frame.line === lineOf(source, "SMOKE: after-await") + 1, { stop: s, frame: frame.name, line: frame.line });
+
+  // The awaiting caller (ROADMAP 4E): More resumed on a pool thread, and Awaiting, which
+  // awaits it, is on no stack. It is the last frame, an [Async] frame at its await, and its
+  // hoisted local reads through scopes and evaluate. VS Code's own fetch of the rest of the
+  // stack (startFrame past the top) gets it too.
+  const whole = await session.customRequest("stackTrace", { threadId, startFrame: 0, levels: 0 });
+  const awaiting = whole.stackFrames[whole.stackFrames.length - 1] || {};
+  check("the awaiting caller is the last frame: [Async] Awaiting, on its await", awaiting.name === "[Async] Smoke.Program.Awaiting()" && awaiting.line === lineOf(source, "SMOKE: awaits-more") + 1 && /Program\.cs$/.test((awaiting.source || {}).path || "") && whole.totalFrames === whole.stackFrames.length, { name: awaiting.name, line: awaiting.line, source: awaiting.source, total: whole.totalFrames });
+  try {
+    const scopes = await session.customRequest("scopes", { frameId: awaiting.id });
+    const vars = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
+    const caller = vars.variables.find((v) => v.name === "caller");
+    check("the [Async] frame's locals are its state machine's: caller = \"awaiting\"", caller && caller.value === "\"awaiting\"", vars.variables.map((v) => `${v.name}=${v.value}`));
+  } catch (e) {
+    check("the [Async] frame's locals are its state machine's: caller = \"awaiting\"", false, String(e));
+  }
+  got = await evaluate(session, awaiting.id, "caller.Length", "watch");
+  check("evaluate in the [Async] frame reads its hoisted local", got.ok && got.result === "8", got);
+  // VS Code asks for the top frame, then for the rest from startFrame 1 (this file's own
+  // requests all start at 0).
+  const vsFetched = await until("VS Code's fetch of the frames below the top", () => {
+    const asked = ext.traffic.slice(beforeStep).filter((t) => t.dir === "->" && t.m.command === "stackTrace" && t.m.arguments.startFrame > 0).map((t) => t.m.seq);
+    return ext.traffic.slice(beforeStep).find((t) => t.dir === "<-" && t.m.type === "response" && asked.includes(t.m.request_seq) && (t.m.body.stackFrames || []).some((f) => f.name === awaiting.name));
+  }, 10000).catch(() => null);
+  check("VS Code's own fetch of the stack listed the [Async] frame", !!vsFetched, ext.traffic.slice(beforeStep).filter((t) => t.m.command === "stackTrace").map((t) => ({ dir: t.dir, args: t.m.arguments, total: t.m.body && t.m.body.totalFrames })));
   check("the setExpression took: the program printed n=8", /\[smoke\] n=8/.test(outputAfter(from)), outputAfter(from));
 
   // Restart. hexdbg does not advertise supportsRestartRequest, so VS Code emulates it:

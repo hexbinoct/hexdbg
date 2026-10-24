@@ -74,7 +74,11 @@ the method's first sequence point -- its `{` in a Debug build; `setExpression` t
 parameter from 7 to 8, the read-back says 8 and the program prints `n=8`; two threads released
 by one `Barrier` onto one breakpoint stop **twice, once per thread**, each with its own `k`,
 and the thread list names both workers; `next` over an `await` lands on the line after it in
-`More`; and a restart through `workbench.action.debug.restart` -- which VS Code emulates, as
+`More`; there (2026-10-24, ROADMAP §4E) `More` has resumed on a pool thread and its awaiting
+caller `Awaiting` is on no stack: the last frame is `[Async] Smoke.Program.Awaiting()` on its
+`await More()` line, its locals are its state machine's (`caller = "awaiting"`), `evaluate`
+reads them, and VS Code's own fetch of the frames below the top (`startFrame` 1) lists it; and
+a restart through `workbench.action.debug.restart` -- which VS Code emulates, as
 hexdbg does not advertise `supportsRestartRequest`: `terminate` with `restart: true`, then a
 fresh `initialize` and `launch` on the same `DebugSession` object -- stops in `Describe` again
 and runs to exit code 0 printing `n=7`.
