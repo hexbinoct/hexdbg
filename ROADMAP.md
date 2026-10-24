@@ -359,7 +359,7 @@ moving.
   funclets); a target in a method version replaced by Edit and Continue is the runtime's
   `CORDBG_E_SET_IP_IMPOSSIBLE`, untested. (`instructionPointerReference` is sent since
   2026-10-24, `disassemble` below.)
-- Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`)
+- Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`). **Read from the runtime source 2026-10-24 (v10.0.13), not measured:** CoreCLR's managed data breakpoints (`FEATURE_DATABREAKPOINT`: `DebuggerDataBreakpoint`, the `DB_IPCE_DATA_BREAKPOINT` event, `ICorDebugManagedCallback4::DataBreakpoint`) are Windows x86/x64 only -- `controller.cpp` has `#error Not supported` under `TARGET_UNIX` and for every other architecture. The debugger sets the hardware registers through the thread context (`Dr0`-`Dr7`), and the runtime turns the single-step exception into the callback. So this is a Windows-machine task, and on Linux and macOS there is nothing to call.
 - **Instruction breakpoints, `disassemble`, `instructionPointerReference`** -- **done
   2026-10-24** (`engine/src/disasm.rs`; `supportsDisassembleRequest`,
   `supportsInstructionBreakpoints`). Every frame of jitted code carries its native IP
