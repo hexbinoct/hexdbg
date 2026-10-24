@@ -4317,6 +4317,43 @@ its fingerprint changes every run. Recorded as a path rule scoped to that path a
 conditions make a P/Invoke: one holds and stops with nothing said, one does not and the
 program runs to its end).
 
+### Four follow-ups: conversions in a set, a struct boxed for an object, logpoint holes, Type identity (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8 question 10, "Built 2026-10-24". First the
+2026-10-20 bug-fix pass, stopped mid-run then, was applied and verified: whole suite 40 of
+41 green, the 41st a sharpdbg step in `nc-nojmcasyncstepping` that got no stop within 30 s
+while this box was compiling -- it did not reproduce on a quiet re-run, and is not recorded
+-- and whose re-run opened sharpdbg's decompiled CoreLib line `470` for two frames already
+carrying 473, 485 and 773 under the same note (recorded there: the decompiled line is not
+stable run to run). **Keep the box quiet during a whole-suite run**: a compile beside it is
+what pushed sharpdbg's first-step decompilation past the 30 s wait.
+
+**Whole suite on the engine with conversions, the boxed struct and logpoint holes: 40 of
+41 green, `nc-variables` the one that moved** -- 168 entries (both hexdbg arms), four
+classes: a set through a user-defined conversion netcoredbg refuses (13 sets that need a
+standard conversion before the operator: `310u`, `testByte`, ..., `varLong = testClass`;
+`gap` on netcoredbg), **each checked against the .NET 10 compiler** on a copy of the three
+types -- C# accepts the 24 hexdbg performs with the values hexdbg stores and rejects exactly
+the 8 it refuses; the read-back after a set both refuse (it shows what the earlier
+conversions stored; `gap` on netcoredbg); the response's `type` (the recorded `expected`
+class); the converted values rendered by their `ToString` (the recorded step-4 class). The
+boxed struct and the logpoint holes moved no row (no scenario asks `GetHashCode` on a struct
+in place; `gates`' holes are primitives).
+
+**Whole suite with Type identity added: 39 of 41 green, `linq` and `graphs` moved.**
+`linq` (always arm), three classes: `nums.Sum()`/`Max()`/`Min()` answer 25/9/1 and
+`words.Count(w => w.Length < 3)` answers 2 -- **all four sharpdbg's values** (`gap` on
+netcoredbg, which answers a `TargetParameterCountException` or does not parse the lambda);
+the five lambda rows on a `List<int>` and `toSort.Sort` move to the next wall,
+`MemoryMarshal.GetArrayDataReference` (a managed-pointer placeholder) with the lambda in
+every enclosing frame (`gap` on hexdbg) -- the movement predicted before the run by reading
+the source, then measured. `graphs` (always arm), two classes: a `RuntimeParameterInfo`
+rendered by its `ToString`, `{Void}`, sharpdbg's text (`gap` on netcoredbg); and
+`$exception`'s `TargetSite` listing, which spends past one request's 64 calls both before
+and after (74 measured), now offering `Module` and `ReturnType` by name because earlier rows
+answer by making their calls (`gap` on hexdbg; the offers expand to the answers). Both
+confirmed live, with `nc-variables`.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

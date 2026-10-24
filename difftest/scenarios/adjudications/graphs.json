@@ -248,6 +248,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Runtime.InteropServices.GCHandle.InternalGet' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
+    "0dc9d5c1dbf6114d": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[42:ReturnTypeCustomAttributes (System.Reflection.MethodInfo)].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
     "0dec286816e6efa3": {
       "left": "'100663301'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
@@ -1112,6 +1120,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "3709dbc7efb340d9": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[5:m_returnParameter].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
     "3760e3dd5eb4b2e5": {
       "left": "'Initialized'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
@@ -1968,6 +1984,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
+    "6149d88511c872e9": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[42:ReturnTypeCustomAttributes (System.Reflection.MethodInfo)].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
     "61628016c248950f": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. Presentation: hexdbg shows a value's user-visible ToString override in braces (step 4: '{Void Boom(Int32)}', '{Graphs.Program}', '{System.Void}', '{Graphs.dll}' -- interpreted, or made under always), netcoredbg calls no ToString and shows the type in braces. The recorded rendering class; gap on netcoredbg.",
@@ -2304,6 +2328,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "70870b7fcf725206": {
+      "left": "22",
+      "note": "graphs, hexdbg-always vs netcoredbg, $exception's TargetSite listing: Module and ReturnType offered by name ('this needs a call ... expand to run it') where they were answered. The listing spends more than one request's 64 calls on this engine both before and after 2026-10-24 (74 measured, both ways), and the rows past the budget are offered by name, as designed; with a program Type now compared with a type handle (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), rows earlier in the listing answer by making their calls (ReturnParameter's ToString, above), so these two land past the budget. Their expansion answers ({Graphs.dll}, {System.Void}; the engine test a_runtime_method_infos_base_rows_are_its_own reads the base ReturnType row that way). netcoredbg lists both with no budget. Gap on hexdbg: a listing this deep needs a larger budget or fewer calls a row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[24:Module].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "71a94eca2b9abdf7": {
       "left": "2",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. An enum field read as it is (m_bindingFlags, m_methodAttributes): netcoredbg advertises named children on the enum value, hexdbg renders an enum by name as a leaf with no children. Same value; whether it is expandable is the adapter's choice, the recorded class.",
@@ -2383,6 +2415,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[42:ReturnTypeCustomAttributes (System.Reflection.MethodInfo)].value",
       "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetMethodDef' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "777c4e648a0ae47d": {
+      "left": "'null'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[5:m_returnParameter].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
     },
     "77ae0f11e76bdf0f": {
       "left": "'null'",
@@ -3152,6 +3192,14 @@
       "right": "\"<unavailable: its value is of type 'System.RuntimeMethodHandle', which is not rendered yet>\"",
       "verdict": "gap"
     },
+    "a105a7c54bc9abde": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, $exception's TargetSite listing: Module and ReturnType offered by name ('this needs a call ... expand to run it') where they were answered. The listing spends more than one request's 64 calls on this engine both before and after 2026-10-24 (74 measured, both ways), and the rows past the budget are offered by name, as designed; with a program Type now compared with a type handle (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), rows earlier in the listing answer by making their calls (ReturnParameter's ToString, above), so these two land past the budget. Their expansion answers ({Graphs.dll}, {System.Void}; the engine test a_runtime_method_infos_base_rows_are_its_own reads the base ReturnType row that way). netcoredbg lists both with no budget. Gap on hexdbg: a listing this deep needs a larger budget or fewer calls a row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[32:ReturnType].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.InteropServices.GCHandle.InternalGet' run in the program; expand to run it>\"",
+      "verdict": "gap"
+    },
     "a21d909baa35db50": {
       "left": "'{System.RuntimeType}'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. Presentation: hexdbg shows a value's user-visible ToString override in braces (step 4: '{Void Boom(Int32)}', '{Graphs.Program}', '{System.Void}', '{Graphs.dll}' -- interpreted, or made under always), netcoredbg calls no ToString and shows the type in braces. The recorded rendering class; gap on netcoredbg.",
@@ -3472,6 +3520,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetGenericParameterCount' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "b07d22dcc3b8cfd5": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[33:ReturnTypeCustomAttributes].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
     "b0b9620194fd49e0": {
       "left": "'{System.RuntimeType}'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
@@ -3736,6 +3792,22 @@
       "right": "1",
       "verdict": "gap"
     },
+    "c01b3c5cd0c9189b": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[5:m_returnParameter].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
+    "c1596efd3a6d1ea2": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[34:ReturnParameter].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
     "c18874242bc05433": {
       "left": "'null'",
       "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
@@ -3904,6 +3976,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "c899c4df75c5468e": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[33:ReturnTypeCustomAttributes].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
     "c9c16736d495c088": {
       "left": "'Private | Static | HideBySig'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -3935,6 +4015,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[45:MethodImplementationFlags].type",
       "right": "''",
       "verdict": "expected"
+    },
+    "cb2f97651b4c19bc": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[34:ReturnParameter].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
     },
     "cb49433a39379cb6": {
       "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
@@ -4022,6 +4110,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[30:CallingConvention].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cfb9e7dad9a1122c": {
+      "left": "'{System.Reflection.RuntimeModule}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, $exception's TargetSite listing: Module and ReturnType offered by name ('this needs a call ... expand to run it') where they were answered. The listing spends more than one request's 64 calls on this engine both before and after 2026-10-24 (74 measured, both ways), and the rows past the budget are offered by name, as designed; with a program Type now compared with a type handle (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), rows earlier in the listing answer by making their calls (ReturnParameter's ToString, above), so these two land past the budget. Their expansion answers ({Graphs.dll}, {System.Void}; the engine test a_runtime_method_infos_base_rows_are_its_own reads the base ReturnType row that way). netcoredbg lists both with no budget. Gap on hexdbg: a listing this deep needs a larger budget or fewer calls a row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[24:Module].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Reflection.RuntimeModule.get_ScopeName' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
     "d0751a8e6f4c853e": {
@@ -4328,6 +4424,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "ddf129c0e2eed6a1": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[40:ReturnParameter (System.Reflection.MethodInfo)].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
+    },
     "de86e1c9fc13a72c": {
       "left": "<absent>",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. Layout of an array field or result (m_parameters, ArgumentTypes): hexdbg reports the element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg puts it in namedVariables. Same count, the recorded class.",
@@ -4423,6 +4527,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[45:MethodImplementationFlags].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "e33fc13c31d3016f": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, a RuntimeParameterInfo (a method's return parameter: ReturnParameter, ReturnTypeCustomAttributes, their base rows, the m_returnParameter field) under TargetSite and _exceptionMethod, rendered by its ToString override since 2026-10-24: '{Void}', sharpdbg's text ('Void') in Visual Studio's braces (step 4). ParameterInfo.ToString formats its ParameterType, which compares a program Type with a type handle -- refused until a program Type was compared by the type its m_handle names (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), so the value was shown '{System.Reflection.RuntimeParameterInfo}'. netcoredbg calls no ToString: gap on netcoredbg. The m_returnParameter field is non-null on hexdbg because an earlier row's getter (made under always, the user's decision on writing calls) filled the cache before the field was read, as recorded for these rows before; netcoredbg's listing reads it first.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[40:ReturnParameter (System.Reflection.MethodInfo)].value",
+      "right": "'{Void}'",
+      "verdict": "gap"
     },
     "e378e24fd618439d": {
       "left": "'System.RuntimeType'",
@@ -4726,6 +4838,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[17:BindingFlags].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "f45bbcfd01fcfe1e": {
+      "left": "128",
+      "note": "graphs, hexdbg-always vs netcoredbg, $exception's TargetSite listing: Module and ReturnType offered by name ('this needs a call ... expand to run it') where they were answered. The listing spends more than one request's 64 calls on this engine both before and after 2026-10-24 (74 measured, both ways), and the rows past the budget are offered by name, as designed; with a program Type now compared with a type handle (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4), rows earlier in the listing answer by making their calls (ReturnParameter's ToString, above), so these two land past the budget. Their expansion answers ({Graphs.dll}, {System.Void}; the engine test a_runtime_method_infos_base_rows_are_its_own reads the base ReturnType row that way). netcoredbg lists both with no budget. Gap on hexdbg: a listing this deep needs a larger budget or fewer calls a row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[32:ReturnType].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "f4a831f5a84d9e8c": {

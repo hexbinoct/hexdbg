@@ -1,11 +1,42 @@
 # Resume here
 
-**Resume point, 2026-10-20 (cloud session paused by the user):** the branch is green through
-the user's two decisions (`cargo test` 317, linux-x64 41/41). **Unfinished:** the bug-fix pass
-for what that slice found -- including a **wrong answer** (`IsCollectible` true, really false)
--- was stopped mid-run; its engine fix and partial triage are saved as patches in
-`wip/bugfixes-2026-10-20/` (README there says how to apply and verify). That is the first thing
-to do on resume; then the remaining items below.
+**Resume point, 2026-10-24 (cloud session, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green.
+The 2026-10-20 bug-fix pass (the `wip/` patches) is applied, verified and the folder removed;
+four follow-ups built and triaged on top (below). `cargo test` **340**, warning-free;
+`test_diffing` all controls; whole suite green after triage (last full run 39 of 41, the two
+that moved triaged and confirmed live); vscode-smoke 104/104. **Next, in order:** (1) the
+user's call on rendering a struct copy the interpreter holds (below, "Open for the user");
+(2) a lambda as a delegate in the program -- the wall that six `linq` always-arm rows now
+stop at (`GetArrayDataReference` with the lambda in every enclosing frame); (3) a listing's
+call budget (`graphs`' `TargetSite` listing spends 74 of 64); (4) display fragments with
+arguments or operators; (5) the other machines re-dump (they have none of 2026-10-20's or
+today's rows).
+
+**Latest: 2026-10-24 (linux-x64): four follow-ups.** EVALUATOR.md section 8 question 10,
+"Built 2026-10-24", has the record; difftest/README.md "Four follow-ups" the harness half.
+(1) **A user-defined implicit conversion in a set** (`eval/conversion.rs`, C# 10.5.4's
+choice, made in the program; a `decimal` argument made as a box): every assignment
+`nc-variables` makes was checked against the .NET 10 compiler -- hexdbg performs exactly the
+24 C# accepts with C#'s values and refuses the 8 it rejects; netcoredbg performs 11. (2) **A
+struct in place boxed where an object is taken** (`myInts[1].GetHashCode()` threw NRE). (3)
+**Logpoint holes rendered** as an evaluate renders (`ToString`, `[DebuggerDisplay]`) under
+`onRequest`/`always`. (4) **A program `Type` compared with a type handle** (`m_handle` ->
+`ICorDebugProcess5::GetTypeForTypeID`): `linq`'s `Sum`/`Max`/`Min`/`words.Count(...)` answer
+sharpdbg's values. Triage: `nc-variables` 168 entries, `linq` 9 rows, `graphs` 15 rows, each by
+class. Two read-only agents scoped Type identity (built as item 4, its row movement predicted
+and then measured) and a struct a made call returns; the latter found lifting
+`struct_return` alone moves **no** recorded row (below).
+
+**Open for the user, 2026-10-24 -- rendering a struct copy the interpreter holds.**
+`views`' `byName["unit"]` and five `dictmsmi` always-arm rows stop at "it returns a
+'Views.Point', which is not rendered yet": the answer is a struct *copy* the interpreter read
+from the program (an `ldobj` of an entry), no call involved. Two ways: (a) render the copy
+as a synthetic value with children -- read-only, no contact with the program, works under
+`never`; (b) box it in the program for display, an allocation shown as a live value that a
+`setVariable` would then write into a box nobody holds. (a) keeps every recorded rule; (b) is
+a new one. Not decided, not built. (The scoping also found, from runtime source only, that a
+made call's struct return comes back boxed in a strong handle; unmeasured, and it would need
+the three-machine probe matrix the scoping lists before anything relies on it.)
 
 **Latest: 2026-10-20 (linux-x64): the user's two decisions merged (`fd75ab8`..`75e1d86`) and
 `captures-linux-x64` re-dumped whole on them (the always arm in seventeen scenarios): 41 of
