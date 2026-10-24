@@ -64,6 +64,14 @@ operator inside a primitive expression** (agent; every answer checked against th
 compiler; `nc-evaluate` 88 more divergences closed per arm -- the Phase 1 catch-all now covers no
 row an oracle answers). `cargo test` 437+ green, vscode-smoke 207/207.
 
+**Then:** **child-process debugging** (agent; `autoAttachChildProcesses`, opt-in: a .NET child
+the program starts is held at its runtime's startup and VS Code opens a child session through
+`startDebugging`, which stops on the child's first line; Linux); **a false "the call threw
+NullReferenceException" fixed** (`small[1]` on a `Dictionary<int,string>` under `onRequest`,
+where `EqualityComparer<int>` was loaded but never initialised: now offered as one initializer
+away; corpus `Preloaded`; seven evaluator scenarios live, green, no row moved). vscode-smoke
+**222/222** (fourteen sessions).
+
 **Found tonight, queued for the next evaluator agent (measured on the Linq corpus and a
 scratch program, alt build of `e9ff1c5`):** (1) a LINQ chain refuses at its *intermediate*:
 `nums.Where(n => n > 2).Sum()`, `people.Where(...).Select(...).ToList()` (ROADMAP §4B's own
@@ -93,6 +101,8 @@ on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first 
    value); a trace leaving the program stopped at `max_hits` (default 100); refused cells as
    `<error: ...>`; MCP `evaluate` counting as an explicit request (`repl`) and a snapshot as an
    implicit read; structured rows (`structuredContent`). DESIGN.md §11.
+11. `autoAttachChildProcesses` defaults to off (js-debug's defaults to on; vsdbg has none). A child
+   of a launched program is terminated with it on disconnect, one of an attached program detached.
 10. difftest verdicts: netcoredbg's `error CS0019: ` prefix on an identical refusal is `expected`
    in the user-defined-operators rows and `gap` (on hexdbg) in the neighbouring `??` rows of
    `nc-evaluate.json` -- one cause, two verdicts. Which should both be?
