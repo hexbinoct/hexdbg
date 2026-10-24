@@ -29,7 +29,7 @@ dbgshim is found through `$HEXDBG_DBGSHIM`, beside the binary, or the
 |---|---|---|
 | `program` | required | The built program: a `.dll` (run with `dotnet`) or an apphost executable. |
 | `args` | `[]` | Its command-line arguments. |
-| `cwd` | the adapter's | Its working directory. Without one the program inherits the adapter's working directory (vsdbg uses the program's folder; set `cwd` to be sure). |
+| `cwd` | the adapter's | Its working directory. Without one the program inherits the adapter's working directory, which a client may not choose; the C# extension's templates set `${workspaceFolder}`. |
 | `env` | `{}` | Environment variables to add or override. |
 | `envFile` | none | A dotenv file of more variables, relative to `cwd`; `env` wins where both name one. `#` comments, `export `, quotes. ROADMAP §4A. |
 | `console` | `internalConsole` | `integratedTerminal` / `externalTerminal`: the program runs in the client's terminal (DAP `runInTerminal`), so it can read its console. Unix; elsewhere, and with a client that cannot, the internal console, said so. ROADMAP §4A. |
