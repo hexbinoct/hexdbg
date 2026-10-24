@@ -484,6 +484,29 @@ async function attachSession(check) {
   } finally {
     if (exitCode === null) child.kill();
   }
+
+  // The same, by `processName` (2026-10-24): `dotnet Smoke.dll attach` answers to "Smoke".
+  const byName = childProcess.spawn(dotnet, [program, "attach"], { cwd: path.dirname(program), stdio: ["ignore", "pipe", "pipe"] });
+  let out2 = "";
+  byName.stdout.on("data", (d) => (out2 += d));
+  let exit2 = null;
+  byName.on("exit", (code) => (exit2 = code));
+  try {
+    await until("the second program to start", () => /\[smoke\] pid/.test(out2), 30000);
+    const from = ext.traffic.length;
+    const ok = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], { type: "hexdbg", request: "attach", name: "hexdbg smoke: attach by name", processName: "Smoke", justMyCode: true });
+    check("attach by processName accepted", ok);
+    const s = (await until("the stop after attach by name", () => eventAfter("stopped", from), 60000)).body;
+    const session = vscode.debug.activeDebugSession;
+    const frame = (await topFrame(session, s.threadId))[0];
+    check("attached by name, it stops on its breakpoint", s.reason === "breakpoint" && /Attached/.test(frame.name), { stop: s, frame: frame.name });
+    await session.customRequest("continue", { threadId: s.threadId });
+    await until("the program attached by name to exit", () => exit2 !== null, 30000);
+    await until("no active session", () => !vscode.debug.activeDebugSession, 15000);
+    check("the program attached by name exited 0", exit2 === 0 && /\[smoke\] attached True/.test(out2), { exit2, out2 });
+  } finally {
+    if (exit2 === null) byName.kill();
+  }
 }
 
 // ---- session 5: func-eval on request ------------------------------------------------------

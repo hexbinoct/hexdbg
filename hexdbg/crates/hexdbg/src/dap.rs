@@ -367,9 +367,20 @@ impl Adapter {
             "attach" => {
                 // `processId` as a number or, as some clients send it, a numeric string.
                 let pid = args["processId"].as_u64().or_else(|| args["processId"].as_str().and_then(|s| s.trim().parse().ok()));
-                let Some(pid) = pid else {
-                    self.writer.fail(request, "attach needs a processId; attaching by name is not implemented");
-                    return false;
+                // Or by `processName`: the one process that answers to it (`engine::procs`).
+                let pid = match (pid, args["processName"].as_str()) {
+                    (Some(pid), _) => pid,
+                    (None, Some(name)) => match engine::find_process_by_name(name) {
+                        Ok(pid) => u64::from(pid),
+                        Err(e) => {
+                            self.writer.fail(request, &e.to_string());
+                            return false;
+                        }
+                    },
+                    (None, None) => {
+                        self.writer.fail(request, "attach needs a processId or a processName");
+                        return false;
+                    }
                 };
                 let just_my_code = args["justMyCode"].as_bool().unwrap_or(true);
                 let step_filtering = args["enableStepFiltering"].as_bool().unwrap_or(true);

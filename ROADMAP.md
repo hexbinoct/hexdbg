@@ -293,7 +293,7 @@ moving.
 - Instruction breakpoints, `disassemble`, `readMemory` / `writeMemory`
 - Thread freeze / thaw; thread names
 - Parallel stacks / async causality chains
-- Multi-process: `dotnet run` launching a child, attach-by-name, auto-attach to children
+- Multi-process: `dotnet run` launching a child, attach-by-name (**attach by `processName` done 2026-10-24**, `engine::procs`: the executable's name or, under `dotnet`, the assembly's; one match or a refusal naming them; Linux and macOS), auto-attach to children
 
 ### F. Targets & transports
 
