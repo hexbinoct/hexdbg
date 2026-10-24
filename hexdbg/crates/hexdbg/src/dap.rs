@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{BreakpointStatus, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason};
+use engine::{BreakpointStatus, MemoryRead, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason};
 use serde_json::{json, Value};
 
 use crate::srcmap::SourceMap;
@@ -232,6 +232,8 @@ pub fn serve(log: Option<&str>) -> i32 {
         source_map: Mutex::new(SourceMap::default()),
         run_in_terminal: std::sync::atomic::AtomicBool::new(false),
         reverse: Mutex::new(HashMap::new()),
+        memory_references: std::sync::atomic::AtomicBool::new(false),
+        invalidated_event: std::sync::atomic::AtomicBool::new(false),
     });
 
     // Engine events → DAP events, until the engine hangs up.
@@ -314,7 +316,7 @@ pub fn serve(log: Option<&str>) -> i32 {
 fn cancellable(command: &str) -> bool {
     matches!(
         command,
-        "evaluate" | "variables" | "stackTrace" | "scopes" | "threads" | "completions" | "stepInTargets" | "gotoTargets" | "exceptionInfo" | "modules" | "loadedSources" | "source" | "breakpointLocations"
+        "evaluate" | "variables" | "stackTrace" | "scopes" | "threads" | "completions" | "stepInTargets" | "gotoTargets" | "exceptionInfo" | "modules" | "loadedSources" | "source" | "breakpointLocations" | "readMemory"
     )
 }
 
@@ -331,6 +333,12 @@ struct Adapter {
     /// The client's `columnsStartAt1` (DAP's default is true), for the spans a completion
     /// answers in.
     columns_from_1: std::sync::atomic::AtomicBool,
+    /// The client's `supportsMemoryReferences`: a value's `memoryReference` is sent only to a
+    /// client that said it understands one.
+    memory_references: std::sync::atomic::AtomicBool,
+    /// The client's `supportsInvalidatedEvent`, for telling it its variables changed after
+    /// a `writeMemory`.
+    invalidated_event: std::sync::atomic::AtomicBool,
     /// The `sourceReference` of every document the engine serves the text of, keyed by
     /// [`path_key`], from the `loadedSource` events: so a breakpoint's or a logpoint's
     /// source names the same reference a frame's does.
@@ -483,6 +491,8 @@ impl Adapter {
             "initialize" => {
                 self.run_in_terminal.store(args["supportsRunInTerminalRequest"].as_bool().unwrap_or(false), Ordering::Relaxed);
                 self.columns_from_1.store(args["columnsStartAt1"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
+                self.memory_references.store(args["supportsMemoryReferences"].as_bool().unwrap_or(false), Ordering::Relaxed);
+                self.invalidated_event.store(args["supportsInvalidatedEvent"].as_bool().unwrap_or(false), Ordering::Relaxed);
                 self.writer.respond(
                     request,
                     Some(json!({
@@ -509,6 +519,10 @@ impl Adapter {
                         "supportsLoadedSourcesRequest": true,
                         // Set next statement: VS Code's "Jump to Cursor".
                         "supportsGotoTargetsRequest": true,
+                        // A value's bytes: VS Code's "View Binary Data". A write is checked
+                        // against what this stop showed (`engine::memory`).
+                        "supportsReadMemoryRequest": true,
+                        "supportsWriteMemoryRequest": true,
                         // The two filters every .NET adapter offers, with vsdbg's ids and
                         // defaults: a client that enables nothing gets user-unhandled.
                         "exceptionBreakpointFilters": [
@@ -769,7 +783,7 @@ impl Adapter {
                 let count = args["count"].as_u64().filter(|&c| c > 0).map(|c| c as usize);
                 let inner = Request::Variables { reference, start, count };
                 self.reply(request, self.engine.request(formatted(args, inner)), |r| match r {
-                    Reply::Variables(vars) => Some(json!({ "variables": vars.iter().map(variable_json).collect::<Vec<_>>() })),
+                    Reply::Variables(vars) => Some(json!({ "variables": vars.iter().map(|v| self.variable_json(v)).collect::<Vec<_>>() })),
                     _ => None,
                 });
                 false
@@ -793,6 +807,7 @@ impl Adapter {
                         if v.lazy {
                             body["presentationHint"] = json!({ "lazy": true });
                         }
+                        self.memory_reference(&mut body, v);
                         Some(body)
                     }
                     _ => None,
@@ -835,7 +850,11 @@ impl Adapter {
                 let name = args["name"].as_str().unwrap_or("").to_string();
                 let value = args["value"].as_str().unwrap_or("").to_string();
                 self.reply(request, self.engine.request(Request::SetVariable { reference, name, value }), |r| match r {
-                    Reply::Evaluate(v) => Some(json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference })),
+                    Reply::Evaluate(v) => {
+                        let mut body = json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference });
+                        self.memory_reference(&mut body, v);
+                        Some(body)
+                    }
                     _ => None,
                 });
                 false
@@ -845,7 +864,11 @@ impl Adapter {
                 let value = args["value"].as_str().unwrap_or("").to_string();
                 let frame_id = args["frameId"].as_u64().map(|f| f as u32);
                 self.reply(request, self.engine.request(Request::SetExpression { expression, value, frame_id }), |r| match r {
-                    Reply::Evaluate(v) => Some(json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference })),
+                    Reply::Evaluate(v) => {
+                        let mut body = json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference });
+                        self.memory_reference(&mut body, v);
+                        Some(body)
+                    }
                     _ => None,
                 });
                 false
@@ -926,6 +949,50 @@ impl Adapter {
                 let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
                 let target_id = args["targetId"].as_u64().unwrap_or(0) as u32;
                 self.reply_before_events(request, || self.engine.request(Request::Goto { thread_id, target_id }), |_| None);
+                false
+            }
+            "readMemory" => {
+                let address = match parse_memory_reference(&args["memoryReference"]) {
+                    Ok(a) => a,
+                    Err(e) => {
+                        self.writer.fail(request, &e);
+                        return false;
+                    }
+                };
+                let offset = args["offset"].as_i64().unwrap_or(0);
+                let count = args["count"].as_u64().unwrap_or(0);
+                self.reply(request, self.engine.request(Request::ReadMemory { address, offset, count }), |r| match r {
+                    Reply::Memory(read) => Some(read_memory_json(read)),
+                    _ => None,
+                });
+                false
+            }
+            "writeMemory" => {
+                let address = match parse_memory_reference(&args["memoryReference"]) {
+                    Ok(a) => a,
+                    Err(e) => {
+                        self.writer.fail(request, &e);
+                        return false;
+                    }
+                };
+                let offset = args["offset"].as_i64().unwrap_or(0);
+                let Some(data) = args["data"].as_str().and_then(base64_decode) else {
+                    self.writer.fail(request, "writeMemory needs its data as base64");
+                    return false;
+                };
+                // All or nothing whatever `allowPartial` says: a write is either inside
+                // what may be written or refused whole, so there is no partial to offer.
+                let result = self.engine.request(Request::WriteMemory { address, offset, data });
+                let wrote = matches!(result, Ok(Reply::Written { bytes, .. }) if bytes > 0);
+                self.reply(request, result, |r| match r {
+                    Reply::Written { bytes, .. } => Some(json!({ "offset": 0, "bytesWritten": bytes })),
+                    _ => None,
+                });
+                // The values shown may have changed; the client's own memory view knows,
+                // its variables pane does not.
+                if wrote && self.invalidated_event.load(Ordering::Relaxed) {
+                    self.writer.event("invalidated", json!({ "areas": ["variables"] }));
+                }
                 false
             }
             "restart" => {
@@ -1018,6 +1085,88 @@ impl Adapter {
     }
 }
 
+impl Adapter {
+    fn variable_json(&self, v: &engine::Variable) -> Value {
+        let mut out = variable_json(v);
+        self.memory_reference(&mut out, v);
+        out
+    }
+
+    /// `memoryReference` on a variable, an evaluation or a set: where the value's bytes are,
+    /// for a client that said it understands one.
+    fn memory_reference(&self, body: &mut Value, v: &engine::Variable) {
+        if let Some(address) = v.memory_reference.filter(|_| self.memory_references.load(Ordering::Relaxed)) {
+            body["memoryReference"] = json!(memory_reference_text(address));
+        }
+    }
+}
+
+/// A memory reference as the wire carries it: the address in hex, `0x`-prefixed, which is
+/// also how DAP says a `readMemory` response's `address` is read.
+fn memory_reference_text(address: u64) -> String {
+    format!("0x{address:x}")
+}
+
+/// A `memoryReference` back to an address: one this adapter handed out (`0x` and hex), or a
+/// decimal address, as DAP reads a response's `address`.
+fn parse_memory_reference(v: &Value) -> Result<u64, String> {
+    let text = v.as_str().map(str::trim).unwrap_or("");
+    let parsed = match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        Some(hex) => u64::from_str_radix(hex, 16).ok(),
+        None => text.parse().ok(),
+    };
+    parsed.ok_or_else(|| format!("memoryReference '{text}' is not an address; this adapter's are 0x and hex digits"))
+}
+
+/// DAP's `ReadMemoryResponse` body: `data` only when a byte was read.
+fn read_memory_json(read: &MemoryRead) -> Value {
+    let mut body = json!({ "address": memory_reference_text(read.address) });
+    if !read.data.is_empty() {
+        body["data"] = json!(base64_encode(&read.data));
+    }
+    if read.unreadable > 0 {
+        body["unreadableBytes"] = json!(read.unreadable);
+    }
+    body
+}
+
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn base64_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, &b)| n | (u32::from(b) << (16 - 8 * i)));
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(BASE64[(n >> (18 - 6 * i) & 0x3F) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// Standard base64, padded or not; `None` for anything else.
+fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let text = text.trim_end_matches('=');
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    let mut n = 0u32;
+    let mut bits = 0;
+    for c in text.bytes() {
+        let v = BASE64.iter().position(|&b| b == c)? as u32;
+        n = (n << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((n >> bits) as u8);
+            n &= (1 << bits) - 1;
+        }
+    }
+    // Leftover bits must be padding zeros, and a single leftover character is no byte.
+    (n == 0 && bits < 6).then_some(out)
+}
+
 fn variable_json(v: &engine::Variable) -> Value {
     let mut out = json!({
         "name": v.name,
@@ -1045,5 +1194,37 @@ fn formatted(args: &Value, request: Request) -> Request {
         Request::Formatted { hex: true, request: Box::new(request) }
     } else {
         request
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_round_trips_every_length_and_refuses_what_is_not_base64() {
+        assert_eq!(base64_encode(b""), "");
+        assert_eq!(base64_encode(b"f"), "Zg==");
+        assert_eq!(base64_encode(b"fo"), "Zm8=");
+        assert_eq!(base64_encode(b"foo"), "Zm9v");
+        assert_eq!(base64_encode(&[1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0]), "AQAAAAIAAAADAAAA");
+        for len in 0..40usize {
+            let bytes: Vec<u8> = (0..len).map(|i| (i * 37 + 5) as u8).collect();
+            assert_eq!(base64_decode(&base64_encode(&bytes)).unwrap(), bytes);
+        }
+        assert_eq!(base64_decode("Zm8").unwrap(), b"fo");
+        assert!(base64_decode("Z").is_none());
+        assert!(base64_decode("Zm9v!").is_none());
+    }
+
+    #[test]
+    fn a_memory_reference_reads_back_as_the_address() {
+        assert_eq!(memory_reference_text(0x7f12_3456_7890), "0x7f1234567890");
+        assert_eq!(parse_memory_reference(&json!("0x7f1234567890")).unwrap(), 0x7f12_3456_7890);
+        assert_eq!(parse_memory_reference(&json!("4096")).unwrap(), 4096);
+        assert!(parse_memory_reference(&json!("main")).is_err());
+        assert!(parse_memory_reference(&json!(null)).is_err());
+        let body = read_memory_json(&MemoryRead { address: 16, data: vec![], unreadable: 8 });
+        assert_eq!(body, json!({ "address": "0x10", "unreadableBytes": 8 }));
     }
 }

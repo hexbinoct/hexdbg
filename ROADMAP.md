@@ -294,7 +294,48 @@ moving.
   funclets); a target in a method version replaced by Edit and Continue is the runtime's
   `CORDBG_E_SET_IP_IMPOSSIBLE`, untested; `instructionPointerReference` is not sent.
 - Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`)
-- Instruction breakpoints, `disassemble`, `readMemory` / `writeMemory`
+- Instruction breakpoints, `disassemble`
+- **`readMemory` / `writeMemory`, and `memoryReference`** -- **done 2026-10-24**
+  (`engine/src/memory.rs`; `supportsReadMemoryRequest`, `supportsWriteMemoryRequest`). A
+  variable, an evaluation and a set's response carry a `memoryReference` (`0x` and hex, sent
+  only to a client that says `supportsMemoryReferences`) where the value has bytes in the
+  program: a reference's target -- an object's start (its method table pointer), an array's
+  first element and a string's first character (`ICorDebugProcess5::GetArrayLayout`, so an
+  empty array's too) --, a value type's home (`ICorDebugValue::GetAddress`: a struct, a
+  primitive or an enum local, a field inside its object), a `ref`'s referent's, a pointer's
+  pointee (DAP's own rule for pointers); none for null, a value in a register, or one the
+  debugger computed. `readMemory` (`ICorDebugProcess::ReadMemory`, which hides the
+  debugger's own breakpoint patches) reads the whole range, and where that comes back short,
+  page by page; it answers the readable prefix and reports **the rest of the request** as
+  `unreadableBytes`, not just the gap: VS Code 1.138 (read from its bundle) takes `data`
+  to cover `count - unreadableBytes` and pads it with zeros, so a gap followed by readable
+  memory would be shown as zeros nobody read. At most 16 MiB a request; only while stopped. **`writeMemory`
+  is offered, restricted** (decided here, the brief's call to make): a debugger that
+  corrupts the GC heap silently is worse than one that refuses, and a byte-level write can
+  do that in three ways -- a reference the GC then follows, a runtime header (method table
+  pointer, array or string length), or an address that a GC moved another object onto.
+  So a write is accepted only when every byte it changes lies inside a region **this
+  stop** handed out as a memory reference **since the program last ran code** (every
+  func-eval forgets them, a resume or a `goto` drops the table), and that region holds
+  only primitives, enums and structs of those (`GetTypeLayout` / `GetTypeFields`, which
+  give a `Span`'s `ref` field as `BYREF`): a primitive or reference-free struct's home, a
+  field's home, the elements of an array of those. Refused, each with its reason: an
+  object as a whole, an array of references, a struct holding one, a string's characters
+  (immutable, and a literal is interned -- one object for every use of that text), a
+  pointee (no known type or extent), a range running past its value, an address no value
+  of this stop names. All or nothing whatever `allowPartial` says; after a write the adapter
+  sends `invalidated` (`variables`) to a client that supports it. Neither oracle implements
+  either request (measured 2026-10-24: netcoredbg's and sharpdbg's `initialize` responses
+  carry neither capability, and neither sends `memoryReference`), so there is no difftest
+  knob; adding the field moves no captured row (difftest captures named fields;
+  `collections`, `shapes`, `basics` re-run green). Evidence: `engine/tests/memory.rs` on the
+  new `corpus/Memory` (every read byte for byte, every accepted write printed back by the
+  program, every refusal class), `memory.rs`'s unit test of the page walk with a hole, and
+  vscode-smoke's session 8, where **VS Code's own `vscode-debug-memory` file system** (what
+  "View Binary Data" opens) sends the reads and the write. Not done: a `memory` event when
+  a `setVariable` changes bytes a memory view shows; writing a boxed value's data through the
+  box's reference; the other two machines are unmeasured (layout offsets are the runtime's,
+  not assumed, but nothing has run there).
 - Thread freeze / thaw; thread names
 - Parallel stacks / async causality chains
 - Multi-process: `dotnet run` launching a child, attach-by-name (**attach by `processName` done 2026-10-24**, `engine::procs`: the executable's name or, under `dotnet`, the assembly's; one match or a refusal naming them; Linux and macOS), auto-attach to children
@@ -771,7 +812,8 @@ fallback. Turns "can't step into that" into "can."
 
 **Phase 6 — Execution control.** Set next statement → restart frame → data breakpoints
 → thread freeze → disassembly / memory. *(2026-10-24: set next statement done, §4E; restart
-frame is next.)*
+frame is next. Also 2026-10-24, out of order: `readMemory` / `writeMemory` and
+`memoryReference` done, §4E; `disassemble` is not.)*
 
 **Phase 7 — Targets.** Pipe / SSH transport → multi-process → dump debugging (ClrMD
 second backend) → optionally .NET Framework.

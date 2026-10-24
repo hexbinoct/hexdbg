@@ -137,17 +137,32 @@ on a one-line `for` header with its braced body lists its six statements by thei
 `goto` from a `try` into its `catch` is refused with `CORDBG_E_CANT_SET_IP_INTO_CATCH` named.
 133 checks with the others (2026-10-24, merged).
 
-**Session 8, `difftest/corpus/Goto` under `sourceFileMap`** (2026-10-24): the corpus's
+**Session 8, `difftest/corpus/Memory`** (2026-10-24, `readMemory` / `writeMemory`):
+VS Code's `initialize` says `supportsMemoryReferences` and ours advertises both requests; a
+local `int[]` carries a `0x...` `memoryReference`, null none, and a watch on the array answers
+the same reference. The reads and the write go through **VS Code's own `vscode-debug-memory`
+file system** -- what "View Binary Data" opens in a hex editor, which this profile does not
+install -- so VS Code itself sends `readMemory`/`writeMemory` and decodes the answers: the
+array's elements read `01 00 00 00 02 00 00 00 03 00 00 00`, the string `"hi"` reads as UTF-16
+`68 00 69 00`, and (through `customRequest`, since the file system takes no negative offset)
+the 8 bytes before the elements are the length 3. A write of `09 00 00 00` through the
+`[1]` element's own reference is answered with `bytesWritten: 4`, followed by `invalidated`,
+and `numbers[1]` then reads 9; a write into the string's characters is refused with the
+reason (`immutable`); the program prints `numbers=1,9,3`. Ranges start at 0: 1.138's provider
+appears, read from its bundle and not measured, to add a sub-range's start twice. 151 checks
+with the others.
+
+**Session 9, `difftest/corpus/Goto` under `sourceFileMap`** (2026-10-24): the corpus's
 `Program.cs` copied to a fresh temporary directory, the corpus folder mapped onto it in the
 launch configuration; the breakpoint VS Code sets in the copy binds and is hit, the frame names
 the copy, and VS Code opens the copy for the stop.
 
-**Session 9, `difftest/corpus/Terminal` with `console: "integratedTerminal"`** (2026-10-24):
+**Session 10, `difftest/corpus/Terminal` with `console: "integratedTerminal"`** (2026-10-24):
 the adapter sends `runInTerminal` (kind `integrated`, this binary's `--launch-held` launcher in
 front of the program), the launch succeeds once the launcher calls back, the test types `smoke`
 into the new terminal, the breakpoint after the program's `Console.ReadLine()` stops with
 `name` reading `"smoke"`, and the program's output went to the terminal, not the Debug Console.
-147 checks with session 8 (2026-10-24).
+With sessions 8 and 9, merged: see the run recorded in NEXT.md.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
