@@ -349,8 +349,21 @@ pub fn find_symbols(assembly: &Path, settings: &SymbolSettings) -> (Option<(Path
             let _ = std::fs::remove_file(file);
         }
     }
-    for location in locations {
+    // A miss every server answered with 404, remembered for a day (`MISS_TTL`) under the
+    // servers asked: the PDB's identity is fixed, but a server can publish it later.
+    let servers: Vec<&String> = locations.iter().filter(|l| l.starts_with("http://") || l.starts_with("https://")).collect();
+    let asked = servers.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n");
+    let miss = cache.as_ref().map(|file| file.with_file_name(format!("{}.missing", file.file_name().and_then(|n| n.to_str()).unwrap_or("pdb"))));
+    let missed_lately = miss.as_ref().is_some_and(|m| {
+        let fresh = std::fs::metadata(m).and_then(|md| md.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age < MISS_TTL);
+        fresh && std::fs::read_to_string(m).is_ok_and(|text| text == asked)
+    });
+    let mut every_server_missed = !servers.is_empty();
+    for location in &locations {
         if location.starts_with("http://") || location.starts_with("https://") {
+            if missed_lately {
+                continue;
+            }
             let url = format!("{}/{key}", location.trim_end_matches('/'));
             match http_get(&url, PDB_LIMIT, PDB_TIMEOUT) {
                 Ok(bytes) => {
@@ -358,14 +371,19 @@ pub fn find_symbols(assembly: &Path, settings: &SymbolSettings) -> (Option<(Path
                         let saved = cache.as_ref().filter(|file| write_atomically(file, &bytes).is_ok());
                         return (Some((saved.cloned().unwrap_or_else(|| PathBuf::from(&url)), pdb)), problems);
                     }
+                    // An answer that is not the PDB is not "not here".
+                    every_server_missed = false;
                 }
                 // Not there is the ordinary answer of every server but the one that has it.
                 Err(e) if e.ends_with("HTTP 404 Not Found") => {}
-                Err(e) => problems.push(e),
+                Err(e) => {
+                    every_server_missed = false;
+                    problems.push(e);
+                }
             }
         } else {
             // A directory: the PDB by name, or a symbol-store layout under it.
-            let dir = Path::new(&location);
+            let dir = Path::new(location.as_str());
             for file in [dir.join(&name), dir.join(&key)] {
                 if let Ok(bytes) = std::fs::read(&file) {
                     if let Some(pdb) = accept(bytes, &file.display().to_string(), &mut problems) {
@@ -375,8 +393,16 @@ pub fn find_symbols(assembly: &Path, settings: &SymbolSettings) -> (Option<(Path
             }
         }
     }
+    if every_server_missed && !missed_lately {
+        if let Some(m) = &miss {
+            let _ = write_atomically(m, asked.as_bytes());
+        }
+    }
     (None, problems)
 }
+
+/// How long a PDB every configured server answered 404 for is not asked for again.
+const MISS_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
 fn is_loopback(url: &str) -> bool {
     let Some((_, rest)) = url.split_once("://") else { return false };
@@ -486,6 +512,42 @@ mod tests {
         // System.Private.CoreLib's shape: Data1..3 little-endian, the rest as stored.
         let guid = [0x3e, 0xcf, 0xcc, 0x26, 0x5d, 0x4a, 0x76, 0x43, 0xaf, 0x81, 0xba, 0x37, 0x61, 0x0e, 0x81, 0xde];
         assert_eq!(portable_pdb_key("SourceLinked.pdb", &guid), "sourcelinked.pdb/26cccf3e4a5d4376af81ba37610e81deFFFFFFFF/sourcelinked.pdb");
+    }
+
+    /// A PDB every server answered 404 for is not asked for again within `MISS_TTL`, and is
+    /// asked again when the servers named change.
+    #[test]
+    fn a_miss_on_every_server_is_remembered() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = asked.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut stream = stream;
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            }
+        });
+        // Any portable-PDB assembly will do; the corpus's are built by the engine tests.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../difftest/corpus");
+        let Some(assembly) = ["Goto", "Basics", "Terminal"].iter().map(|n| root.join(n).join("bin/Debug/net10.0").join(format!("{n}.dll"))).find(|p| p.exists()) else {
+            eprintln!("no corpus assembly built; skipped");
+            return;
+        };
+        let cache = std::env::temp_dir().join(format!("hexdbg-miss-{}", std::process::id()));
+        let settings = |server: &str| SymbolSettings::from_configuration(&json!({ "symbolOptions": { "searchPaths": [server], "cachePath": cache.to_string_lossy() } })).unwrap();
+        let server = format!("http://127.0.0.1:{port}/symbols");
+        assert!(find_symbols(&assembly, &settings(&server)).0.is_none());
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(find_symbols(&assembly, &settings(&server)).0.is_none());
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1, "the miss is remembered");
+        assert!(find_symbols(&assembly, &settings(&format!("{server}/other"))).0.is_none());
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2, "other servers are asked");
+        let _ = std::fs::remove_dir_all(&cache);
     }
 
     #[test]

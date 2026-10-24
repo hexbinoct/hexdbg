@@ -318,9 +318,12 @@ moving.
   line (640) only with `DOTNET_ReadyToRun=0` in `env` as well -- the C# extension's own
   recipe -- since precompiled code has no JMC probes. Offline evidence: engine
   `tests/symbol_server.rs` (a loopback server, a directory, a wrong PDB, just-my-code on,
-  the cache, and the step with and without the setting), `symbols` unit tests. Not done:
-  misses are not cached, so every module the server lacks costs a round trip per launch
-  (vsdbg's `moduleFilter` is the remedy, not built); the downloads block the load callback;
+  the cache, and the step with and without the setting), `symbols` unit tests. **Misses
+  cached, 2026-10-24**: a PDB every configured server answered 404 for is remembered for a
+  day beside the cache's PDBs (`<key>.missing`, holding the servers asked; other servers
+  invalidate it), so a module the server lacks costs its round trip once a day, not every
+  launch (unit test `a_miss_on_every_server_is_remembered`). Not done: vsdbg's
+  `moduleFilter`; the downloads block the load callback;
   no `SymbolChecksum` header; Windows PDBs; an embedded PDB in the dll.
 - Symbol search paths / `SymbolOptions`; the naive assumption is "PDB sits beside the DLL"
 - **`sourceFileMap`** -- **Done 2026-10-24** (`crates/hexdbg/src/srcmap.rs`): the launch/attach setting vsdbg takes, `{ "<build prefix>": "<local prefix>" }`, for a program built in a container or on a build agent. Applied at the protocol edge only (the engine keeps the PDB's spelling): a frame's, a breakpoint's, a loaded source's path is shown under the local prefix; a path the client sends (`setBreakpoints`, `breakpointLocations`, `gotoTargets`, `source`) goes to the engine under the build prefix. Longest prefix wins, at a directory boundary only; a Windows-looking prefix compares without case and the rest of the path takes the target side's separators. A malformed map refuses the launch. Neither oracle reads the setting (netcoredbg's and sharpdbg's sources have no `sourceFileMap`), so no scenario; unit tests, a DAP check, and vscode-smoke session 8 (a breakpoint in a copy of `Goto` binds, and VS Code opens the copy).
