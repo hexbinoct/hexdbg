@@ -319,7 +319,13 @@ fn rooted_at(chain: &Chain, name: &str) -> bool {
 }
 
 fn run_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
-    match walk_chain(chain, source, frame, modules)? {
+    carried_result(walk_chain(chain, source, frame, modules)?)
+}
+
+/// What the walk carries at its end, as an evaluation's answer: a live value, or one of the
+/// marker errors the session renders a computed answer from.
+fn carried_result(carried: Carried) -> Result<ComPtr<ICorDebugValue>> {
+    match carried {
         Carried::Live(v) => Ok(v),
         Carried::Computed(v) => Err(super::synthetic(&v)),
         // The wording is Visual Studio's and both oracles', which matters here for the
@@ -847,6 +853,9 @@ struct Candidate {
     module_idx: usize,
     token: u32,
     is_static: bool,
+    /// `specialname`: what makes `op_Addition` an operator rather than a method that
+    /// happens to be called that (ECMA-335 II.10.3.2).
+    special_name: bool,
     signature: Vec<u8>,
     /// Parameter types as C# names, with the declaring type's arguments substituted and
     /// the method's own generic parameters as `!!0`, `!!1`… placeholders — the one
@@ -1133,49 +1142,60 @@ fn candidates_on_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules)
     let mut out: Vec<Candidate> = Vec::new();
     let mut current = Some(ty.clone());
     while let Some(t) = current {
-        let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { break };
-        let Ok((module, td)) = modules.for_class(&class) else { break };
-        let Some(module_idx) = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map(|(i, _)| i) else {
-            break;
-        };
-        let class_args = types::type_parameters(&t).unwrap_or_default();
-        let class_names: Vec<String> = class_args
-            .iter()
-            .map(|a| types::type_name(a, modules).unwrap_or_else(|_| "?".to_string()))
-            .collect();
-        let full = module.metadata.type_def_full_name(td).unwrap_or_default();
-        // A non-generic type keeps its metadata spelling in messages, which is what the
-        // corpus recorded at M3a; a generic one is spelt with its arguments, because
-        // `TestGeneric`2` is the right name in a token table and the wrong one in a watch
-        // window.
-        let declaring = if class_args.is_empty() { full } else { types::type_name(&t, modules).unwrap_or(full) };
-        for md in module.metadata.enum_methods(td).unwrap_or_default() {
-            let Ok(props) = module.metadata.method_props(md) else { continue };
-            if props.name != name {
+        let Some(declared) = declared_on(&t, name, modules) else { break };
+        for candidate in declared {
+            if out.iter().any(|c| c.shape == candidate.shape && c.method_arity == candidate.method_arity) {
                 continue;
             }
-            let arity = types::method_generic_arity(&props.signature);
-            let placeholders = method_placeholders(arity);
-            let shape = types::method_param_types(&module.metadata, &props.signature, &class_names, &placeholders);
-            if out.iter().any(|c| c.shape == shape && c.method_arity == arity) {
-                continue;
-            }
-            out.push(Candidate {
-                module_idx,
-                token: md,
-                is_static: props.attrs & MD_STATIC != 0,
-                signature: props.signature,
-                shape,
-                declaring: declaring.clone(),
-                class_args: class_args.clone(),
-                class_names: class_names.clone(),
-                method_arity: arity,
-                extension: false,
-            });
+            out.push(candidate);
         }
         current = com_get!(t, GetBase => ICorDebugType).ok();
     }
     out
+}
+
+/// The methods named `name` that one level of a hierarchy declares itself, as candidates
+/// under that level's type arguments. `None` where the type has no class to read (a
+/// primitive, or a type in a module not loaded), which ends a walk up the hierarchy.
+fn declared_on(t: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Option<Vec<Candidate>> {
+    let class = com_get!(t, GetClass => ICorDebugClass).ok()?;
+    let (module, td) = modules.for_class(&class).ok()?;
+    let module_idx = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map(|(i, _)| i)?;
+    let class_args = types::type_parameters(t).unwrap_or_default();
+    let class_names: Vec<String> = class_args
+        .iter()
+        .map(|a| types::type_name(a, modules).unwrap_or_else(|_| "?".to_string()))
+        .collect();
+    let full = module.metadata.type_def_full_name(td).unwrap_or_default();
+    // A non-generic type keeps its metadata spelling in messages, which is what the
+    // corpus recorded at M3a; a generic one is spelt with its arguments, because
+    // `TestGeneric`2` is the right name in a token table and the wrong one in a watch
+    // window.
+    let declaring = if class_args.is_empty() { full } else { types::type_name(t, modules).unwrap_or(full) };
+    let mut out = Vec::new();
+    for md in module.metadata.enum_methods(td).unwrap_or_default() {
+        let Ok(props) = module.metadata.method_props(md) else { continue };
+        if props.name != name {
+            continue;
+        }
+        let arity = types::method_generic_arity(&props.signature);
+        let placeholders = method_placeholders(arity);
+        let shape = types::method_param_types(&module.metadata, &props.signature, &class_names, &placeholders);
+        out.push(Candidate {
+            module_idx,
+            token: md,
+            is_static: props.attrs & MD_STATIC != 0,
+            special_name: props.attrs & mdSpecialName != 0,
+            signature: props.signature,
+            shape,
+            declaring: declaring.clone(),
+            class_args: class_args.clone(),
+            class_names: class_names.clone(),
+            method_arity: arity,
+            extension: false,
+        });
+    }
+    Some(out)
 }
 
 /// The `!!0`, `!!1`… a method's own type parameters render as before they are known.
@@ -1211,6 +1231,7 @@ fn extension_candidates(name: &str, modules: &Modules) -> Vec<Candidate> {
                     module_idx,
                     token: md,
                     is_static: true,
+                    special_name: props.attrs & mdSpecialName != 0,
                     signature: props.signature,
                     shape,
                     declaring: declaring.clone(),
@@ -2055,23 +2076,32 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     // `int` has no identity to lose, and conversions to the parameter are the computed
     // path's.
     if let Some(chain) = chain_of(expr) {
-        return match walk_chain(chain, source, frame, modules)? {
-            Carried::Live(value) => match super::primitive_of(&value, modules, frame) {
-                Some(CsValue::String(_)) | None => argument_of_value(value, false, frame, modules),
-                Some(cs) => Ok(computed_argument(cs, false, modules)),
-            },
-            Carried::Computed(value) => Ok(computed_argument(value, false, modules)),
-            Carried::Void => Err(Error::Message("an expression that returns no value cannot be an operand".to_string())),
-            Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
-            Carried::Copy(copy) => Err(copy_argument(&copy)),
-        };
+        return argument_of_carried(walk_chain(chain, source, frame, modules)?, frame, modules);
     }
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(expr, &mut leaves) {
         Ok(operand) => Ok(computed_argument(operand.value, operand.constant, modules)),
         Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
-        Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
+        // An operator over a program type is a call, and its result an argument like any.
+        Err(fold::FoldError::NotPrimitive) => match user_operator(expr, source, frame, modules) {
+            Some(result) => argument_of_carried(result?, frame, modules),
+            None => Err(Error::Unsupported(String::new())),
+        },
+    }
+}
+
+/// What a walk or a call handed back, as an argument.
+fn argument_of_carried(carried: Carried, frame: &FrameInfo, modules: &Modules) -> Result<Arg> {
+    match carried {
+        Carried::Live(value) => match super::primitive_of(&value, modules, frame) {
+            Some(CsValue::String(_)) | None => argument_of_value(value, false, frame, modules),
+            Some(cs) => Ok(computed_argument(cs, false, modules)),
+        },
+        Carried::Computed(value) => Ok(computed_argument(value, false, modules)),
+        Carried::Void => Err(Error::Message("an expression that returns no value cannot be an operand".to_string())),
+        Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+        Carried::Copy(copy) => Err(copy_argument(&copy)),
     }
 }
 
@@ -2278,6 +2308,501 @@ fn interface_names(
 }
 
 // =========================================================================================
+// User-defined operators
+// =========================================================================================
+
+/// An operator a program's own type can overload, as C# reads it and as metadata names it.
+#[derive(Clone, Copy)]
+enum Overloadable {
+    Unary(csharp_expr::ast::UnaryOp),
+    Binary(csharp_expr::ast::BinaryOp),
+}
+
+/// The operator's metadata name (C# §15.10, ECMA-335 II.10.3.2), its operator, and its
+/// operands; `None` for anything else. `&&` and `||` are not here: a user type takes part in
+/// them only through `operator true`/`operator false` and `&`/`|` (§12.14.3), which is its
+/// own rule and not built. `++` and `--` write, and a watch does not.
+fn overloadable(expr: &Expr) -> Option<(&'static str, Overloadable, Vec<&Expr>)> {
+    use csharp_expr::ast::{BinaryOp as B, UnaryOp as U};
+    match &expr.kind {
+        ExprKind::Paren(inner) => overloadable(inner),
+        ExprKind::Unary { op, operand } => {
+            let name = match op {
+                U::Plus => "op_UnaryPlus",
+                U::Minus => "op_UnaryNegation",
+                U::Not => "op_LogicalNot",
+                U::Complement => "op_OnesComplement",
+                U::PreIncrement | U::PreDecrement | U::PostIncrement | U::PostDecrement => return None,
+            };
+            Some((name, Overloadable::Unary(*op), vec![&**operand]))
+        }
+        ExprKind::Binary { op, left, right } => {
+            let name = match op {
+                B::Add => "op_Addition",
+                B::Subtract => "op_Subtraction",
+                B::Multiply => "op_Multiply",
+                B::Divide => "op_Division",
+                B::Remainder => "op_Modulus",
+                B::And => "op_BitwiseAnd",
+                B::Or => "op_BitwiseOr",
+                B::Xor => "op_ExclusiveOr",
+                B::ShiftLeft => "op_LeftShift",
+                B::ShiftRight => "op_RightShift",
+                B::Equal => "op_Equality",
+                B::NotEqual => "op_Inequality",
+                B::Less => "op_LessThan",
+                B::Greater => "op_GreaterThan",
+                B::LessOrEqual => "op_LessThanOrEqual",
+                B::GreaterOrEqual => "op_GreaterThanOrEqual",
+                B::LogicalAnd | B::LogicalOr => return None,
+            };
+            Some((name, Overloadable::Binary(*op), vec![&**left, &**right]))
+        }
+        _ => None,
+    }
+}
+
+impl Overloadable {
+    fn text(self) -> &'static str {
+        match self {
+            Overloadable::Unary(op) => op.text(),
+            Overloadable::Binary(op) => op.text(),
+        }
+    }
+
+    /// C#'s own refusal when nothing applies: CS0023 for one operand, CS0019 for two.
+    fn none_applies(self, args: &[Arg]) -> Error {
+        Error::Message(match (self, args) {
+            (Overloadable::Unary(_), [a]) => format!("Operator '{}' cannot be applied to operand of type '{}'", self.text(), a.type_name),
+            (_, [a, b]) => format!("Operator '{}' cannot be applied to operands of type '{}' and '{}'", self.text(), a.type_name, b.type_name),
+            _ => format!("Operator '{}' cannot be applied to these operands", self.text()),
+        })
+    }
+
+    /// CS0035 for one operand, CS0034 for two.
+    fn ambiguous(self, args: &[Arg]) -> Error {
+        Error::Message(match args {
+            [a] => format!("Operator '{}' is ambiguous on an operand of type '{}'", self.text(), a.type_name),
+            [a, b] => format!("Operator '{}' is ambiguous on operands of type '{}' and '{}'", self.text(), a.type_name, b.type_name),
+            _ => format!("Operator '{}' is ambiguous", self.text()),
+        })
+    }
+}
+
+/// How an operand reaches an operator's parameter. C# applies user-defined implicit
+/// conversions here (§12.6.4.2 with §10.2), so `testClass ^ 2` is `op_ExclusiveOr(T, T)`
+/// with `2` converted by `T`'s `implicit operator T(int)`; a method call's binder does not,
+/// because nothing in the corpus needs it there and adding it would move every overload set.
+enum OpConversion {
+    Identity,
+    Standard,
+    User(super::conversion::Operator),
+}
+
+/// Where an operand stands for operator resolution: a C# primitive (`decimal` included), or
+/// a class or struct of the program's own whose operators are asked. `None` for everything
+/// whose rules this does not model -- a string (concatenation), `null`, an enum, a delegate,
+/// a `Nullable<T>` (lifting), `object` -- and the expression is handed back as before.
+fn operand_type(arg: &Arg, modules: &Modules) -> Option<Option<ComPtr<ICorDebugType>>> {
+    match &arg.value {
+        Carried::Computed(CsValue::Null | CsValue::String(_)) => return None,
+        Carried::Computed(_) => return Some(None),
+        Carried::Live(_) => {}
+        _ => return None,
+    }
+    if let Some(ty) = cs_type(&arg.type_name) {
+        return (ty != CsType::String).then_some(None);
+    }
+    let ty = arg.ty.clone()?;
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).ok()?;
+    if et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE {
+        return None;
+    }
+    let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+    let (module, td) = modules.for_class(&class).ok()?;
+    if values::is_enum(module, td).unwrap_or(true) {
+        return None;
+    }
+    let full = module.metadata.type_def_full_name(td).ok()?;
+    let excluded = ["System.Object", "System.String", "System.Nullable`1", "System.Delegate", "System.MulticastDelegate"];
+    if excluded.contains(&full.as_str()) || arg.assignable_to.iter().any(|b| b == "System.Delegate" || b == "System.MulticastDelegate") {
+        return None;
+    }
+    Some(Some(ty))
+}
+
+/// The user-defined implicit conversion C# §10.5.4 picks from `source` to `target`, from the
+/// operators `D` declares (the source type and its bases, and the target type), as an
+/// assignment's is picked (`eval::conversion`). `Err` is CS0457.
+fn user_conversion(
+    source: &super::conversion::SourceType,
+    source_ty: Option<&ComPtr<ICorDebugType>>,
+    target: &str,
+    modules: &Modules,
+) -> std::result::Result<Option<super::conversion::Operator>, String> {
+    use super::conversion as udc;
+    if !udc::user_type(&source.name) && !udc::user_type(target) {
+        return Ok(None);
+    }
+    let mut declaring: Vec<(usize, u32)> = Vec::new();
+    if let (true, Some(ty)) = (udc::user_type(&source.name), source_ty) {
+        for (_, _, module_idx, td) in values::hierarchy(ty, modules).unwrap_or_default() {
+            declaring.push((module_idx, td));
+        }
+    }
+    if udc::user_type(target) {
+        if let Some(ty) = named_type_of(target, modules) {
+            if let Some((_, _, module_idx, td)) = values::hierarchy(&ty, modules).unwrap_or_default().into_iter().next() {
+                if !declaring.contains(&(module_idx, td)) {
+                    declaring.push((module_idx, td));
+                }
+            }
+        }
+    }
+    let mut operators = Vec::new();
+    for (module_idx, td) in declaring {
+        let Some(module) = modules.get(module_idx) else { continue };
+        operators.extend(udc::implicit_operators(module, td, modules).map_err(|e| e.to_string())?);
+    }
+    udc::choose(operators, source, target)
+}
+
+/// An operand as §10.5.4 describes a source: its type, its bases, and its value where it is
+/// an `int` constant (§10.2.11).
+fn source_of(arg: &Arg) -> super::conversion::SourceType {
+    let constant = match (&arg.value, arg.constant) {
+        (Carried::Computed(CsValue::Int(v)), true) => Some(i128::from(*v)),
+        _ => None,
+    };
+    super::conversion::SourceType { name: arg.type_name.clone(), bases: arg.assignable_to.clone(), constant }
+}
+
+fn op_conversion(arg: &Arg, param: &str, modules: &Modules) -> std::result::Result<Option<OpConversion>, String> {
+    match conversion(arg, param, None) {
+        Some(Conversion::Identity) => return Ok(Some(OpConversion::Identity)),
+        Some(Conversion::Implicit) => return Ok(Some(OpConversion::Standard)),
+        None => {}
+    }
+    Ok(user_conversion(&source_of(arg), arg.ty.as_ref(), param, modules)?.map(OpConversion::User))
+}
+
+/// Whether an implicit conversion exists from one parameter type to another, standard or
+/// user-defined: §12.6.4.7's better conversion target asks exactly that, both ways.
+fn implicit_exists(from: &str, to: &str, modules: &Modules) -> bool {
+    let ty = named_type_of(from, modules);
+    let bases = match &ty {
+        Some(t) if super::conversion::user_type(from) => {
+            values::hierarchy(t, modules).unwrap_or_default().iter().filter_map(|(t, ..)| types::type_name(t, modules).ok()).collect()
+        }
+        _ => Vec::new(),
+    };
+    let source = super::conversion::SourceType { name: from.to_string(), bases, constant: None };
+    super::conversion::standard(&source, to) || matches!(user_conversion(&source, ty.as_ref(), to, modules), Ok(Some(_)))
+}
+
+/// §12.6.4.3 for two applicable operators: `Less` when `a` is better. An operand that
+/// exactly matches one parameter and not the other decides it (§12.6.4.5); otherwise the
+/// better conversion target does (§12.6.4.7) -- the type that converts implicitly to the
+/// other and not back.
+fn better_operator(a: (&[String], &[OpConversion]), b: (&[String], &[OpConversion]), modules: &Modules) -> Ordering {
+    let mut any_better = false;
+    for i in 0..a.0.len() {
+        let (exact_a, exact_b) = (matches!(a.1[i], OpConversion::Identity), matches!(b.1[i], OpConversion::Identity));
+        if exact_a != exact_b {
+            if exact_a {
+                any_better = true;
+                continue;
+            }
+            return Ordering::Greater;
+        }
+        let (pa, pb) = (&a.0[i], &b.0[i]);
+        if pa == pb {
+            continue;
+        }
+        let (a_to_b, b_to_a) = (implicit_exists(pa, pb, modules), implicit_exists(pb, pa, modules));
+        if a_to_b && !b_to_a {
+            any_better = true;
+        } else if b_to_a && !a_to_b {
+            return Ordering::Greater;
+        }
+    }
+    if any_better {
+        Ordering::Less
+    } else {
+        Ordering::Equal
+    }
+}
+
+/// An operator expression over a value of the program's own class or struct, the way C#
+/// §12.4.4–§12.4.6 binds one: the operators the operand types declare (each type's own, or
+/// its nearest base's that apply), overload resolution among those that apply with
+/// user-defined conversions counted, and when none applies, the predefined operator over
+/// what the operands convert to. The operator, and any conversion an operand needs to reach
+/// it, is interpreted like any other method the binder runs.
+///
+/// `None` where this is not that: not an overloadable operator, no operand of a program
+/// type, or an operand whose rules are not modelled ([`operand_type`]); the caller keeps
+/// the sentence it had. Reached only after the fold has handed the expression back, so a
+/// primitive expression never comes here.
+fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<Carried>> {
+    let (name, op, operands) = overloadable(tree)?;
+    let quoted = tree.span.slice(source).unwrap_or(source);
+    let lead = format!("'{quoted}' is not evaluated: ");
+    let mut args = Vec::with_capacity(operands.len());
+    for operand in &operands {
+        match argument(operand, source, frame, modules) {
+            Ok(arg) => args.push(arg),
+            // Not something this evaluator can read: the whole expression keeps its sentence.
+            Err(Error::Unsupported(m)) if m.is_empty() => return None,
+            Err(e) => return Some(Err(e)),
+        }
+    }
+    let mut user_types: Vec<ComPtr<ICorDebugType>> = Vec::new();
+    for arg in &args {
+        if let Some(ty) = operand_type(arg, modules)? {
+            user_types.push(ty);
+        }
+    }
+    if user_types.is_empty() {
+        return None;
+    }
+
+    // §12.4.6: each operand type's own operators that apply, else its base's, and so on up.
+    let mut candidates: Vec<Candidate> = Vec::new();
+    for ty in &user_types {
+        let mut level = Some(ty.clone());
+        while let Some(t) = level {
+            let mut found = false;
+            for candidate in declared_on(&t, name, modules).unwrap_or_default() {
+                if !candidate.is_static || !candidate.special_name || candidate.method_arity != 0 || candidate.shape.len() != args.len() {
+                    continue;
+                }
+                let applies = candidate.shape.iter().zip(&args).all(|(p, a)| matches!(op_conversion(a, p, modules), Ok(Some(_))));
+                if applies {
+                    found = true;
+                    if !candidates.iter().any(|c| c.module_idx == candidate.module_idx && c.token == candidate.token) {
+                        candidates.push(candidate);
+                    }
+                }
+            }
+            if found {
+                break;
+            }
+            level = com_get!(t, GetBase => ICorDebugType).ok();
+        }
+    }
+    if candidates.is_empty() {
+        return predefined(op, args, &lead, source, frame, modules);
+    }
+
+    let mut conversions: Vec<Vec<OpConversion>> = Vec::with_capacity(candidates.len());
+    for candidate in &candidates {
+        let mut row = Vec::with_capacity(args.len());
+        for (param, arg) in candidate.shape.iter().zip(&args) {
+            match op_conversion(arg, param, modules) {
+                Ok(Some(c)) => row.push(c),
+                Ok(None) => return Some(Err(op.none_applies(&args))),
+                Err(cs0457) => return Some(Err(Error::Message(cs0457))),
+            }
+        }
+        conversions.push(row);
+    }
+    let best = (0..candidates.len()).find(|&i| {
+        (0..candidates.len()).all(|j| {
+            i == j || better_operator((&candidates[i].shape, &conversions[i]), (&candidates[j].shape, &conversions[j]), modules) == Ordering::Less
+        })
+    });
+    let Some(best) = best else { return Some(Err(op.ambiguous(&args))) };
+    let row = conversions.swap_remove(best);
+    let candidate = &candidates[best];
+    Some(run_operator(candidate, args, row, name, &lead, source, frame, modules))
+}
+
+/// The chosen operator, run: each operand converted to its parameter -- by `op_Implicit` in
+/// the same interpretation where C# would call one, so a `T` the conversion builds is the
+/// interpreter's own and never escapes -- and the operator's body interpreted.
+#[allow(clippy::too_many_arguments)]
+fn run_operator(
+    candidate: &Candidate,
+    args: Vec<Arg>,
+    conversions: Vec<OpConversion>,
+    name: &str,
+    lead: &str,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<Carried> {
+    let chosen = bind(candidate, &[], &args, name, modules).map_err(|why| Error::Message(format!("{lead}{why}")))?;
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame)).with_frame_info(frame);
+    let mut interpreter = cil::Interpreter::new(cil::Budget::default());
+    let mut values_in = Vec::with_capacity(args.len());
+    for ((arg, param), conversion) in args.into_iter().zip(&chosen.params).zip(conversions) {
+        values_in.push(match conversion {
+            OpConversion::User(operator) => {
+                let converted = convert_in(&mut interpreter, &mut memory, &operator, arg, lead, source)?;
+                standard_after(converted, &operator.to, param, lead)?
+            }
+            OpConversion::Identity | OpConversion::Standard => to_stack(arg, param, &mut memory, lead, source)?,
+        });
+    }
+    let instantiation = memory.instantiation(&candidate.class_args, &[]);
+    let method = super::memory::method_id(candidate.module_idx, candidate.token);
+    let outcome = interpreter.invoke(&mut memory, method, instantiation, values_in, false);
+    returned(outcome, &interpreter, &mut memory, &chosen, lead, modules)
+}
+
+/// A user-defined conversion, interpreted: its one argument converted to the operator's
+/// parameter as a call's would be, and the value it returns.
+fn convert_in(
+    interpreter: &mut cil::Interpreter,
+    memory: &mut DebuggeeMemory<'_>,
+    operator: &super::conversion::Operator,
+    arg: Arg,
+    lead: &str,
+    source: &str,
+) -> Result<cil::Value> {
+    let value = to_stack(arg, &operator.from, memory, lead, source)?;
+    let method = super::memory::method_id(operator.module_idx, operator.token);
+    let instantiation = memory.instantiation(&[], &[]);
+    match interpreter.invoke(memory, method, instantiation, vec![value], false) {
+        Ok(Some(value)) => Ok(value),
+        Ok(None) => Err(Error::Unsupported(format!("{lead}the conversion '{}' returned nothing", operator.call.name))),
+        Err(cil::ExecError::Thrown { type_name, .. }) => {
+            let what = type_name.unwrap_or_else(|| "an exception".into());
+            Err(Error::Message(format!("{lead}the conversion '{}' threw {what}", operator.call.name)))
+        }
+        Err(cil::ExecError::Budget(what)) => Err(Error::Message(format!("{lead}the conversion '{}' ran out of {what}", operator.call.name))),
+        Err(other) => Err(Error::Unsupported(format!("{lead}{other}"))),
+    }
+}
+
+/// §10.5.4's last step: what a user-defined conversion returned, taken on to the parameter by
+/// a standard conversion where the two differ (`int` returned, `long` taken).
+fn standard_after(value: cil::Value, returned: &str, param: &str, lead: &str) -> Result<cil::Value> {
+    if returned == param {
+        return Ok(value);
+    }
+    match (cs_type(returned), cs_type(param)) {
+        (Some(from), Some(to)) => {
+            let cs = super::intrinsic::as_primitive(from, &value)
+                .ok_or_else(|| Error::Unsupported(format!("{lead}a converted '{returned}' could not be read back")))?;
+            let converted = primitive::convert(&cs, to).map_err(|e| Error::Message(format!("{lead}{}", e.message())))?;
+            cs_value_to_stack(&converted).ok_or_else(|| Error::Unsupported(format!("{lead}a converted '{param}' is a struct, and a struct on the interpreter's stack is not built")))
+        }
+        // A reference to a base class or an interface is the same reference.
+        _ => Ok(value),
+    }
+}
+
+/// §12.4.5 when no user-defined operator applies: the predefined operators, over what the
+/// operands convert to. Each program type's operand is converted by the one implicit
+/// conversion it declares to a C# primitive, and the primitive rules (`eval::primitive`)
+/// then decide exactly as they decide for a primitive operand: `testStruct2 - 1` is
+/// `(int)testStruct2 - 1`. A type with no such conversion leaves nothing that applies, and
+/// that is C#'s CS0019. Handed back (`None`) where a predefined operator this does not
+/// model could apply: reference equality, and a type converting to `string`, to a
+/// nullable, or to more than one primitive.
+fn predefined(op: Overloadable, args: Vec<Arg>, lead: &str, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<Carried>> {
+    if matches!(op, Overloadable::Binary(csharp_expr::ast::BinaryOp::Equal | csharp_expr::ast::BinaryOp::NotEqual))
+        && args.iter().any(|a| a.ty.as_ref().is_some_and(is_reference))
+    {
+        return None;
+    }
+    // Which conversion each program-type operand takes, decided before anything runs.
+    let mut plans: Vec<Option<super::conversion::Operator>> = Vec::with_capacity(args.len());
+    for arg in &args {
+        let Some(Some(ty)) = operand_type(arg, modules) else {
+            plans.push(None);
+            continue;
+        };
+        let source_type = source_of(arg);
+        let mut targets: Vec<super::conversion::Operator> = Vec::new();
+        for (_, _, module_idx, td) in values::hierarchy(&ty, modules).unwrap_or_default() {
+            let Some(module) = modules.get(module_idx) else { continue };
+            for operator in super::conversion::implicit_operators(module, td, modules).unwrap_or_default() {
+                if super::conversion::standard(&source_type, &operator.from) {
+                    targets.push(operator);
+                }
+            }
+        }
+        if targets.iter().any(|t| !matches!(cs_type(&t.to), Some(ty) if ty != CsType::String)) {
+            return None;
+        }
+        let mut distinct: Vec<String> = targets.iter().map(|t| t.to.clone()).collect();
+        distinct.sort();
+        distinct.dedup();
+        match distinct.as_slice() {
+            [] => return Some(Err(op.none_applies(&args))),
+            // One target, perhaps declared at more than one level: §10.5.4 picks the
+            // operator, as it would for an assignment to that type.
+            [to] => match super::conversion::choose(targets, &source_type, to) {
+                Ok(Some(operator)) => plans.push(Some(operator)),
+                Ok(None) => return Some(Err(op.none_applies(&args))),
+                Err(cs0457) => return Some(Err(Error::Message(cs0457))),
+            },
+            _ => {
+                return Some(Err(Error::Unsupported(format!(
+                    "{lead}'{}' converts implicitly to more than one predefined type, and choosing among the predefined operators for it is not built",
+                    arg.type_name
+                ))))
+            }
+        }
+    }
+    Some(predefined_run(op, args, plans, lead, source, frame, modules))
+}
+
+fn predefined_run(
+    op: Overloadable,
+    args: Vec<Arg>,
+    plans: Vec<Option<super::conversion::Operator>>,
+    lead: &str,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<Carried> {
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame)).with_frame_info(frame);
+    let mut interpreter = cil::Interpreter::new(cil::Budget::default());
+    let refused = op.none_applies(&args);
+    let ambiguous = op.ambiguous(&args);
+    let mut operands = Vec::with_capacity(args.len());
+    for (arg, plan) in args.into_iter().zip(plans) {
+        operands.push(match (plan, &arg.value) {
+            (Some(operator), _) => {
+                let to = cs_type(&operator.to).ok_or_else(|| Error::State("a conversion's target stopped being a primitive".into()))?;
+                let converted = convert_in(&mut interpreter, &mut memory, &operator, arg, lead, source)?;
+                let value = super::intrinsic::as_primitive(to, &converted)
+                    .ok_or_else(|| Error::Unsupported(format!("{lead}a converted '{}' could not be read back", operator.to)))?;
+                primitive::Operand::live(value)
+            }
+            (None, Carried::Computed(value)) => primitive::Operand { value: value.clone(), constant: arg.constant },
+            (None, Carried::Live(value)) => match super::primitive_of(value, modules, frame) {
+                Some(cs) => primitive::Operand::live(cs),
+                None => return Err(refused),
+            },
+            (None, _) => return Err(refused),
+        });
+    }
+    let answered = match (op, operands.as_slice()) {
+        (Overloadable::Unary(u), [a]) => primitive::unary(u, a),
+        (Overloadable::Binary(b), [l, r]) => primitive::binary(b, l, r),
+        _ => return Err(refused),
+    };
+    // The primitive rules name the converted types; C# names the operands as written.
+    match answered {
+        Ok(value) => Ok(Carried::Computed(value)),
+        Err(primitive::PrimError::NoBinaryOperator { .. } | primitive::PrimError::NoUnaryOperator { .. }) => Err(refused),
+        Err(primitive::PrimError::Ambiguous { .. }) => Err(ambiguous),
+        Err(e) => Err(Error::Message(e.message())),
+    }
+}
+
+/// An operator expression the fold handed back, for `eval::evaluate_in`.
+pub fn evaluate_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<ComPtr<ICorDebugValue>>> {
+    Some(user_operator(tree, source, frame, modules)?.and_then(carried_result))
+}
+
+// =========================================================================================
 // Running it
 // =========================================================================================
 
@@ -2291,9 +2816,6 @@ fn run_call(
     modules: &Modules,
 ) -> Result<Carried> {
     let candidate = chosen.candidate;
-    let module = modules
-        .get(candidate.module_idx)
-        .ok_or_else(|| Error::State("module went away".into()))?;
 
     // `with_frame_info` is what lets a lambda body resolve the names that are *not* its
     // parameters against the frame the user is stopped at.
@@ -2322,7 +2844,23 @@ fn run_call(
     // overridden `ToString` would be answered by the base declaration the binder found and
     // `Object.ToString()` would never reach its intrinsic. `run` skips both.
     let outcome = interpreter.invoke(&mut memory, method, instantiation, values_in, !candidate.is_static);
+    returned(outcome, &interpreter, &mut memory, chosen, lead, modules)
+}
 
+/// What an interpreted call handed back, as the walk carries it: a refusal for an object
+/// the interpretation built, else the value read at the type the signature declares.
+fn returned(
+    outcome: std::result::Result<Option<cil::Value>, cil::ExecError<super::memory::MemoryError>>,
+    interpreter: &cil::Interpreter,
+    memory: &mut DebuggeeMemory<'_>,
+    chosen: &Bound,
+    lead: &str,
+    modules: &Modules,
+) -> Result<Carried> {
+    let candidate = chosen.candidate;
+    let module = modules
+        .get(candidate.module_idx)
+        .ok_or_else(|| Error::State("module went away".into()))?;
     let value = match outcome {
         Ok(Some(value)) => value,
         Ok(None) => return Ok(Carried::Void),
@@ -2341,7 +2879,7 @@ fn run_call(
     // A box has no identity a reader could observe, so a boxed result is shown as its value.
     let value = interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = interpreter.built_type(&value) {
-        return Err(Error::Unsupported(format!("{lead}{}", super::built_result(&mut memory, ty))));
+        return Err(Error::Unsupported(format!("{lead}{}", super::built_result(memory, ty))));
     }
 
     // Read back at the type the *signature* declares, not at the stack type: III.1.1

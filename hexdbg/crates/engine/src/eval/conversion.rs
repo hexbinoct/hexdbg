@@ -36,6 +36,11 @@ pub struct Operator {
     pub call: Setter,
     pub from: String,
     pub to: String,
+    /// The operator as the interpreter names a method (`memory::method_id`'s two halves):
+    /// an operand's conversion inside an operator expression is interpreted, not made in
+    /// the program, because what it builds is an intermediate (`binder::user_operator`).
+    pub module_idx: usize,
+    pub token: u32,
 }
 
 /// What an assignment converts from: the value's type by C# name, its base classes (for a
@@ -62,6 +67,7 @@ pub fn implicit_operators(module: &Module, td: u32, modules: &Modules) -> Result
     }
     const MD_STATIC: u32 = 0x0010;
     let owner = module.metadata.type_def_full_name(td)?;
+    let module_idx = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map_or(usize::MAX, |(i, _)| i);
     for token in module.metadata.enum_methods(td)? {
         let Ok(props) = module.metadata.method_props(token) else { continue };
         if props.name != "op_Implicit" || props.attrs & MD_STATIC == 0 || props.attrs & mdSpecialName == 0 {
@@ -76,7 +82,7 @@ pub fn implicit_operators(module: &Module, td: u32, modules: &Modules) -> Result
         let to = types::method_return_type_name(&module.metadata, &props.signature, &[], &[]);
         let param = setter_param(module, shape, &from, &[], modules);
         let call = Setter { name: format!("{owner}.op_Implicit"), function: module.function(token)?, type_args: Vec::new(), receiver: None, param, param_name: from.clone() };
-        out.push(Operator { call, from, to });
+        out.push(Operator { call, from, to, module_idx, token });
     }
     Ok(out)
 }

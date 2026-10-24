@@ -504,6 +504,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "057344252c2f1460": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.result",
+      "right": "'0'",
+      "verdict": "gap"
+    },
     "059f0a39127ee27d": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
@@ -807,6 +815,14 @@
       "path": ".stops[1].evaluate.2 | testClass.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "0b433b4ca057c553": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.1u + testStruct.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
     },
     "0b5c4208d04cdfd9": {
       "left": "'error: 0xADDR'",
@@ -1264,6 +1280,14 @@
       "right": "\"error: The name 'not_var' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "11bed1864b1775d5": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct + testClass.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "verdict": "expected"
+    },
     "121c8d248e5b9f8f": {
       "left": "<absent>",
       "note": "The synthetic 'Static members' child. netcoredbg gives a node whose type has static members an extra child holding them; sharpdbg does not, so the same object expands to a different number of children and a client walking the tree sees a different shape. Same cause as the null-InnerException judgement in the hand-written suite, reached here through an uninitialized local.",
@@ -1344,6 +1368,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "12fa9548e0477e17": {
+      "left": "\"error CS0019: Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testClass >> testClass.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "verdict": "expected"
+    },
     "130fb8f657b8b3b5": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's own property func-evals have written to these private fields, and hexdbg reads them as the program actually has them: null. Not a hexdbg gap - the opposite - and recorded here because the value difference is evidence rather than a defect.\n\nThe already-recorded form of this is the delegate note in nc-evaluate: \"in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.\" M2b makes the same thing visible on System.Exception, on _exceptionMethod (written by TargetSite), _data (written by Data, which also ALLOCATES a ListDictionaryInternal to have something to return) and _source (written by Source).\n\nTwo details this run adds that are worth keeping.\n\nThe effect ACCUMULATES ACROSS STOPS. In graphs, netcoredbg's own capture shows _source as null and Source as \"Graphs\" in the same tree, because the field row is serialised before the property row that writes it. In nc-exceptionbreakpoint, where the suite stops repeatedly on the same exception object, netcoredbg's _source already reads \"VSCodeTestExceptionBreakpoint\" when the field row is captured - the write from an earlier stop is still there. So a debugger doing this does not merely report a computed value, it leaves the object changed for everything that looks at it afterwards, including the user.\n\nThe type rows carry the same evidence independently: netcoredbg reports the RUNTIME type of the object its func-eval put there (RuntimeMethodInfo, ListDictionaryInternal) where hexdbg reports the field's DECLARED type (MethodBase, IDictionary, object), which is what a null field has. Recorded on the same note because it is one cause seen in two columns, not two findings.\n\nThis is netcoredbg#238, which we filed. Verdict gap, on the hexdbg pairing, value-fingerprinted so it re-opens if either arm's answer moves.",
@@ -1415,6 +1447,14 @@
       "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.st.not_declared.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "141722298b785e04": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testClass + testStruct.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
     },
     "143dcb70d5f8afdd": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'VSCodeTestEvaluate.coalesce_test_A' and 'int'\"",
@@ -2470,6 +2510,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[3].evaluate.TestVoidReturn() + 1.type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "230723c35519a287": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.success",
+      "right": "True",
       "verdict": "gap"
     },
     "2319d3d1f690bbee": {
@@ -3704,6 +3752,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3609ec54c05d5149": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'uint'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testClass + 1u.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'uint'\"",
+      "verdict": "expected"
+    },
     "361e08c16349a1c3": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
@@ -3791,6 +3847,14 @@
       "path": ".stops[13].evaluate.test_null??A_class.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "377b1545523231ef": {
+      "left": "\"error CS0019: Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct >> testStruct.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
     },
     "3789e69220bc4686": {
       "left": "'401'",
@@ -4168,12 +4232,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3dcaf13383e98cdd": {
+      "left": "\"error CS0019: Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct << testStruct.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
+    },
     "3dd0c1251d9c0fbb": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.A_string.ToString()??test_struct.result",
       "right": "\"error: Operator '??' cannot be applied to operands of type 'string' and 'test_struct1_t'\"",
+      "verdict": "gap"
+    },
+    "3dd1e6b45facec95": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.result",
+      "right": "'777'",
       "verdict": "gap"
     },
     "3e0006912764941a": {
@@ -4304,6 +4384,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "3f5a128dfbe49226": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'uint'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct + 1u.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'uint'\"",
+      "verdict": "expected"
+    },
     "3f710892f84f3fd1": {
       "left": "'{VSCodeTestEvaluate.conditional_access1}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4319,6 +4407,14 @@
       "path": ".breakpoints[12].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "3fa71891c4cc674b": {
+      "left": "\"error CS0019: Operator '&' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators3' and 'VSCodeTestEvaluate.TestOperators3'\"",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "3fab88332b2cf23d": {
       "left": "'53'",
@@ -4896,6 +4992,14 @@
       "right": "\"<unavailable: reading the static 'System.IntPtr.Zero' declared by 'System.IntPtr' on 'nint' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
       "verdict": "gap"
     },
+    "49be25a6ef8e3813": {
+      "left": "\"error CS0019: Operator '^' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators3' and 'VSCodeTestEvaluate.TestOperators3'\"",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "49cbe7eb9123b12a": {
       "left": "True",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4911,6 +5015,14 @@
       "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[9:Method].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "4a1865506cafe2c1": {
+      "left": "\"error CS0019: Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testClass << testClass.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "verdict": "expected"
     },
     "4a292dea2753ad24": {
       "left": "False",
@@ -5152,6 +5264,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "4d9342a23d427b26": {
+      "left": "\"error CS0019: Operator '|' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators3' and 'VSCodeTestEvaluate.TestOperators3'\"",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "4db281518eb280be": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "netcoredbg's own property func-evals have written to these private fields, and hexdbg reads them as the program actually has them: null. Not a hexdbg gap - the opposite - and recorded here because the value difference is evidence rather than a defect.\n\nThe already-recorded form of this is the delegate note in nc-evaluate: \"in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.\" M2b makes the same thing visible on System.Exception, on _exceptionMethod (written by TargetSite), _data (written by Data, which also ALLOCATES a ListDictionaryInternal to have something to return) and _source (written by Source).\n\nTwo details this run adds that are worth keeping.\n\nThe effect ACCUMULATES ACROSS STOPS. In graphs, netcoredbg's own capture shows _source as null and Source as \"Graphs\" in the same tree, because the field row is serialised before the property row that writes it. In nc-exceptionbreakpoint, where the suite stops repeatedly on the same exception object, netcoredbg's _source already reads \"VSCodeTestExceptionBreakpoint\" when the field row is captured - the write from an earlier stop is still there. So a debugger doing this does not merely report a computed value, it leaves the object changed for everything that looks at it afterwards, including the user.\n\nThe type rows carry the same evidence independently: netcoredbg reports the RUNTIME type of the object its func-eval put there (RuntimeMethodInfo, ListDictionaryInternal) where hexdbg reports the field's DECLARED type (MethodBase, IDictionary, object), which is what a null field has. Recorded on the same note because it is one cause seen in two columns, not two findings.\n\nThis is netcoredbg#238, which we filed. Verdict gap, on the hexdbg pairing, value-fingerprinted so it re-opens if either arm's answer moves.",
@@ -5311,6 +5431,22 @@
       "path": ".stops[9].evaluate.child_null?.i_parent.message",
       "right": "\"'child_null?.i_parent' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "506fdaaaea0637f1": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "50881d97df891f65": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'uint'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testClass + 1u.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'uint'\"",
+      "verdict": "expected"
     },
     "509b57799ea32439": {
       "left": "'{VSCodeTestEvaluate.conditional_access1}'",
@@ -5582,6 +5718,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[6:multi_array2].children",
       "right": "2 members; only here: [0, ...], [1, ...]",
+      "verdict": "gap"
+    },
+    "55d5f9bb33102228": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "55f6cf69981529d3": {
@@ -5912,6 +6056,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "5af49afe6d24d33f": {
+      "left": "False",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "5b80e5c530a14628": {
       "left": "76",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's own property func-evals have written to these private fields, and hexdbg reads them as the program actually has them: null. Not a hexdbg gap - the opposite - and recorded here because the value difference is evidence rather than a defect.\n\nThe already-recorded form of this is the delegate note in nc-evaluate: \"in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.\" M2b makes the same thing visible on System.Exception, on _exceptionMethod (written by TargetSite), _data (written by Data, which also ALLOCATES a ListDictionaryInternal to have something to return) and _source (written by Source).\n\nTwo details this run adds that are worth keeping.\n\nThe effect ACCUMULATES ACROSS STOPS. In graphs, netcoredbg's own capture shows _source as null and Source as \"Graphs\" in the same tree, because the field row is serialised before the property row that writes it. In nc-exceptionbreakpoint, where the suite stops repeatedly on the same exception object, netcoredbg's _source already reads \"VSCodeTestExceptionBreakpoint\" when the field row is captured - the write from an earlier stop is still there. So a debugger doing this does not merely report a computed value, it leaves the object changed for everything that looks at it afterwards, including the user.\n\nThe type rows carry the same evidence independently: netcoredbg reports the RUNTIME type of the object its func-eval put there (RuntimeMethodInfo, ListDictionaryInternal) where hexdbg reports the field's DECLARED type (MethodBase, IDictionary, object), which is what a null field has. Recorded on the same note because it is one cause seen in two columns, not two findings.\n\nThis is netcoredbg#238, which we filed. Verdict gap, on the hexdbg pairing, value-fingerprinted so it re-opens if either arm's answer moves.",
@@ -6030,6 +6182,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[1].evaluate.~testStruct.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5cd45e2171110a50": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "5cefb50231a5a864": {
@@ -6152,6 +6312,14 @@
       "right": "\"'A_class??test_null??test_null' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "5e35cecebc8c6dba": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "5e680ab3e540ccab": {
       "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
       "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
@@ -6167,6 +6335,14 @@
       "path": ".stops[10].scopes[0:Locals].variables[6:multi_array2].indexedVariables",
       "right": "6",
       "verdict": "expected"
+    },
+    "5e901209ca1ec68b": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.success",
+      "right": "True",
+      "verdict": "gap"
     },
     "5ed4731ab875c13d": {
       "left": "'{VSCodeTestEvaluate.Program.<>c}'",
@@ -6368,6 +6544,14 @@
       "right": "\"'2 ^ testClass' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "61dbbf23636f6f32": {
+      "left": "\"error CS0019: Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testClass << testClass.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "verdict": "expected"
+    },
     "620189075fc17500": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -6485,6 +6669,14 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.1 - testClass.result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "63de05b2bb202072": {
+      "left": "\"error CS0019: Operator '^' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators3' and 'VSCodeTestEvaluate.TestOperators3'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -6832,6 +7024,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "690f6b7e77eeb598": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct + testClass.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "verdict": "expected"
+    },
     "6964baa06bd1afd4": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6886,6 +7086,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testClass & testClass.message",
       "right": "\"'testClass & testClass' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "6a3b4d4f35c51d01": {
+      "left": "\"error CS0019: Operator '|' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators3' and 'VSCodeTestEvaluate.TestOperators3'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "6ac62753d59ed375": {
@@ -7199,6 +7407,14 @@
       "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[6:_methodPtrAux].type",
       "right": "'nint'",
       "verdict": "expected"
+    },
+    "6dc8f10d30f8c5ec": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.result",
+      "right": "'777'",
+      "verdict": "gap"
     },
     "6e07193111c48f66": {
       "left": "6 members; only here: [0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]",
@@ -7654,6 +7870,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1 <= not_var.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "753077dc233631e5": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 | testStruct2.result",
+      "right": "'777'",
       "verdict": "gap"
     },
     "75408004ea9b9def": {
@@ -8280,6 +8504,14 @@
       "right": "'VSCodeTestEvaluate.test_array[4]'",
       "verdict": "gap"
     },
+    "7f9989c0f5ded001": {
+      "left": "False",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "7fbcce2aee756d68": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -8712,6 +8944,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "85e4ff7658101952": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.result",
+      "right": "'0'",
+      "verdict": "gap"
+    },
     "85f7cbca2b2b47af": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8735,6 +8975,14 @@
       "path": ".stops[13].evaluate.B_class??str_null.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "8629a6ad20c2cdcf": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1u + testStruct.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
     },
     "863641f5fdbccae2": {
       "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
@@ -9351,6 +9599,14 @@
       "path": ".stops[9].evaluate.child_null?.i_parent.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "8e46b9642d425c7f": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testClass + testStruct.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
     },
     "8e6adac510ffd547": {
       "left": "'IntPtr'",
@@ -10128,6 +10384,14 @@
       "right": "'{Void <Main>b__1(System.String)}'",
       "verdict": "gap"
     },
+    "9aa6c82885da5738": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "9ab079fbd51fa737": {
       "left": "'2.0'",
       "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
@@ -10143,6 +10407,14 @@
       "path": ".stops[9].scopes[0:Locals].variables[6:multi_array2].value",
       "right": "'int[2, 3]'",
       "verdict": "gap"
+    },
+    "9c2fbaf166ad767e": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.1u + testClass.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "verdict": "expected"
     },
     "9c3099fa84a9b661": {
       "left": "True",
@@ -10702,6 +10974,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.!1m.result",
       "right": "\"error: Operator '!' cannot be applied to operand of type 'decimal'\"",
+      "verdict": "gap"
+    },
+    "a2bc5a944f5fe14c": {
+      "left": "\"error CS0019: Operator '&' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators3' and 'VSCodeTestEvaluate.TestOperators3'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "a2bea27d08134798": {
@@ -12184,6 +12464,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "b8bd69f2f48e01b9": {
+      "left": "\"error CS0019: Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct << testStruct.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
+    },
     "b8c5a41f230c8e9d": {
       "left": "\"error: Operator '<' cannot be applied to operands of type 'bool' and 'bool'\"",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the parser or binder makes before any value is read, so there is no static read for the mode to act on. The onRequest pairing's note for the same row: Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
@@ -12656,6 +12944,14 @@
       "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
       "verdict": "expected"
     },
+    "c07282b7a0d20f90": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.result",
+      "right": "'777'",
+      "verdict": "gap"
+    },
     "c075186f7ccd64a5": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field -- here the delegate internals _methodPtr, _methodPtrAux and _invocationCount. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible. Same judgement as the hand-written suite.",
@@ -12703,6 +12999,14 @@
       "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "c127ebe3c7ab7f43": {
+      "left": "\"error CS0019: Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testClass >> testClass.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators1' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "verdict": "expected"
     },
     "c154fc5448c6f493": {
       "left": "'3'",
@@ -12992,6 +13296,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "c6a2fe8f2bc99cda": {
+      "left": "False",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 & testStruct2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "c6a525abda8a5a40": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -13200,6 +13512,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "cad2e5d48267ae80": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest; the operator and the conversion are interpreted, so no mode changes them. The onRequest pairing's note for the same row: netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "cb59ba78372b80e7": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -13238,6 +13558,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct2 << testStruct2.success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "cc20f27cadec9db0": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses 'testStruct2 ^ testStruct2', '&' and '|' with CS0019; hexdbg answers 0, 777 and 777, sharpdbg's values. TestOperators3 declares no '^', '&' or '|' but declares 'implicit operator int' (returning 777), so C# 12.4.5 finds no user-defined operator and binds the predefined int operator over the converted operands: 777 ^ 777 = 0, 777 & 777 = 777. Checked against the .NET 10 compiler on a copy of the type: it compiles all three and prints those values. netcoredbg does not apply a user-defined conversion to reach a predefined operator. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse all three with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "cc394836f81c8318": {
@@ -13984,6 +14312,14 @@
       "right": "'VSCodeTestEvaluate.Program.Main(string[] args)'",
       "verdict": "expected"
     },
+    "d88fa909b5db947c": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'uint'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the binder makes before any call is made in the program, so there is nothing for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.testStruct + 1u.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'uint'\"",
+      "verdict": "expected"
+    },
     "d89eccace27577cb": {
       "left": "76",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -14632,6 +14968,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "e3c510818177a525": {
+      "left": "\"error CS0019: Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.testStruct >> testStruct.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators2' and 'VSCodeTestEvaluate.TestOperators2'\"",
+      "verdict": "expected"
+    },
     "e3cd912ebe2f97ec": {
       "left": "\"error CS1519: Invalid token '' in class, struct, or interface member declaration\\n\"",
       "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
@@ -15006,6 +15350,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[1].evaluate.1m && 1m.message",
       "right": "\"Operator '&&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
+    },
+    "e9447b454cdee5c7": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators1'\"",
+      "note": "Both arms refuse the expression with the SAME C# diagnostic, word for word -- CS0019 for an operator no user-defined or predefined operator applies to -- and netcoredbg prefixes it with the compiler's own 'error CS0019: '. New 2026-10-24 (EVALUATOR.md section 8, user-defined operators): hexdbg used to refuse these with its Phase 1 not-evaluated sentence, and now binds a user-defined operator as C# 12.4.4-12.4.6 does and reports what C# reports when none applies. Checked against the .NET 10 compiler on a copy of TestOperators1/2/3: it rejects exactly these ten with CS0019. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1u + testClass.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'uint' and 'VSCodeTestEvaluate.TestOperators1'\"",
       "verdict": "expected"
     },
     "e945966d53cb645f": {

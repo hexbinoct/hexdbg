@@ -4366,6 +4366,30 @@ netcoredbg says `__Canon` (`gap` on netcoredbg), and `byName["unit"]` shown `(1,
 `nc-evalarraysindexers` stayed green because its `dictmsmi[...].i` always-arm rows now agree
 with both oracles outright -- the `gap` entries that held them are stale, left for the prune.
 
+### User-defined operators (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8, "Built 2026-10-24 ... user-defined operators",
+chosen by count: in `captures-run4` the Phase 1 catch-all sentence was the largest refusal
+an oracle answers (76 rows per hexdbg arm), and 45 of those were an operator over a class or
+struct of the program's own. **`nc-evaluate` live, both hexdbg arms: 159 divergences per arm
+closed** (732 -> 573 onRequest, 628 -> 469 always) -- the 45 expressions now answer what
+netcoredbg and sharpdbg answer -- and two classes triaged per pairing, 22 rows each:
+
+- the ten expressions the compiler rejects (`1u + testClass`, `testClass << testClass`, ...)
+  now refused with C#'s CS0019, word for word netcoredbg's without its `error CS0019: `
+  prefix: `expected`, the M1b note's reasoning (the information a client gets is identical);
+- `testStruct2 ^`/`&`/`|` `testStruct2`: `TestOperators3` declares no such operator but an
+  `implicit operator int`, so C# binds the predefined `int` operator (0, 777, 777);
+  netcoredbg says CS0019, hexdbg and sharpdbg answer the values: `gap` on netcoredbg.
+
+**Every answer and every refusal was checked against the .NET 10 compiler** on a copy of the
+three types (compiled, run, and the rejected ten read off its errors), not taken from either
+oracle. The `gap` entries the closed rows carried are stale (526 stale of 2113 entries in
+`nc-evaluate`, from 164 of 2069), left for the prune. The binder fix found on the way
+(`uint` reaching an `int` parameter) moved no row: `nc-evalarraysindexers`, `nc-generic`,
+`nc-extensionmethods`, `linq`, `usings`, `display` and `nc-variables` ran live, green with
+nothing new.
+
 ### Modules, loaded sources and embedded source: no knob (2026-10-24, linux-x64)
 
 hexdbg now answers `modules`, `loadedSources` and `source` (ROADMAP §4A, DESIGN.md §7). Before

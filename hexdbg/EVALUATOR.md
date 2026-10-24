@@ -2652,6 +2652,79 @@ netcoredbg#239.
    each expansion making it). Both integration tests fail with `expression_value` switched
    off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
 
+   **Built 2026-10-24 (linux-x64): user-defined operators** (`eval/binder.rs`, the
+   "User-defined operators" section: `overloadable`, `operand_type`, `user_operator`,
+   `run_operator`, `predefined`; `declared_on` split out of `candidates_on_type`, the
+   result-reading tail of `run_call` out as `returned`; `eval/mod.rs` `evaluate_in`'s
+   not-primitive arm; `eval/conversion.rs` `Operator` carries its method;
+   `eval/primitive.rs` `narrows`).
+
+   *Chosen by count.* `difftest/tools/survey_evaluator_gaps.py` and a per-sentence ranking of
+   every refusal in `captures-run4` (the engine as of 2026-10-24, both hexdbg arms; the
+   `--walls` table's `offered call` rows are offers by the mode rules, not refusals). Rows
+   where at least one oracle answers, per arm (onRequest / always): the Phase 1 catch-all
+   sentence **76 / 76**, of which **45 are a user-defined operator** (`testClass + 1`,
+   `!testStruct`, ...), 23 a null-conditional (`child?.i_child`, `array1?[0]`), 7 `??` over
+   class operands, 1 `null + null` typed `string`; then `the call threw
+   IndexOutOfRangeException` 6 / 10 (the throw-presentation class), `KeyNotFoundException`
+   0 / 10, `NullReferenceException` 6 / 4, a built result not shown 5 / 5, the
+   `GetArrayDataReference` placeholder 0 / 4 (held for the user), and nothing else above 4.
+   No recorded decision touches an operator: it is user code, interpreted, so no
+   placeholder, no call made in the program, and the same answer in every mode. M1b's "what
+   it deliberately will not answer" (§5) named it M3's; this is that.
+
+   *What.* An operator expression the fold hands back (an operand is not a primitive) over a
+   value of a class or struct of the program's own binds as C# §12.4.4-§12.4.6 says: each
+   operand type's own `op_X` (static, `specialname`) that apply, else its nearest base's;
+   applicability counts a user-defined implicit conversion of an operand (§10.5.4, chosen by
+   `eval::conversion` as a set's is); among several, an operand that matches its parameter
+   exactly decides it, else the better conversion target, else CS0034. None applies: the
+   predefined operator over what each program-type operand converts to, through the one
+   `implicit operator` to a C# primitive it declares (`testStruct2 - 1` is `(int)testStruct2 -
+   1` = 776), and with no such conversion C#'s CS0019/CS0023, operand types as written. The
+   operator and each conversion run in one interpretation, so a `TestOperators1` the
+   conversion builds is the interpreter's own and never escapes. An operator over a program
+   type is also an argument (`Math.Max(testClass + 1, 7)`). Handed back, the sentence
+   unchanged, wherever a rule is not modelled: `null` or a string operand, an enum, a
+   delegate, `Nullable<T>` (lifting), `==`/`!=` with no user operator over a reference
+   (reference equality), a type converting to `string`, a nullable or more than one primitive.
+
+   *Found on the way, fixed: a binder bug.* `narrows` called two types of one width
+   equal, so `uint` -> `int`, `ulong` -> `long`, `ushort` -> `short`, `byte` -> `sbyte` and
+   `char` -> `short` were implicit to overload resolution, and `1u + testClass` bound
+   `operator +(int, T)` and answered 66 where C# says CS0019. A method call with such an
+   argument could pick a wrong overload the same way; no recorded row did (the scenarios that
+   call methods ran green, below). `char` -> `ushort` and some widenings below `int`
+   (`byte` -> `short`) are still answered *no* (`convert_to` has no such arms): a refusal at
+   worst, not touched.
+
+   *Checked against the compiler.* The 55 operator expressions `nc-evaluate` asks at
+   `BREAK2` were compiled and run on a copy of the three types with the .NET 10 SDK: it
+   rejects exactly 10 (CS0019) and prints the other 45's values; hexdbg answers those 45 with
+   the compiler's values and types and refuses the 10 with its CS0019 text, in every mode.
+   netcoredbg agrees on 42 and refuses `testStruct2 ^`/`&`/`|` (a predefined operator through
+   a user-defined conversion); sharpdbg agrees on all 45.
+
+   *Measured, difftest* (`nc-evaluate` live, both hexdbg arms): **159 divergences per arm
+   closed** (732 -> 573, 628 -> 469), and two classes triaged per arm: the ten CS0019s, word
+   for word netcoredbg's without its `error CS0019: ` prefix (`expected`, the M1b note's
+   reasoning), and the three `TestOperators3` rows (`gap` on netcoredbg). The `gap` entries
+   the closed rows carried are stale (526 stale of 2113, from 164 of 2069), left for the prune.
+
+   *Tests.* `cargo test` 370 -> **373**, warning-free: `tests/operators.rs` +2 (the 55
+   expressions in all three modes against the compiler's table; comparisons the class
+   declares, parentheses, an operator as an operand and as an argument, an unreadable operand
+   reported as itself, `== null` handed back), `primitive` +1 (one width, unsigned to signed).
+   Each fails with its change switched off.
+
+   *Not done.* An operator over a program type *inside* a primitive expression
+   (`(testClass + 1) * 2`): the fold recurses into its own operands and does not ask the
+   binder, so it is refused as before. `&&`/`||` through `operator true`/`false`; `++`/`--`;
+   lifted operators over `T?`; an operator a generic type declares through
+   `eval::conversion` (its conversions are not looked at, as for a set); an interface's
+   static operators. The null-conditional (23 rows) and `??` over objects (7) are the next
+   two by the same count.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
