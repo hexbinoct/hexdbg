@@ -37,6 +37,26 @@ out of memory, with five agents building at once; agents resumed from their work
 most three at a time. difftest: `nc-evaluate`, `views`, `graphs`, `generics`, `gates` green on
 the merges.
 
+**Overnight, fourth wave (merged, pushed):** **SourceLink and a symbol-server client** (agent;
+both off by default, `sourceLinkOptions` / `symbolOptions` as the C# extension names them,
+checksums verified; verified live against a NuGet package's GitHub source and CoreLib's PDB from
+msdl); **`disassemble`, `instructionPointerReference`, instruction stepping and instruction
+breakpoints** (agent; iced-x86 / yaxpeax-arm, arm64 unrun); **`restartFrame`** for the top frame
+(a deeper frame refused: ICorDebug cannot drop frames). `cargo test` **427**, vscode-smoke
+**204/204** (thirteen sessions). The attach-by-name tests now run a copy named for the run (an
+agent's concurrent smoke run's `Smoke` was a second match). The disk filled once with agents'
+build directories; merged agents' `target/` folders are deleted.
+
+**Questions waiting for the user (none blocks anything merged):**
+1. `wip/spans-2026-10-24/` -- two more JIT placeholders, which cross "the rest stay refused".
+2. writeMemory: offered, but only inside a primitive value the stop has shown. Keep, or drop the capability?
+3. A struct copy under `always` can be boxed as a call's argument (the existing step-5 escalation). Does that cross "never made in the program"?
+4. SourceLink: fetch by default (vsdbg does)? It is off. And the new dependency tree (`ureq`, rustls, ring; `iced-x86`, `yaxpeax-arm`) -- acceptable?
+5. `logging.moduleLoad` defaults to off here (vsdbg: on); `logging.exceptions` on.
+6. Disassembly: `symbol` carries the containing method and a call target goes in the text, as VS shows it; just-my-code does not apply at instruction granularity.
+7. The listing call budget (64, `graphs`' `TargetSite` spends 74) -- still open from before.
+8. The agent surface (ROADMAP §5) is being built by an agent tonight as an experimental first cut; its report will list the design choices to confirm.
+
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
 104/104. Since the paragraph below: the struct copy shown read-only (the user's choice), enums by
