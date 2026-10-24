@@ -2812,6 +2812,89 @@ netcoredbg#239.
    static operators. The null-conditional (23 rows) and `??` over objects (7) are the next
    two by the same count.
 
+   **Built 2026-10-24 (linux-x64): null-conditional access, `??` over a class, and an
+   operator over a program type inside a primitive expression** (`eval/binder.rs`: the
+   "Null-conditional access" section -- `lifted`, `null_receiver`, `short_circuited`,
+   `static_step`, `return_type` -- and the "`??` over a class" section -- `coalesce`,
+   `coalesce_rule`, `static_side`; `Carried::Typed`, `Root::Group`; `eval/primitive.rs`
+   `Operand::null_of`; `eval/mod.rs` `read_operand`, `folded`).
+
+   *Chosen by count.* The remaining Phase 1 catch-all rows in `captures-run4` where an oracle
+   answers (the operators entry above): 23 null-conditional (`child?.i_child`,
+   `array1?[0]`, `sinull?[0]`), 7 `??` over class operands, 1 `testString1 + testString1`.
+   Plus `(testClass + 1) * 2`, which that entry left.
+
+   *What, as C# says it.* **`?.` and `?[`** (§12.8.8, §12.8.13) are links of the binder's
+   chain walk, which now takes a chain with no call in it when it has one. On a null receiver
+   **the whole rest of the chain short-circuits**: nothing after it is read, called, indexed
+   or has its arguments evaluated, and the answer is a null *of the type the rest of the chain
+   has*, worked out from the receiver's static type (a live null carries the type it was
+   declared as) through the members' declarations -- a field's type, a property getter's,
+   method's or indexer's return type (overloads of one arity must agree on it, else refused
+   by name), a generic method's under the type arguments written. When it does not
+   short-circuit, a value-type answer is **lifted to `T?`**: `child?.i_child` is `402` typed
+   `int?`, rendered as a `Nullable<int>` the program holds renders; a reference, a string, or
+   a `Nullable<T>` already is its type. Parentheses end the short-circuit: `(a?.b).c` on a
+   null `a` is the null dereference C# makes it. The compiler's rejections are refused with
+   its sentences: an `int?` index into an array (CS0266, `array1?[conditional_access?.member
+   .index]`), a member the type does not declare even when the receiver is null (CS1061,
+   `methodCallTest2Null?.member.Calc2()`), a static method through an instance (CS0176).
+   **`a ?? b` with a class operand** (§12.12): `a` is evaluated, **`b` only when `a` is
+   null**; when it is not, `b`'s type is read from declarations as a short-circuited chain's
+   is (a literal, a local or a field of `this`, then members, indexes and calls; another
+   `??`), and an operand typed no other way is refused by name rather than evaluated. With
+   `A` the type of `a`: a non-nullable value type is CS0019; else the result type is `A` if
+   `b` converts to it, else `B` if `a` converts to that, else CS0019 -- reference conversions
+   only. A null answer is a null of the result type (`test_null ?? test_null` is a null
+   `coalesce_test_A`). **A `string` local that holds null is a `string` to the operators**
+   (`Operand::null_of`): `testString1 + testString1` is concatenation, `""`, where `null +
+   null` stays refused. **An operator over a program type inside a primitive expression**
+   (`(testClass + 1) * 2` = 110): the binder already made each operand once through
+   `argument` (the nested operator is one); when every operand is then a C# primitive the
+   predefined operator applies to them, so nothing runs twice. Nothing in any of this runs in
+   the program beyond what each operand already needs, so every `funcEval` mode answers the
+   same.
+
+   *Checked against the compiler, not an oracle.* Every `?.`, `?[` and `??` expression the
+   scenarios ask (86, harvested from `scenarios/ported/*.json`), `testString1 + testString1`,
+   and 54 more of the same shapes (nested operators, struct and enum members through `?.`,
+   `??` with `object`, a base class, a cast, a nested `??`) were compiled and run on a copy
+   of the corpus types with the .NET 10 SDK (`Show<T>(() => expr)` printing `typeof(T)` and
+   the value; a rejected line's error read off the build). hexdbg's answers in the live dumps
+   of `nc-evaluate`, `nc-evalarraysindexers` and `nc-generic` agree with that table on all 88
+   rows asked there, value, type and refusal. netcoredbg agrees on 61 of 87: it never lifts
+   to `T?`, types a short-circuited null as the *receiver*, answers `20` for the CS0266
+   expression and `null` for the CS1061 one. sharpdbg agrees on 81: it types a null of a
+   class `object` (4 rows) and refuses `"first".ToString()??"second".ToString()`.
+
+   *Measured, difftest* (`nc-evaluate`, `nc-evalarraysindexers`, `nc-generic` live, both
+   hexdbg arms): `nc-evaluate` **88 divergences per arm closed** (573 -> 485 onRequest,
+   469 -> 381 always); the rest is triaged in seven classes (difftest/README.md
+   "Null-conditional access and ?? over a class"), every one a `gap` on netcoredbg except the
+   26 CS0019 rows, which carry the `??` rows' recorded verdict. The Phase 1 catch-all now
+   answers no row an oracle answers (11 rows remain, all refused by both oracles too:
+   `array1[]`, `sizeof(a)`, `+enumUnary`). `linq`, `display`, `usings`, `nc-variables` and
+   `nc-extensionmethods` ran live: nothing new.
+
+   *Tests.* `cargo test` -> **408** (from ~397 on this base), warning-free:
+   `tests/null_conditional.rs` +5 (every row above against the compiler in all three modes;
+   `??` not evaluating its right side; a null string operand; nested operators; a
+   short-circuit typed through an indexer and a generic method), `binder` +1 (the chain
+   shape and the parenthesis), `primitive` +1 (a null `string` operand). Each fails with its
+   change switched off (checked in two rounds: `?.`, null string and nested operators off;
+   `??` off).
+
+   *Not done.* The lifted rules: an operator or a `??` over a `T?` operand (`child?.i_child
+   + 1`, `child?.i_child ?? 0`) and `Nullable<T>`'s own members (`(x?.i).HasValue`) are
+   handed back or refused by name, never answered unlifted. A struct or enum the program
+   holds, reached through `?.`, stays the live value typed as itself, not `S?` (lifting it
+   would cost its expansion). `??` through a boxing or a user-defined conversion is handed
+   back. The right operand of `??` **in the primitive fold** (`A_string.ToString() ?? x`,
+   strings only) is still evaluated whatever the left holds -- the fold types by
+   evaluating, as before this entry. A short-circuited call on an extension method, or over
+   overloads that differ in return type at one arity, is refused by name. `&&`/`||` through
+   `operator true`/`false` (`!testClass && true`) remains the operators entry's.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

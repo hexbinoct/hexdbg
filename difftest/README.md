@@ -4403,6 +4403,49 @@ oracle. The `gap` entries the closed rows carried are stale (526 stale of 2113 e
 `nc-extensionmethods`, `linq`, `usings`, `display` and `nc-variables` ran live, green with
 nothing new.
 
+### Null-conditional access and ?? over a class (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8, "Built 2026-10-24 ... null-conditional access":
+the next walls by the same count, the last 31 rows of the Phase 1 catch-all an oracle
+answers (23 `?.`/`?[`, 7 `??` over class operands, `testString1 + testString1`), and
+`(testClass + 1) * 2`. **Every answer and refusal was checked against the .NET 10 compiler**
+on a copy of the corpus types, not against either oracle; hexdbg agrees with the compiler on
+all 88 such rows the three scenarios ask, netcoredbg on 61, sharpdbg on 81.
+
+**`nc-evaluate` live, both hexdbg arms: 88 divergences per arm closed** (573 -> 485
+onRequest, 469 -> 381 always). What remains was triaged per class, the same note for both
+arms (the always arm's prefixed as usual), every one `gap`:
+
+- **netcoredbg does not lift** (8 rows per arm, `.type`, `'int'` vs `'int?'`): the existing
+  note for the oracle pair, extended -- C# types `child?.i_child` `int?`, as sharpdbg and the
+  compiler do;
+- **the type of a short-circuited null** (12): netcoredbg reports the *receiver's* type
+  (`test_child`, `conditional_access2[]`, `int[]`, `MethodCallTest1`); hexdbg the compiler's,
+  from declarations. The same class in `nc-evalarraysindexers` (2 per arm, `sinull?[0]`,
+  `siq?[0]`: `int?` from the indexer's return type) and `nc-generic` (2, `test3<string>`:
+  `string`, where netcoredbg names the receiver and sharpdbg says `object`; the two arms had
+  *agreed* on the receiver's type before, so nothing was recorded);
+- **CS0266** (4): `array1?[conditional_access?.member.index]` indexes an array with an `int?`,
+  which the compiler rejects; hexdbg and sharpdbg refuse with its sentence, netcoredbg answers
+  20. The three result/success/type entries per arm the Phase 1 refusal carried matched the
+  row by value with a note that no longer said why, so they were dropped and re-recorded
+  under this one;
+- **CS1061 after a short-circuit** (4): `methodCallTest2Null?.member.Calc2()` names a member
+  `MethodCallTest2` does not have; the existing note ("netcoredbg does not check the rest of an
+  expression once a null-conditional has short-circuited") already said so for the oracle
+  pair. hexdbg used to answer `null` exactly as netcoredbg does -- the two arms agreed on a
+  wrong answer, so no divergence existed to record it;
+- **`??` CS0019** (26): word for word netcoredbg's without its `error CS0019: ` prefix. These
+  carry the verdict and wording this file already records for the `??` rows that re-opened
+  at M3a (`gap` on hexdbg for the missing code). **The user-defined-operators entry above
+  recorded the same shape (`testClass >> testClass`) as `expected`**, so one file now holds
+  both verdicts for one cause; the `??` rows were kept consistent with their own
+  neighbours rather than re-judged, and reconciling the two is left as a decision.
+
+`linq`, `display`, `usings`, `nc-variables` and `nc-extensionmethods` ran live on the change:
+green, nothing new. The closed rows' old entries are stale, left for the prune. The Phase 1
+catch-all now answers no row an oracle answers.
+
 ### Modules, loaded sources and embedded source: no knob (2026-10-24, linux-x64)
 
 hexdbg now answers `modules`, `loadedSources` and `source` (ROADMAP §4A, DESIGN.md §7). Before

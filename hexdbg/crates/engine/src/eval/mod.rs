@@ -965,7 +965,8 @@ pub(super) fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, fr
     // A null of any other reference type hands back. The *value* would be right and the
     // *type* would not: a synthetic carries only the name this module can give it, and
     // calling a null `coalesce_test_A` an `object` is a wrong answer rather than a missing
-    // one. `test_null ?? test_null` therefore stays a gap until M2 can name it.
+    // one. `test_null ?? test_null` is the binder's (`binder::coalesce`, §12.12, 2026-10-24),
+    // which types the null as the operator's result type.
     if values::is_null_reference(value) {
         return None;
     }
