@@ -2517,6 +2517,49 @@ netcoredbg#239.
    its change switched off. `a_runtime_method_infos_base_rows_are_its_own` now expands an
    offered row (the budget above).
 
+   **Built 2026-10-24 (linux-x64): a struct copy the evaluation holds, shown read-only --
+   decided by the user the same day** (`values::StructCopy`, carried as `Error::Copy` beside
+   `Error::Synthetic`; `eval/memory.rs` `struct_copy`; `binder.rs` `Carried::Copy`;
+   `session.rs` `refuse_copy_write`/`copy_receiver`/`copy_parent`). The question: an answer
+   that is a *copy* of a struct the interpreter read out of the program (`views`'
+   `byName["unit"]`, a `Point` the interpreted indexer `ldobj`'d from an entry; `dictmsmi[k]`'s
+   `MyInt`) has no live value -- nothing in the program holds that copy -- and was refused
+   "it returns a 'Views.Point', which is not rendered yet". Two ways were put to the user:
+   (a) show the copy read-only with its fields, nothing made in the program; (b) box it in the
+   program and show the box as a live value. **Visual Studio's behaviour decided it** (asked
+   the same day; from its documented C# semantics, not measured -- vsdbg is not an oracle
+   here): it func-evals the indexer, shows the struct result with its presentation and its
+   fields, and refuses an edit of a field with C#'s **CS1612** ("Cannot modify the return
+   value of ... because it is not a variable"), since the copy is not a variable. (b) would
+   have let a `setVariable` write a box nobody reads -- a silent no-op where Visual Studio
+   says CS1612. **(a), built:** the copy is shown by its `[DebuggerDisplay]` where every
+   fragment names one of its fields (`Point`'s `({X}, {Y})` -> `(1, 1)`, sharpdbg's text),
+   else `{Ns.Type}`; typed; expandable to its fields (an auto-property's backing field under
+   the property's name, a number at the field's declared type, an enum by name, an object as
+   the live value, a decimal/nullable as its value, a struct field as a copy of its own); a
+   field of it reads through it (`byName["unit"].X`); a write into it -- a row of its
+   expansion or a `setExpression` naming a field -- is refused with CS1612's words (naming the
+   expression, where Roslyn names the member), in every mode, the receiver read as the
+   request reads it (`byName["unit"]` hashes its key with a call under `always`). A node of a
+   copy re-reads its path, as every node does. Nothing else is done with a copy yet: not an
+   argument, a receiver, or an operand (refused by name); its *properties* are not listed
+   (their getters would run against the copy) and no `ToString` is run on it
+   (`KeyValuePair`'s `[one, 1]`). **Also built: an enum a getter or a call returns is shown by
+   name** (`BindingFlags`, `MemberType`, `InvocationFlags` -> `Initialized`, both oracles'
+   value), where it was "not rendered yet" too.
+
+   *Measured.* `views`: `byName["unit"]` `(1, 1)` under `always` (sharpdbg's text; netcoredbg
+   ignores the attribute), `sorted._set.Min`/`Max`/... `KeyValuePair` copies with two fields
+   (netcoredbg lists four, its func-eval adding the properties; and spells the type
+   `<System.__Canon, int>`); `graphs`: the `RuntimeMethodHandle(Internal)` rows expand to their
+   field; `nc-evalarraysindexers`: the five `dictmsmi[...].i` always-arm rows now answer 1 and 4,
+   **both oracles' values** -- their recorded `gap` entries no longer match. *Tests:* `cargo
+   test` 340 -> **343**, warning-free: `tests/funceval_copies.rs` +3 (a copy shown with its
+   display and its fields, read through; both writes CS1612 and the value unchanged; an enum
+   a getter returns, by name), each failing with the change off;
+   `a_value_type_named_by_a_typedef_is_a_value_type` now asserts `InvocationFlags` reads
+   `Initialized`.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

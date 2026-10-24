@@ -4354,6 +4354,16 @@ and after (74 measured), now offering `Module` and `ReturnType` by name because 
 answer by making their calls (`gap` on hexdbg; the offers expand to the answers). Both
 confirmed live, with `nc-variables`.
 
+**A struct copy shown read-only, and enums by name (2026-10-24, the user's decision).**
+EVALUATOR.md section 8 question 10, "Built 2026-10-24 ... a struct copy". `graphs`, `views`
+and `nc-evalarraysindexers` live: `views` 12 + 1 rows and `graphs` 10, three classes -- a
+copy expands to its fields and not its properties (`gap` on hexdbg; netcoredbg lists the
+properties its func-eval reads), a `KeyValuePair` copy spelled by its instantiation where
+netcoredbg says `__Canon` (`gap` on netcoredbg), and `byName["unit"]` shown `(1, 1)` by its
+`[DebuggerDisplay]` from the copy, sharpdbg's text (the recorded display class).
+`nc-evalarraysindexers` stayed green because its `dictmsmi[...].i` always-arm rows now agree
+with both oracles outright -- the `gap` entries that held them are stale, left for the prune.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
