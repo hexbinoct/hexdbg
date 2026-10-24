@@ -11,6 +11,18 @@ user:** `wip/spans-2026-10-24/` -- two more JIT placeholders answered (`GetArray
 `Unsafe.Add`), which crosses the 2026-09-24 decision "the rest stay refused"; its README says
 how to take or leave it. Later entries of this paragraph's night follow below as they merge.
 
+**Overnight, second wave (merged, pushed):** whole suite **41 of 41** on wave 1 (run5). Then:
+**DAP `cancel`** (a reader thread; a running func-eval aborted as at its timeout, a queued
+read-only request refused) -- which exposed a race the single-threaded loop had hidden (a
+launch's stdio swap let the reader take the debuggee's EOF as the client's; the protocol now
+reads and writes through duplicated handles); **`sourceFileMap`**; **`console:
+integratedTerminal`** (`runInTerminal` with a launcher that execs the program once the engine
+is registered for its startup; Unix; corpus `Terminal`); **`exceptionInfo` `stackTrace`**
+under `always`; **readMemory / writeMemory / memoryReference** (agent; writeMemory accepted
+only inside a primitive value this stop has shown -- **the user's call whether writeMemory
+should be offered at all**; dropping the capability switches it off). `cargo test` 379+ green,
+vscode-smoke **165/165** (ten sessions).
+
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
 104/104. Since the paragraph below: the struct copy shown read-only (the user's choice), enums by
