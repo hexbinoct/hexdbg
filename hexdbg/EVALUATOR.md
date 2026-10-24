@@ -1496,7 +1496,10 @@ netcoredbg#239.
    the struct values a made call takes) built the same day (below, "Built ... step 5"); the
    user's two decisions of 2026-10-20 -- writing calls, and breakpoint conditions as requests --
    built the same day (below, "Built ... the user's two decisions"); and the bugs those two
-   slices found, fixed the same day (below, "Built ... the bugs the two slices found").**
+   slices found, fixed the same day (below, "Built ... the bugs the two slices found"); a
+   user-defined conversion in a set, a struct in place boxed for an object parameter, logpoint
+   holes rendered, and a program `Type` compared with a type handle, 2026-10-24 (below, "Built
+   2026-10-24").**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -2070,7 +2073,7 @@ netcoredbg#239.
    - **The response is the read-back**, read as a request (a getter that needs a call makes
      it). The harness's own read-back, a separate request after the set, agrees: every set
      step that succeeds reads back the written value (below).
-   Not built: a user-defined conversion (`op_Implicit`, above), a whole struct from a computed
+   Not built: a user-defined conversion (`op_Implicit`, above; **built 2026-10-24**, below), a whole struct from a computed
    one, a `decimal` or `Nullable` setter parameter from a literal, an interface parameter, a
    static property of a generic type named with its arguments (`TestGeneric<int,string>.P =
    ...`: a write resolves no written type arguments yet), an indexer's setter.
@@ -2443,6 +2446,76 @@ netcoredbg#239.
    carried 473, 485 and 773 under the same `gap` note (recorded there). `cargo test` 328,
    vscode-smoke 104/104. The `IsCollectible` `gap` entries no longer match anything and are
    left for the prune.
+
+   **Built 2026-10-24 (linux-x64): four follow-ups** (`eval/conversion.rs`, new;
+   `session.rs` `write`/`convert_through`/`new_decimal`/`Stopped::user_conversion`/
+   `log_point_with_calls`; `eval/memory.rs` `plan_call`/`same_call`/`type_object`; `cil`
+   `settle_type_handles` and `Memory::type_object`).
+
+   *1. A user-defined implicit conversion in a set* (11 `nc-variables` sets the record named,
+   13 more C# makes). A `setVariable`/`setExpression` whose value's type or target's type is
+   one of the program's own classes or structs, with no standard conversion between them,
+   runs C# 10.5.4: `D` is the source type and its bases and the target type; `U` the
+   `op_Implicit`s they declare from a type encompassing the source to one encompassed by the
+   target; the most specific source and target types; exactly one operator or CS0457. The
+   operator is made in the program with its argument converted as a setter's is (a literal
+   by the literal rules, a value of the parameter's type as it is, a string made first), and a
+   `decimal` the program does not hold is made as a box (`NewParameterizedObjectNoConstructor`
+   on `System.Decimal`, its fields written as a literal is; the runtime unboxes it for the
+   parameter) -- which also lets a `decimal` property setter take a literal, listed above as
+   not built. What it returns is stored in the target, read again first (the call was a
+   `Continue`), and converted on by a standard conversion (`float f = testClass` runs
+   `op_Implicit(TestImplicitCast1) : int`, then widens). Under `onRequest` and `always` (a
+   set is the user's own act); `never` keeps the old sentence. **Checked against the
+   compiler**: every assignment the scenario makes was compiled on a copy of its three types
+   with the .NET 10 SDK -- C# accepts the 24 hexdbg performs (23 compiled; `varClass.
+   GetDecimal()` is a `decimal` as `testDecimal` is) and stores the values hexdbg stores, and
+   rejects exactly the 8 it refuses (`float`, `double`, `bool`, `string`: CS0266, CS0029).
+   netcoredbg performs 11 of the 24 and refuses the 13 that need a standard conversion first
+   (`310u`, `testByte`, ..., `varLong = testClass`): gap on netcoredbg.
+   Interfaces and nullable lifting are not considered; generic types' operators are not
+   looked at.
+
+   *2. A struct in place passed where an object is taken* (the "found, not fixed" of the
+   pass above). `myInts[1].GetHashCode()` (`always`) threw `NullReferenceException`: the
+   binder takes `ValueType.GetHashCode` with the struct in place as `this`, and its
+   `RuntimeHelpers.GetMethodTable(this)` placeholder was made with the live struct for an
+   `object` parameter, whose bytes the runtime read as a reference. `plan_call` now boxes a
+   copy (step 5's box) where the callee takes an object -- an `object`, class or interface
+   parameter, a generic parameter instantiated as a reference type, or `this` of a method a
+   reference type declares (`System.Enum` included, though it extends `ValueType`) -- as C#'s
+   `constrained.` does (III.2.1); the placeholder is then refused as a box to a method with
+   no IL body (the recorded FCall measurement) and the enclosing `ValueType.GetHashCode` is
+   made with the box. `Keys[0].GetHashCode()` equals the program's own `BoxedHash`.
+
+   *3. Logpoint holes rendered as an evaluate renders* (the decisions' "not done"). Under
+   `onRequest` and `always` a hole's value is the step-4 presentation -- a `ToString`
+   override or a `[DebuggerDisplay]` with a body, its calls made in the hole's own replay:
+   `spot={(5,6)} locked={locked 3}`; under `never` nothing runs, `{FuncEval.Spot}` as before.
+   No difftest row moved (`gates`' holes are all primitives).
+
+   *4. A program `Type` compared with a type handle* (the 9 `linq` rows, "Type identity").
+   LINQ's `TryGetSpan` asks `source.GetType() == typeof(TSource[])`; under `always`
+   `GetType()` is made in the program and comes back a `RuntimeType`, while `typeof` is the
+   interpreter's handle, and `ceq` (in `ReferenceEquals`, not `Type.op_Equality` as the record
+   had it) refused. One `RuntimeType` per type handle, so the object is the handle's object
+   exactly when it names the handle's type: `Memory::type_object` reads its `m_handle` and maps
+   it back with `ICorDebugProcess5::GetTypeForTypeID` (a value type comes back boxed, which
+   `type_identity` treats as the type); refused for a non-`RuntimeType`, a null handle and
+   CoreCLR's type-descriptor tag (bit 1). `nums.Sum()`/`Max()`/`Min()` answer 25/9/1 under
+   `always`, sharpdbg's values. A side effect, measured: the `graphs` `TargetSite` listing
+   spends past one request's 64 calls on both engines (74), and with the comparison answered
+   a different row lands past the budget (the base `ReturnType` row, offered by name; its
+   expansion answers `{System.Void}`).
+
+   *Tests.* `cargo test` 328 -> **340**, warning-free: `eval::conversion` +4 (C#'s pick for
+   each of the scenario's assignments, a base class's operator, ambiguity, built-in types),
+   `tests/funceval_conversions.rs` +4 (into a class, a struct and another class; out of a class
+   and on; what C# refuses; `never`), `funceval_dispatch.rs` +2 (the struct in place boxed;
+   `Sum`/`Max`/`Min`), `funceval_conditions.rs` +1 (the logpoint), `cil` +1 (a program `Type`
+   against a handle, both orders, `ceq`/`cgt.un`/`bne.un`, unmapped refused). Each fails with
+   its change switched off. `a_runtime_method_infos_base_rows_are_its_own` now expands an
+   offered row (the budget above).
 
 ## 9. Kick-off checklist, 2026-09-11
 
