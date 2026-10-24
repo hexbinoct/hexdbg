@@ -56,8 +56,13 @@ const KIND_ASYNC_METHOD_STEPPING: [u8; 16] = [0xc5, 0x2a, 0xfd, 0x54, 0x25, 0xe9
 /// CustomDebugInformation kind `EmbeddedSource`
 /// (0E8A571B-6926-466E-B4AD-8AB04611F5FE), as the #GUID heap stores it.
 const KIND_EMBEDDED_SOURCE: [u8; 16] = [0x1b, 0x57, 0x8a, 0x0e, 0x26, 0x69, 0x6e, 0x46, 0xb4, 0xad, 0x8a, 0xb0, 0x46, 0x11, 0xf5, 0xfe];
+/// CustomDebugInformation kind `SourceLink`
+/// (CC110556-A091-4D38-9FEC-25AB9A351A6A), as the #GUID heap stores it.
+const KIND_SOURCE_LINK: [u8; 16] = [0x56, 0x05, 0x11, 0xcc, 0x91, 0xa0, 0x38, 0x4d, 0x9f, 0xec, 0x25, 0xab, 0x9a, 0x35, 0x1a, 0x6a];
 /// `Document`'s tag in the `HasCustomDebugInformation` coded index.
 const TAG_DOCUMENT: u32 = 22;
+/// `Module`'s tag in the `HasCustomDebugInformation` coded index.
+const TAG_MODULE: u32 = 7;
 /// The line number that marks a hidden sequence point in the wire format.
 const HIDDEN_LINE: u32 = 0xFEEFEE;
 
@@ -65,7 +70,28 @@ const HIDDEN_LINE: u32 = 0xFEEFEE;
 pub struct Document {
     pub name: String,
     pub language: [u8; 16],
+    /// The checksum of the file as it was compiled, when the PDB records one in an
+    /// algorithm this reader names: what a downloaded copy is checked against.
+    pub checksum: Option<Checksum>,
 }
+
+/// A document's checksum: the bytes of the file the compiler read, hashed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checksum {
+    pub algorithm: HashAlgorithm,
+    pub hash: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HashAlgorithm {
+    /// ff1816ec-aa5e-4d10-87f7-6f4963833460
+    Sha1,
+    /// 8829d00f-11b8-4213-878b-770e8597ac16
+    Sha256,
+}
+
+const HASH_SHA1: [u8; 16] = [0xec, 0x16, 0x18, 0xff, 0x5e, 0xaa, 0x10, 0x4d, 0x87, 0xf7, 0x6f, 0x49, 0x63, 0x83, 0x34, 0x60];
+const HASH_SHA256: [u8; 16] = [0x0f, 0xd0, 0x29, 0x88, 0xb8, 0x11, 0x13, 0x42, 0x87, 0x8b, 0x77, 0x0e, 0x85, 0x97, 0xac, 0x16];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SequencePoint {
@@ -197,6 +223,9 @@ pub struct PortablePdb {
     /// Document index -> its `EmbeddedSource` blob, as stored (the format int32 first).
     /// Inflated only when asked for ([`PortablePdb::embedded_source`]).
     embedded: HashMap<usize, Vec<u8>>,
+    /// The module's `SourceLink` blob (UTF-8 JSON), as stored. Parsed only when asked for
+    /// ([`PortablePdb::source_link`]).
+    source_link: Option<Vec<u8>>,
 }
 
 struct Heaps<'a> {
@@ -322,12 +351,19 @@ impl PortablePdb {
         let mut documents = Vec::with_capacity(rows[T_DOCUMENT] as usize);
         for _ in 0..rows[T_DOCUMENT] {
             let name = t.index(wide_blob)?;
-            let _hash_algorithm = t.index(wide_guid)?;
-            let _hash = t.index(wide_blob)?;
+            let hash_algorithm = t.index(wide_guid)?;
+            let hash = t.index(wide_blob)?;
             let language = t.index(wide_guid)?;
+            let algorithm = match heaps.guid(hash_algorithm)? {
+                HASH_SHA1 => Some(HashAlgorithm::Sha1),
+                HASH_SHA256 => Some(HashAlgorithm::Sha256),
+                _ => None,
+            };
+            let hash = heaps.blob(hash)?;
             documents.push(Document {
                 name: document_name(&heaps, name)?,
                 language: heaps.guid(language)?,
+                checksum: algorithm.filter(|_| !hash.is_empty()).map(|algorithm| Checksum { algorithm, hash: hash.to_vec() }),
             });
         }
 
@@ -390,6 +426,7 @@ impl PortablePdb {
         let mut hoisted_scopes: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
         let mut async_info: HashMap<u32, AsyncInfo> = HashMap::new();
         let mut embedded: HashMap<usize, Vec<u8>> = HashMap::new();
+        let mut source_link = None;
         for _ in 0..rows[T_CUSTOMDEBUGINFORMATION] {
             let parent = t.index(wide_coded)?;
             let kind = t.index(wide_guid)?;
@@ -400,6 +437,13 @@ impl PortablePdb {
                 let row = (parent >> 5) as usize;
                 if row >= 1 && row <= documents.len() && heaps.guid(kind)? == KIND_EMBEDDED_SOURCE {
                     embedded.insert(row - 1, heaps.blob(value)?.to_vec());
+                }
+                continue;
+            }
+            // The SourceLink map hangs off the module row, the one row there is.
+            if parent & 0x1F == TAG_MODULE {
+                if heaps.guid(kind)? == KIND_SOURCE_LINK {
+                    source_link = Some(heaps.blob(value)?.to_vec());
                 }
                 continue;
             }
@@ -446,6 +490,7 @@ impl PortablePdb {
             hoisted_scopes,
             async_info,
             embedded,
+            source_link,
         })
     }
 
@@ -480,6 +525,15 @@ impl PortablePdb {
     pub fn embedded_source(&self, document: usize) -> Option<Result<String>> {
         let blob = self.embedded.get(&document)?;
         Some(decode_embedded(blob))
+    }
+
+    /// The module's SourceLink map, `None` when the PDB carries none; an error when it
+    /// carries one that is not valid ([`crate::SourceLink::parse`]).
+    pub fn source_link(&self) -> Option<std::result::Result<crate::SourceLink, String>> {
+        let blob = self.source_link.as_ref()?;
+        // UTF-8, possibly with a byte order mark (Roslyn writes the file it was given).
+        let text = String::from_utf8_lossy(blob);
+        Some(crate::SourceLink::parse(text.trim_start_matches('\u{feff}')))
     }
 
     /// Index of the document `path` names, exactly or by netcoredbg's relative-spelling
@@ -967,7 +1021,10 @@ fn decode_embedded(blob: &[u8]) -> Result<String> {
     Ok(decode_text(&bytes))
 }
 
-fn decode_text(bytes: &[u8]) -> String {
+/// A source file's bytes as text: a UTF-8 or UTF-16 byte order mark picks the decoding and
+/// is dropped; with none the bytes are read as UTF-8, lossily. The rule for an embedded
+/// source and for one downloaded through SourceLink alike.
+pub fn decode_text(bytes: &[u8]) -> String {
     let utf16 = |body: &[u8], unit: fn([u8; 2]) -> u16| {
         let units: Vec<u16> = body.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
         String::from_utf16_lossy(&units)

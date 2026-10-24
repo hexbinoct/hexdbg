@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{BreakpointStatus, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason};
+use engine::{BreakpointStatus, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason, SymbolSettings};
 use serde_json::{json, Value};
 
 /// DAP's `Module`. `symbolStatus` in netcoredbg's (and vsdbg's) words; `isOptimized` as
@@ -308,6 +308,14 @@ fn path_key(path: &str) -> String {
 }
 
 impl Adapter {
+    /// `sourceLinkOptions` and `symbolOptions` from a launch or attach configuration, handed
+    /// to the engine ahead of the launch they apply to (`engine::symbols`); a shape it does
+    /// not read is the launch's error.
+    fn symbol_settings(&self, args: &Value) -> Result<(), String> {
+        let settings = SymbolSettings::from_configuration(args)?;
+        self.engine.request(Request::SymbolSettings(settings)).map(|_| ()).map_err(|e| e.to_string())
+    }
+
     /// `path` as the client spelled it, when it sent the same file; otherwise unchanged.
     fn client_spelling(&self, path: &str) -> String {
         self.sources.lock().unwrap().get(&path_key(path)).cloned().unwrap_or_else(|| path.to_string())
@@ -431,6 +439,10 @@ impl Adapter {
                         return false;
                     }
                 };
+                if let Err(e) = self.symbol_settings(args) {
+                    self.writer.fail(request, &e);
+                    return false;
+                }
                 let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
                 let cfg = LaunchConfig {
                     program,
@@ -472,6 +484,10 @@ impl Adapter {
                         return false;
                     }
                 };
+                if let Err(e) = self.symbol_settings(args) {
+                    self.writer.fail(request, &e);
+                    return false;
+                }
                 self.attached_by_pid.store(true, Ordering::Relaxed);
                 self.reply(request, self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering, func_eval }), |_| None);
                 false

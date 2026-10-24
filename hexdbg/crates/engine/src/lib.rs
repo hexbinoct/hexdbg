@@ -26,6 +26,7 @@ mod procs;
 mod render;
 mod session;
 pub mod settings;
+pub mod symbols;
 mod types;
 mod values;
 
@@ -37,5 +38,6 @@ pub use launch::{LaunchConfig, OutputChunk};
 pub use procs::find_process_by_name;
 pub use module::{ModuleSummary, SourceSummary};
 pub use session::{DebugEvent, CANCELLED, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
+pub use symbols::SymbolSettings;
 pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, SettingSource};
 pub use values::Variable;

@@ -1,0 +1,350 @@
+//! Sources and symbols from the network (ROADMAP §4D): the SourceLink download of a document
+//! that is neither on disk nor embedded in its PDB, and the on-disk cache it lands in.
+//!
+//! **Off unless the configuration turns it on.** A debugger that fetches URLs a PDB names
+//! is making requests the user did not see, to hosts a package author chose; whether that
+//! happens by default is the user's decision (Visual Studio and vsdbg do it by default,
+//! netcoredbg and sharpdbg not at all), so until it is made nothing is fetched unless a rule
+//! says so. The configuration is the C# extension's (vsdbg's) own attribute:
+//!
+//! ```json
+//! "sourceLinkOptions": {
+//!     "https://raw.githubusercontent.com/*": { "enabled": true },
+//!     "*": { "enabled": false }
+//! }
+//! ```
+//!
+//! A key ending in `*` is a URL prefix (`*` alone is every URL), any other key one URL, the
+//! longest matching key decides, and a URL no key matches is not fetched.
+//!
+//! **The fetch is lazy**: a document gets a `sourceReference` when its module loads, and
+//! the network is touched only by the `source` request for it. **The cache** is keyed by
+//! URL under `<cache>/sources/<scheme>/<host>/<path>`, never revalidated -- a SourceLink URL
+//! names a commit, so its text does not change -- where `<cache>` is the configuration's
+//! `symbolOptions.cachePath`, else `%LOCALAPPDATA%\hexdbg\cache` on Windows and
+//! `$XDG_CACHE_HOME/hexdbg` or `~/.cache/hexdbg` on every Unix (the one-rule-for-both-Unix
+//! choice `settings.rs` made for the settings file).
+//!
+//! **HTTPS** is `ureq` over rustls with the platform's certificate verifier (the OS store
+//! on Windows and macOS, the system bundle or `SSL_CERT_FILE` on Linux), so a proxy that
+//! re-terminates TLS with its own CA works when that CA is trusted by the machine, and
+//! verification is never turned off. The proxy is `HTTPS_PROXY` / `ALL_PROXY` with
+//! `NO_PROXY`; a loopback URL never goes through one.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use serde_json::Value;
+
+/// What the configuration says about fetching sources and symbols.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SymbolSettings {
+    /// `sourceLinkOptions`: (URL pattern, enabled), as given.
+    pub source_link: Vec<(String, bool)>,
+    /// `symbolOptions.cachePath`.
+    pub cache_path: Option<PathBuf>,
+}
+
+impl SymbolSettings {
+    /// Read `sourceLinkOptions` and `symbolOptions` from a launch or attach configuration.
+    /// A shape this version does not understand is the launch's error, as a bad `funcEval`
+    /// is: a setting that is silently ignored is one the user believes in and does not have.
+    pub fn from_configuration(config: &Value) -> Result<Self, String> {
+        let mut out = SymbolSettings::default();
+        match &config["sourceLinkOptions"] {
+            Value::Null => {}
+            Value::Object(rules) => {
+                for (pattern, rule) in rules {
+                    let enabled = rule.get("enabled").and_then(Value::as_bool).ok_or_else(|| {
+                        format!("sourceLinkOptions[\"{pattern}\"] in the launch configuration must be {{ \"enabled\": true }} or {{ \"enabled\": false }}")
+                    })?;
+                    if let Some(other) = rule.as_object().and_then(|o| o.keys().find(|k| *k != "enabled")) {
+                        return Err(format!("sourceLinkOptions[\"{pattern}\"].{other} in the launch configuration is not a setting hexdbg knows; the one it reads is 'enabled'"));
+                    }
+                    out.source_link.push((pattern.clone(), enabled));
+                }
+            }
+            other => return Err(format!("sourceLinkOptions {other} in the launch configuration is not an object of URL patterns")),
+        }
+        match &config["symbolOptions"] {
+            Value::Null => {}
+            Value::Object(options) => {
+                for (key, value) in options {
+                    match key.as_str() {
+                        "cachePath" => match value {
+                            Value::String(s) if s.trim().is_empty() => {}
+                            Value::String(s) => out.cache_path = Some(PathBuf::from(s)),
+                            other => return Err(format!("symbolOptions.cachePath {other} in the launch configuration is not a path")),
+                        },
+                        other => return Err(format!("symbolOptions.{other} in the launch configuration is not a setting this version of hexdbg reads (it reads cachePath)")),
+                    }
+                }
+            }
+            other => return Err(format!("symbolOptions {other} in the launch configuration is not an object")),
+        }
+        Ok(out)
+    }
+
+    /// Whether SourceLink may fetch `url`: the longest matching pattern decides, and with
+    /// none it may not (the default, until the user decides otherwise).
+    pub fn source_link_allows(&self, url: &str) -> bool {
+        let mut best: Option<(usize, bool, bool)> = None; // (length, exact, enabled)
+        for (pattern, enabled) in &self.source_link {
+            let (len, exact) = match pattern.strip_suffix('*') {
+                Some(prefix) if starts_with_ignore_case(url, prefix) => (prefix.len(), false),
+                None if url.eq_ignore_ascii_case(pattern) => (pattern.len(), true),
+                _ => continue,
+            };
+            if best.map_or(true, |(l, e, _)| len > l || (len == l && exact && !e)) {
+                best = Some((len, exact, *enabled));
+            }
+        }
+        best.is_some_and(|(_, _, enabled)| enabled)
+    }
+
+    /// The cache root: the configured path, else the per-user default.
+    pub fn cache_root(&self) -> Option<PathBuf> {
+        self.cache_path.clone().or_else(default_cache_root)
+    }
+}
+
+fn starts_with_ignore_case(text: &str, prefix: &str) -> bool {
+    text.len() >= prefix.len() && text.is_char_boundary(prefix.len()) && text[..prefix.len()].eq_ignore_ascii_case(prefix)
+}
+
+/// `%LOCALAPPDATA%\hexdbg\cache` on Windows; `$XDG_CACHE_HOME/hexdbg` or `~/.cache/hexdbg`
+/// elsewhere.
+fn default_cache_root() -> Option<PathBuf> {
+    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if cfg!(windows) {
+        env("LOCALAPPDATA").map(|p| p.join("hexdbg").join("cache"))
+    } else {
+        env("XDG_CACHE_HOME").map(|p| p.join("hexdbg")).or_else(|| env("HOME").map(|h| h.join(".cache").join("hexdbg")))
+    }
+}
+
+/// Where a downloaded source is cached: `<root>/sources/<scheme>/<host[_port]>/<path>`, each
+/// part escaped so that it is one file name on every file system (`..` and `.` included)
+/// and the query, if any, folded into the last name.
+pub fn source_cache_file(root: &Path, url: &str) -> Option<PathBuf> {
+    let (scheme, rest) = url.split_once("://")?;
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let mut out = root.join("sources").join(escape_name(scheme)).join(escape_name(&authority.replace(':', "_")));
+    let segments: Vec<&str> = path.split('/').collect();
+    for s in &segments {
+        out.push(escape_name(s));
+    }
+    Some(out)
+}
+
+/// One path component, safe on Windows, macOS and Linux: unreserved characters kept,
+/// everything else `%XX`; empty, `.` and `..` spelled out so they are names.
+fn escape_name(part: &str) -> String {
+    match part {
+        "" => return "%".to_string(),
+        "." => return "%2E".to_string(),
+        ".." => return "%2E%2E".to_string(),
+        _ => {}
+    }
+    let mut out = String::with_capacity(part.len());
+    for b in part.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b'+' | b'@' | b'=' | b',') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Fetch `url`, from `cache` when it is there, else over the network into it.
+pub fn fetch_cached(url: &str, cache: Option<&Path>, limit: u64, timeout: Duration) -> Result<Vec<u8>, String> {
+    if let Some(file) = cache {
+        if let Ok(bytes) = std::fs::read(file) {
+            return Ok(bytes);
+        }
+    }
+    let bytes = http_get(url, limit, timeout)?;
+    if let Some(file) = cache {
+        // A cache that cannot be written is a slower session, not a failed one.
+        if let Err(e) = write_atomically(file, &bytes) {
+            eprintln!("hexdbg: could not cache {url} at {}: {e}", file.display());
+        }
+    }
+    Ok(bytes)
+}
+
+/// Written beside its final name and renamed into place, so a reader -- another session
+/// sharing the cache -- never sees half a file.
+fn write_atomically(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let dir = file.parent().ok_or_else(|| std::io::Error::other("no parent directory"))?;
+    std::fs::create_dir_all(dir)?;
+    let partial = dir.join(format!(".{}.{}.partial", file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), std::process::id()));
+    std::fs::write(&partial, bytes)?;
+    std::fs::rename(&partial, file).inspect_err(|_| {
+        let _ = std::fs::remove_file(&partial);
+    })
+}
+
+/// The text of a fetched source, when its bytes are the file the PDB's checksum describes.
+///
+/// A copy whose checksum differs is refused, not shown: the sequence points name lines of
+/// the file that was compiled, and another revision's text would put the current line on
+/// the wrong statement while looking right -- the stale-PDB failure `ppdb` refuses for the
+/// same reason. The one difference forgiven is line endings, because it moves no line: a
+/// Windows build compiles the CRLF checkout of a repository whose host serves LF, so the
+/// copy is hashed again with its line endings turned the other way, and the spelling that
+/// matches is the one returned. With no checksum in the PDB there is nothing to check.
+pub fn matching_text(bytes: &[u8], checksum: Option<&ppdb::Checksum>) -> Result<String, String> {
+    let Some(checksum) = checksum else { return Ok(ppdb::decode_source(bytes)) };
+    let algorithm = match checksum.algorithm {
+        ppdb::HashAlgorithm::Sha1 => &ring::digest::SHA1_FOR_LEGACY_USE_ONLY,
+        ppdb::HashAlgorithm::Sha256 => &ring::digest::SHA256,
+    };
+    let matches = |b: &[u8]| ring::digest::digest(algorithm, b).as_ref() == checksum.hash.as_slice();
+    if matches(bytes) {
+        return Ok(ppdb::decode_source(bytes));
+    }
+    let to_crlf = || {
+        let mut out = Vec::with_capacity(bytes.len() + bytes.len() / 32);
+        for (i, &b) in bytes.iter().enumerate() {
+            if b == b'\n' && (i == 0 || bytes[i - 1] != b'\r') {
+                out.push(b'\r');
+            }
+            out.push(b);
+        }
+        out
+    };
+    let to_lf = || {
+        let mut out = Vec::with_capacity(bytes.len());
+        for (i, &b) in bytes.iter().enumerate() {
+            if !(b == b'\r' && bytes.get(i + 1) == Some(&b'\n')) {
+                out.push(b);
+            }
+        }
+        out
+    };
+    for other in [to_crlf(), to_lf()] {
+        if other != bytes && matches(&other) {
+            return Ok(ppdb::decode_source(&other));
+        }
+    }
+    let name = match checksum.algorithm {
+        ppdb::HashAlgorithm::Sha1 => "SHA-1",
+        ppdb::HashAlgorithm::Sha256 => "SHA-256",
+    };
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    Err(format!("its {name} is {}, and the symbols record {} (another revision of the file?)", hex(ring::digest::digest(algorithm, bytes).as_ref()), hex(&checksum.hash)))
+}
+
+fn is_loopback(url: &str) -> bool {
+    let Some((_, rest)) = url.split_once("://") else { return false };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let host = if host.starts_with('[') { host.split(']').next().unwrap_or("").trim_start_matches('[') } else { host.split(':').next().unwrap_or("") };
+    host.eq_ignore_ascii_case("localhost") || host == "::1" || host.starts_with("127.")
+}
+
+/// One GET: the body of a 200, everything else an error that says what happened.
+pub fn http_get(url: &str, limit: u64, timeout: Duration) -> Result<Vec<u8>, String> {
+    use ureq::tls::{RootCerts, TlsConfig};
+    let mut config = ureq::Agent::config_builder()
+        .tls_config(TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build())
+        .timeout_global(Some(timeout))
+        .http_status_as_error(false)
+        .user_agent(concat!("hexdbg/", env!("CARGO_PKG_VERSION")));
+    if is_loopback(url) {
+        config = config.proxy(None);
+    }
+    let agent: ureq::Agent = config.build().into();
+    let mut response = agent.get(url).call().map_err(|e| format!("could not fetch {url}: {e}"))?;
+    let status = response.status();
+    if status != 200 {
+        let reason = status.canonical_reason().unwrap_or("");
+        return Err(format!("{url} answered HTTP {} {reason}", status.as_u16()));
+    }
+    response.body_mut().with_config().limit(limit).read_to_vec().map_err(|e| format!("could not read {url}: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn source_link_is_off_unless_a_rule_turns_it_on() {
+        let none = SymbolSettings::default();
+        assert!(!none.source_link_allows("https://raw.githubusercontent.com/dotnet/runtime/abc/src/a.cs"));
+        let all = SymbolSettings::from_configuration(&json!({ "sourceLinkOptions": { "*": { "enabled": true } } })).unwrap();
+        assert!(all.source_link_allows("https://anything/at/all"));
+    }
+
+    #[test]
+    fn the_longest_pattern_decides() {
+        let s = SymbolSettings::from_configuration(&json!({ "sourceLinkOptions": {
+            "*": { "enabled": false },
+            "https://raw.githubusercontent.com/*": { "enabled": true },
+            "https://raw.githubusercontent.com/private/*": { "enabled": false },
+            "https://host/one.cs": { "enabled": true },
+        } }))
+        .unwrap();
+        assert!(s.source_link_allows("https://raw.githubusercontent.com/dotnet/runtime/x.cs"));
+        assert!(s.source_link_allows("HTTPS://RAW.githubusercontent.com/dotnet/runtime/x.cs"));
+        assert!(!s.source_link_allows("https://raw.githubusercontent.com/private/repo/x.cs"));
+        assert!(!s.source_link_allows("https://example.com/x.cs"));
+        assert!(s.source_link_allows("https://host/one.cs"));
+        assert!(!s.source_link_allows("https://host/one.cs.bak"));
+    }
+
+    #[test]
+    fn a_shape_this_version_does_not_read_is_refused() {
+        for bad in [
+            json!({ "sourceLinkOptions": true }),
+            json!({ "sourceLinkOptions": { "*": true } }),
+            json!({ "sourceLinkOptions": { "*": { "enabled": true, "user": "me" } } }),
+            json!({ "symbolOptions": { "cachePath": 3 } }),
+            json!({ "symbolOptions": { "searchPathz": [] } }),
+            json!({ "symbolOptions": [] }),
+        ] {
+            assert!(SymbolSettings::from_configuration(&bad).is_err(), "{bad}");
+        }
+        let s = SymbolSettings::from_configuration(&json!({ "symbolOptions": { "cachePath": "/tmp/c" } })).unwrap();
+        assert_eq!(s.cache_root(), Some(PathBuf::from("/tmp/c")));
+        assert_eq!(SymbolSettings::from_configuration(&json!({ "symbolOptions": { "cachePath": "" } })).unwrap().cache_path, None);
+    }
+
+    #[test]
+    fn a_cached_source_is_one_file_name_per_url_part() {
+        let root = Path::new("/c");
+        assert_eq!(
+            source_cache_file(root, "https://raw.githubusercontent.com/org/repo/abc/src/A%20B.cs").unwrap(),
+            Path::new("/c/sources/https/raw.githubusercontent.com/org/repo/abc/src/A%2520B.cs")
+        );
+        assert_eq!(source_cache_file(root, "http://127.0.0.1:8080/../x?y=1").unwrap(), Path::new("/c/sources/http/127.0.0.1_8080/%2E%2E/x%3Fy=1"));
+        assert_eq!(source_cache_file(root, "not a url"), None);
+    }
+
+    #[test]
+    fn a_copy_is_checked_against_the_checksum_line_endings_forgiven() {
+        let sha256 = |b: &[u8]| ppdb::Checksum { algorithm: ppdb::HashAlgorithm::Sha256, hash: ring::digest::digest(&ring::digest::SHA256, b).as_ref().to_vec() };
+        let sha1 = |b: &[u8]| ppdb::Checksum { algorithm: ppdb::HashAlgorithm::Sha1, hash: ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, b).as_ref().to_vec() };
+        let lf = b"\xEF\xBB\xBFclass A\n{\n}\n";
+        let crlf = b"\xEF\xBB\xBFclass A\r\n{\r\n}\r\n";
+        assert_eq!(matching_text(lf, Some(&sha256(lf))).unwrap(), "class A\n{\n}\n");
+        assert_eq!(matching_text(lf, Some(&sha1(lf))).unwrap(), "class A\n{\n}\n");
+        // Compiled from a CRLF checkout, served LF: the compiled spelling comes back.
+        assert_eq!(matching_text(lf, Some(&sha256(crlf))).unwrap(), "class A\r\n{\r\n}\r\n");
+        assert_eq!(matching_text(crlf, Some(&sha1(lf))).unwrap(), "class A\n{\n}\n");
+        assert_eq!(matching_text(b"x", None).unwrap(), "x");
+        let refused = matching_text(b"class B\n", Some(&sha256(lf))).unwrap_err();
+        assert!(refused.starts_with("its SHA-256 is ") && refused.contains("the symbols record"), "{refused}");
+    }
+
+    #[test]
+    fn loopback_is_recognised() {
+        assert!(is_loopback("http://127.0.0.1:28461/x"));
+        assert!(is_loopback("http://localhost/x"));
+        assert!(is_loopback("http://[::1]:80/x"));
+        assert!(!is_loopback("https://raw.githubusercontent.com/x"));
+    }
+}

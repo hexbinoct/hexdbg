@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Settings live in ../Directory.Build.props. This one program is built the way a
+       package from someone else's CI build is, with its sources linked rather than embedded:
+       the build's directory mapped to a path that exists on no machine, and a SourceLink map
+       (sourcelink.json, given to the compiler as it is, in place of the one the SDK would
+       generate from this repository's remote) that sends those paths to a local HTTP server
+       the engine's test starts on a fixed loopback port. So the debugger has the text only
+       through SourceLink, and the test needs no internet. -->
+  <PropertyGroup>
+    <EnableSourceLink>false</EnableSourceLink>
+    <SourceLink>$(MSBuildProjectDirectory)/sourcelink.json</SourceLink>
+    <PathMap>$(MSBuildProjectDirectory)=/_/SourceLinked</PathMap>
+  </PropertyGroup>
+</Project>
