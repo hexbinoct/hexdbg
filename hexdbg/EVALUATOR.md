@@ -2629,7 +2629,15 @@ netcoredbg#239.
    primitive ("read from a computed value") but, read from the code, returns a computed
    string's `Synthetic` the same way. In a display it reaches a fragment only through an
    operand of a primitive-returning property (`{Count.X + 1}`), but a watch reaches it as
-   written. No difftest row was looked at for it.
+   written. No difftest row was looked at for it. **Fixed the same day** (`eval/mod.rs`
+   `after_computed`; the binder's walk reads a computed string back with `string_literal`):
+   `walk_steps` carries on from a computed result -- a string's `Length`, a struct copy's
+   field read through it, anything else refused, never dropped -- and the binder's walk
+   answers a computed string's `Length` and refuses a computed value it cannot carry when
+   links follow. `Polygonal.Kind.Length` and `KindOf(Polygonal).Length` answer 7
+   (`funceval_dispatch.rs` `a_member_after_a_computed_property_is_read_not_dropped`, failing
+   before); `Operators.Count.Length` is refused (an `int` has no `Length`). The root static
+   property route the record suspected is not measured.
 
    *Tests.* `cargo test` 340 -> **344**, warning-free: `display` +2 (the path/expression
    split, which refusals are the program's answer), `tests/funceval_fragments.rs` +2

@@ -7,8 +7,9 @@ four follow-ups built and triaged on top (below). `cargo test` **340**, warning-
 that moved triaged and confirmed live); vscode-smoke 104/104. **Next, in order:** (1) ~~the
 user's call on rendering a struct copy~~ decided and built (below); (2) a lambda as a delegate in the program -- the wall that six `linq` always-arm rows now
 stop at (`GetArrayDataReference` with the lambda in every enclosing frame); (3) a listing's
-call budget (`graphs`' `TargetSite` listing spends 74 of 64); (4) display fragments with
-arguments or operators; (5) the other machines re-dump (they have none of 2026-10-20's or
+call budget (`graphs`' `TargetSite` listing spends 74 of 64); (4) ~~display fragments with
+arguments or operators~~ built 2026-10-24 by an agent in a worktree, merged (`cecceb2`), and the
+wrong answer it found fixed (`e953173`); (5) the other machines re-dump (they have none of 2026-10-20's or
 today's rows).
 
 **Latest: 2026-10-24 (linux-x64): four follow-ups.** EVALUATOR.md section 8 question 10,
