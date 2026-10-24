@@ -10,6 +10,7 @@
 //! ```
 
 mod dap;
+mod envfile;
 mod srcmap;
 mod terminal;
 

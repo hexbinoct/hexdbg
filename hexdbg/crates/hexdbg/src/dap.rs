@@ -560,11 +560,24 @@ impl Adapter {
                     return false;
                 }
                 let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
+                let env: Vec<(String, String)> = args["env"].as_object().map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect()).unwrap_or_default();
+                // `envFile` (`envfile.rs`): read now, so a bad file is the launch's error.
+                let env = match non_empty(&args["envFile"]) {
+                    None => env,
+                    // Relative to the configuration's `cwd` when it has one.
+                    Some(path) => match std::fs::read_to_string(args["cwd"].as_str().filter(|c| !c.is_empty()).map_or(PathBuf::from(&path), |c| PathBuf::from(c).join(&path))).map_err(|e| e.to_string()).and_then(|text| crate::envfile::parse(&text)) {
+                        Ok(file) => crate::envfile::merge(file, env),
+                        Err(e) => {
+                            self.writer.fail(request, &format!("envFile {path}: {e}"));
+                            return false;
+                        }
+                    },
+                };
                 let cfg = LaunchConfig {
                     program,
                     args: args["args"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
                     cwd: args["cwd"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
-                    env: args["env"].as_object().map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect()).unwrap_or_default(),
+                    env,
                     stop_at_entry: args["stopAtEntry"].as_bool().unwrap_or(false),
                     just_my_code: args["justMyCode"].as_bool().unwrap_or(true),
                     step_filtering: args["enableStepFiltering"].as_bool().unwrap_or(true),
