@@ -178,9 +178,38 @@ fn read_message(input: &mut impl BufRead) -> Option<Value> {
     serde_json::from_slice(&body).ok()
 }
 
+/// Our own copies of the DAP channel's two ends, taken before anything runs.
+///
+/// A launch points the process's standard handles at the debuggee's pipes for the length of
+/// the create call (`engine::launch`, `icordebug::proc::StdioSwap`), and since the reader
+/// runs on its own thread (DAP `cancel`) a request read in that window -- VS Code sends
+/// `setFunctionBreakpoints` and `setExceptionBreakpoints` right behind `launch` -- came from
+/// the debuggee's stdin pipe instead, which ends at EOF: the reader stopped and the adapter
+/// exited 0 mid-launch (vscode-smoke, 2026-10-24, under load: three sessions of eight). An
+/// event written in the window went into the debuggee's stdout. Duplicates (not inherited
+/// by the debuggee: `try_clone_to_owned` makes them close-on-exec / non-inheritable) are
+/// never swapped. Falls back to the standard handles if they cannot be duplicated.
+fn dap_channel() -> (Box<dyn std::io::Read + Send>, Box<dyn Write + Send>) {
+    #[cfg(unix)]
+    let (input, output) = {
+        use std::os::fd::AsFd;
+        (std::io::stdin().as_fd().try_clone_to_owned(), std::io::stdout().as_fd().try_clone_to_owned())
+    };
+    #[cfg(windows)]
+    let (input, output) = {
+        use std::os::windows::io::AsHandle;
+        (std::io::stdin().as_handle().try_clone_to_owned(), std::io::stdout().as_handle().try_clone_to_owned())
+    };
+    match (input, output) {
+        (Ok(i), Ok(o)) => (Box::new(File::from(i)), Box::new(File::from(o))),
+        _ => (Box::new(std::io::stdin()), Box::new(std::io::stdout())),
+    }
+}
+
 pub fn serve(log: Option<&str>) -> i32 {
     let log_file = log.and_then(|p| File::options().create(true).append(true).open(p).ok()).map(Mutex::new);
-    let writer = Arc::new(Writer { out: Mutex::new(Box::new(std::io::stdout())), seq: AtomicI64::new(1), log: log_file, cancelled: Mutex::new(HashSet::new()) });
+    let (input, output) = dap_channel();
+    let writer = Arc::new(Writer { out: Mutex::new(output), seq: AtomicI64::new(1), log: log_file, cancelled: Mutex::new(HashSet::new()) });
 
     let (engine, events) = match Engine::start() {
         Ok(e) => e,
@@ -222,7 +251,7 @@ pub fn serve(log: Option<&str>) -> i32 {
         std::thread::Builder::new()
             .name("hexdbg-reader".into())
             .spawn(move || {
-                let mut input = BufReader::new(std::io::stdin());
+                let mut input = BufReader::new(input);
                 while let Some(request) = read_message(&mut input) {
                     adapter.writer.log("<-", &request);
                     if request["type"] != "request" {
