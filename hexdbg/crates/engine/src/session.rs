@@ -3225,7 +3225,12 @@ impl Controller {
             // true in this mode. A refusal for any other reason stays one, whatever else
             // the evaluation read on the way (a JIT placeholder is not one initializer
             // away just because a globalization switch read `false` before it).
-            Err(e) if allow == Allow::Offer && (noted.iter().any(|p| p.why == Why::Missing) || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))) => {
+            Err(e)
+                if allow == Allow::Offer
+                    && (noted.iter().any(|p| p.why == Why::Missing)
+                        || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))
+                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))) =>
+            {
                 let mut owners = funceval::missing_owner_names(&noted, &s.process.modules);
                 for (name, _) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
                     if !owners.contains(&name) {

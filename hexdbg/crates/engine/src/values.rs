@@ -1461,7 +1461,7 @@ fn note_static_read(owner: impl FnOnce() -> funceval::Owner, read: &std::result:
     }
     match read {
         Err(e) if funceval::wants_initializer(e.hr) => funceval::note(owner(), funceval::Why::Missing),
-        Ok(v) if reads_as_default(v) => funceval::note(owner(), funceval::Why::Default),
+        Ok(v) if reads_as_default(v) => funceval::note_read(owner(), funceval::Why::Default, is_null_reference(v)),
         _ => {}
     }
 }

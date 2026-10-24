@@ -53,6 +53,24 @@ pub enum Owner {
 pub struct Pending {
     pub owner: Owner,
     pub why: Why,
+    /// A `Default` read whose default was a null reference: what an interpreted body then
+    /// dereferences, so a `NullReferenceException` it throws may be this read's
+    /// ([`threw_null_reference`]).
+    pub null: bool,
+}
+
+/// Whether a refusal says the interpreted code threw a `NullReferenceException` -- the
+/// binder's and the getter's one wording for it ("the call threw ...", "the getter threw
+/// ..."). With a doubted static that read as null (`Pending::null`) it is offered as one
+/// initializer away rather than refused (`Controller::evaluate_at`): measured 2026-10-24,
+/// `small[1]` on a `Dictionary<int, string>` answered "the call threw
+/// System.NullReferenceException" under `onRequest` -- `EqualityComparer<int>.Default` is a JIT
+/// intrinsic the program never reads as a field, so its initializer never ran and its field
+/// is null -- where `always`, which runs the initializer, answers `"one"`. A false sentence
+/// about the program; the offer is a true one.
+pub(crate) fn threw_null_reference(error: &crate::Error) -> bool {
+    let text = error.to_string();
+    text.contains(" threw System.NullReferenceException")
 }
 
 thread_local! {
@@ -137,9 +155,14 @@ pub(crate) fn unwatched<T>(f: impl FnOnce() -> T) -> T {
 }
 
 pub(crate) fn note(owner: Owner, why: Why) {
+    note_read(owner, why, false);
+}
+
+/// [`note`], saying whether a `Default` read was a null reference.
+pub(crate) fn note_read(owner: Owner, why: Why, null: bool) {
     WATCHES.with(|w| {
         if let Some(top) = w.borrow_mut().last_mut() {
-            top.inits.push(Pending { owner, why });
+            top.inits.push(Pending { owner, why, null });
         }
     });
 }

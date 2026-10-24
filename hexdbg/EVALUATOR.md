@@ -2895,6 +2895,27 @@ netcoredbg#239.
    overloads that differ in return type at one arity, is refused by name. `&&`/`||` through
    `operator true`/`false` (`!testClass && true`) remains the operators entry's.
 
+
+   **Fixed 2026-10-24 (linux-x64): a doubted null dereferenced is an offer, not a throw.**
+   Found probing everyday watches on a scratch program: `small[1]` on a
+   `Dictionary<int, string>` answered "the call threw System.NullReferenceException" under
+   `onRequest` -- a false sentence about the program -- where `always` answered `"one"`.
+   `EqualityComparer<int>.Default` is a JIT intrinsic: the program's JIT-compiled code had
+   loaded `EqualityComparer<int>` without ever reading the static, so the type initializer had
+   not run and `<Default>k__BackingField` read null (a `Default` doubt, question 3's), and the
+   interpreted `FindValue` dereferenced it. The refusal kept its words because the offer rule
+   (`Controller::evaluate_at`) offered a failed evaluation only for a `Missing` read or a refusal
+   the doubted read *grew*, so that an unrelated doubt (a globalization switch read `false`)
+   would not turn a placeholder refusal into an offer. That rule stands; one case joins it:
+   **an interpreted `NullReferenceException` with a doubted static that read as a null
+   reference** (`Pending::null`, `funceval::threw_null_reference`) is offered as one
+   initializer away, and expanding the offer runs it and answers. `comparer`'s corpus is the
+   other half (the type not loaded at all, `Missing`, already offered). Engine test
+   `tests/preloaded.rs` on a new corpus `Preloaded` (the scratch program as it was, not
+   minimised: a `Dictionary` built with an initializer did not reproduce it alone), failing with
+   the rule off. This is plausibly the ranking's "bare `NullReferenceException`" row (6 / 4);
+   the live scenarios say which rows moved.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
