@@ -143,6 +143,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Hover eval | `supportsEvaluateForHovers` | |
 | Value formatting | `supportsValueFormattingOptions` | **Done 2026-10-24** (`engine::format`): DAP `format.hex` on `evaluate`/`variables` (integral values at the type's width, two's complement, a char as `0x0041 'A'`), and Visual Studio's watch specifiers `, h` / `, d` / `, nq`; applied to the answer, never inside an evaluation. Neither oracle supports it. |
 | Paged stacks | `supportsDelayedStackTraceLoading` | Perf on deep/async stacks |
+| Cancel | `cancel` (`supportsCancelRequest`) | **Done 2026-10-24**: a reader thread answers `cancel` while the request queue is busy. A read-only request (`evaluate`, `variables`, `stackTrace`, `completions`, ...) still queued is answered `cancelled` without running; one running is cancelled through the engine (`Engine::cancel`, by the request's seq), whose func-eval pump polls for it and aborts the evaluation the way `funcEvalTimeoutMs` does, so a watch stuck in a slow getter comes back in seconds rather than at the timeout. Resume, step, write and launch requests are answered for what they did. Engine test and a DAP check; not driven by vscode-smoke (VS Code sends it only when it abandons a request). |
 | Clipboard context | `supportsClipboardContext` | Copy-value without truncation |
 
 ### B. Expression evaluator

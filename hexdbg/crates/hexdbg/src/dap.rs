@@ -1,8 +1,9 @@
-//! DAP over stdio. One thread reads requests and answers them through the engine; one
-//! thread turns engine events into DAP events. A shared writer serialises both onto
-//! stdout, which is why the debuggee never gets to write there (`engine::launch`).
+//! DAP over stdio. One thread reads requests and queues them, answering `cancel` itself;
+//! one thread answers the queue in order through the engine; one thread turns engine events
+//! into DAP events. A shared writer serialises them onto stdout, which is why the debuggee
+//! never gets to write there (`engine::launch`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -80,6 +81,9 @@ struct Writer {
     out: Mutex<Box<dyn Write + Send>>,
     seq: AtomicI64,
     log: Option<Mutex<File>>,
+    /// The requests a `cancel` reached before they were answered: each one's response goes
+    /// out as DAP's `cancelled` failure, whatever the engine answered.
+    cancelled: Mutex<HashSet<i64>>,
 }
 
 impl Writer {
@@ -100,6 +104,13 @@ impl Writer {
     /// the lock, so seq order is wire order: taken outside it, a response could carry a
     /// lower seq than the event that overtook it.
     fn write_locked(&self, out: &mut dyn Write, mut msg: Value) {
+        if msg["type"] == "response" {
+            if let Some(request_seq) = msg["request_seq"].as_i64() {
+                if self.cancelled.lock().unwrap().remove(&request_seq) {
+                    msg = json!({ "type": "response", "request_seq": request_seq, "command": msg["command"], "success": false, "message": engine::CANCELLED });
+                }
+            }
+        }
         let seq = self.seq.fetch_add(1, Ordering::Relaxed);
         msg["seq"] = json!(seq);
         self.log("->", &msg);
@@ -169,7 +180,7 @@ fn read_message(input: &mut impl BufRead) -> Option<Value> {
 
 pub fn serve(log: Option<&str>) -> i32 {
     let log_file = log.and_then(|p| File::options().create(true).append(true).open(p).ok()).map(Mutex::new);
-    let writer = Arc::new(Writer { out: Mutex::new(Box::new(std::io::stdout())), seq: AtomicI64::new(1), log: log_file });
+    let writer = Arc::new(Writer { out: Mutex::new(Box::new(std::io::stdout())), seq: AtomicI64::new(1), log: log_file, cancelled: Mutex::new(HashSet::new()) });
 
     let (engine, events) = match Engine::start() {
         Ok(e) => e,
@@ -185,6 +196,7 @@ pub fn serve(log: Option<&str>) -> i32 {
         references: Mutex::new(HashMap::new()),
         attached_by_pid: std::sync::atomic::AtomicBool::new(false),
         columns_from_1: std::sync::atomic::AtomicBool::new(true),
+        in_flight: AtomicI64::new(0),
     });
 
     // Engine events → DAP events, until the engine hangs up.
@@ -200,18 +212,68 @@ pub fn serve(log: Option<&str>) -> i32 {
             .expect("spawn event thread");
     }
 
-    let mut input = BufReader::new(std::io::stdin());
-    while let Some(request) = read_message(&mut input) {
-        writer.log("<-", &request);
-        if request["type"] != "request" {
-            continue;
-        }
-        let done = engine.handle(&request);
+    // Requests read but not yet answered, by seq, with their command: what a `cancel` can
+    // still reach.
+    let pending: Arc<Mutex<HashMap<i64, String>>> = Arc::default();
+    let (queue, queued) = std::sync::mpsc::channel::<Value>();
+    {
+        let adapter = engine.clone();
+        let pending = pending.clone();
+        std::thread::Builder::new()
+            .name("hexdbg-reader".into())
+            .spawn(move || {
+                let mut input = BufReader::new(std::io::stdin());
+                while let Some(request) = read_message(&mut input) {
+                    adapter.writer.log("<-", &request);
+                    if request["type"] != "request" {
+                        continue;
+                    }
+                    if request["command"] == "cancel" {
+                        adapter.cancel(&request, &pending);
+                        continue;
+                    }
+                    if let Some(seq) = request["seq"].as_i64() {
+                        pending.lock().unwrap().insert(seq, request["command"].as_str().unwrap_or("").to_string());
+                    }
+                    if queue.send(request).is_err() {
+                        break;
+                    }
+                }
+            })
+            .expect("spawn reader thread");
+    }
+
+    while let Ok(request) = queued.recv() {
+        let seq = request["seq"].as_i64().unwrap_or(0);
+        let cancellable = cancellable(request["command"].as_str().unwrap_or(""));
+        // In flight before the cancelled set is read: a `cancel` that misses one sees the other.
+        engine.in_flight.store(seq, Ordering::SeqCst);
+        engine.engine.issue_as(if cancellable { seq.max(0) as u64 } else { 0 });
+        let done = if writer.cancelled.lock().unwrap().contains(&seq) {
+            // Cancelled while it waited: answered `cancelled` without running.
+            writer.fail(&request, engine::CANCELLED);
+            false
+        } else {
+            engine.handle(&request)
+        };
+        engine.engine.issue_as(0);
+        engine.in_flight.store(0, Ordering::SeqCst);
+        pending.lock().unwrap().remove(&seq);
         if done {
             break;
         }
     }
     0
+}
+
+/// The requests a `cancel` can stop: those that only read. A resume, a step, a write or a
+/// launch may already have done what it was asked when the cancel arrives, so it is answered
+/// for what it did; the `cancel` itself still succeeds, as DAP has it (a cancel is a hint).
+fn cancellable(command: &str) -> bool {
+    matches!(
+        command,
+        "evaluate" | "variables" | "stackTrace" | "scopes" | "threads" | "completions" | "stepInTargets" | "gotoTargets" | "exceptionInfo" | "modules" | "loadedSources" | "source" | "breakpointLocations"
+    )
 }
 
 struct Adapter {
@@ -231,6 +293,8 @@ struct Adapter {
     /// [`path_key`], from the `loadedSource` events: so a breakpoint's or a logpoint's
     /// source names the same reference a frame's does.
     references: Mutex<HashMap<String, u32>>,
+    /// The seq of the request being answered; 0 between requests.
+    in_flight: AtomicI64,
 }
 
 /// One file, one key: Windows paths compare without case and with either separator;
@@ -286,6 +350,22 @@ impl Adapter {
     }
 
     /// Returns true when the session is over and the loop should exit.
+    /// DAP `cancel`, on the reader thread: a cancellable request still pending is answered
+    /// `cancelled` -- at once if it has not started, and through the engine if it is running,
+    /// which aborts the func-eval it is waiting on. The cancel itself always succeeds.
+    fn cancel(&self, request: &Value, pending: &Mutex<HashMap<i64, String>>) {
+        if let Some(target) = request["arguments"]["requestId"].as_i64() {
+            let reachable = pending.lock().unwrap().get(&target).is_some_and(|command| cancellable(command));
+            if reachable {
+                self.writer.cancelled.lock().unwrap().insert(target);
+                if self.in_flight.load(Ordering::SeqCst) == target {
+                    self.engine.cancel(target as u64);
+                }
+            }
+        }
+        self.writer.respond(request, None);
+    }
+
     fn handle(&self, request: &Value) -> bool {
         let command = request["command"].as_str().unwrap_or("");
         let args = &request["arguments"];
@@ -296,6 +376,7 @@ impl Adapter {
                     request,
                     Some(json!({
                         "supportsConfigurationDoneRequest": true,
+                        "supportsCancelRequest": true,
                         "supportsFunctionBreakpoints": true,
                         "supportsConditionalBreakpoints": true,
                         "supportsHitConditionalBreakpoints": true,

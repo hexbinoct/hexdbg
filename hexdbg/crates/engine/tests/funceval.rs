@@ -329,6 +329,38 @@ fn an_initializer_that_never_finishes_is_aborted_at_the_timeout() {
     s.finish();
 }
 
+/// DAP `cancel`: an evaluation running under a cancelled ticket is aborted the way a
+/// timed-out one is, long before its timeout, and says it was cancelled; a request sent
+/// under a ticket cancelled before it starts is refused without running; the session goes on.
+#[test]
+fn a_cancelled_evaluation_is_aborted_before_its_timeout() {
+    let mut s = Session::start("always", Some(20_000), &[]);
+    s.engine.issue_as(7);
+    let started = Instant::now();
+    let err = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(500));
+            s.engine.cancel(7);
+        });
+        s.eval("Spin.Value", EvalContext::Repl).unwrap_err().to_string()
+    });
+    let took = started.elapsed();
+    assert!(err.contains("was cancelled and aborted"), "{err}");
+    assert!(took >= Duration::from_millis(500) && took < Duration::from_secs(10), "{took:?}");
+    eprintln!("[measured] Spin cancelled after {took:?}");
+
+    // Ticket 7 is still the cancelled one: a request under it is refused before it runs.
+    let err = s.eval("local", EvalContext::Watch).unwrap_err().to_string();
+    assert_eq!(err, engine::CANCELLED);
+    // Another ticket runs.
+    s.engine.issue_as(8);
+    assert_eq!(s.answer("local", EvalContext::Watch), "1");
+    assert_eq!(s.answer("Probe.Answer", EvalContext::Watch), "42");
+    s.engine.issue_as(0);
+    s.drain(Duration::from_millis(100));
+    s.finish();
+}
+
 /// A bad mode is the launch's error, before anything starts.
 #[test]
 fn an_unknown_mode_fails_the_launch() {

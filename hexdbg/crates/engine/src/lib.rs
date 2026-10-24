@@ -36,6 +36,6 @@ pub use error::{msg, Error, Result};
 pub use launch::{LaunchConfig, OutputChunk};
 pub use procs::find_process_by_name;
 pub use module::{ModuleSummary, SourceSummary};
-pub use session::{DebugEvent, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
+pub use session::{DebugEvent, CANCELLED, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
 pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, SettingSource};
 pub use values::Variable;

@@ -363,14 +363,44 @@ pub enum Reply {
 
 enum Msg {
     Event(Event),
-    Request(Request, Sender<Result<Reply>>),
+    /// A request, its reply channel, and its cancel ticket ([`Cancel`]; 0 for none).
+    Request(Request, Sender<Result<Reply>>, u64),
     Output(OutputChunk),
 }
+
+/// DAP `cancel` (`supportsCancelRequest`), out of band: the protocol layer names each request
+/// it sends with a ticket (its DAP `seq`) and cancels by ticket from another thread while the
+/// controller is busy. The controller polls it where a request can run long -- the func-eval
+/// pump, which aborts a cancelled evaluation the way it aborts a timed-out one -- and refuses
+/// a request cancelled before it starts. Ticket 0 is never cancelled: the controller's own
+/// evaluations (breakpoint conditions, logpoints) run under it.
+#[derive(Default)]
+struct Cancel {
+    /// The ticket the protocol layer sends its next requests under.
+    issuing: std::sync::atomic::AtomicU64,
+    /// The ticket of the request the controller is answering; 0 between requests.
+    running: std::sync::atomic::AtomicU64,
+    /// The last ticket cancelled.
+    cancelled: std::sync::atomic::AtomicU64,
+}
+
+impl Cancel {
+    /// Whether the request the controller is answering has been cancelled.
+    fn requested(&self) -> bool {
+        use std::sync::atomic::Ordering::SeqCst;
+        let running = self.running.load(SeqCst);
+        running != 0 && self.cancelled.load(SeqCst) == running
+    }
+}
+
+/// What a cancelled request answers.
+pub const CANCELLED: &str = "cancelled";
 
 /// The handle the protocol layer holds: send requests. Events arrive on the receiver
 /// `start` hands back alongside it.
 pub struct Engine {
     tx: Sender<Msg>,
+    cancel: std::sync::Arc<Cancel>,
 }
 
 impl Engine {
@@ -387,17 +417,36 @@ impl Engine {
         let (tx, rx) = channel::<Msg>();
         let (etx, erx) = channel::<DebugEvent>();
         let controller_tx = tx.clone();
+        let cancel = std::sync::Arc::new(Cancel::default());
+        let controller_cancel = cancel.clone();
         std::thread::Builder::new()
             .name("hexdbg-controller".into())
-            .spawn(move || Controller::new(shim, rx, controller_tx, etx).run())
+            .spawn(move || Controller::new(shim, rx, controller_tx, etx, controller_cancel).run())
             .map_err(Error::Io)?;
-        Ok((Self { tx }, erx))
+        Ok((Self { tx, cancel }, erx))
     }
 
     pub fn request(&self, request: Request) -> Result<Reply> {
         let (rtx, rrx) = channel();
-        self.tx.send(Msg::Request(request, rtx)).map_err(|_| Error::State("the engine has stopped".into()))?;
+        let ticket = self.cancel.issuing.load(std::sync::atomic::Ordering::SeqCst);
+        self.tx.send(Msg::Request(request, rtx, ticket)).map_err(|_| Error::State("the engine has stopped".into()))?;
         rrx.recv().map_err(|_| Error::State("the engine dropped the request".into()))?
+    }
+
+    /// Send the requests that follow under `ticket` (the protocol's request `seq`), so that
+    /// [`Engine::cancel`] with it reaches them; 0 makes them uncancellable.
+    pub fn issue_as(&self, ticket: u64) {
+        self.cancel.issuing.store(ticket, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Cancel the request sent under `ticket`, from any thread: one not yet started is
+    /// refused with [`CANCELLED`], and a func-eval it is running is aborted. A request that
+    /// has already been answered is not affected. Only the last ticket cancelled is
+    /// remembered: the protocol layer refuses requests it still holds itself.
+    pub fn cancel(&self, ticket: u64) {
+        if ticket != 0 {
+            self.cancel.cancelled.store(ticket, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 }
 
@@ -1039,6 +1088,8 @@ struct Controller {
     /// Every target `gotoTargets` has handed out; a target's id is its index plus one. Code
     /// locations, so durable: an id stays good across stops (`goto.rs`).
     goto_places: Vec<GotoPlace>,
+    /// DAP `cancel`, shared with [`Engine`].
+    cancel: std::sync::Arc<Cancel>,
 }
 
 /// A breakpoint hit whose gates may make calls in the program: the thread that hit it and
@@ -1054,9 +1105,10 @@ struct GateWork {
 type Gated = Option<(Process, ComPtr<ICorDebugController>, Option<(ComPtr<ICorDebugThread>, StopReason)>)>;
 
 impl Controller {
-    fn new(shim: DbgShim, msgs: Receiver<Msg>, tx: Sender<Msg>, events: Sender<DebugEvent>) -> Self {
+    fn new(shim: DbgShim, msgs: Receiver<Msg>, tx: Sender<Msg>, events: Sender<DebugEvent>, cancel: std::sync::Arc<Cancel>) -> Self {
         Self {
             shim,
+            cancel,
             msgs,
             tx,
             events,
@@ -1090,8 +1142,11 @@ impl Controller {
                     self.dispatch(next);
                 }
             }
-            Msg::Request(req, reply) => {
-                let r = self.handle_request(req);
+            Msg::Request(req, reply, ticket) => {
+                use std::sync::atomic::Ordering::SeqCst;
+                self.cancel.running.store(ticket, SeqCst);
+                let r = if self.cancel.requested() { Err(Error::Message(CANCELLED.into())) } else { self.handle_request(req) };
+                self.cancel.running.store(0, SeqCst);
                 let _ = reply.send(r);
                 // A request another client sent while this one's func-eval ran.
                 while !self.postponed.is_empty() {
@@ -2465,6 +2520,8 @@ enum Allow {
 /// so a stuck initializer is past its reach; here the rude abort follows the gentle one.
 const ABORT_GRACE: Duration = Duration::from_millis(2000);
 const RUDE_ABORT_GRACE: Duration = Duration::from_millis(3000);
+/// How often an evaluation that is still running checks for DAP `cancel`.
+const CANCEL_POLL: Duration = Duration::from_millis(50);
 /// How many times one request asks again after running initializers. A chain can need one
 /// type after another (`Outer.Inner.Value`, a CoreLib body that reads two lazy statics),
 /// but not without end, and each type runs at most once per session anyway.
@@ -3570,6 +3627,10 @@ impl Controller {
 
     fn func_eval_pumped(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, what: &str, setup: impl FnOnce(&ComPtr<ICorDebugEval>) -> Result<()>) -> Result<EvalOutcome> {
         guard_not_in_callback()?;
+        // A cancelled request starts no further calls.
+        if self.cancel.requested() {
+            return Err(Error::Message(format!("{what} was not run: the request was {CANCELLED}")));
+        }
         let eval = com_get!(thread, CreateEval => ICorDebugEval)?;
         setup(&eval).map_err(|e| Error::Message(format!("{what} could not be run on this thread: {e}")))?;
         let process = s.process.attached.process.cast::<ICorDebugController>()?;
@@ -3608,11 +3669,16 @@ impl Controller {
         let mut skipped = 0u32;
         // When the evaluated code announced a wait on another thread and was aborted for it.
         let mut cross_thread: Option<Instant> = None;
+        // Aborted for DAP `cancel` rather than for its timeout.
+        let mut cancelled = false;
         let started = Instant::now();
         let finished = loop {
             let left = deadline.saturating_duration_since(Instant::now());
-            let msg = if left.is_zero() { Err(RecvTimeoutError::Timeout) } else { self.msgs.recv_timeout(left) };
+            let msg = if left.is_zero() { Err(RecvTimeoutError::Timeout) } else { self.msgs.recv_timeout(left.min(CANCEL_POLL)) };
             match msg {
+                // Not yet due: wait on, unless the request was cancelled (DAP `cancel`), which
+                // aborts the evaluation as its timeout would.
+                Err(RecvTimeoutError::Timeout) if Instant::now() < deadline && !(aborted == 0 && self.cancel.requested()) => {}
                 Ok(Msg::Event(ev)) => match self.during_eval(s, ev, &eval, eval_tid, &mut skipped, &mut cross_thread) {
                     DuringEval::Continue => {
                         if cross_thread.is_some() && aborted == 0 {
@@ -3631,6 +3697,9 @@ impl Controller {
                 Ok(Msg::Output(chunk)) => self.emit(DebugEvent::Output(chunk)),
                 Ok(request @ Msg::Request(..)) => self.postponed.push(request),
                 Err(RecvTimeoutError::Timeout) if aborted < 2 => {
+                    if aborted == 0 && Instant::now() < deadline {
+                        cancelled = true;
+                    }
                     // Stopped while the evaluation runs, then continued: `Stop` and
                     // `Continue` are counted, so the pair nets out around the abort.
                     let stopped = com_call!(process, Stop, 0);
@@ -3686,6 +3755,9 @@ impl Controller {
         if aborted > 0 {
             if let Some(v) = &value {
                 dispose(v);
+            }
+            if cancelled {
+                return Err(Error::Message(format!("{what} was {CANCELLED} and aborted; the program may have been left in a state it would not otherwise reach")));
             }
             return Err(Error::Message(format!(
                 "{what} did not finish within {ms} ms (funcEvalTimeoutMs) and was aborted; the program may have been left in a state it would not otherwise reach"
