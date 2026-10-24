@@ -62,6 +62,7 @@ impl Run {
             .iter()
             .map(|(marker, condition, log)| LineBreakpoint {
                 line: marker_line(&source, marker),
+                column: None,
                 condition: condition.map(str::to_string),
                 hit_condition: None,
                 log_message: log.map(str::to_string),

@@ -140,7 +140,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Autocomplete | `completions` | **Done 2026-10-24** (`engine::completions`): locals, `this`'s members and the frame class's statics; after `expr.` the receiver's instance members over its hierarchy (a struct copy's fields); after `Type.` its statics -- read without running anything in the program in any mode. VS Code's Debug Console drives it (vscode-smoke). |
 | Step-in targets | `stepInTargets` | **Done 2026-10-24** (`session::call_targets`/`target_follow_up`): the calls left in the statement, in the order they run (just-my-code: the frame's own module; step filtering: no accessors or operators); `stepIn` with a `targetId` stops only in that call -- out of the others, on into the statement, at the next statement if it is never made; the n-th of several same-named calls by count. Neither oracle supports it. |
 | Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |
-| Restart | `restart`, `restartFrame` | |
+| Restart | `restart`, `restartFrame` | **`restartFrame` done 2026-10-24, for the top frame** (`Controller::restart_frame`, `supportsRestartFrame`, `canRestart` on the top frame only): the frame moved to its method's first visible statement by `goto`'s `SetIP`, the stop re-established with reason `restart`. Its locals keep their values (nothing re-runs their initialisers) and its arguments are as the method left them. A deeper frame is refused, saying why: the runtime moves the leaf frame only (`CordbJITILFrame::SetIP`) and ICorDebug cannot drop frames without running them, so restarting one would mean stepping out first, running the code above it -- not done silently. Engine test `restart.rs`, vscode-smoke session 11. `restart` (the session) is left to the client, which VS Code emulates (session 3). |
 | Hover eval | `supportsEvaluateForHovers` | |
 | Value formatting | `supportsValueFormattingOptions` | **Done 2026-10-24** (`engine::format`): DAP `format.hex` on `evaluate`/`variables` (integral values at the type's width, two's complement, a char as `0x0041 'A'`), and Visual Studio's watch specifiers `, h` / `, d` / `, nq`; applied to the answer, never inside an evaluation. Neither oracle supports it. |
 | Paged stacks | `supportsDelayedStackTraceLoading` | Perf on deep/async stacks |
@@ -851,7 +851,7 @@ fallback. Turns "can't step into that" into "can."
 
 **Phase 6 — Execution control.** Set next statement → restart frame → data breakpoints
 → thread freeze → disassembly / memory. *(2026-10-24: set next statement done, §4E; restart
-frame is next. Also 2026-10-24, out of order: `readMemory` / `writeMemory` and
+frame done for the top frame, the same day. Also 2026-10-24, out of order: `readMemory` / `writeMemory` and
 `memoryReference` done, §4E; `disassemble` is not.)*
 
 **Phase 7 — Targets.** Pipe / SSH transport → multi-process → dump debugging (ClrMD

@@ -545,6 +545,7 @@ impl Adapter {
                         "supportsLoadedSourcesRequest": true,
                         // Set next statement: VS Code's "Jump to Cursor".
                         "supportsGotoTargetsRequest": true,
+                        "supportsRestartFrame": true,
                         // A value's bytes: VS Code's "View Binary Data". A write is checked
                         // against what this stop showed (`engine::memory`).
                         "supportsReadMemoryRequest": true,
@@ -789,8 +790,10 @@ impl Adapter {
                 let levels = args["levels"].as_u64().unwrap_or(0) as usize;
                 self.reply(request, self.engine.request(Request::StackTrace { thread_id, start, levels }), |r| match r {
                     Reply::StackTrace { frames, total } => Some(json!({
-                        "stackFrames": frames.iter().map(|f| {
+                        "stackFrames": frames.iter().enumerate().map(|(i, f)| {
                             let mut frame = json!({ "id": f.id, "name": f.name, "line": f.line, "column": f.column });
+                            // `restartFrame` takes the top frame only (`Controller::restart_frame`).
+                            frame["canRestart"] = json!(start == 0 && i == 0 && f.source.is_some());
                             if f.end_line > 0 {
                                 frame["endLine"] = json!(f.end_line);
                                 frame["endColumn"] = json!(f.end_column);
@@ -984,6 +987,12 @@ impl Adapter {
                 });
                 false
             }
+            "restartFrame" => {
+                // As `goto`: the response before the `stopped` (reason `restart`).
+                let frame_id = args["frameId"].as_u64().unwrap_or(0) as u32;
+                self.reply_before_events(request, || self.engine.request(Request::RestartFrame { frame_id }), |_| None);
+                false
+            }
             "goto" => {
                 // The response goes out before the `stopped` (reason `goto`) the engine
                 // emits, in the order the specification gives.
@@ -1081,6 +1090,7 @@ impl Adapter {
                     StopReason::Step => ("step", vec![], None),
                     StopReason::Pause => ("pause", vec![], None),
                     StopReason::Goto => ("goto", vec![], None),
+                    StopReason::Restart => ("restart", vec![], None),
                     StopReason::Exception { description } => ("exception", vec![], Some(description)),
                 };
                 let mut body = json!({ "reason": name, "threadId": thread_id, "allThreadsStopped": true });

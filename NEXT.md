@@ -23,6 +23,20 @@ only inside a primitive value this stop has shown -- **the user's call whether w
 should be offered at all**; dropping the capability switches it off). `cargo test` 379+ green,
 vscode-smoke **165/165** (ten sessions).
 
+**Overnight, third wave (merged, pushed):** **user-defined operators** in the evaluator (agent;
+C# 12.4.4-12.4.6 binding, every answer checked against the .NET 10 compiler; `nc-evaluate` 159
+divergences closed per arm, two classes triaged); **a struct copy's properties, `ToString`,
+methods, and a copy as argument or operand** (agent; under `always` a copy can be boxed as a
+call's argument by the existing step-5 escalation -- **flagged for the user**: it is how every
+struct argument is made, but say if it crosses "never made in the program"); **async causality
+stacks** (agent; `[Async]` caller frames read off the heap, new scenario `asyncchain`);
+**exit codes on Linux** (an interposed `waitpid`, as netcoredbg does); **`envFile`**;
+**inline (column) breakpoints**; **console lines for exceptions thrown** (vsdbg's
+`logging.exceptions`; `logging.moduleLoad` off by default here). The container restarted once,
+out of memory, with five agents building at once; agents resumed from their worktrees, now at
+most three at a time. difftest: `nc-evaluate`, `views`, `graphs`, `generics`, `gates` green on
+the merges.
+
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
 104/104. Since the paragraph below: the struct copy shown read-only (the user's choice), enums by

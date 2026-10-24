@@ -47,6 +47,9 @@ pub enum StopReason {
     /// The stop a `goto` re-established: the same stop, its thread moved (DAP's `goto`
     /// reason). Never the runtime's; nothing competes with it.
     Goto,
+    /// The stop a `restartFrame` re-established, its top frame moved to its method's first
+    /// statement (DAP's `restart` reason).
+    Restart,
 }
 
 impl StopReason {
@@ -68,7 +71,7 @@ impl StopReason {
                 StopReason::Entry => 3,
                 StopReason::Breakpoint(_) => 2,
                 StopReason::Pause => 1,
-                StopReason::Step | StopReason::Goto => 0,
+                StopReason::Step | StopReason::Goto | StopReason::Restart => 0,
             }
         }
         match (self, other) {
@@ -162,6 +165,8 @@ pub enum Request {
     SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
     /// Where a breakpoint on a line, or any line of a range, of a document would bind.
     BreakpointLocations { path: String, line: u32, end_line: Option<u32> },
+    /// DAP `restartFrame`: the top frame back to its method's first statement.
+    RestartFrame { frame_id: u32 },
     ConfigurationDone,
     Threads,
     StackTrace { thread_id: u32, start: usize, levels: usize },
@@ -1759,6 +1764,7 @@ impl Controller {
                 let statuses = self.synchronised(|this, modules| this.breakpoints.set_functions(&requests, modules));
                 Ok(Reply::Breakpoints(statuses))
             }
+            Request::RestartFrame { frame_id } => self.restart_frame(frame_id),
             Request::BreakpointLocations { path, line, end_line } => {
                 // A read over the symbols, so no stop is needed to answer it.
                 let empty = Modules::default();
@@ -2099,6 +2105,41 @@ impl Controller {
             .and_then(|i| self.goto_places.get(i))
             .cloned()
             .ok_or_else(|| Error::Message(format!("no goto target {target_id}; gotoTargets hands out the ids")))?;
+        self.set_next_statement(thread_id, place, StopReason::Goto)
+    }
+
+    /// DAP `restartFrame` (`supportsRestartFrame`), honestly: the top frame of a thread only,
+    /// moved to its method's first statement by `goto`'s `SetIP`, and the stop re-established
+    /// with reason `restart`. Its locals keep the values they have -- nothing re-runs their
+    /// initialisers -- and its arguments are as the method left them. A deeper frame is
+    /// refused: the runtime moves the leaf frame only (`CordbJITILFrame::SetIP`), and
+    /// ICorDebug has no way to drop the frames above one without running them.
+    fn restart_frame(&mut self, frame_id: u32) -> Result<Reply> {
+        let s = self.stopped_mut()?;
+        let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
+        let tid = s.frames[idx].0;
+        if s.walk(tid)?.first().copied() != Some(idx) {
+            return Err(Error::Message(format!(
+                "Only the top frame of a thread can be restarted: the runtime moves the leaf frame alone, and the frames above {} cannot be dropped without running them. Step out to it, then restart it.",
+                s.frames[idx].1.name
+            )));
+        }
+        let frame = &s.frames[idx].1;
+        let module = frame.module.ok_or_else(|| Error::Message(format!("{} has no module the debugger knows", frame.name)))?;
+        let point = s
+            .process
+            .modules
+            .get(module)
+            .and_then(|m| m.pdb.as_ref())
+            .and_then(|pdb| pdb.sequence_points(frame.method_token).iter().filter(|p| !p.hidden).min_by_key(|p| p.il_offset).copied())
+            .ok_or_else(|| Error::Message(format!("{} has no symbols to find its first statement by", frame.name)))?;
+        let place = GotoPlace::new(&s.process.modules, module, frame.method_token, point);
+        self.set_next_statement(tid, place, StopReason::Restart)
+    }
+
+    /// Move `thread_id`'s top frame to `place` (`goto`, `restartFrame`) and re-establish the
+    /// stop with `reason`.
+    fn set_next_statement(&mut self, thread_id: u32, place: GotoPlace, reason: StopReason) -> Result<Reply> {
         let generation = self.generation + 1;
         let s = self.stopped_mut()?;
         let tid = if thread_id == 0 { s.thread_id } else { thread_id };
@@ -2124,7 +2165,7 @@ impl Controller {
         let thread = s.process.threads.iter().find(|(id, _)| *id == tid).map(|(_, t)| t.clone()).unwrap_or_else(|| s.thread.clone());
         s.thread = thread;
         s.thread_id = tid;
-        s.reason = StopReason::Goto;
+        s.reason = reason.clone();
         s.generation = generation;
         s.frames.clear();
         s.walked.clear();
@@ -2134,7 +2175,7 @@ impl Controller {
         if let Some(text) = goto::advisory(if can > 0 { can } else { set }) {
             self.emit(DebugEvent::Log { text, source: None, line: None });
         }
-        self.emit(DebugEvent::Stopped { reason: StopReason::Goto, thread_id: tid });
+        self.emit(DebugEvent::Stopped { reason, thread_id: tid });
         Ok(Reply::Done)
     }
 

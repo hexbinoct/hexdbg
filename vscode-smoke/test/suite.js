@@ -1075,6 +1075,22 @@ async function inlineSession(check) {
   check("the lambda's parameter is in scope", n.ok && /^\d+$/.test(n.result), n);
   const locations = await session.customRequest("breakpointLocations", { source: { path: source }, line: line0 + 1 });
   check("breakpointLocations offers the statement and the lambda body", locations.breakpoints.length === 2 && locations.breakpoints[1].column === body0 + 1, locations);
+
+  // restartFrame: the top frame only says it can restart; restarting it stops again with
+  // reason `restart` on its first statement; a deeper frame is refused, said why.
+  const trace = await session.customRequest("stackTrace", { threadId: stop.threadId, startFrame: 0, levels: 3 });
+  check("only the top frame says canRestart", trace.stackFrames[0].canRestart === true && trace.stackFrames.slice(1).every((f) => !f.canRestart), trace.stackFrames.map((f) => [f.name, f.canRestart]));
+  const init = ext.traffic.find((t, i) => i >= from && t.dir === "<-" && t.m.type === "response" && t.m.command === "initialize");
+  check("initialize advertises supportsRestartFrame", init && init.m.body.supportsRestartFrame === true, init && init.m.body);
+  let refused = "";
+  try {
+    await session.customRequest("restartFrame", { frameId: trace.stackFrames[1].id });
+  } catch (e) {
+    refused = String(e && e.message);
+  }
+  check("a deeper frame's restart is refused, and why is said", /Only the top frame/.test(refused), refused);
+  const restarted = await andStop(session, "restartFrame", { frameId: trace.stackFrames[0].id }, "the restart stop");
+  check("the top frame's restart stops with reason restart on the same line", restarted.reason === "restart" && (await topFrame(session, restarted.threadId))[0].line === line0 + 1, restarted);
   const beforeContinue = ext.traffic.length;
   await session.customRequest("continue", { threadId: stop.threadId });
   await waitForEnd(beforeContinue);
