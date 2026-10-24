@@ -317,11 +317,40 @@ pub(crate) fn interpret(
             if memory.nullable_is_null(&other) == Some(true) {
                 return Ok(Got::Computed { value: "null".into(), type_name: declared, text: None });
             }
+            // An enum: by name, as the value layer shows a field of that enum (2026-10-24;
+            // until then `BindingFlags`, `MemberTypes`, ... were "not rendered yet").
+            if let Some(text) = enum_return_text(module, &props.signature, &other, modules) {
+                return Ok(Got::Computed { value: text, type_name: declared, text: None });
+            }
+            // Any other struct: the copy the interpreter holds, shown read-only with its
+            // fields (`values::StructCopy`).
+            if let Some(copy) = memory.struct_copy(&other).map_err(|e| Error::Unsupported(format!("{lead}{e}")))? {
+                return Err(Error::Copy(copy));
+            }
             Err(Error::Unsupported(format!(
                 "{lead}its value is of type '{declared}', which is not rendered yet"
             )))
         }
     }
+}
+
+/// A number a method returned at the enum its signature declares, by name; `None` where the
+/// return type is not an enum named by a `TypeDef` or `TypeRef` (a generic one is not read).
+pub(crate) fn enum_return_text(module: &Module, signature: &[u8], value: &Value, modules: &Modules) -> Option<String> {
+    let n = value.as_i64()?;
+    let (ret, _) = types::method_sig_shapes(&module.metadata, signature)?;
+    if ret.et != ELEMENT_TYPE_VALUETYPE {
+        return None;
+    }
+    let (_, class) = super::instantiate::class_of_token(module, ret.token?, modules).ok()?;
+    let (owner, td) = modules.for_class(&class).ok()?;
+    let width = match values::enum_underlying(owner, td)? {
+        ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 | ELEMENT_TYPE_BOOLEAN => 1,
+        ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_CHAR => 2,
+        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => 8,
+        _ => 4,
+    };
+    values::enum_text_of(&n.to_le_bytes()[..width], owner, td).ok()
 }
 
 /// A computed value as the value layer renders a read one (`eval::synthetic`).
@@ -338,7 +367,7 @@ fn computed(value: &super::primitive::CsValue, text: Option<String>) -> Got {
 /// value takes, so a property's `3` and a field's `3` cannot drift apart — difftest
 /// fingerprints its entries on the exact text, and two renderers that agree today are two
 /// renderers that disagree after the next edit.
-fn narrow(value: &Value, declared: &str) -> Option<super::primitive::CsValue> {
+pub(crate) fn narrow(value: &Value, declared: &str) -> Option<super::primitive::CsValue> {
     use super::primitive::CsValue;
     let i = value.as_i64();
     let f = value.as_f64();

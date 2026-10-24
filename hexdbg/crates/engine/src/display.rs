@@ -101,6 +101,21 @@ pub fn render(
     Some(out)
 }
 
+/// Render `spec.display` with each fragment answered by `fragment` (its expression and
+/// whether `,nq` was given): for a value with no live handle, a struct copy the evaluation
+/// holds (`values::StructCopy`). `None` from a fragment abandons the display, as an
+/// unsupported fragment does in `render`.
+pub(crate) fn render_with(spec: &Spec, mut fragment: impl FnMut(&str, bool) -> Option<String>) -> Option<String> {
+    let mut out = String::new();
+    for piece in parse_format(&spec.display) {
+        match piece {
+            Fragment::Literal(text) => out.push_str(&text),
+            Fragment::Expr { expr, nq } => out.push_str(&fragment(expr.trim(), nq)?),
+        }
+    }
+    Some(out)
+}
+
 /// Whether a type's display should be skipped: it is already being rendered further up, or
 /// displays have composed as deep as they may.
 pub fn re_entered(key: (usize, u32), stack: &[(usize, u32)]) -> bool {

@@ -149,6 +149,119 @@ pub enum Node {
     Lazy { source: Source, name: String, pending: Vec<crate::funceval::Pending> },
 }
 
+/// A struct copy the evaluation holds (2026-10-24): an answer of a value type the
+/// interpreter read out of the program -- `byName["unit"]`, a `Point` an indexer's body
+/// `ldobj`'d from an entry -- for which no live value exists, since nothing in the program
+/// holds that copy. Shown read-only, as Visual Studio shows a func-eval's struct result: its
+/// type and its fields, each a value the program holds (an object), a computed one (a
+/// number, a string), or a struct copy of its own. Its parts cannot be written: a write would
+/// change a copy nobody reads, which is C#'s CS1612 (`STRUCT_COPY_WRITE`). Nothing is made in
+/// the program for it, in any mode; a node of one re-reads its path, as every node does.
+#[derive(Clone)]
+pub struct StructCopy {
+    pub type_name: String,
+    pub fields: Vec<(String, CopyField)>,
+    /// Its `[DebuggerDisplay]`, rendered from the copy's own fields where every fragment
+    /// names one (`Point`'s `({X}, {Y})`); `None` shows the type in braces.
+    pub display: Option<String>,
+}
+
+#[derive(Clone)]
+pub enum CopyField {
+    Live(ComPtr<ICorDebugValue>),
+    Computed { value: String, type_name: String },
+    Copy(StructCopy),
+    /// A field the evaluation cannot show (an object it built itself, ...), and why.
+    Unavailable(String),
+}
+
+impl std::fmt::Debug for StructCopy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.fields.iter().map(|(n, _)| n.as_str()).collect();
+        write!(f, "StructCopy({}: {})", self.type_name, names.join(", "))
+    }
+}
+
+impl StructCopy {
+    /// How the copy is shown: its type in braces, as any struct with no presentation is.
+    pub fn text(&self) -> String {
+        self.display.clone().unwrap_or_else(|| format!("{{{}}}", self.type_name))
+    }
+
+    /// A field's text, for a display fragment naming it: `None` where it cannot be shown.
+    pub fn field_text(&self, name: &str, nq: bool, modules: &Modules) -> Option<String> {
+        match &self.fields.iter().find(|(n, _)| n == name)?.1 {
+            CopyField::Computed { value, type_name } if nq && type_name == "string" => {
+                Some(value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(value).to_string())
+            }
+            CopyField::Computed { value, .. } => Some(value.clone()),
+            CopyField::Live(v) => {
+                if nq {
+                    if let Ok(Some(text)) = string_text(v) {
+                        return Some(text);
+                    }
+                }
+                describe(v, modules, None).ok().map(|d| d.value)
+            }
+            CopyField::Copy(inner) => Some(inner.text()),
+            CopyField::Unavailable(_) => None,
+        }
+    }
+
+    /// A field of the copy as a value: a live one as it is, a computed one or a nested copy
+    /// as the markers the rest of the engine reads them by.
+    pub fn field(&self, name: &str) -> Result<ComPtr<ICorDebugValue>> {
+        match self.fields.iter().find(|(n, _)| n == name).map(|(_, f)| f) {
+            Some(CopyField::Live(v)) => Ok(v.clone()),
+            Some(CopyField::Computed { value, type_name }) => Err(crate::Error::Synthetic { value: value.clone(), type_name: type_name.clone() }),
+            Some(CopyField::Copy(inner)) => Err(crate::Error::Copy(inner.clone())),
+            Some(CopyField::Unavailable(why)) => Err(crate::Error::Message(why.clone())),
+            None => Err(crate::Error::Message(format!("'{}' does not contain a definition for '{name}'", self.type_name))),
+        }
+    }
+}
+
+/// C#'s CS1612, for a write into a struct copy: what Visual Studio answers when a field of
+/// a func-eval's struct result is edited. `receiver` is the expression the copy came from.
+pub fn struct_copy_write(receiver: &str) -> String {
+    format!("Cannot modify the return value of '{receiver}' because it is not a variable")
+}
+
+/// The row of a struct copy: its text, and a node that expands to its fields by reading
+/// `source` again.
+pub fn copy_variable(name: String, copy: &StructCopy, source: Source, table: &mut ValueTable) -> Variable {
+    let reference = if copy.fields.is_empty() { 0 } else { table.add(Node::Object { source, frame: None }) };
+    let named = (!copy.fields.is_empty()).then_some(copy.fields.len() as u32);
+    Variable { name, value: copy.text(), type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false }
+}
+
+/// A struct copy's fields as rows, in metadata order, each under `source`'s path.
+pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Vec<Variable> {
+    copy.fields
+        .iter()
+        .map(|(name, field)| {
+            let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
+            match field {
+                CopyField::Live(v) => variable(name.clone(), v, child, modules, table, frame),
+                CopyField::Computed { value, type_name } => {
+                    Variable { name: name.clone(), value: value.clone(), type_name: type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
+                }
+                CopyField::Copy(inner) => copy_variable(name.clone(), inner, child, table),
+                CopyField::Unavailable(why) => Variable {
+                    name: name.clone(),
+                    value: format!("<unavailable: {why}>"),
+                    type_name: String::new(),
+                    reference: 0,
+                    named: None,
+                    indexed: None,
+                    may_be_uninitialised: false,
+                    lazy: false,
+                },
+            }
+        })
+        .collect()
+}
+
 pub struct ValueTable {
     generation: u32,
     nodes: Vec<Node>,
@@ -1588,7 +1701,7 @@ pub fn quote(s: &str) -> String {
 
 // ---------------------------------------------------------------- enums
 
-fn is_enum(module: &Module, token: u32) -> Result<bool> {
+pub(crate) fn is_enum(module: &Module, token: u32) -> Result<bool> {
     let props = module.metadata.type_def_props(token)?;
     let base = match props.extends >> 24 {
         0x01 => module.metadata.type_ref_full_name(props.extends)?,
@@ -1603,7 +1716,12 @@ fn enum_text(v: &ComPtr<ICorDebugValue>, module: &Module, token: u32) -> Result<
     if !is_enum(module, token)? {
         return Ok(None);
     }
-    let raw = read_generic(v)?;
+    enum_text_of(&read_generic(v)?, module, token).map(Some)
+}
+
+/// An enum value from its bytes (the underlying integer, at its width), by name.
+pub(crate) fn enum_text_of(raw: &[u8], module: &Module, token: u32) -> Result<String> {
+    let raw = raw.to_vec();
     let value = le_u64(&raw);
     let signed = |bytes: &[u8]| le_i64(bytes);
     let mut names: Vec<(u64, String)> = Vec::new();
@@ -1618,15 +1736,15 @@ fn enum_text(v: &ComPtr<ICorDebugValue>, module: &Module, token: u32) -> Result<
     }
     let masked = value & mask(raw.len());
     if let Some((_, name)) = names.iter().find(|(v, _)| *v == masked) {
-        return Ok(Some(name.clone()));
+        return Ok(name.clone());
     }
     let flags = module.metadata.custom_attribute(token, "System.FlagsAttribute").is_some();
     if flags && masked != 0 {
         if let Some(text) = flags_text(masked, &names) {
-            return Ok(Some(text));
+            return Ok(text);
         }
     }
-    Ok(Some(signed(&raw).to_string()))
+    Ok(signed(&raw).to_string())
 }
 
 /// A `[Flags]` value as its members, the way `Enum.ToString` composes it: members are
@@ -1920,6 +2038,8 @@ fn property_row(
         Err(crate::Error::Synthetic { value, type_name }) => {
             Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
         }
+        // A struct copy a getter computed: shown with its fields, read-only.
+        Err(crate::Error::Copy(copy)) => copy_variable(name, &copy, child, table),
         Err(e) => Variable {
             name,
             value: format!("<unavailable: {e}>"),

@@ -626,7 +626,11 @@ impl Stopped {
             Source::Expression { frame, expression } => eval::evaluate(expression, &self.frames[*frame].1, &self.process.modules),
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
-                let value = self.resolve(parent)?;
+                // A field of a struct copy the evaluation holds is read from the copy.
+                let value = match self.resolve(parent) {
+                    Err(Error::Copy(copy)) => return copy.field(name),
+                    other => other?,
+                };
                 // The field first, then the property: a row that was *built* by running a
                 // getter (`linked.First`) is re-read the same way when a client expands it,
                 // or the expansion reports that the type has no such field -- which is
@@ -664,6 +668,9 @@ impl Stopped {
     /// through it would change that field under the property's name. A property here is
     /// refused by what it is instead (`eval::field_target`).
     fn resolve_target(&mut self, source: &Source) -> Result<ComPtr<ICorDebugValue>> {
+        if let Some(receiver) = self.copy_receiver(source) {
+            return Err(Error::Message(values::struct_copy_write(&receiver)));
+        }
         match source {
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
@@ -702,6 +709,15 @@ impl Stopped {
         values::assign_from(target, &rhs, &self.process.modules)
     }
 
+    /// The expression a write's target is a part of, where that is a struct copy the
+    /// evaluation holds (`values::StructCopy`): a field of `byName["unit"]`, through a row of
+    /// the copy's expansion or a `setExpression` naming it. Such a write changes a copy no one
+    /// reads, which C# refuses (CS1612) and Visual Studio refuses with C#'s words.
+    fn copy_receiver(&mut self, source: &Source) -> Option<String> {
+        let (parent, text) = copy_parent(source)?;
+        matches!(self.resolve(&parent), Err(Error::Copy(_))).then_some(text)
+    }
+
     /// The property a write to `source` assigns through its setter (step 5), read fresh: a
     /// row of an object or of its static members, or a `setExpression` naming a property.
     /// `None` for a field, a local, an element, or a property with no setter, which are
@@ -710,7 +726,10 @@ impl Stopped {
         match source {
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
-                let value = self.resolve(parent)?;
+                let value = match self.resolve(parent) {
+                    Err(Error::Copy(_)) => return Ok(None),
+                    other => other?,
+                };
                 eval::getter::setter_of(&value, name, &self.process.modules, Some(&raw_frame))
             }
             Source::Expression { frame, expression } => eval::setter_target(expression, &self.frames[*frame].1, &self.process.modules),
@@ -817,7 +836,11 @@ impl Stopped {
                 // If this node is presented as a collection view, its children are not its
                 // fields, and the path a set follows has to be the one the read came back
                 // on (`values::view_child_source`).
-                let resolved = self.resolve(&source)?;
+                let resolved = match self.resolve(&source) {
+                    // A struct copy's field: the write is refused at the target (CS1612).
+                    Err(Error::Copy(_)) => return Ok(Source::Member { parent: Box::new(source), name: name.to_string() }),
+                    other => other?,
+                };
                 if let Some(child) = values::view_child_source(&source, &resolved, name, &self.process.modules)? {
                     return Ok(child);
                 }
@@ -1344,6 +1367,7 @@ impl Controller {
                 match read {
                     Ok(text) => Ok(text),
                     Err(Error::Synthetic { value, .. }) => Ok(value),
+                    Err(Error::Copy(copy)) => Ok(copy.text()),
                     Err(e) => Err(e.to_string()),
                 }
             }
@@ -1391,6 +1415,7 @@ impl Controller {
             Some(frame) => match eval::evaluate(expr, frame, modules) {
                 Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| d.value).map_err(|e| e.to_string()),
                 Err(Error::Synthetic { value, .. }) => Ok(value),
+                Err(Error::Copy(copy)) => Ok(copy.text()),
                 Err(e) => Err(e.to_string()),
             },
         });
@@ -2132,7 +2157,14 @@ impl Stopped {
             Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } => {
                 // The value is fetched fresh, along its path: a read a call may serve, since
                 // the path may run a getter (section 8 question 10).
-                let resolved = funceval::with_calls(|| self.resolve(source))?;
+                let resolved = match funceval::with_calls(|| self.resolve(source)) {
+                    // A struct copy the evaluation holds: its fields, from the copy read again.
+                    Err(Error::Copy(copy)) => {
+                        let raw_frame = self.frames[source.frame()].1.frame.clone();
+                        return Ok(values::copy_children(&copy, source, &self.process.modules, &mut self.values, Some(&raw_frame)));
+                    }
+                    other => other?,
+                };
                 values::children(node, &resolved, &self.process.modules, &mut self.values, start, count)
             }
         }
@@ -2223,6 +2255,7 @@ impl Controller {
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
             Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            Err(Error::Copy(copy)) => Ok(values::copy_variable(expression, &copy, source, &mut s.values)),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
@@ -2307,6 +2340,7 @@ impl Controller {
             return Ok(vec![match read {
                 Ok(v) => v,
                 Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
+                Err(Error::Copy(copy)) => values::copy_variable(name, &copy, source, &mut s.values),
                 Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
             }]);
         }
@@ -2550,6 +2584,11 @@ impl Controller {
 
     /// `setVariable`, in a mode that makes calls.
     fn set_variable(&mut self, s: &mut Stopped, reference: u32, name: String, text: String) -> Result<Variable> {
+        // A row of a struct copy's expansion (CS1612): the node's value read as the request
+        // reads it, before `child_source` reads it without calls.
+        if let Some(Node::Object { source: parent, .. }) = s.values.get(reference).cloned() {
+            self.refuse_copy_write(s, &Source::Member { parent: Box::new(parent), name: name.clone() })?;
+        }
         let source = s.child_source(reference, &name)?;
         self.write(s, &source, &name, &text, false)?;
         self.read_back(s, name, source)
@@ -2573,6 +2612,7 @@ impl Controller {
     /// a string the program does not hold, made first and then stored; anything else as the
     /// engine always has (`Stopped::assign`).
     fn write(&mut self, s: &mut Stopped, source: &Source, quoted: &str, text: &str, expression: bool) -> Result<()> {
+        self.refuse_copy_write(s, source)?;
         if let Some(setter) = s.setter_for(source)? {
             return self.call_setter(s, source, quoted, text, setter);
         }
@@ -2689,6 +2729,21 @@ impl Controller {
                 let _ = com_call!(handle, Dispose);
                 Err(e)
             }
+        }
+    }
+
+    /// C#'s CS1612 for a write into a struct copy the evaluation holds (`values::StructCopy`),
+    /// in a mode that makes calls: the target's parent is read as the request reads it, so a
+    /// read that needs a call (`byName["unit"]` hashes its key) makes it here too. Under
+    /// `never` the same refusal comes from `Stopped::resolve_target`.
+    fn refuse_copy_write(&mut self, s: &mut Stopped, target: &Source) -> Result<()> {
+        let Some((parent, receiver)) = copy_parent(target) else { return Ok(()) };
+        let thread_id = s.frames[parent.frame()].0;
+        let _replay = funceval::ReplayGuard::open();
+        let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&receiver), Vec::new(), |s| funceval::with_calls(|| s.resolve(&parent)));
+        match read {
+            Err(Error::Copy(_)) => Err(Error::Message(values::struct_copy_write(&receiver))),
+            _ => Ok(()),
         }
     }
 
@@ -2929,6 +2984,7 @@ impl Controller {
         match read {
             // A property whose getter computes its value answers with no live value behind it.
             Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            Err(Error::Copy(copy)) => Ok(values::copy_variable(name, &copy, source, &mut s.values)),
             other => other,
         }
     }
@@ -4142,5 +4198,38 @@ mod tests {
         assert!(!filters.user_unhandled_matches("System.Exception"), "a set replaces, it does not accumulate");
         let err = filters.set(&[ExceptionFilter { id: "mda".into(), condition: None }]).unwrap_err();
         assert!(err.to_string().contains("unknown exception filter"), "{err}");
+    }
+}
+
+/// A path as the expression a user would write for it, for a message: `byName["unit"]`,
+/// `byName["unit"].Inner`, `local.Field[2]`.
+fn source_text(source: &Source) -> String {
+    match source {
+        Source::Local { name, .. } => name.clone(),
+        Source::Expression { expression, .. } => expression.clone(),
+        Source::Member { parent, name } => format!("{}.{name}", source_text(parent)),
+        Source::Element { parent, indices } => {
+            let indices: Vec<String> = indices.iter().map(u32::to_string).collect();
+            format!("{}[{}]", source_text(parent), indices.join(", "))
+        }
+        Source::Proxy { parent } => source_text(parent),
+    }
+}
+
+/// The value a write's target is a part of, and how a user would write it: a row's parent,
+/// or what precedes `.Name` in a `setExpression` (`byName["unit"]` of `byName["unit"].X`).
+/// What `copy_receiver` asks about: whether that is a struct copy.
+fn copy_parent(source: &Source) -> Option<(Source, String)> {
+    match source {
+        Source::Member { parent, .. } => Some(((**parent).clone(), source_text(parent))),
+        Source::Expression { frame, expression } => {
+            let (prefix, last) = expression.trim().rsplit_once('.')?;
+            let (prefix, last) = (prefix.trim(), last.trim());
+            if prefix.is_empty() || last.is_empty() || !last.chars().all(|c| c.is_alphanumeric() || c == '_') || last.starts_with(|c: char| c.is_ascii_digit()) {
+                return None;
+            }
+            Some((Source::Expression { frame: *frame, expression: prefix.to_string() }, prefix.to_string()))
+        }
+        _ => None,
     }
 }

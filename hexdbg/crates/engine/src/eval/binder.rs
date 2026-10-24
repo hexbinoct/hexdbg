@@ -196,6 +196,9 @@ enum Carried {
     Computed(CsValue),
     /// A method that returned nothing. C#'s own `void`, and the end of a chain.
     Void,
+    /// A struct copy the interpretation computed (`values::StructCopy`): shown with its
+    /// fields, and a member of it is read from the copy; nothing else is done with one.
+    Copy(values::StructCopy),
     /// M5: a lambda the user wrote, on its way to a parameter that takes a delegate. It is
     /// never a *result* -- `evaluate("x => x")` has nothing to show and says so -- only ever
     /// an argument, which is why it carries no type and takes no part in conversions beyond
@@ -254,6 +257,7 @@ fn as_value(walked: Result<Carried>, frame: &FrameInfo, modules: &Modules) -> Re
             "an expression that returns no value cannot be an operand".to_string(),
         )),
         Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+        Ok(Carried::Copy(_)) => Err(Error::Unsupported(String::new())),
         Err(e) => Err(e),
     }
 }
@@ -325,6 +329,7 @@ fn run_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) -
             type_name: "void".to_string(),
         }),
         Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+        Carried::Copy(copy) => Err(Error::Copy(copy)),
     }
 }
 
@@ -601,6 +606,20 @@ fn continue_chain(
         taken += 1;
         match link {
             Link::Member { name, type_args, null_conditional } => {
+                // A field of a struct copy: read from the copy, as `byName["unit"].X` reads
+                // the field of the struct the lookup returned.
+                if let Carried::Copy(copy) = &current {
+                    current = match copy.field(&name) {
+                        Ok(v) => Carried::Live(v),
+                        Err(Error::Synthetic { value, type_name }) => match super::parse_primitive(&value, &type_name) {
+                            Some(cs) => Carried::Computed(cs),
+                            None => return Err(Error::Synthetic { value, type_name }),
+                        },
+                        Err(Error::Copy(inner)) => Carried::Copy(inner),
+                        Err(e) => return Err(e),
+                    };
+                    continue;
+                }
                 let Carried::Live(value) = &current else {
                     return Err(Error::Unsupported(format!(
                         "'{name}' is read from a computed value, and only a live value has members"
@@ -639,6 +658,7 @@ fn continue_chain(
                                 None => return Err(Error::Synthetic { value, type_name }),
                             }
                         }
+                        Some(Err(Error::Copy(copy))) => Carried::Copy(copy),
                         Some(Err(e)) => return Err(e),
                         None => return Err(super::grown(no_field, &note)),
                     },
@@ -756,6 +776,12 @@ fn continue_chain(
                             "'{quoted}' is not evaluated: the receiver returns no value"
                         )))
                     }
+                    Carried::Copy(copy) => {
+                        return Err(Error::Unsupported(format!(
+                            "'{quoted}' is not evaluated: its receiver is a copy of a '{}' the evaluation holds: {COPY_REFUSED}",
+                            copy.type_name
+                        )))
+                    }
                 };
             }
         }
@@ -766,6 +792,13 @@ fn continue_chain(
 // =========================================================================================
 // Binding one call
 // =========================================================================================
+
+/// What a struct copy cannot yet be used for: an argument, a receiver, an operand.
+const COPY_REFUSED: &str = "a copy of a struct the evaluation holds is shown and its fields read, and nothing else is done with one yet";
+
+fn copy_argument(copy: &values::StructCopy) -> Error {
+    Error::Unsupported(format!("a copy of a '{}' the evaluation holds cannot be an argument: {COPY_REFUSED}", copy.type_name))
+}
 
 /// How the call named its receiver, which C# treats as three different situations.
 enum Receiver {
@@ -990,6 +1023,7 @@ pub(super) fn index_by_positions(
         Carried::Live(v) => Ok(v),
         Carried::Computed(v) => Err(super::synthetic(&v)),
         Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+        Carried::Copy(copy) => Err(Error::Copy(copy)),
         Carried::Void => Err(Error::Synthetic {
             value: "Expression has been evaluated and has no value".to_string(),
             type_name: "void".to_string(),
@@ -1045,7 +1079,7 @@ fn positions(args: &[Arg], frame: &FrameInfo, modules: &Modules) -> Option<Vec<i
         let value = match &arg.value {
             Carried::Computed(v) => v.clone(),
             Carried::Live(v) => super::primitive_of(v, modules, frame)?,
-            Carried::Void | Carried::Lambda(_) => return None,
+            Carried::Void | Carried::Lambda(_) | Carried::Copy(_) => return None,
         };
         out.push(match value {
             CsValue::SByte(v) => i64::from(v),
@@ -2001,6 +2035,7 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
             Carried::Computed(value) => Ok(computed_argument(value, false, modules)),
             Carried::Void => Err(Error::Message("an expression that returns no value cannot be an operand".to_string())),
             Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+            Carried::Copy(copy) => Err(copy_argument(&copy)),
         };
     }
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
@@ -2066,6 +2101,7 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
                         "'{text}' returns no value, so it cannot be an argument"
                     ))),
                     Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+                    Ok(Carried::Copy(copy)) => Err(copy_argument(&copy)),
                     Err(e) => Err(e),
                 });
             }
@@ -2299,6 +2335,11 @@ fn run_call(
                 Carried::Computed(cs)
             } else if let Some(d) = memory.decimal_of(&other) {
                 Carried::Computed(CsValue::Decimal(d))
+            } else if let Some(text) = super::getter::enum_return_text(module, &candidate.signature, &other, modules) {
+                // An enum, by name: it has no `CsValue`, so the chain ends here, shown.
+                return Err(Error::Synthetic { value: text, type_name: declared });
+            } else if let Some(copy) = memory.struct_copy(&other).map_err(|e| Error::Unsupported(format!("{lead}{e}")))? {
+                Carried::Copy(copy)
             } else {
                 return Err(Error::Unsupported(format!(
                     "{lead}it returns a '{declared}', which is not rendered yet"
@@ -2360,6 +2401,7 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, 
         Carried::Void => Err(Error::Message(format!(
             "{lead}an expression that returns no value cannot be an argument"
         ))),
+        Carried::Copy(copy) => Err(copy_argument(&copy)),
     }
 }
 

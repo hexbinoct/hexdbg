@@ -170,17 +170,14 @@ fn a_runtime_method_infos_base_rows_are_its_own() {
 
 /// An array of an enum named by a `TypeDef` holds the enum's zeroes, so `|=` on an element
 /// is integer arithmetic (interpreted, `never`); and the `graphs` row that refused at it now
-/// gets past it.
+/// gets past it -- and since 2026-10-24 is shown by name, as both oracles show it.
 #[test]
 fn a_value_type_named_by_a_typedef_is_a_value_type() {
     let s = Stop::at("FuncEval", "funceval", "never");
     assert_eq!(s.answer("FuncEval.Dispatch.Flags(2)"), "21");
     drop(s);
     let s = Stop::at("Graphs", "caught", "always");
-    match s.eval("error.TargetSite.InvocationFlags") {
-        Ok(v) => panic!("answered {v:?}: InvocationFlags is an enum this engine does not render yet"),
-        Err(e) => assert!(e.to_string().contains("which is not rendered yet"), "{e}"),
-    }
+    assert_eq!(s.answer("error.TargetSite.InvocationFlags"), "Initialized");
 }
 
 /// III.2.1: `constrained.` on a struct that does not override `Equals` boxes it, and the box

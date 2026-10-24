@@ -2610,6 +2610,124 @@ impl DebuggeeMemory<'_> {
         None
     }
 
+    /// A struct copy the interpretation holds, for showing (`values::StructCopy`): every
+    /// instance field by name, a number at the field's declared type (an enum by name), an
+    /// object the program holds as its live value, a string, a decimal or a nullable as the
+    /// value it spells, and a struct field as a copy of its own. `None` for anything that is
+    /// not a struct copy.
+    pub fn struct_copy(&mut self, value: &Value) -> R<Option<values::StructCopy>> {
+        let Value::Struct { ty, fields } = value else { return Ok(None) };
+        let t = self.type_at(*ty)?;
+        let type_name = types::type_name(&t, self.modules).unwrap_or_else(|_| "?".into());
+        let generics: Vec<String> = types::type_parameters(&t)?.iter().map(|a| types::type_name(a, self.modules).unwrap_or_else(|_| "?".into())).collect();
+        let mut out = Vec::with_capacity(fields.len());
+        for (field, v) in fields {
+            let slot = self.field_at(*field)?;
+            let (class, token) = (slot.class.clone(), slot.token);
+            let (module, _) = self.modules.for_class(&class)?;
+            let props = module.metadata.field_props(token)?;
+            let sig = props.signature.get(1..).unwrap_or_default().to_vec();
+            let declared = types::type_name_from_sig(&module.metadata, &sig, &generics, &[]);
+            let enum_of = self.enum_of_field_sig(module, &sig);
+            // An auto-property's backing field under the property's name, as the value
+            // layer shows a live struct's (`values::display_field_name`).
+            out.push((values::display_field_name(&props.name), self.copy_field(v, &declared, enum_of)?));
+        }
+        let mut copy = values::StructCopy { type_name, fields: out, display: None };
+        // Its `[DebuggerDisplay]`, where every fragment names one of its fields; a fragment
+        // that needs anything more leaves the type in braces (a copy runs no code).
+        if let Some((_, Some(spec))) = crate::display::lookup(&t, self.modules) {
+            copy.display = crate::display::render_with(&spec, |expr, nq| copy.field_text(expr, nq, self.modules));
+            if let Some(renamed) = spec.type_name {
+                copy.type_name = renamed;
+            }
+        }
+        Ok(Some(copy))
+    }
+
+    /// One field of a struct copy, at the type the field declares.
+    fn copy_field(&mut self, v: &Value, declared: &str, enum_of: Option<(usize, u32, u32)>) -> R<values::CopyField> {
+        use values::CopyField;
+        let shown = |cs: &super::primitive::CsValue| match super::synthetic(cs) {
+            crate::Error::Synthetic { value, type_name } => CopyField::Computed { value, type_name },
+            other => CopyField::Unavailable(other.to_string()),
+        };
+        Ok(match v {
+            Value::Obj(r) if r.is_null() => CopyField::Computed { value: "null".into(), type_name: declared.to_string() },
+            Value::Obj(r) => match self.value_of(*r) {
+                Some(live) => CopyField::Live(live.clone()),
+                None => CopyField::Unavailable("the value is not one the program holds".into()),
+            },
+            Value::Str(text) => shown(&super::primitive::CsValue::String(text.clone())),
+            Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => {
+                if let Some((module_idx, td, et)) = enum_of {
+                    let module = self.modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+                    let width = match et {
+                        ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 | ELEMENT_TYPE_BOOLEAN => 1,
+                        ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_CHAR => 2,
+                        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => 8,
+                        _ => 4,
+                    };
+                    let raw = v.as_i64().unwrap_or(0).to_le_bytes()[..width].to_vec();
+                    let text = values::enum_text_of(&raw, module, td)?;
+                    return Ok(CopyField::Computed { value: text, type_name: declared.to_string() });
+                }
+                match super::getter::narrow(v, declared) {
+                    Some(cs) => shown(&cs),
+                    None => CopyField::Unavailable(format!("a field of type '{declared}' is not rendered yet")),
+                }
+            }
+            Value::Struct { fields, .. } => {
+                if let Some(d) = self.decimal_of(v) {
+                    shown(&super::primitive::CsValue::Decimal(d))
+                } else if self.nullable_is_null(v) == Some(true) {
+                    CopyField::Computed { value: "null".into(), type_name: declared.to_string() }
+                } else if self.nullable_is_null(v) == Some(false) {
+                    let inner = self.struct_field_named(fields, "value").cloned();
+                    let inner_name = declared.trim_end_matches('?').to_string();
+                    match inner {
+                        Some(inner) => self.copy_field(&inner, &inner_name, None)?,
+                        None => CopyField::Unavailable("a nullable's value could not be read".into()),
+                    }
+                } else {
+                    match self.struct_copy(v)? {
+                        Some(copy) => CopyField::Copy(copy),
+                        None => CopyField::Unavailable("not a struct".into()),
+                    }
+                }
+            }
+            Value::Built(_) => CopyField::Unavailable("an object this evaluation built, which exists nowhere in the program".into()),
+            Value::Lambda(_) => CopyField::Unavailable("a lambda written in the expression".into()),
+            Value::ByRef(_) => CopyField::Unavailable("a managed pointer the evaluation holds".into()),
+            Value::TypeHandle(_) | Value::FieldHandle(_) => CopyField::Unavailable("a runtime handle the evaluation holds".into()),
+        })
+    }
+
+    /// The enum a field signature names (`VALUETYPE` and a `TypeDefOrRef` coded index), as
+    /// its module, `TypeDef` and underlying element type; `None` for anything else.
+    fn enum_of_field_sig(&self, module: &crate::module::Module, sig: &[u8]) -> Option<(usize, u32, u32)> {
+        if u32::from(*sig.first()?) != ELEMENT_TYPE_VALUETYPE {
+            return None;
+        }
+        // II.23.2: a compressed unsigned integer.
+        let b = sig.get(1..)?;
+        let coded = match b[0] {
+            x if x & 0x80 == 0 => u32::from(x),
+            x if x & 0xC0 == 0x80 => (u32::from(x & 0x3F) << 8) | u32::from(*b.get(1)?),
+            x => (u32::from(x & 0x1F) << 24) | (u32::from(*b.get(1)?) << 16) | (u32::from(*b.get(2)?) << 8) | u32::from(*b.get(3)?),
+        };
+        let table = match coded & 3 {
+            0 => 0x02,
+            1 => 0x01,
+            _ => return None,
+        };
+        let token = (table << 24) | (coded >> 2);
+        let (_, class) = super::instantiate::class_of_token(module, token, self.modules).ok()?;
+        let (owner, td) = self.modules.for_class(&class).ok()?;
+        let et = values::enum_underlying(owner, td)?;
+        Some((self.module_index(owner).ok()?, td, et))
+    }
+
     /// The `Decimal` a struct copy of `System.Decimal` holds, from its `_flags`, `_hi32`
     /// and `_lo64` fields -- the layout the debuggee has. `None` when the value is not a
     /// decimal at all, which is how the callers below decline a value they cannot spell.
