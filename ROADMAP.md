@@ -533,6 +533,19 @@ lies rather than crashes. Put an agent on the other end and *nobody eyeballs the
 at all* — the lie propagates into code edits at machine speed. Every argument for
 Phase 0 before features gets stronger here, not weaker.
 
+**First cut, 2026-10-24 — experimental** (`hexdbg/DESIGN.md` §11 has the record and the
+questions it leaves for the user). Points 1–3 as engine requests on `Engine`:
+`Request::Snapshot` (the top frames, their locals opened to a depth, as text cut to a
+character budget with a marker) and `Request::Trace` (a line's hits collected as rows of
+expression values, refusals as cells, no visible stop, until `max_hits` or the exit); and a
+second front door, `hexdbg mcp`, an MCP server over stdio (revision 2025-11-25) with seven
+tools. The amplification risk is answered by construction rather than by a second check:
+a snapshot is the variables tree read through the same `variables` path a DAP client's
+expansion takes, and a trace's cell is a logpoint's hole, through the same function --
+there is no second renderer, so every value an agent reads is one the harness's paths
+produce. Its test compares a snapshot with the tree built request by request. No difftest
+scenario: neither oracle has either operation.
+
 ---
 
 ## 6. Phase 0 — differential correctness harness
@@ -958,7 +971,9 @@ be interpreted and must not be func-evaled.
 
 **Phase 4 — Agent surface.** §5. In-process host, token-budgeted rendering,
 trace-collect. Only meaningful after Phases 2–3; shipping it earlier means shipping
-the same thing the five existing wrappers already ship.
+the same thing the five existing wrappers already ship. *(2026-10-24: a first cut,
+experimental -- `Request::Snapshot`, `Request::Trace` and `hexdbg mcp`, §5 and
+`hexdbg/DESIGN.md` §11, which lists the shapes and defaults the user is to confirm.)*
 
 **Phase 5 — Symbols.** SourceLink → symbol server → search paths → decompilation
 fallback. Turns "can't step into that" into "can."

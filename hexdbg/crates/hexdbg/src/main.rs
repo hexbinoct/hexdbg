@@ -7,11 +7,13 @@
 //! hexdbg --server[=PORT]       DAP over TCP on 127.0.0.1 (default 4711), one session at a time
 //! hexdbg --log FILE            append every message in and out to FILE
 //! hexdbg --version
+//! hexdbg mcp                   an MCP server over stdio for agents (experimental; `mcp.rs`)
 //! hexdbg --launch-held ADDR TOKEN -- PROGRAM ARGS...   (internal: the terminal launcher)
 //! ```
 
 mod dap;
 mod envfile;
+mod mcp;
 mod srcmap;
 mod terminal;
 
@@ -22,6 +24,10 @@ fn main() {
     // The launcher a `console: integratedTerminal` launch runs in the terminal (`terminal.rs`).
     if all.first().map(String::as_str) == Some("--launch-held") {
         std::process::exit(terminal::launcher(&all[1..]));
+    }
+    // The agent surface's front door (`ROADMAP.md` section 5): MCP, not DAP.
+    if all.first().map(String::as_str) == Some("mcp") {
+        std::process::exit(mcp::serve());
     }
     let mut args = all.into_iter();
     while let Some(arg) = args.next() {
@@ -42,7 +48,7 @@ fn main() {
             "--log" => log = args.next(),
             other if other.starts_with("--log=") => log = Some(other["--log=".len()..].to_string()),
             "--help" | "-h" => {
-                eprintln!("usage: hexdbg [--interpreter=vscode] [--server[=PORT]] [--log FILE] [--version]");
+                eprintln!("usage: hexdbg [--interpreter=vscode] [--server[=PORT]] [--log FILE] [--version]\n       hexdbg mcp    (an MCP server over stdio; experimental)");
                 return;
             }
             other => {

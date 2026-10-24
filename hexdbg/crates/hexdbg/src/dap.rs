@@ -190,7 +190,7 @@ fn read_message(input: &mut impl BufRead) -> Option<Value> {
 /// when the launch closes it (measured: vscode-smoke's `embedded` session, whose three
 /// requests arrive together, lost its adapter that way). Duplicated before anything runs,
 /// and not inheritable, so the debuggee never holds them either.
-fn protocol_handles() -> std::io::Result<(File, File)> {
+pub(crate) fn protocol_handles() -> std::io::Result<(File, File)> {
     #[cfg(unix)]
     {
         use std::os::fd::AsFd;

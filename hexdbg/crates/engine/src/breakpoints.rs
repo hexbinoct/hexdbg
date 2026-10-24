@@ -118,6 +118,8 @@ pub struct Gate {
     pub condition: Option<String>,
     pub hit: HitGate,
     pub log_message: Option<String>,
+    /// The agent surface's trace (`agent.rs`): a hit collects a row in place of a stop.
+    pub trace: bool,
 }
 
 /// A position a source breakpoint can bind to: the span of the sequence point the
@@ -337,6 +339,10 @@ const SKIPPED_MESSAGE: &str = "The breakpoint is in code the debugger does not s
 pub struct Breakpoints {
     next_id: u32,
     sources: Vec<SourceSet>,
+    /// The one line a `Request::Trace` collects at (`agent.rs`), kept apart from `sources`
+    /// so the client's own breakpoints on the same file neither replace it nor are replaced
+    /// by it; its ids are in the same space, and it binds and is hit like any line.
+    trace: Option<SourceSet>,
     bound: Vec<Bound>,
     functions: Vec<FunctionRequested>,
     function_bound: Vec<FunctionBound>,
@@ -539,18 +545,21 @@ impl Breakpoints {
     /// session no longer owns.
     pub fn gate_of(&self, id: u32) -> Option<Gate> {
         if let Some(r) = self.sources.iter().flat_map(|s| s.lines.iter()).find(|r| r.id == id) {
-            return Some(Gate { condition: r.condition.clone(), hit: r.hit.clone(), log_message: r.log_message.clone() });
+            return Some(Gate { condition: r.condition.clone(), hit: r.hit.clone(), log_message: r.log_message.clone(), trace: false });
         }
         if let Some(i) = self.instructions.iter().find(|i| i.id == id) {
-            return Some(Gate { condition: i.condition.clone(), hit: i.hit.clone(), log_message: None });
+            return Some(Gate { condition: i.condition.clone(), hit: i.hit.clone(), log_message: None, trace: false });
         }
-        self.functions.iter().find(|f| f.id == id).map(|f| Gate { condition: f.condition.clone(), hit: f.hit.clone(), log_message: None })
+        if let Some(r) = self.trace.iter().flat_map(|s| s.lines.iter()).find(|r| r.id == id) {
+            return Some(Gate { condition: r.condition.clone(), hit: HitGate::None, log_message: None, trace: true });
+        }
+        self.functions.iter().find(|f| f.id == id).map(|f| Gate { condition: f.condition.clone(), hit: f.hit.clone(), log_message: None, trace: false })
     }
 
     /// Count one hit of a breakpoint id that passed its condition; returns the count,
     /// from 1, that its hit condition is tested against.
     pub fn count_hit(&mut self, id: u32) -> u64 {
-        if let Some(r) = self.sources.iter_mut().flat_map(|s| s.lines.iter_mut()).find(|r| r.id == id) {
+        if let Some(r) = self.sources.iter_mut().chain(self.trace.iter_mut()).flat_map(|s| s.lines.iter_mut()).find(|r| r.id == id) {
             r.hits += 1;
             return r.hits;
         }
@@ -650,8 +659,40 @@ impl Breakpoints {
                 }
             })
             .collect();
-        let set = SourceSet { path: path.to_string(), lines: requested.clone() };
+        let statuses = self.bind_requests(path, &requested, modules, program_symbols);
+        self.sources.push(SourceSet { path: path.to_string(), lines: requested });
+        statuses
+    }
 
+    /// Set the agent surface's trace line (`agent.rs`), replacing the last one: bound, and
+    /// answered, exactly as a line breakpoint is, with a condition and no hit condition.
+    pub fn set_trace(&mut self, path: &str, line: u32, condition: Option<String>, modules: &Modules, program_symbols: Option<&(String, PortablePdb)>, just_my_code: bool) -> BreakpointStatus {
+        self.clear_trace();
+        self.just_my_code = just_my_code;
+        self.next_id += 1;
+        let requested = vec![Requested { id: self.next_id, line, column: None, condition, hit: HitGate::None, log_message: None, hits: 0 }];
+        let status = self.bind_requests(path, &requested, modules, program_symbols).remove(0);
+        self.trace = Some(SourceSet { path: path.to_string(), lines: requested });
+        status
+    }
+
+    /// Unbind the trace line, if there is one.
+    pub fn clear_trace(&mut self) {
+        let Some(old) = self.trace.take() else { return };
+        let ids: Vec<u32> = old.lines.iter().map(|l| l.id).collect();
+        self.bound.retain(|b| {
+            if ids.contains(&b.id) {
+                let _ = com_call!(b.raw, base.Activate, 0);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    /// Bind requested lines of one document in every loaded module that owns it, and answer
+    /// each against the program's PDB before its module has loaded.
+    fn bind_requests(&mut self, path: &str, requested: &[Requested], modules: &Modules, program_symbols: Option<&(String, PortablePdb)>) -> Vec<BreakpointStatus> {
         let mut statuses: Vec<BreakpointStatus> = requested
             .iter()
             .map(|r| BreakpointStatus { id: r.id, verified: false, line: None, column: None, message: None, source: None })
@@ -701,7 +742,7 @@ impl Breakpoints {
             }
         }
 
-        for (status, r) in statuses.iter_mut().zip(&requested) {
+        for (status, r) in statuses.iter_mut().zip(requested) {
             if !status.verified {
                 status.message = Some(if skipped.contains(&status.id) {
                     SKIPPED_MESSAGE.to_string()
@@ -717,7 +758,6 @@ impl Breakpoints {
             }
         }
 
-        self.sources.push(set);
         statuses
     }
 
@@ -784,7 +824,7 @@ impl Breakpoints {
     pub fn bind_module(&mut self, module_idx: usize, module: &Module) -> Vec<BreakpointStatus> {
         let Some(pdb) = &module.pdb else { return Vec::new() };
         let mut changed = Vec::new();
-        let sources = self.sources.clone();
+        let sources: Vec<SourceSet> = self.sources.iter().chain(self.trace.iter()).cloned().collect();
         for set in &sources {
             let Some(doc) = pdb.find_document(&set.path) else { continue };
             for r in &set.lines {

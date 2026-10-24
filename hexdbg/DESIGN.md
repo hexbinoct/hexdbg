@@ -55,7 +55,8 @@ Three consumers, in the order they arrive:
 3. **Agents**, in-process (`ROADMAP` §5, Phase 4). Not built now, but it constrains the
    layering: the agent surface must be able to render a frame, expand a graph to a budget,
    and collect at a logpoint *without going through DAP*. So the engine API is the product
-   and DAP is one thin front door over it.
+   and DAP is one thin front door over it. *(A first, experimental cut was built
+   2026-10-24 exactly so -- `Request::Snapshot`, `Request::Trace` and `hexdbg mcp`, §11.)*
 
 ## 2. Crate layout
 
@@ -385,3 +386,98 @@ difftest scenario going green.
 * **Async stepping** and **JMC policy** are the two places netcoredbg's engine carries the
   most hard-won knowledge (`ROADMAP` §3). Milestone 2 will read `stepper_async.cpp` and
   `jmc.cpp` before writing ours, and record what it takes from them.
+
+## 11. The agent surface — first cut, experimental (2026-10-24)
+
+`ROADMAP` §5 and Phase 4, the third consumer of §1, built as §1 said it must be: on the
+engine's API, not through DAP. **Experimental: every name, shape, default and word of text
+below is open to change**, and the questions at the end are the user's.
+
+**What.** Two engine requests, and a front door.
+
+* `Request::Snapshot { thread_id, frames, depth, budget }` → `Reply::Snapshot(String)`
+  (`session.rs` `snapshot`, layout in `agent.rs`): the top `frames` frames of a thread, each
+  frame's locals, each row opened `depth` levels below the locals, as text cut to `budget`
+  characters with an explicit marker inside the budget. §5's "no round-trip tax" and "token
+  budgeting": one call where a DAP client sends a request per node.
+* `Request::Trace(TraceSpec { path, line, expressions, max_hits, condition, timeout })` →
+  `Reply::Trace(TraceTable)`: resume, and at every hit of the line evaluate the expressions
+  and go on without a visible stop, until `max_hits` rows (the program then stopped at the
+  hit that filled them), the exit, another stop, the timeout or a `cancel` (the program
+  then paused). Rows are `(hit, thread, cell...)`, a cell the value or the refusal. §5's
+  "trace-collect".
+* `hexdbg mcp` (`crates/hexdbg/src/mcp.rs`): an MCP server over stdio, revision 2025-11-25
+  (`LATEST_PROTOCOL_VERSION` of the TypeScript SDK 1.32.2, read 2026-10-24; 2025-06-18,
+  2025-03-26 and 2024-11-05 are answered in kind). JSON-RPC 2.0, newline-delimited;
+  `initialize`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled` (the engine's
+  cancel ticket, so a trace or a func-eval ends; no response is sent for a cancelled call,
+  as the specification asks). Only the `tools` capability. Seven tools: `launch`,
+  `set_breakpoint`, `continue`, `snapshot`, `evaluate`, `trace`, `terminate`. No new
+  dependency (serde_json was there). stdout is a duplicate of the handle, as the DAP door's
+  is, so only protocol messages reach it; the program's output rides on the next tool
+  answer that runs it, its tail.
+
+**No second renderer (§5's amplification risk).** Nothing in `agent.rs` or `mcp.rs` reads
+or renders a value. A snapshot is the variables tree: each frame's `Locals` node and every
+row it opens go through the controller's own `variables` -- the request a client's click
+sends, under the same func-eval rules (an implicit read: under `onRequest` a value that
+needs a call stays an offer, shown `[lazy]` and never opened, because opening it is what
+makes the call) -- and the snapshot only lays out the `Variable`s that answered. A trace's
+cell is a logpoint's `{hole}`: the hole evaluation `log_point` and `log_point_with_calls`
+had inline was lifted out (`hole`, `hole_with_calls`) and both logpoints and traces call
+it, so a trace is evaluated, refused and rendered exactly as a logpoint is, under the
+session's mode (the user's 2026-10-20 decision that a logpoint's holes follow a condition's
+rule applies unchanged). The trace's line is a breakpoint like any other
+(`Breakpoints::set_trace`, kept apart from the client's own per-file lists so neither
+replaces the other) whose `Gate` carries `trace`, so the condition, the hit count and the
+deferral of gates while a func-eval runs are the existing ones (`run_gates`). The test that
+pins this is the snapshot's comparison with the tree a client builds request by request.
+
+**A trace holds the controller** while it runs, as a func-eval does: it pumps the
+controller's channel itself (`run_trace`), handing events to `handle_event` and postponing
+requests until it answers. That makes `Request::Trace` one synchronous call for an
+in-process host, at the price that nothing else is answered meanwhile -- hence its timeout,
+and the cancel ticket.
+
+**Measured (tests).** `engine/tests/agent.rs` on a new corpus program, `corpus/Agent` (no
+scenario: neither oracle has either operation): a snapshot at depth 0, 1 and 2 opens
+exactly that many levels; its text equals, byte for byte, the tree built from
+`stackTrace`/`scopes`/`variables` at depths 0 and 2; budgets of 200, 300 and 450 are
+honoured with the marker inside them; a trace under `never` collects six rows with the
+values the source fixes and a name that does not exist as a refusal in every row, with no
+stop reported; under `onRequest` a failing condition ends a trace stopped at the first hit,
+a condition and `max_hits` give rows 2 and 4 and leave the program stopped at order 4, and
+the next trace collects 5 and 6 to the exit. Each was switched off and failed (the budget,
+the depth by one, `max_hits`, a refusal kept as a value). `hexdbg/tests/mcp.rs` drives the
+release binary over its stdio from `initialize` to `terminate`, every stdout line checked
+to be one JSON-RPC message. Unit tests in `agent.rs` for the budget, the row layout and the
+table.
+
+**Not done.** No `structuredContent` / `outputSchema` (the table is text, the cell values
+strings); no stepping, `clear_breakpoints`, thread list or exception tools; one program per
+server at a time; a trace's line must bind when the trace starts (a line in a module not
+yet loaded is refused rather than left pending); a trace's rows are kept in memory, at most
+10,000; characters are counted, not tokens; MCP's progress, logging, resources and tasks are
+not offered. No DAP request exposes either operation, so the DAP surface is unchanged.
+
+**Questions for the user** (each a default chosen to be easy to change, not a decision):
+
+1. Tool names and set: `launch`, `set_breakpoint`, `continue`, `snapshot`, `evaluate`,
+   `trace`, `terminate`. Add `step`, `clear_breakpoints`, `threads`, `exception_info`?
+2. `launch` stops at entry unless told otherwise (DAP's default is not to), so breakpoints
+   can be set before the program runs on.
+3. The snapshot's text: `name: Type = value`, two spaces a level, `[+]` for members not
+   shown, `[lazy]` for an offer; frames as `#n Method(...) at path:line`. Full type names
+   and absolute paths cost characters -- shorten them?
+4. Defaults: 3 frames, depth 1, a budget of 8,000 characters (minimum 200); at most 50
+   children a node and 400 characters a value; `Raw View` and `Static members` listed, not
+   opened; truncation keeps tree order (frame 0's deep rows can starve frame 1) rather than
+   spreading the budget breadth-first.
+5. A trace stops the program at the hit that fills `max_hits` (default 100, at most 10,000)
+   rather than letting it run on; its timeout is 30 s, after which the program is paused.
+6. A refused cell reads `<error: the refusal>` (a logpoint's braces would read as an
+   object's `{Ns.Type}`).
+7. `evaluate` over MCP is an explicit request (DAP context `repl`), so `onRequest` may run
+   calls for it; a snapshot is an implicit read, like the Locals tree. Right split?
+8. Should the trace also answer structured rows (`structuredContent` with an
+   `outputSchema`), at the cost of the text block being JSON for older clients?
