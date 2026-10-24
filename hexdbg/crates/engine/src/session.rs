@@ -5369,10 +5369,11 @@ fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
 /// since `ExitProcess` can arrive before the reap. 0 when it is not known: a process this
 /// engine did not create (an attach, a launch in a terminal) is not its to reap.
 #[cfg(target_os = "linux")]
-fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
+fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
+    let Some(pid) = pid_of(process) else { return 0 };
     let deadline = Instant::now() + Duration::from_millis(500);
     loop {
-        if let Some(code) = crate::exitcode::exit_code() {
+        if let Some(code) = crate::exitcode::exit_code(pid) {
             return code;
         }
         if Instant::now() >= deadline {

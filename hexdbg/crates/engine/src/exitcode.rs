@@ -14,9 +14,9 @@
 //! by a signal answers 128 plus the signal, the shell's convention and .NET's
 //! `Process.ExitCode`'s on Unix (netcoredbg answers 1).
 
+use std::collections::HashMap;
 use std::ffi::{c_char, c_int, c_void};
-use std::sync::atomic::{AtomicI32, AtomicI64, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 type WaitPid = unsafe extern "C" fn(c_int, *mut c_int, c_int) -> c_int;
 
@@ -28,11 +28,11 @@ extern "C" {
 const RTLD_NEXT: *mut c_void = -1isize as *mut c_void;
 
 static REAL: OnceLock<usize> = OnceLock::new();
-/// The pid whose status is kept; 0 for none.
-static TRACKED: AtomicI32 = AtomicI32::new(0);
-/// Its exit code once reaped: the code in the low 32 bits, bit 32 set when known.
-static CODE: AtomicI64 = AtomicI64::new(0);
-const KNOWN: i64 = 1 << 32;
+/// The pids whose status is kept, each with its exit code once reaped. A map, not one pid:
+/// one process can hold several sessions at once (an engine test file's tests run in
+/// parallel), and a single slot answered one session with another's code (measured: 137, a
+/// killed neighbour's, for a program that returned 0).
+static TRACKED: Mutex<Option<HashMap<i32, Option<i32>>>> = Mutex::new(None);
 
 fn real() -> WaitPid {
     let f = *REAL.get_or_init(|| unsafe { dlsym(RTLD_NEXT, c"waitpid".as_ptr()) } as usize);
@@ -44,14 +44,16 @@ fn real() -> WaitPid {
 pub(crate) fn track(pid: u32) {
     // Referenced here so the definition is linked into every binary that launches.
     let _keep: unsafe extern "C" fn(c_int, *mut c_int, c_int) -> c_int = waitpid;
-    CODE.store(0, Ordering::SeqCst);
-    TRACKED.store(pid as i32, Ordering::SeqCst);
+    TRACKED.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert_with(HashMap::new).insert(pid as i32, None);
 }
 
-/// The tracked process's exit code, when it has been reaped.
-pub(crate) fn exit_code() -> Option<i32> {
-    let v = CODE.load(Ordering::SeqCst);
-    (v & KNOWN != 0).then_some(v as i32)
+/// `pid`'s exit code, when it has been reaped; asked once, it is forgotten.
+pub(crate) fn exit_code(pid: u32) -> Option<i32> {
+    let mut tracked = TRACKED.lock().unwrap_or_else(|p| p.into_inner());
+    let map = tracked.as_mut()?;
+    let code = (*map.get(&(pid as i32))?)?;
+    map.remove(&(pid as i32));
+    Some(code)
 }
 
 /// The `waitpid` every caller in this process gets, the PAL's included: libc's, with the
@@ -64,8 +66,7 @@ pub unsafe extern "C" fn waitpid(pid: c_int, status: *mut c_int, options: c_int)
     let mut own = 0;
     let out = if status.is_null() { &mut own as *mut c_int } else { status };
     let reaped = real()(pid, out, options);
-    let tracked = TRACKED.load(Ordering::SeqCst);
-    if reaped > 0 && reaped == tracked {
+    if reaped > 0 {
         let s = *out;
         // WIFEXITED / WEXITSTATUS, WIFSIGNALED / WTERMSIG, as glibc spells them.
         let code = if s & 0x7f == 0 {
@@ -76,7 +77,19 @@ pub unsafe extern "C" fn waitpid(pid: c_int, status: *mut c_int, options: c_int)
             None
         };
         if let Some(code) = code {
-            CODE.store(KNOWN | i64::from(code as u32), Ordering::SeqCst);
+            // `try_lock`: never block inside a libc call another thread may be making while
+            // this one holds the lock (a fork's child, a signal-driven reap).
+            // The holder of the lock only inserts or removes an entry, so a short spin finds it
+            // free; a status lost to a longer hold reads as 0, as before this module.
+            for _ in 0..10_000 {
+                if let Ok(mut tracked) = TRACKED.try_lock() {
+                    if let Some(slot) = tracked.as_mut().and_then(|m| m.get_mut(&reaped)) {
+                        *slot = Some(code);
+                    }
+                    break;
+                }
+                std::hint::spin_loop();
+            }
         }
     }
     reaped
@@ -91,10 +104,11 @@ mod tests {
         let mut status = 0;
         let pid = unsafe { super::waitpid(child.id() as i32, &mut status, 0) };
         assert_eq!(pid, child.id() as i32);
-        assert_eq!(super::exit_code(), Some(7));
-        let child = std::process::Command::new("sh").args(["-c", "kill -TERM $$"]).spawn().unwrap();
-        super::track(child.id());
-        unsafe { super::waitpid(child.id() as i32, &mut status, 0) };
-        assert_eq!(super::exit_code(), Some(128 + 15));
+        let other = std::process::Command::new("sh").args(["-c", "kill -TERM $$"]).spawn().unwrap();
+        super::track(other.id());
+        unsafe { super::waitpid(other.id() as i32, &mut status, 0) };
+        // Each process its own code, whichever was reaped last.
+        assert_eq!(super::exit_code(child.id()), Some(7));
+        assert_eq!(super::exit_code(other.id()), Some(128 + 15));
     }
 }
