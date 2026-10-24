@@ -33,6 +33,16 @@
 > throwing or handling one, `$returnValue` on the frame a step just returned to
 > (`session::return_value_after_step_out`, read at the `StepComplete` with `STEP_RETURN`
 > and dropped with the stop). They are read-only: `setVariable` on a `$` name is refused.
+> **Since 2026-10-24 a step over adds its calls' values** (`returns.rs`, ROADMAP §4C): a
+> `<Type>.<Method> returned` row per call of the stepped statement and `$returnValue` for the
+> last, read *during* the step at native breakpoints on each call's return address, the one
+> place the runtime reads a return register. This is the one pseudo-variable that crosses a
+> `Continue`, so it is not held as an `ICorDebugValue` (stop-scoped, §4): the hit keeps a
+> strong handle on an object (durable) or the bytes of a primitive, `Process::return_watch`
+> holds them with the breakpoints until the stop that ends the step, which moves them into
+> `Stopped::step_returned` -- only when it is a step stop on the frame the step started on --
+> and drops the rest. The values are made again at the stop (`ICorDebugEval::CreateValue`
+> for a primitive, which runs nothing) and the handles disposed when the stop ends.
 
 Phase 1 of `../ROADMAP.md` §7, written 2026-09-01 before the first line of engine code, as
 `NEXT.md` asked. This is the record of the decisions the spike did *not* make: crate layout,

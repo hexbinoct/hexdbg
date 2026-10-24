@@ -4487,6 +4487,24 @@ consulted for a document that is a file), and nothing is allowed by default. `ba
 `stepping` run live on the change, green with nothing new. `corpus/SourceLinked` is new and
 has no scenario.
 
+### Return values on a step over: nothing moves (2026-10-24, linux-x64)
+
+After a step over, hexdbg's `Locals` now lists what the stepped statement's calls returned
+-- `$returnValue` (the last call's) and a `<Type>.<Method> returned` row per call -- read at
+native breakpoints on each call's return address during the step (ROADMAP §4C,
+`engine/src/returns.rs`). **Neither oracle reports a return value** (the 10-04 entry above),
+so there is no knob and nothing to diff the rows against; the evidence is
+`engine/tests/step_returns.rs` on the new `corpus/Returns`, which has no scenario. **No
+recorded row moved**, for two reasons that are the harness's shape, not luck: a landing
+records position and not the variables tree (the Stepping section), so the new rows never
+reach a capture; and the only landings that evaluate `$returnValue` after a step over
+(`stepping`'s `call_add` and `call_local` scripts) step over `var sum = a + b;` and
+`var doubled = value * 2;`, which make no call -- hexdbg still says the name does not exist
+there, as the 10-19 rows record. `stepping`, `nc-stepping`, `nc-asyncstepping`,
+`nc-nojmcasyncstepping`, `nc-nojmcnofilterstepping` and `nc-break` run live on the change,
+all green with nothing to triage; the hexdbg `stepping` landings still read 5 (`10`), 8, 8,
+12 at the step outs.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

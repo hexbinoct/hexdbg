@@ -29,6 +29,7 @@ mod module;
 mod pe;
 mod procs;
 mod render;
+mod returns;
 mod session;
 pub mod settings;
 pub mod symbols;
