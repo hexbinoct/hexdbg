@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Settings live in ../Directory.Build.props. This one program is built the way a
+       package from a CI build is: every source embedded in the PDB, and the build's own
+       directory mapped to a path that exists on no machine, so the debugger has the text
+       only through the PDB (DAP's `source` request with a `sourceReference`). -->
+  <PropertyGroup>
+    <EmbedAllSources>true</EmbedAllSources>
+    <PathMap>$(MSBuildProjectDirectory)=/_/Embedded</PathMap>
+  </PropertyGroup>
+</Project>

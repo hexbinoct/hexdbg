@@ -1,8 +1,8 @@
 //! Loaded modules: the durable `ICorDebugModule`, its metadata, and its symbols.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::HashMap;
-use std::path::Path;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use cil::ExceptionRegion;
@@ -22,8 +22,17 @@ pub struct Module {
     pub name: String,
     pub metadata: Metadata,
     pub pdb: Option<PortablePdb>,
+    /// Where `pdb` was read from.
+    pub pdb_path: Option<PathBuf>,
     pub dynamic: bool,
     pub in_memory: bool,
+    /// The image's size in the process (`ICorDebugModule::GetSize`), 0 when not given.
+    pub size: u32,
+    /// Whether the JIT optimizes this module's code, as the runtime reported it once the
+    /// load's flags were set ([`Module::read_optimized`]); `None` when it would not say.
+    pub optimized: Option<bool>,
+    /// False once the runtime has unloaded it. The entry stays, so indices stay stable.
+    pub loaded: bool,
     /// The file's section table, read on first use. See [`crate::pe`].
     image: OnceCell<std::result::Result<Image, String>>,
     /// Each method's exception clauses and the code size its header gave, read once: a
@@ -32,9 +41,11 @@ pub struct Module {
 }
 
 impl Module {
-    pub fn load(raw: ComPtr<ICorDebugModule>, symbols: Option<PortablePdb>) -> Result<Self> {
+    pub fn load(raw: ComPtr<ICorDebugModule>, symbols: Option<(PathBuf, PortablePdb)>) -> Result<Self> {
         let mut base = 0u64;
         com_call!(raw, GetBaseAddress, &mut base)?;
+        let mut size = 0u32;
+        let _ = com_call!(raw, GetSize, &mut size);
         let path = module_name(&raw)?;
         let name = Path::new(&path).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
         let mut dynamic = 0i32;
@@ -43,10 +54,10 @@ impl Module {
         let _ = com_call!(raw, IsInMemory, &mut in_memory);
         let import = com_get!(raw, GetMetaDataInterface => IMetaDataImport, &IMetaDataImport::IID)?;
         let metadata = Metadata::new(import);
-        let pdb = match symbols {
+        let found = match symbols {
             Some(p) => Some(p),
             None if dynamic == 0 && in_memory == 0 && Path::new(&path).is_file() => match ppdb::find_for_assembly(Path::new(&path)) {
-                Ok((_, pdb)) => Some(pdb),
+                Ok(found) => Some(found),
                 Err(ppdb::Error::NoPdb(_)) => None,
                 Err(e) => {
                     // A PDB that exists but does not match or parse is worth knowing about;
@@ -57,6 +68,10 @@ impl Module {
             },
             None => None,
         };
+        let (pdb_path, pdb) = match found {
+            Some((p, pdb)) => (Some(p), Some(pdb)),
+            None => (None, None),
+        };
         Ok(Self {
             raw,
             base,
@@ -64,8 +79,12 @@ impl Module {
             name,
             metadata,
             pdb,
+            pdb_path,
             dynamic: dynamic != 0,
             in_memory: in_memory != 0,
+            size,
+            optimized: None,
+            loaded: true,
             image: OnceCell::new(),
             clauses: RefCell::new(HashMap::new()),
         })
@@ -155,6 +174,39 @@ impl Module {
         }
     }
 
+    /// Read whether the JIT optimizes this module, from `ICorDebugModule2::GetJITCompilerFlags`
+    /// -- the runtime's own answer, which is the assembly's `DebuggableAttribute` unless a
+    /// debugger overrode it, and this one does for every module with symbols
+    /// ([`Module::apply_jmc`]). Read in the load callback, after that override, because the
+    /// flags can change only there and the call wants the process stopped: a `modules`
+    /// request answered while the program runs reads what was recorded.
+    pub fn read_optimized(&mut self) {
+        if let Ok(m2) = self.raw.cast::<ICorDebugModule2>() {
+            let mut flags = 0u32;
+            if com_call!(m2, GetJITCompilerFlags, &mut flags).is_ok() {
+                // DISABLE_OPTIMIZATION (and ENABLE_ENC, which contains it) carry the bit
+                // DEFAULT lacks.
+                self.optimized = Some(flags & (CORDEBUG_JIT_DISABLE_OPTIMIZATION & !CORDEBUG_JIT_DEFAULT) == 0);
+            }
+        }
+    }
+
+    /// What the `modules` request and the `module` event say about this module.
+    pub fn summary(&self, id: usize) -> ModuleSummary {
+        let has_file = !self.dynamic && !self.in_memory;
+        ModuleSummary {
+            id,
+            name: self.name.clone(),
+            path: has_file.then(|| self.path.clone()),
+            symbols: self.pdb.is_some(),
+            symbol_file: self.pdb_path.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            optimized: self.optimized,
+            user_code: self.is_user_code(),
+            base: self.base,
+            size: self.size,
+        }
+    }
+
     fn apply_jmc_attributes(&self) {
         const TYPE_ATTRS: [&str; 2] = ["System.Diagnostics.DebuggerStepThroughAttribute", "System.Diagnostics.DebuggerNonUserCodeAttribute"];
         const METHOD_ATTRS: [&str; 3] = [
@@ -186,28 +238,150 @@ impl Module {
     }
 }
 
+/// One module as DAP's `Module` describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleSummary {
+    /// The module's index in the session: unique, and the same in the `module` event, the
+    /// `modules` request and the event that removes it. (A path is neither: one file can be
+    /// loaded twice, and a dynamic module has none.)
+    pub id: usize,
+    pub name: String,
+    /// The file it was loaded from; `None` for a dynamic or in-memory module.
+    pub path: Option<String>,
+    pub symbols: bool,
+    /// The PDB the symbols were read from.
+    pub symbol_file: Option<String>,
+    pub optimized: Option<bool>,
+    pub user_code: bool,
+    pub base: u64,
+    pub size: u32,
+}
+
+/// One source document of a loaded module, as DAP's `Source` describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceSummary {
+    /// The document's name as its PDB records it.
+    pub path: String,
+    /// Set when the text is to be asked for with a `source` request: the document is
+    /// embedded in its PDB and its path is not a file on this machine. Never 0.
+    pub reference: Option<u32>,
+}
+
 #[derive(Default)]
 pub struct Modules {
     list: Vec<Module>,
     by_base: HashMap<u64, usize>,
+    /// `sourceReference - 1` -> (module, document): the embedded documents with no file
+    /// behind their path, numbered as their modules load. A number is never reused.
+    embedded: Vec<(usize, usize)>,
+    reference_of: HashMap<(usize, usize), u32>,
+    /// Every document already announced, by [`document_key`], so a document two modules
+    /// share is one source.
+    announced: HashSet<String>,
+}
+
+/// One document, one key: separators folded, and case too on Windows, as
+/// [`ppdb::same_document`] compares them.
+fn document_key(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    if cfg!(windows) {
+        path.to_lowercase()
+    } else {
+        path
+    }
 }
 
 impl Modules {
     pub fn add(&mut self, module: Module) -> usize {
         let idx = self.list.len();
         self.by_base.insert(module.base, idx);
+        if let Some(pdb) = &module.pdb {
+            for d in 0..pdb.documents().len() {
+                if pdb.has_embedded_source(d) && !Path::new(&pdb.documents()[d].name).is_file() {
+                    self.embedded.push((idx, d));
+                    self.reference_of.insert((idx, d), self.embedded.len() as u32);
+                }
+            }
+        }
         self.list.push(module);
         idx
     }
 
-    pub fn remove(&mut self, raw: &ComPtr<ICorDebugModule>) {
+    /// Mark a module unloaded; its index, its entry and its source references stay.
+    /// Returns its index when it was registered.
+    pub fn remove(&mut self, raw: &ComPtr<ICorDebugModule>) -> Option<usize> {
         let mut base = 0u64;
-        if com_call!(raw, GetBaseAddress, &mut base).is_ok() {
-            if let Some(idx) = self.by_base.remove(&base) {
-                // Keep indices stable: replace with a tombstone-free approach by leaving the
-                // slot and marking. Simplest: keep the entry; lookups go through by_base.
-                let _ = idx;
+        com_call!(raw, GetBaseAddress, &mut base).ok()?;
+        let idx = self.by_base.remove(&base)?;
+        self.list[idx].loaded = false;
+        Some(idx)
+    }
+
+    /// The modules the process has loaded and not unloaded, in load order.
+    pub fn summaries(&self) -> Vec<ModuleSummary> {
+        self.list.iter().enumerate().filter(|(_, m)| m.loaded).map(|(i, m)| m.summary(i)).collect()
+    }
+
+    fn source(&self, module: usize, document: usize) -> SourceSummary {
+        let m = &self.list[module];
+        let pdb = m.pdb.as_ref().expect("a document comes from a module with symbols");
+        SourceSummary { path: pdb.documents()[document].name.clone(), reference: self.source_reference(module, document) }
+    }
+
+    /// The source documents of every loaded module with symbols, one per document.
+    pub fn loaded_sources(&self) -> Vec<SourceSummary> {
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        for (i, m) in self.list.iter().enumerate().filter(|(_, m)| m.loaded) {
+            let Some(pdb) = &m.pdb else { continue };
+            for (d, doc) in pdb.documents().iter().enumerate() {
+                if seen.insert(document_key(&doc.name)) {
+                    out.push(self.source(i, d));
+                }
             }
+        }
+        out
+    }
+
+    /// The documents of module `idx` that no module before it announced: what the
+    /// `loadedSource` events say as it loads.
+    pub fn announce_sources(&mut self, idx: usize) -> Vec<SourceSummary> {
+        let Some(pdb) = &self.list[idx].pdb else { return Vec::new() };
+        let fresh: Vec<usize> = (0..pdb.documents().len()).filter(|&d| self.announced.insert(document_key(&pdb.documents()[d].name))).collect();
+        fresh.into_iter().map(|d| self.source(idx, d)).collect()
+    }
+
+    /// The `sourceReference` of a module's document, when it has one.
+    pub fn source_reference(&self, module: usize, document: usize) -> Option<u32> {
+        self.reference_of.get(&(module, document)).copied()
+    }
+
+    /// The text of an embedded document, by its `sourceReference` or, with none, by its
+    /// path: the first loaded module's document of that name that its PDB embeds. Nothing
+    /// is read from disk; a document that is a file is the client's to open.
+    pub fn embedded_text(&self, reference: u32, path: Option<&str>) -> Result<String> {
+        let (module, document) = if reference > 0 {
+            *self.embedded.get(reference as usize - 1).ok_or_else(|| Error::Message(format!("no source has sourceReference {reference} in this session")))?
+        } else {
+            let path = path.filter(|p| !p.is_empty()).ok_or_else(|| Error::Message("the source request names neither a sourceReference nor a path".into()))?;
+            let key = document_key(path);
+            self.list
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| m.loaded)
+                .find_map(|(i, m)| {
+                    let pdb = m.pdb.as_ref()?;
+                    (0..pdb.documents().len()).find(|&d| pdb.has_embedded_source(d) && document_key(&pdb.documents()[d].name) == key).map(|d| (i, d))
+                })
+                .ok_or_else(|| Error::Message(format!("'{path}' is not a source embedded in the symbols of a loaded module, and those are the only sources this debugger serves")))?
+        };
+        let m = &self.list[module];
+        let pdb = m.pdb.as_ref().expect("an embedded document comes from a module with symbols");
+        let name = &pdb.documents()[document].name;
+        match pdb.embedded_source(document) {
+            Some(Ok(text)) => Ok(text),
+            Some(Err(e)) => Err(Error::Message(format!("the source of '{name}' embedded in the symbols of {} could not be read: {e}", m.name))),
+            None => Err(Error::Message(format!("'{name}' is not embedded in the symbols of {}", m.name))),
         }
     }
 

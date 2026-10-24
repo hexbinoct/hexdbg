@@ -133,8 +133,8 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Logpoints | `logMessage` on `SourceBreakpoint` | **Done 2026-09-25** (`engine::logpoint`; `{expr}` through the evaluator, a refusal rendered in place). Absent in netcoredbg. **Also the primitive trace-collect (§5) is built on.** |
 | Hit-count breakpoints | `hitCondition` | **Done 2026-09-25** (`engine::hitcount`; `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a condition-passing hit is what counts; on function breakpoints too). Absent in netcoredbg. Matters far more for agents than humans — they cannot watch. |
 | Exception options | `supportsExceptionOptions` | Per-type break-on-throw |
-| Source request | `source` | Serve embedded-PDB / decompiled source |
-| Module list | `modules`, `loadedSources` | "Are symbols loaded?" UX |
+| Source request | `source` | **Embedded half done 2026-10-24**: a document whose text the PDB embeds (`EmbeddedSource`, inflated in `ppdb`) and whose path is no file here carries a `sourceReference` on its frames, breakpoints and loaded-source entries, and `source` serves it; VS Code opens it as a `debug:` document by itself. Decompiled source (§4D) not started |
+| Module list | `modules`, `loadedSources` | **Done 2026-10-24**: `modules` lists the loaded modules (id, name, path, symbol status and PDB path, `isOptimized` from the runtime's JIT flags at load, `isUserCode`, address range), paged; `loadedSources` one entry per document of their PDBs, also announced as `loadedSource` events. Neither oracle answers either request (measured), so no harness knob; engine tests and vscode-smoke |
 | Breakpoint resolution | `breakpointLocations` | **Done 2026-09-25**: answers the span each line would bind to, from the PDB before the module loads. Stops silently-misplaced breakpoints |
 | Autocomplete | `completions` | **Done 2026-10-24** (`engine::completions`): locals, `this`'s members and the frame class's statics; after `expr.` the receiver's instance members over its hierarchy (a struct copy's fields); after `Type.` its statics -- read without running anything in the program in any mode. VS Code's Debug Console drives it (vscode-smoke). |
 | Step-in targets | `stepInTargets` | **Done 2026-10-24** (`session::call_targets`/`target_follow_up`): the calls left in the statement, in the order they run (just-my-code: the frame's own module; step filtering: no accessors or operators); `stepIn` with a `targetId` stops only in that call -- out of the others, on into the statement, at the next statement if it is never made; the n-th of several same-named calls by count. Neither oracle supports it. |
@@ -673,7 +673,7 @@ being released yet.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
-`breakpointLocations` (**these three done 2026-09-25**) → `modules` / `loadedSources` → `source` → exception options →
+`breakpointLocations` (**these three done 2026-09-25**) → `modules` / `loadedSources` → `source` (**done 2026-10-24**, `source` for embedded source only) → exception options →
 `completions` → `stepInTargets`. **Started 2026-09-01 — `hexdbg/`, design in
 `hexdbg/DESIGN.md`. Milestone 1 delivered the same day: launch, `stopAtEntry`, source
 breakpoints, stacks, scopes, values, stepping and a member-access evaluator, as a DAP

@@ -114,6 +114,19 @@ breakpoints whose conditions make a P/Invoke, `Calls.Abs(-7) == 7` and `== 8`: t
 stops on its line with nothing said on the breakpoint (the condition was read, not refused),
 the second lets the program run to its end. 104 checks.
 
+**Session 6, `difftest/corpus/Embedded`** (2026-10-24): modules, loaded sources and a source
+served from the PDB. The program is built with every source embedded and its directory mapped
+to `/_/Embedded`, a path that exists nowhere. `initialize` advertises `supportsModulesRequest`
+and `supportsLoadedSourcesRequest`; a function breakpoint stops in `Helper.Sum`, both frames
+carry a `sourceReference`, and **VS Code itself** sends `source` by the top frame's reference
+and shows the answer in a `debug:` editor, text equal to `Helper.cs`; `source` by the other
+frame's reference is `Program.cs`; `loadedSources` lists both with the frames' references,
+once each, each also announced in a `loadedSource` event; `modules` gives the program its
+symbols, its PDB path and `isOptimized: false`, CoreLib none and `true`, pages by
+`startModule`/`moduleCount`, and names the ids the `module` events did. VS Code has no Modules
+view (its client drops `module` events) and did not open the Loaded Scripts view, so `modules`
+and `loadedSources` are asked through `customRequest`, as a client extension would. 117 checks.
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the

@@ -18,6 +18,9 @@
 //            calls, escalation and rendering offered and made; (step 5) a string set and
 //            a property's setter run through setExpression and setVariable; and conditional
 //            breakpoints whose conditions make a call (one holds and stops, one does not).
+//   embedded -- difftest's Embedded corpus, whose sources exist only in its PDB: frames
+//            carry a sourceReference and VS Code opens the stop through `source`; modules,
+//            loadedSources and their events.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -648,12 +651,91 @@ async function funcEvalSession(check) {
   check("the object made to run it was never finalized", !/Probe finalizer ran/.test(printed), printed);
 }
 
+// ---- session 6: modules, loaded sources, and a source served from the PDB ---------------
+
+// difftest's Embedded corpus: built with every source embedded in its PDB and its directory
+// mapped to /_/Embedded, a path that exists on no machine (a CI-built package's shape). The
+// only way VS Code can show the code it stops in is the `source` request, by the
+// `sourceReference` the frame carries; VS Code makes that request itself when it opens the
+// stop. VS Code has no Modules view (it drops `module` events), so `modules` is asked the
+// way a client extension would; the Loaded Scripts view is what `loadedSources` drives.
+async function embeddedSession(check) {
+  const dir = path.join(REPO, "difftest", "corpus", "Embedded");
+  const program = path.join(dir, "bin", "Debug", "net10.0", "Embedded.dll");
+  check("program is built", fs.existsSync(program), program);
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([new vscode.FunctionBreakpoint("Embedded.Helper.Sum")]);
+
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: embedded", program));
+  const init = ext.traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "initialize");
+  const caps = (init && init.m.body) || {};
+  check("modules and loadedSources are advertised", caps.supportsModulesRequest === true && caps.supportsLoadedSourcesRequest === true, caps);
+  const stop = (await until("the function breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  await sleep(3000);
+  const session = vscode.debug.activeDebugSession;
+  const frames = await topFrame(session, stop.threadId);
+  const [helper, main] = [frames[0].source || {}, (frames[1] || {}).source || {}];
+  check(
+    "a frame in an embedded document carries a sourceReference",
+    helper.path === "/_/Embedded/Helper.cs" && helper.sourceReference > 0 && main.path === "/_/Embedded/Program.cs" && main.sourceReference > 0 && main.sourceReference !== helper.sourceReference,
+    frames.map((f) => f.source)
+  );
+
+  // VS Code opened the stop itself: a `source` request by the frame's reference, answered
+  // with the text, shown in a `debug:` editor.
+  const asked = ext.traffic.slice(from).filter((t) => t.dir === "->" && t.m.command === "source");
+  const answered = ext.traffic.slice(from).filter((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "source");
+  check(
+    "VS Code asked for the stopped document by its reference, and was answered",
+    asked.some((t) => (t.m.arguments.sourceReference || (t.m.arguments.source || {}).sourceReference) === helper.sourceReference) && answered.length > 0 && answered.every((t) => t.m.success),
+    { asked: asked.map((t) => t.m.arguments), answered: answered.map((t) => ({ success: t.m.success, message: t.m.message })) }
+  );
+  const onDisk = (file) => fs.readFileSync(path.join(dir, file), "utf8").replace(/^﻿/, "");
+  const editor = await until("the stopped document in an editor", () => vscode.window.visibleTextEditors.find((e) => e.document.uri.scheme === "debug" && /Helper\.cs$/.test(e.document.uri.path)), 15000).catch(() => null);
+  check("the editor shows the embedded Helper.cs, as compiled", editor && editor.document.getText() === onDisk("Helper.cs"), editor ? editor.document.uri.toString() : vscode.window.visibleTextEditors.map((e) => e.document.uri.toString()));
+  const program_cs = await session.customRequest("source", { source: main, sourceReference: main.sourceReference });
+  check("source by the other frame's reference is Program.cs", program_cs.content === onDisk("Program.cs"), (program_cs.content || "").slice(0, 80));
+
+  const loaded = await session.customRequest("loadedSources", {});
+  const byPath = new Map(loaded.sources.map((s) => [s.path, s]));
+  check(
+    "loadedSources lists both documents with the frames' references, once each",
+    (byPath.get("/_/Embedded/Helper.cs") || {}).sourceReference === helper.sourceReference && (byPath.get("/_/Embedded/Program.cs") || {}).sourceReference === main.sourceReference && byPath.size === loaded.sources.length,
+    loaded.sources
+  );
+  const announced = ext.traffic.slice(from).filter((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "loadedSource").map((t) => t.m.body.source.path);
+  check("each was announced in a loadedSource event", loaded.sources.every((s) => announced.includes(s.path)), announced);
+
+  const mods = await session.customRequest("modules", {});
+  const own = mods.modules.find((m) => m.name === "Embedded.dll") || {};
+  const corelib = mods.modules.find((m) => m.name === "System.Private.CoreLib.dll") || {};
+  check(
+    "modules: the program has its symbols and is not optimized, CoreLib has none and is",
+    own.symbolStatus === "Symbols loaded." && /Embedded\.pdb$/.test(own.symbolFilePath || "") && own.isOptimized === false && own.isUserCode === true &&
+      corelib.symbolStatus === "Symbols not found." && corelib.isOptimized === true && !corelib.symbolFilePath,
+    { own, corelib }
+  );
+  const page = await session.customRequest("modules", { startModule: 1, moduleCount: 1 });
+  check("modules pages", mods.totalModules === mods.modules.length && page.totalModules === mods.totalModules && page.modules.length === 1 && page.modules[0].id === mods.modules[1].id, { total: mods.totalModules, page });
+  const moduleEvents = ext.traffic.slice(from).filter((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "module").map((t) => t.m.body.module.id);
+  check("the module events name the same ids", mods.modules.every((m) => moduleEvents.includes(m.id)), { moduleEvents, ids: mods.modules.map((m) => m.id) });
+
+  clearBreakpoints();
+  await sleep(500);
+  const end = ext.traffic.length;
+  await session.customRequest("continue", { threadId: stop.threadId });
+  await waitForEnd(end);
+  const exited = eventAfter("exited", end);
+  check("the program runs to exit code 0", exited && exited.body.exitCode === 0 && /total=6/.test(outputAfter(from)), { exited, out: outputAfter(from) });
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);

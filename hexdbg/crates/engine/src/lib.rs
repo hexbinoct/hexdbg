@@ -32,6 +32,7 @@ pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};
 pub use launch::{LaunchConfig, OutputChunk};
+pub use module::{ModuleSummary, SourceSummary};
 pub use session::{DebugEvent, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
 pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, SettingSource};
 pub use values::Variable;

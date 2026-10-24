@@ -310,3 +310,28 @@ fn the_implicit_global_usings_are_in_every_methods_import_chain() {
     assert!(pdb.imports(0x0600_ffff).is_empty());
 }
 
+#[test]
+fn an_embedded_source_is_the_file_that_was_compiled() {
+    // `corpus/Embedded` embeds every source and maps its directory to `/_/Embedded`: the
+    // documents are named for a path that exists nowhere, and the text is in the PDB.
+    let dll = built("Embedded", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let names: Vec<&str> = pdb.documents().iter().map(|d| d.name.as_str()).collect();
+    for file in ["Program.cs", "Helper.cs"] {
+        let doc = pdb.find_document(&format!("/_/Embedded/{file}")).unwrap_or_else(|| panic!("no /_/Embedded/{file} in {names:?}"));
+        assert!(pdb.has_embedded_source(doc), "{file} is not embedded");
+        let text = pdb.embedded_source(doc).unwrap().expect("the embedded text decodes");
+        let on_disk = std::fs::read_to_string(repo_root().join("difftest/corpus/Embedded").join(file)).unwrap();
+        assert_eq!(text, on_disk.trim_start_matches('\u{feff}'), "{file}");
+    }
+    // Every document of the build is embedded, the generated ones included.
+    assert!((0..names.len()).all(|d| pdb.has_embedded_source(d)), "{names:?}");
+    // An ordinary build embeds only what the SDK generated under obj/ (its default
+    // `EmbedUntrackedSources`), never a source of the project's own.
+    let (_, basics) = ppdb::find_for_assembly(&built("Basics", "net10.0")).unwrap();
+    let embedded: Vec<&str> = (0..basics.documents().len()).filter(|&d| basics.has_embedded_source(d)).map(|d| basics.documents()[d].name.as_str()).collect();
+    assert!(!embedded.is_empty() && embedded.iter().all(|n| n.replace('\\', "/").contains("/obj/")), "{embedded:?}");
+    let program = basics.find_document(&repo_root().join("difftest/corpus/Basics/Program.cs").to_string_lossy()).unwrap();
+    assert!(!basics.has_embedded_source(program) && basics.embedded_source(program).is_none());
+}
+

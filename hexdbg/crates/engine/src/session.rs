@@ -9,7 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
@@ -27,7 +27,7 @@ use crate::funceval::{self, owner_identity, Owner, Pending, Why};
 use crate::settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings};
 use crate::logpoint;
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
-use crate::module::{Module, Modules};
+use crate::module::{Module, ModuleSummary, Modules, SourceSummary};
 use crate::render;
 use crate::values::{self, Node, Source, ValueTable, Variable};
 use crate::{Error, Result};
@@ -86,7 +86,13 @@ pub enum DebugEvent {
     ThreadStarted(u32),
     ThreadExited(u32),
     Breakpoint(BreakpointStatus),
-    Module { name: String, path: String, symbols: bool },
+    /// A module loaded.
+    Module(ModuleSummary),
+    /// A module unloaded: what was said of it when it loaded.
+    ModuleRemoved(ModuleSummary),
+    /// A source document no module loaded before had, from the symbols of one that just
+    /// loaded.
+    LoadedSource(SourceSummary),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,6 +177,13 @@ pub enum Request {
     /// The func-eval setting in force: the session's once launched, else what a launch
     /// with no `funcEval` attributes would resolve to (`settings.rs`).
     FuncEvalSettings,
+    /// The loaded modules, `count` of them from the `start`th (0 for all the rest).
+    Modules { start: usize, count: usize },
+    /// The source documents of the loaded modules' symbols.
+    LoadedSources,
+    /// The text of a source embedded in a loaded module's symbols: by `reference` when it
+    /// is not 0, else by `path`.
+    Source { reference: u32, path: Option<String> },
 }
 
 #[derive(Debug, Clone)]
@@ -178,6 +191,8 @@ pub struct StackFrame {
     pub id: u32,
     pub name: String,
     pub source: Option<String>,
+    /// The `sourceReference` of `source` when its text is served by the `source` request.
+    pub source_reference: Option<u32>,
     pub line: u32,
     pub column: u32,
     pub end_line: u32,
@@ -327,6 +342,11 @@ pub enum Reply {
     FuncEvalSettings(FuncEvalSettings),
     Completions(Vec<crate::completions::CompletionItem>),
     StepInTargets(Vec<StepInTarget>),
+    /// A page of the loaded modules and how many there are in all.
+    Modules { modules: Vec<ModuleSummary>, total: usize },
+    Sources(Vec<SourceSummary>),
+    /// A source's text.
+    Source(String),
 }
 
 enum Msg {
@@ -993,6 +1013,8 @@ struct Controller {
     generation: u32,
     breakpoints: Breakpoints,
     program_symbols: Option<(String, PortablePdb)>,
+    /// The file `program_symbols` was read from.
+    program_pdb: Option<PathBuf>,
     launch_cfg: Option<LaunchConfig>,
     /// Set before launch and replaced whole by each `setExceptionBreakpoints`; none by
     /// default, so without a client's say-so only an unhandled exception stops.
@@ -1028,6 +1050,7 @@ impl Controller {
             generation: 0,
             breakpoints: Breakpoints::default(),
             program_symbols: None,
+            program_pdb: None,
             launch_cfg: None,
             exception_filters: ExceptionFilters::default(),
             postponed: Vec::new(),
@@ -1261,7 +1284,11 @@ impl Controller {
                 self.emit(DebugEvent::ThreadExited(id));
             }
             EventKind::LoadModule { module, .. } => self.on_load_module(process, module)?,
-            EventKind::UnloadModule { module, .. } => process.modules.remove(module),
+            EventKind::UnloadModule { module, .. } => {
+                if let Some(idx) = process.modules.remove(module) {
+                    self.emit(DebugEvent::ModuleRemoved(process.modules.get(idx).unwrap().summary(idx)));
+                }
+            }
             EventKind::Breakpoint { thread, breakpoint, .. } => {
                 if let Some(outcome) = async_breakpoint(process, thread, breakpoint)? {
                     return Ok(outcome);
@@ -1550,11 +1577,22 @@ impl Controller {
     fn on_load_module(&mut self, process: &mut Process, raw: &ComPtr<ICorDebugModule>) -> Result<()> {
         let path = crate::metadata::module_name(raw)?;
         let is_program = launch::same_file(Path::new(&path), &process.cfg.program);
-        let symbols = if is_program { self.program_symbols.take().map(|(_, p)| p) } else { None };
-        let module = Module::load(raw.clone(), symbols)?;
+        let symbols = if is_program {
+            match (self.program_symbols.take(), self.program_pdb.take()) {
+                (Some((_, pdb)), Some(pdb_path)) => Some((pdb_path, pdb)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let mut module = Module::load(raw.clone(), symbols)?;
         module.apply_jmc(process.cfg.just_my_code);
-        self.emit(DebugEvent::Module { name: module.name.clone(), path: module.path.clone(), symbols: module.pdb.is_some() });
+        module.read_optimized();
         let idx = process.modules.add(module);
+        self.emit(DebugEvent::Module(process.modules.get(idx).unwrap().summary(idx)));
+        for source in process.modules.announce_sources(idx) {
+            self.emit(DebugEvent::LoadedSource(source));
+        }
         let module = process.modules.get(idx).unwrap();
         for status in self.breakpoints.bind_module(idx, module) {
             self.emit(DebugEvent::Breakpoint(status));
@@ -1610,6 +1648,18 @@ impl Controller {
                 let modules = self.modules().unwrap_or(&empty);
                 Ok(Reply::BreakpointLocations(Breakpoints::locations(&path, line, end_line, modules, self.program_symbols.as_ref())))
             }
+            Request::Modules { start, count } => {
+                // Recorded as each module loaded, so no stop is needed to answer.
+                let all = self.modules().map(Modules::summaries).unwrap_or_default();
+                let total = all.len();
+                let modules = all.into_iter().skip(start).take(if count == 0 { usize::MAX } else { count }).collect();
+                Ok(Reply::Modules { modules, total })
+            }
+            Request::LoadedSources => Ok(Reply::Sources(self.modules().map(Modules::loaded_sources).unwrap_or_default())),
+            Request::Source { reference, path } => {
+                let empty = Modules::default();
+                Ok(Reply::Source(self.modules().unwrap_or(&empty).embedded_text(reference, path.as_deref())?))
+            }
             Request::ConfigurationDone => {
                 self.config_done = true;
                 if let State::Running(p) = &mut self.state {
@@ -1658,6 +1708,7 @@ impl Controller {
                             id: s.frame_id(i),
                             name: info.name.clone(),
                             source: info.source_path.clone(),
+                            source_reference: info.module.zip(info.document).and_then(|(m, d)| s.process.modules.source_reference(m, d)),
                             line: info.line,
                             column: info.column,
                             end_line: info.end_line,
@@ -1987,7 +2038,10 @@ impl Controller {
         // The program's symbols, read now so breakpoints set before its module loads can
         // be answered with the line they will bind to.
         match ppdb::find_for_assembly(&cfg.program) {
-            Ok((_, pdb)) => self.program_symbols = Some((cfg.program.to_string_lossy().into_owned(), pdb)),
+            Ok((pdb_path, pdb)) => {
+                self.program_symbols = Some((cfg.program.to_string_lossy().into_owned(), pdb));
+                self.program_pdb = Some(pdb_path);
+            }
             Err(e) => eprintln!("hexdbg: no symbols for {}: {e}", cfg.program.display()),
         }
         let tx = self.tx.clone();

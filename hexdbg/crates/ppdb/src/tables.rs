@@ -53,6 +53,11 @@ const KIND_HOISTED_LOCAL_SCOPES: [u8; 16] = [0x1e, 0xa6, 0xa9, 0x6d, 0xc7, 0xf8,
 /// CustomDebugInformation kind `AsyncMethodSteppingInformationBlob`
 /// (54FD2AC5-E925-401A-9C2A-F94F171072F8), as the #GUID heap stores it.
 const KIND_ASYNC_METHOD_STEPPING: [u8; 16] = [0xc5, 0x2a, 0xfd, 0x54, 0x25, 0xe9, 0x1a, 0x40, 0x9c, 0x2a, 0xf9, 0x4f, 0x17, 0x10, 0x72, 0xf8];
+/// CustomDebugInformation kind `EmbeddedSource`
+/// (0E8A571B-6926-466E-B4AD-8AB04611F5FE), as the #GUID heap stores it.
+const KIND_EMBEDDED_SOURCE: [u8; 16] = [0x1b, 0x57, 0x8a, 0x0e, 0x26, 0x69, 0x6e, 0x46, 0xb4, 0xad, 0x8a, 0xb0, 0x46, 0x11, 0xf5, 0xfe];
+/// `Document`'s tag in the `HasCustomDebugInformation` coded index.
+const TAG_DOCUMENT: u32 = 22;
 /// The line number that marks a hidden sequence point in the wire format.
 const HIDDEN_LINE: u32 = 0xFEEFEE;
 
@@ -189,6 +194,9 @@ pub struct PortablePdb {
     hoisted_scopes: HashMap<u32, Vec<(u32, u32)>>,
     /// MoveNext MethodDef row -> its awaits.
     async_info: HashMap<u32, AsyncInfo>,
+    /// Document index -> its `EmbeddedSource` blob, as stored (the format int32 first).
+    /// Inflated only when asked for ([`PortablePdb::embedded_source`]).
+    embedded: HashMap<usize, Vec<u8>>,
 }
 
 struct Heaps<'a> {
@@ -381,11 +389,20 @@ impl PortablePdb {
         // for a debugger, the hoisted-local scopes and the async stepping information.
         let mut hoisted_scopes: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
         let mut async_info: HashMap<u32, AsyncInfo> = HashMap::new();
+        let mut embedded: HashMap<usize, Vec<u8>> = HashMap::new();
         for _ in 0..rows[T_CUSTOMDEBUGINFORMATION] {
             let parent = t.index(wide_coded)?;
             let kind = t.index(wide_guid)?;
             let value = t.index(wide_blob)?;
-            // HasCustomDebugInformation: 5 tag bits, tag 0 is MethodDef.
+            // HasCustomDebugInformation: 5 tag bits, tag 0 is MethodDef. A document's
+            // embedded source is the one kind read off another parent.
+            if parent & 0x1F == TAG_DOCUMENT {
+                let row = (parent >> 5) as usize;
+                if row >= 1 && row <= documents.len() && heaps.guid(kind)? == KIND_EMBEDDED_SOURCE {
+                    embedded.insert(row - 1, heaps.blob(value)?.to_vec());
+                }
+                continue;
+            }
             if parent & 0x1F != 0 {
                 continue;
             }
@@ -428,6 +445,7 @@ impl PortablePdb {
             state_machines,
             hoisted_scopes,
             async_info,
+            embedded,
         })
     }
 
@@ -444,6 +462,24 @@ impl PortablePdb {
 
     pub fn documents(&self) -> &[Document] {
         &self.documents
+    }
+
+    /// Whether a document's text is embedded in the PDB.
+    pub fn has_embedded_source(&self, document: usize) -> bool {
+        self.embedded.contains_key(&document)
+    }
+
+    /// A document's embedded text, `None` when the PDB does not carry it.
+    ///
+    /// The blob is the `EmbeddedSource` format (the Portable PDB spec): an int32, then the
+    /// file's bytes -- as they are when the int32 is 0, DEFLATE-compressed to that many bytes
+    /// when it is positive. The bytes are the file as it was compiled, preamble included, so
+    /// a UTF-8 or UTF-16 byte order mark picks the decoding and is dropped; with none the
+    /// text is read as UTF-8, and a file in a legacy code page comes back with replacement
+    /// characters where its bytes are not UTF-8, rather than refused.
+    pub fn embedded_source(&self, document: usize) -> Option<Result<String>> {
+        let blob = self.embedded.get(&document)?;
+        Some(decode_embedded(blob))
     }
 
     /// Index of the document `path` names, exactly or by netcoredbg's relative-spelling
@@ -882,4 +918,53 @@ fn decode_sequence_points(blob: &[u8], document: u32) -> Result<Vec<SequencePoin
         });
     }
     Ok(out)
+}
+
+fn decode_embedded(blob: &[u8]) -> Result<String> {
+    let mut r = Reader::new(blob);
+    let format = r.u32()? as i32;
+    let rest = &blob[4..];
+    let bytes = match format {
+        0 => rest.to_vec(),
+        n if n > 0 => crate::inflate::inflate(rest, n as usize)?,
+        _ => return Err(Error::Malformed("embedded source with a negative format")),
+    };
+    Ok(decode_text(&bytes))
+}
+
+fn decode_text(bytes: &[u8]) -> String {
+    let utf16 = |body: &[u8], unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = body.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    }
+}
+
+#[cfg(test)]
+mod embedded_tests {
+    use super::{decode_embedded, decode_text};
+
+    #[test]
+    fn uncompressed_and_compressed_blobs() {
+        let mut plain = 0u32.to_le_bytes().to_vec();
+        plain.extend_from_slice(b"\xEF\xBB\xBFclass A {}");
+        assert_eq!(decode_embedded(&plain).unwrap(), "class A {}");
+        // A stored DEFLATE block of "hello", behind its uncompressed length.
+        let mut packed = 5u32.to_le_bytes().to_vec();
+        packed.extend_from_slice(&[0x01, 0x05, 0x00, 0xfa, 0xff, b'h', b'e', b'l', b'l', b'o']);
+        assert_eq!(decode_embedded(&packed).unwrap(), "hello");
+        assert!(decode_embedded(&(-1i32).to_le_bytes()).is_err());
+    }
+
+    #[test]
+    fn a_byte_order_mark_picks_the_decoding() {
+        assert_eq!(decode_text(&[0xFF, 0xFE, b'h', 0, b'i', 0]), "hi");
+        assert_eq!(decode_text(&[0xFE, 0xFF, 0, b'h', 0, b'i']), "hi");
+        assert_eq!(decode_text(b"plain"), "plain");
+    }
 }
