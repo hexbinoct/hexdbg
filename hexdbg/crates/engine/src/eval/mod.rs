@@ -347,7 +347,12 @@ fn evaluate_in(
         Ok(operand) => Err(synthetic(&operand.value)),
         Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
-        Err(FoldError::NotPrimitive) => Err(unsupported(quoted)),
+        // Not primitive: an operator over a value of the program's own class or struct is a
+        // call to the operator it declares (C# §12.4.4), and the binder makes it.
+        Err(FoldError::NotPrimitive) => match binder::evaluate_operator(tree, source, frame, modules) {
+            Some(result) => result,
+            None => Err(unsupported(quoted)),
+        },
     }
 }
 

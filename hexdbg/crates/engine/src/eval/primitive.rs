@@ -641,6 +641,14 @@ fn narrows(from: CsType, to: CsType) -> bool {
     if to == Char {
         return true;
     }
+    // Two different types of one width: an unsigned source does not reach the signed type
+    // of its own width (`uint` to `int`, `byte` to `sbyte`), and `char` reaches `ushort`
+    // only. Until 2026-10-24 this fell through to the rank test below, which calls the pair
+    // equal and so not narrowing, and an `int` parameter was applicable to `1u`
+    // (`1u + testClass` bound `operator +(int, T)` and answered 66 where C# says CS0019).
+    if rank(to) == rank(from) && from != to {
+        return !(from == Char && to == UShort);
+    }
     rank(to) < rank(from)
 }
 
@@ -1372,6 +1380,23 @@ mod tests {
 
     fn live(v: CsValue) -> Operand {
         Operand::live(v)
+    }
+
+    /// C# §10.2.3 between two types of one width: unsigned to signed is explicit (`uint` to
+    /// `int`, `byte` to `sbyte`, `ushort` to `short`, `ulong` to `long`), as is `char` to
+    /// `short`. Overload resolution asks this, and `1u + testClass` bound `operator +(int, T)`
+    /// while the first four said yes. (`char` to `ushort`, the one implicit pair of one width,
+    /// is still answered no, as are some widenings below `int` -- `byte` to `short`:
+    /// `convert_to` has no such arms, the fold promoting to `int` first. Not this fix's.)
+    #[test]
+    fn one_width_unsigned_does_not_reach_signed() {
+        use CsType::*;
+        for (from, to) in [(UInt, Int), (Byte, SByte), (UShort, Short), (ULong, Long), (Char, Short), (Int, UInt), (SByte, Byte)] {
+            assert!(!implicit_numeric_conversion(from, to), "{from:?} -> {to:?}");
+        }
+        for (from, to) in [(UInt, Long), (Int, Long), (UInt, ULong), (Int, Double)] {
+            assert!(implicit_numeric_conversion(from, to), "{from:?} -> {to:?}");
+        }
     }
 
     /// The rule the whole `constant` flag exists for. Same operator, same two types, two

@@ -142,8 +142,8 @@ fn a_copys_properties_run_against_the_copy() {
 
 /// A copy as a call's receiver (its own methods, its indexer, `ToString`, and a method a
 /// reference type declares, `ValueType.GetHashCode`, made in the program on a box of it) and
-/// as an argument; as an operand it is what a struct the program holds is (no user-defined
-/// operator is bound for either, so both are refused with the same sentence).
+/// as an argument; as an operand it is what a struct the program holds is (its operators
+/// bound as a live struct's are; `Money` declares none, so `==` is CS0019 for both).
 #[test]
 fn a_copy_is_a_receiver_and_an_argument() {
     let s = Stop::at("FuncEval", "funceval", "always");
@@ -158,9 +158,12 @@ fn a_copy_is_a_receiver_and_an_argument() {
     assert!(hash.value.parse::<i32>().is_ok(), "{}", hash.value);
     assert_eq!(s.eval("Copies.Prices[\"tea\"].GetHashCode()").unwrap().value, hash.value);
     assert_eq!(s.eval("Copies.Total(Copies.Prices[\"tea\"], Copies.Prices[\"cake\"])").unwrap().value, "8");
+    // As an operand, what a struct the program holds is: neither type declares `==`, so both
+    // are C#'s CS0019, each naming its own type (user-defined operators, 2026-10-24).
     let copy = s.eval("Copies.Prices[\"tea\"] == Copies.Prices[\"cake\"]").unwrap_err().to_string();
     let live = s.eval("Fragments.Sample.Pair == Fragments.Sample.Pair").unwrap_err().to_string();
-    assert_eq!(copy.replace("Copies.Prices[\"tea\"] == Copies.Prices[\"cake\"]", "X"), live.replace("Fragments.Sample.Pair == Fragments.Sample.Pair", "X"));
+    assert_eq!(copy, "Operator '==' cannot be applied to operands of type 'FuncEval.Money' and 'FuncEval.Money'");
+    assert_eq!(live.replace("FuncEval.Pair", "FuncEval.Money"), copy);
 }
 
 /// A copy listed implicitly (`Wallet.Cash`, a property whose getter reads a struct field)
