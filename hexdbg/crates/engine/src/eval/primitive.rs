@@ -244,21 +244,44 @@ impl CsValue {
 pub struct Operand {
     pub value: CsValue,
     pub constant: bool,
+    /// The type a `null` has when it is not the `null` literal: a `string` variable that
+    /// holds null is a `string` to the operators, so `testString1 + testString1` is string
+    /// concatenation ("") where `null + null` is CS0034. `None` for every other value, and
+    /// for the literal, which has no type (2026-10-24).
+    pub null_of: Option<CsType>,
 }
 
 impl Operand {
     pub fn constant(value: CsValue) -> Operand {
-        Operand { value, constant: true }
+        Operand { value, constant: true, null_of: None }
     }
 
     /// A value read out of the debuggee: the same value, but not a constant expression, so
     /// no implicit constant conversion applies to it.
     pub fn live(value: CsValue) -> Operand {
-        Operand { value, constant: false }
+        Operand { value, constant: false, null_of: None }
     }
 
-    fn ty(&self) -> CsType {
-        self.value.ty()
+    /// A `string` read out of the debuggee that holds null.
+    pub fn null_string() -> Operand {
+        Operand { value: CsValue::Null, constant: false, null_of: Some(CsType::String) }
+    }
+
+    /// A value an operator, a cast or a branch computed: only the constant flag is the
+    /// caller's to say.
+    pub fn computed(value: CsValue, constant: bool) -> Operand {
+        Operand { value, constant, null_of: None }
+    }
+
+    pub fn ty(&self) -> CsType {
+        match (&self.value, self.null_of) {
+            (CsValue::Null, Some(ty)) => ty,
+            _ => self.value.ty(),
+        }
+    }
+
+    fn is_null(&self) -> bool {
+        self.value == CsValue::Null
     }
 }
 
@@ -861,7 +884,8 @@ pub fn unary_type(op: UnaryOp, operand: CsType, constant: Option<&CsValue>) -> P
 /// A binary operator over two primitives.
 pub fn binary(op: BinaryOp, left: &Operand, right: &Operand) -> PrimResult<CsValue> {
     let text = op.text();
-    if left.ty() == CsType::Null || right.ty() == CsType::Null {
+    // By value, not by type: a `string` that holds null is a null operand too.
+    if left.is_null() || right.is_null() {
         return with_null(op, text, left, right);
     }
     match op {
@@ -910,7 +934,7 @@ fn with_null(op: BinaryOp, text: &'static str, left: &Operand, right: &Operand) 
             let want_equal = op == BinaryOp::Equal;
             // Both null: equal. One null: never equal, whether the other side is a string
             // whose reference differs or a value type that has no null to be.
-            let equal = lt == CsType::Null && rt == CsType::Null;
+            let equal = left.is_null() && right.is_null();
             if other == CsType::Null || other.is_numeric() || other == CsType::Bool || other == CsType::String {
                 Ok(CsValue::Bool(equal == want_equal))
             } else {
@@ -1471,6 +1495,19 @@ mod tests {
             binary(BinaryOp::Equal, &live(CsValue::String("a".into())), &live(CsValue::Null)).unwrap(),
             CsValue::Bool(false)
         );
+    }
+
+    /// Two `string` variables that hold null concatenate to "" -- the operator is chosen by
+    /// their type, `string` -- where the `null` literal twice has no type and stays refused.
+    #[test]
+    fn a_null_string_is_a_string_to_the_operators() {
+        let s = Operand::null_string;
+        assert_eq!(binary(BinaryOp::Add, &s(), &s()).unwrap(), CsValue::String(String::new()));
+        assert_eq!(binary(BinaryOp::Equal, &s(), &s()).unwrap(), CsValue::Bool(true));
+        assert_eq!(binary(BinaryOp::Equal, &s(), &c(CsValue::Null)).unwrap(), CsValue::Bool(true));
+        assert_eq!(binary(BinaryOp::NotEqual, &s(), &live(CsValue::String("a".into()))).unwrap(), CsValue::Bool(true));
+        assert_eq!(binary(BinaryOp::Subtract, &s(), &s()).unwrap_err().code(), Some("CS0019"));
+        assert_eq!(binary(BinaryOp::Add, &c(CsValue::Null), &c(CsValue::Null)).unwrap_err(), PrimError::Lifted);
     }
 
     #[test]
