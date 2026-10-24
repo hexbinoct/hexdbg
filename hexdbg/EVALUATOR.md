@@ -1495,7 +1495,8 @@ netcoredbg#239.
    user; step 4 (rendering) built 2026-10-20 (below, "Built ... step 4"); step 5 (writes, and
    the struct values a made call takes) built the same day (below, "Built ... step 5"); the
    user's two decisions of 2026-10-20 -- writing calls, and breakpoint conditions as requests --
-   built the same day (below, "Built ... the user's two decisions").**
+   built the same day (below, "Built ... the user's two decisions"); and the bugs those two
+   slices found, fixed the same day (below, "Built ... the bugs the two slices found").**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -2177,7 +2178,9 @@ netcoredbg#239.
    managed pointer with an object this evaluation built", `ExecError::Invalid`, which is never
    escalated by design) -- most likely `constrained. callvirt Equals` on a struct that does not
    override it, where ECMA-335 III.2.1 boxes `this` and the interpreter passes the pointer; not
-   verified. An interpreter follow-up.
+   verified. An interpreter follow-up. **Verified and fixed 2026-10-20** (below, "Built ... the
+   bugs the two slices found"): `ObjectEqualityComparer<MyInt>.Equals` ran `Object.Equals` with
+   the pointer; the value is boxed now and dispatched to `ValueType.Equals`.
 
    *Tests.* `cargo test` 302 -> 310 -> **311**, warning-free: `tests/funceval_writes.rs` +8 (`never`
    refuses a setter and a string word for word; a setter and a string set in both `onRequest`
@@ -2200,7 +2203,8 @@ netcoredbg#239.
    `ReadOnlySpan` keep `{Ns.Type}` as their value (their `[DebuggerDisplay("{ToString(),raw}")]`
    is a display fragment with a call and a format specifier, not built) but list a `Proxy View`;
    `DateTime` 1 (`usings`' `DateTime.MaxValue`) is still `{System.DateTime}` under `always`,
-   not looked into. The harness half, with every class and verdict, is difftest/README.md
+   not looked into (looked into and fixed 2026-10-20: three interpreter walls, below, "Built
+   ... the bugs the two slices found"). The harness half, with every class and verdict, is difftest/README.md
    "Func-eval's second slice, step 5".
 
    **Built 2026-10-20 (linux-x64): the user's two decisions** (`eval/memory.rs` `escalate`,
@@ -2311,7 +2315,9 @@ netcoredbg#239.
    of the method body" (`Attributes`, `ReturnTypeCustomAttributes`), a refusal sentence that
    lost its start ("or on an object reference and a 32-bit integer"), and a shadowed base
    getter interpreted non-virtually that throws `NotImplementedException`. Interpreter
-   follow-ups.
+   follow-ups. **All four fixed the same day** (below, "Built ... the bugs the two slices
+   found"): the wrong answer was not the QCall's read-back -- no call was made at all; the
+   override walk read `mdFinal` as `mdNewSlot`.
 
    *difftest* (difftest/README.md, "The user's two decisions"): `gates` gains two conditions
    that make a call and a logpoint hole that does -- all three oracles agree with hexdbg where
@@ -2321,6 +2327,109 @@ netcoredbg#239.
    with netcoredbg and 415 with sharpdbg. Whole suite on the triaged tree: green (one per-run
    row re-opened in `graphs` and was given a narrow rule; re-run live green). vscode-smoke
    104/104. Commits `fd75ab8` (engine), `672a255` (difftest, smoke).
+
+   **Built 2026-10-20 (linux-x64): the bugs the two slices found** (`eval/memory.rs`
+   `override_on_type`/`constrained_target`/`parameterized_type`/`same_type`, `eval/getter.rs`
+   `interpret`, `cil` `interp.rs` `run`/`invoke_with`/`load_through`/`cast`/the comparisons,
+   `funceval.rs` `spend_inits`; `tests/funceval_dispatch.rs`, `corpus/FuncEval`'s `Dispatch`).
+   Each root-caused from evidence (a probe at the stop with `HEXDBG_TRACE` and
+   `HEXDBG_EVAL_TRACE`, then the runtime source), fixed as its class.
+
+   *1. The wrong answer, `IsCollectible` true.* **Not the QCall's read-back.** The trace showed
+   no call made at all: `RuntimeMethodInfo.get_IsCollectible` reached `callvirt
+   MemberInfo::get_IsCollectible` on its reflected `RuntimeType`, and the override walk ran
+   `MemberInfo`'s body, `=> true`. The walk read `mdNewSlot` as **0x0020, which is `mdFinal`**
+   (corhdr.h: `mdNewSlot` is 0x0100), so `RuntimeType`'s `sealed override IsCollectible`
+   (attributes 0x8e6) was skipped as if it hid the slot. The class, all fixed: (a) every
+   `sealed override` was skipped and the next override up -- or the base body -- ran: a silent
+   wrong answer wherever a `sealed override` answers (CoreLib has them in 30 files:
+   `RuntimeType`, the encodings, ...; the corpus's own code has none); (b) a `new virtual`
+   (newslot) of the same name was taken as an override, so a call through the base reached the
+   hiding method; (c) and below it, an override of the hiding slot; (d) a C# 9 covariant
+   override (`newslot` + `.override`, a signature of its own) was never found; (e) a boxed
+   value never reached `System.ValueType`'s or `System.Enum`'s overrides
+   (`ValueType.Equals`/`GetHashCode`, `Enum.ToString`), because `values::hierarchy` stops short
+   of them, so `Object`'s body ran (`GetHashCode` hashed the box's identity). The walk now
+   follows the slot from the declaration down: an override (`virtual`, not `newslot`, same name
+   and signature, or a `MethodImpl` naming the slot's holder) takes it, a `virtual newslot` of
+   the same name and signature ends it, and `ValueType`/`Enum` are walked for a receiver.
+   *Did a recorded row carry a wrong answer for this reason?* Searched: every hexdbg value the
+   fix changed from one answer to another, scenario by scenario, between `captures-linux-x64`
+   (re-dumped on `f075b7f` this morning) and the fixed engine's whole-suite dump (below), and
+   every listing's `P (Base)` row beside its `P` row in the archive: **only the five
+   `IsCollectible` rows** (`graphs`, both arms; recorded `gap` as a wrong answer). The
+   return-width hypothesis was checked anyway: a made call's enum return comes back boxed
+   (`funceval.cpp`: a `VALUETYPE` return whose normalized type differs is `RetValueType`, a
+   box), is held as an object and unboxed at its underlying type; a `bool` one is read at its
+   own size. Nothing on that path was wrong.
+
+   *2. The three interpreter refusals.* (a) **A shadowed base getter run without dispatch**:
+   a listing's `ReturnType (System.Reflection.MethodInfo)` row ran `MethodInfo.get_ReturnType`
+   itself -- `throw NotImplemented.ByDesign` -- because `getter::interpret` entered with `run`,
+   which is a `call`. A property read through a value is a `callvirt`, and both oracles'
+   func-evals dispatch it (`funceval.cpp` `GetCallTarget(&objRef, ...)`), so the base row shows
+   the override's answer: `interpret` now enters with `invoke` and dispatches on the receiver.
+   (b) **"Execution ran past the end of the method body"** was the same rows reaching an
+   `abstract` getter (`MethodBase.Attributes`, `MethodInfo.ReturnTypeCustomAttributes`) whose
+   body is empty; `Interpreter::run` entered an empty body where a nested call hands it to
+   `call_out`. `run` is now `invoke_with` without dispatch: the intrinsic, the placeholder and
+   `call_out` as for any call. (c) **"or on an object reference and a 32-bit integer"** is the
+   opcode `or` (the sentence had not lost its start; it read as if), reached because **every
+   value type named by a `TypeDef` or `TypeRef` resolved as a class**: `parameterized_type` tried
+   `GetParameterizedType(ELEMENT_TYPE_CLASS)` first and the runtime does not check what it is
+   told (measured: `MethodBase.InvokerArgFlags`, an enum, and `RuntimeFieldHandleInternal`, a
+   struct, came back `ELEMENT_TYPE_CLASS`). So `new InvokerArgFlags[n]` held null references
+   and `flags[i] |= ...` refused; the same resolution fed `box`, `initobj`, `constrained.`'s
+   value-type test and a field's owner type. It now decides by what the type extends, as
+   `instantiate` does. Refusals at an arithmetic or bitwise instruction quote it (`'or' on
+   ...`).
+
+   *3. `ceq` between a managed pointer and the interpreter's box* (`dictmims[myInts[k]]`):
+   verified -- `ObjectEqualityComparer<MyInt>.Equals` reaches `constrained. !T callvirt
+   Object::Equals(object)` with `MyInt`, which does not override `Equals`; the interpreter
+   passed the pointer, and `Object.Equals` compared it with the argument's box. III.2.1 is now
+   followed: where `T` does not provide the virtual method itself (`Memory::constrained_target`),
+   the value is boxed and the call dispatched on the box (`ValueType.Equals`). A `callvirt`
+   whose receiver is a struct value -- a box the program holds, read unboxed -- is boxed and
+   dispatched too. `dictmims[myInts[1]].s` answers `"one"`, as both oracles (always).
+
+   *4. `DateTime.MaxValue` `{System.DateTime}` under `always`: three walls, each a bug, no
+   limit.* (a) `DateTime.ToString` is `ldarg.0; ldobj DateTime; ...`, and the receiver of an
+   entry is the program's value itself (no pointer of the interpreter's exists for it), so
+   `ldobj` refused "through an object reference" (`Invalid`, never escalated); `ldobj` through a
+   reference to a value now copies it. (b) `CultureInfo.CurrentCulture` reads the
+   `[ThreadStatic]` `s_currentThreadCulture`, which answers `CORDBG_E_STATIC_VAR_NOT_AVAILABLE`
+   on a thread that never set it, before and after `CultureInfo`'s initializer: the read noted a
+   missing initializer every round, a noted one closes escalation, so the request ended on the
+   read's refusal. Once the session has run every initializer a request waits on and a read
+   still fails, the round runs again with that read open to escalation
+   (`funceval::spend_inits`, once a request); `CurrentCulture` is then made. (c)
+   `CultureInfo.GetFormat` compares `typeof(...)`s with `Type.op_Equality`: two type handles,
+   compared now by the type they name (`Memory::same_type`; a handle is never null), and `left
+   is RuntimeType` on a handle answered (`Memory::runtime_type`). `touched` and
+   `DateTime.MaxValue` render `{12/31/9999 23:59:59}` (this box's culture), sharpdbg's text;
+   under `never` nothing runs and they stay `{System.DateTime}`.
+
+   *Also reached by the same fixes:* `Span<T>`/`ReadOnlySpan<T>`'s `[DebuggerDisplay
+   ("{ToString(),raw}")]` (wall (a): a struct receiver) is offered under `onRequest` and made
+   under `always` -- `"System.Span<Int32>[4]"`, `"hello"`, quoted as a display fragment is
+   (sharpdbg never quotes).
+   *Found, not fixed:* `myInts[1].GetHashCode()` (`always`) answers "the call threw
+   NullReferenceException": the binder takes `ValueType.GetHashCode` with the struct in place as
+   `this`, and its `RuntimeHelpers.GetMethodTable(this)` placeholder is made with the in-place
+   struct for an `object` parameter -- the case step 5 recorded as "not refused, not measured
+   wrong", now measured wrong. Not in any scenario.
+
+   *Tests.* `cargo test` 317 -> **328**, warning-free: `cil` +3 (an entry with no IL is a
+   `call_out`; a refused instruction quoted; two type handles compare by type, a handle is
+   never null), `tests/funceval_dispatch.rs` +8 (the `IsCollectible` row; the slot walk --
+   sealed, hidden, covariant -- under `never`; a listing's base rows, in the corpus and under
+   `TargetSite`; an enum array named by a `TypeDef`; `dictmims` and a struct key compared
+   boxed, a boxed struct's hash the program's; a boxed struct's dispatch under `never`;
+   `DateTime` by mode). Every one fails on the engine before the fix (run with the source
+   reverted).
+
+   *difftest*: DIFFTEST-TBD
 
 ## 9. Kick-off checklist, 2026-09-11
 

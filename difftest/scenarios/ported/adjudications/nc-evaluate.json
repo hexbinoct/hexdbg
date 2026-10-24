@@ -72,6 +72,14 @@
       "right": "\"The name 'not_var' does not exist in the current context\"",
       "verdict": "expected"
     },
+    "00cc038091e0bdf6": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
+      "verdict": "gap"
+    },
     "00e36d9962041764": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: the delegate lambda2's Target property, a getter hexdbg interprets. Under onRequest it reached IntPtr.Zero before nint's class initialization had run and was offered lazily; under always that initializer runs, the getter answers the object (type and value now agree with both oracles and leave no row), and hexdbg offers a variablesReference on it (namedVariables 1) where netcoredbg reports none. The same object and the same disagreement as the _target field's row recorded under both hexdbg pairings ('hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not'): Target returns _target. gap on netcoredbg, as that class is.",
@@ -502,6 +510,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1UL + 1.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "05ac466f3beac061": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
       "verdict": "gap"
     },
     "0607d977aa722a8a": {
@@ -3472,6 +3488,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "33571418b822ad52": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
+      "verdict": "gap"
+    },
     "33597dcfe0fe9cfe": {
       "left": "'Evaluation timed out.'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -3990,6 +4014,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[9].evaluate.conditional_access?.member.i.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3bc20c13f9b561cc": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
       "verdict": "gap"
     },
     "3bcc5d8be7fd58ae": {
@@ -4656,6 +4688,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4547d8f5d280440e": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
+      "verdict": "gap"
+    },
     "459236126f28b591": {
       "left": "<absent>",
       "note": "hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
@@ -4672,6 +4712,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "45b13fc84d0b677b": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
+      "verdict": "gap"
+    },
     "45bf091103a8ca64": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4686,6 +4734,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.test_decimal??test_decimal.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "46138411a1ab49ce": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
       "verdict": "gap"
     },
     "4626d466651a0525": {
@@ -5302,6 +5358,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].value",
       "right": "'null'",
+      "verdict": "gap"
+    },
+    "51894fb8eb9cea22": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
       "verdict": "gap"
     },
     "51c5e26800e49e49": {
@@ -5928,6 +5992,14 @@
       "right": "\"The name 'not_var' does not exist in the current context\"",
       "verdict": "expected"
     },
+    "5c28dd41e1655f6b": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
+      "verdict": "gap"
+    },
     "5c8d4a764110a697": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg does not apply C#'s implicit CONSTANT expression conversion (standard 10.2.11), so it gets the type of a constant mixed with an unsigned operand wrong. '1u + 1' is uint, not long: ordinary binary numeric promotion would widen uint and int to long, but 1 is a constant that fits in uint, so C# converts it and the pair stays uint. netcoredbg answers long. '1UL + 1' is ulong for the same reason and netcoredbg refuses it outright with CS0019 'ulong' and 'int'. Roslyn is the oracle for both: tools/roslyn-oracle --constants binds them in a real CSharpCompilation and answers uint and ulong, and the rule is pinned by the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt. Gap on netcoredbg. Note '1u + intLocal' really is long - the rule needs a constant - and hexdbg answers that correctly too.",
@@ -6470,6 +6542,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[9:Method].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "64db320b47bce902": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
       "verdict": "gap"
     },
     "64fd44aa622e9f20": {
@@ -7774,6 +7854,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct - 1.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7882ac5ab82d0d28": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
       "verdict": "gap"
     },
     "7885a6e2ff3598af": {
@@ -9488,6 +9576,14 @@
       "right": "'Void <Main>b__11_2(System.String)'",
       "verdict": "gap"
     },
+    "917da42ac4664d99": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
+      "verdict": "gap"
+    },
     "91acd5c824eafb69": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -9952,6 +10048,14 @@
       "right": "\"Object reference not set to an instance of an object. 'cl' is a static field of 'VSCodeTestEvaluate.test_static_class1_t', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
+    "99d36f6099783945": {
+      "left": "'null'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
+      "verdict": "gap"
+    },
     "99e3affe6ce52e5d": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field.",
@@ -10014,6 +10118,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1m || 1m.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "9a8a7c72e8bd5988": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
       "verdict": "gap"
     },
     "9ab079fbd51fa737": {
@@ -11600,6 +11712,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b347af9cf281a25f": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
+      "verdict": "gap"
+    },
     "b3482753ad5aae09": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -12624,6 +12744,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c1b8252cc6d3e7b9": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
+      "verdict": "gap"
+    },
     "c1de571c130f2153": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -13126,6 +13254,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.multi_array2  [ 1,1 ].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cc6f7b8832cdd546": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
       "verdict": "gap"
     },
     "ccac260a21a013f8": {
@@ -16150,6 +16286,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.!1.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "fcc50b175ca5e968": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate, hexdbg-always/net10.0 (funcEval always), a delegate's Method and _methodBase (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void <Main>b__1(System.String)}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'{Void <Main>b__11_2(System.String)}'",
       "verdict": "gap"
     },
     "fceb489583c9523d": {

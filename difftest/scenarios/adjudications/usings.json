@@ -392,6 +392,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "58da7d954be9fb41": {
+      "left": "'{System.DateTime}'",
+      "note": "usings, hexdbg-always/net10.0 (funcEval always), the DateTime local 'touched' (DateTime.MaxValue), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": three interpreter walls, each a bug -- 'ldobj' through a struct receiver, a [ThreadStatic] with no storage closing escalation for the request, two type handles that could not be compared): '{12/31/9999 23:59:59}', this box's culture, in Visual Studio's braces; sharpdbg shows the same text (step 4's rendering rule), netcoredbg calls no ToString and shows the type in braces. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'{12/31/9999 23:59:59}'",
+      "verdict": "gap"
+    },
     "5ab05c91f3abcf82": {
       "left": "'{System.DateTime}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- here the DateTime local `touched` as '{System.DateTime}' -- and sharpdbg renders a summary, the value's ToString ('31/12/9999 11:59:59 PM' in this box's culture). Recorded as entries, not a rule, so a changed value re-opens the judgement. Gap on netcoredbg.",
@@ -896,6 +904,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "b680f4a17bd92b35": {
+      "left": "19",
+      "note": "usings, hexdbg/net10.0 (funcEval onRequest), the DateTime local 'touched' (DateTime.MaxValue), newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): its ToString() override, which renders the value, used to refuse at its first instruction ('ldobj through an object reference') and the row fell back to '{System.DateTime}'. Interpreted now, it reaches CultureInfo.CurrentCulture, whose type initializer this session has not run, so under onRequest the row is offered by name -- the initializer, then the calls its expansion makes -- as a lazy node with no namedVariables promised: the offer class, the specified behaviour of this mode. netcoredbg calls no ToString. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "b757cf3854d262fd": {
       "left": "<absent>",
       "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
@@ -1103,6 +1119,14 @@
       "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).success",
       "right": "True",
       "verdict": "gap"
+    },
+    "e9d17b4168e85553": {
+      "left": "'{System.DateTime}'",
+      "note": "usings, hexdbg/net10.0 (funcEval onRequest), the DateTime local 'touched' (DateTime.MaxValue), newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): its ToString() override, which renders the value, used to refuse at its first instruction ('ldobj through an object reference') and the row fell back to '{System.DateTime}'. Interpreted now, it reaches CultureInfo.CurrentCulture, whose type initializer this session has not run, so under onRequest the row is offered by name -- the initializer, then the calls its expansion makes -- as a lazy node with no namedVariables promised: the offer class, the specified behaviour of this mode. netcoredbg calls no ToString. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "\"<not read: this may need the type initializer of 'System.Globalization.CultureInfo' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "ea05f4757bd24aca": {
       "left": "False",

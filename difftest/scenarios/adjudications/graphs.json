@@ -184,6 +184,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0a92f3dc0dbd128c": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. Presentation: hexdbg shows a value's user-visible ToString override in braces (step 4: '{Void Boom(Int32)}', '{Graphs.Program}', '{System.Void}', '{Graphs.dll}' -- interpreted, or made under always), netcoredbg calls no ToString and shows the type in braces. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[41:ReturnType (System.Reflection.MethodInfo)].value",
+      "right": "'{System.Void}'",
+      "verdict": "gap"
+    },
     "0b1198e78461d2f9": {
       "left": "'System.RuntimeMethodHandle'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -230,6 +238,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[19:InnerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0d8ac26dfc1fb02d": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, rows of $exception's TargetSite listing after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): IsCollectible (which answered true, wrongly, with no call) and the base-class rows ReturnParameter/ReturnType/ReturnTypeCustomAttributes/GenericParameterCount (System.Reflection.MethodInfo) (which ran the base getter without dispatch and threw NotImplementedException) now dispatch to RuntimeMethodInfo's own getters, which need calls; the listing has spent the request's 64-call budget by then, so each is offered by name (step 4's rule: past the budget every row still waiting is offered, and its expansion is a request of its own) where netcoredbg func-evaluates every getter. The same rows under error's TargetSite, a listing of its own, answer and agree. Gap on hexdbg: the budget, as recorded for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[41:ReturnType (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.InteropServices.GCHandle.InternalGet' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
     "0dec286816e6efa3": {
@@ -367,6 +383,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[13:Invoker].value",
       "right": "'<unavailable: or on an object reference and a 32-bit integer>'",
       "verdict": "gap"
+    },
+    "11c4f9ceaf738f0a": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[40:ReturnParameter (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetMethodDef' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "122b657b126ea0f8": {
       "left": "1",
@@ -638,6 +662,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[17:BindingFlags].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "20b815e5b50cc63c": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, rows of $exception's TargetSite listing after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): IsCollectible (which answered true, wrongly, with no call) and the base-class rows ReturnParameter/ReturnType/ReturnTypeCustomAttributes/GenericParameterCount (System.Reflection.MethodInfo) (which ran the base getter without dispatch and threw NotImplementedException) now dispatch to RuntimeMethodInfo's own getters, which need calls; the listing has spent the request's 64-call budget by then, so each is offered by name (step 4's rule: past the budget every row still waiting is offered, and its expansion is a request of its own) where netcoredbg func-evaluates every getter. The same rows under error's TargetSite, a listing of its own, answer and agree. Gap on hexdbg: the budget, as recorded for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[42:ReturnTypeCustomAttributes (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
     "2196110f92434934": {
@@ -992,6 +1024,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "34f3c43e179761b2": {
+      "left": "'0'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[43:GenericParameterCount (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetGenericParameterCount' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "34f45657fde48588": {
       "left": "'{System.Reflection.RuntimeParameterInfo}'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -1072,6 +1112,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "3760e3dd5eb4b2e5": {
+      "left": "'Initialized'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[12:InvocationFlags].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.InvocationFlags', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "376f839a3c119594": {
       "left": "'System.Reflection.RuntimeParameterInfo'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -1079,6 +1127,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[42:ReturnTypeCustomAttributes (System.Reflection.MethodInfo)].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "3804840642c80b30": {
+      "left": "'bool'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[35:IsCollectible].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "38656f6765a3aad0": {
       "left": "'System.Reflection.CallingConventions'",
@@ -1448,6 +1504,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "466c1f178e9fcb20": {
+      "left": "'Private | Static | HideBySig'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[44:Attributes (System.Reflection.MethodBase)].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.MethodAttributes', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "46951c85ac1b8bf6": {
       "left": "1",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. Layout of an array field or result (m_parameters, ArgumentTypes): hexdbg reports the element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg puts it in namedVariables. Same count, the recorded class.",
@@ -1592,6 +1656,14 @@
       "right": "1",
       "verdict": "expected"
     },
+    "4d6ce882c2c16c0c": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[41:ReturnType (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_Cache' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "4d96d09751efaf8a": {
       "left": "'{System.Reflection.MethodBaseInvoker}'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. A field read after a call of the same request wrote it, or before netcoredbg's own call did: the listing is one request run again after each call it makes, so every row reads the program as the request leaves it -- _exceptionMethod filled by TargetSite's getter, m_toString by the ToString the rendering made (RuntimeMethodInfo caches it), m_returnParameter by ReturnParameter's -- where netcoredbg reads each field before the getter that fills it runs, or fills a cache (m_invoker, m_returnParameter) with a func-eval of a getter hexdbg does not answer. The program state differs only by which caches each debugger's own reads filled. Expected.",
@@ -1632,12 +1704,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4fa98e6dc258db62": {
+      "left": "'false'",
+      "note": "graphs, hexdbg-always vs netcoredbg, rows of $exception's TargetSite listing after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): IsCollectible (which answered true, wrongly, with no call) and the base-class rows ReturnParameter/ReturnType/ReturnTypeCustomAttributes/GenericParameterCount (System.Reflection.MethodInfo) (which ran the base getter without dispatch and threw NotImplementedException) now dispatch to RuntimeMethodInfo's own getters, which need calls; the listing has spent the request's 64-call budget by then, so each is offered by name (step 4's rule: past the budget every row still waiting is offered, and its expansion is a request of its own) where netcoredbg func-evaluates every getter. The same rows under error's TargetSite, a listing of its own, answer and agree. Gap on hexdbg: the budget, as recorded for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[35:IsCollectible].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_IsCollectible' run in the program; expand to run it>\"",
+      "verdict": "gap"
+    },
     "4fb9cc7b69a1880f": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[4:Peers].indexedVariables",
       "right": "2",
+      "verdict": "gap"
+    },
+    "504ae50c63417139": {
+      "left": "'Private | Static | HideBySig'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[44:Attributes (System.Reflection.MethodBase)].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.MethodAttributes', which is not rendered yet>\"",
       "verdict": "gap"
     },
     "515cf47980e7c742": {
@@ -1750,6 +1838,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "58f90965b39682aa": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, hexdbg-always vs netcoredbg, rows of $exception's TargetSite listing after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): IsCollectible (which answered true, wrongly, with no call) and the base-class rows ReturnParameter/ReturnType/ReturnTypeCustomAttributes/GenericParameterCount (System.Reflection.MethodInfo) (which ran the base getter without dispatch and threw NotImplementedException) now dispatch to RuntimeMethodInfo's own getters, which need calls; the listing has spent the request's 64-call budget by then, so each is offered by name (step 4's rule: past the budget every row still waiting is offered, and its expansion is a request of its own) where netcoredbg func-evaluates every getter. The same rows under error's TargetSite, a listing of its own, answer and agree. Gap on hexdbg: the budget, as recorded for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[40:ReturnParameter (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
     "590d3ce5c7e4f0fd": {
@@ -1912,6 +2008,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "622ac18e6ecc1f73": {
+      "left": "'Private | Static | HideBySig'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[44:Attributes (System.Reflection.MethodBase)].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.MethodAttributes', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "622f501cc4a31d42": {
       "left": "'string'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -2000,6 +2104,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "68216c7a076cffb0": {
+      "left": "'bool'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[35:IsCollectible].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "689ad8dc8217253d": {
       "left": "1",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. Layout of an array field or result (m_parameters, ArgumentTypes): hexdbg reports the element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg puts it in namedVariables. Same count, the recorded class.",
@@ -2072,12 +2184,28 @@
       "right": "76",
       "verdict": "expected"
     },
+    "6b5e11116fde7940": {
+      "left": "<absent>",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. A field read after a call of the same request wrote it, or before netcoredbg's own call did: the listing is one request run again after each call it makes, so every row reads the program as the request leaves it -- _exceptionMethod filled by TargetSite's getter, m_toString by the ToString the rendering made (RuntimeMethodInfo caches it), m_returnParameter by ReturnParameter's -- where netcoredbg reads each field before the getter that fills it runs, or fills a cache (m_invoker, m_returnParameter) with a func-eval of a getter hexdbg does not answer. The program state differs only by which caches each debugger's own reads filled. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[11:m_invoker].namedVariables",
+      "right": "10",
+      "verdict": "expected"
+    },
     "6c3b9b2b301b563f": {
       "left": "'System.Reflection.RuntimeParameterInfo'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[40:ReturnParameter (System.Reflection.MethodInfo)].type",
       "right": "''",
+      "verdict": "expected"
+    },
+    "6c780470f1755dbe": {
+      "left": "'null'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. A field read after a call of the same request wrote it, or before netcoredbg's own call did: the listing is one request run again after each call it makes, so every row reads the program as the request leaves it -- _exceptionMethod filled by TargetSite's getter, m_toString by the ToString the rendering made (RuntimeMethodInfo caches it), m_returnParameter by ReturnParameter's -- where netcoredbg reads each field before the getter that fills it runs, or fills a cache (m_invoker, m_returnParameter) with a func-eval of a getter hexdbg does not answer. The program state differs only by which caches each debugger's own reads filled. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[11:m_invoker].value",
+      "right": "'{System.Reflection.MethodBaseInvoker}'",
       "verdict": "expected"
     },
     "6cd33facf62c65c9": {
@@ -2184,6 +2312,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "728dc92d12c5356d": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[42:ReturnTypeCustomAttributes (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetMethodDef' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "72b05cdea7b9b3d5": {
       "left": "76",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
@@ -2238,6 +2374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[11:_xptrs].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "76f3a669dad600bb": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[42:ReturnTypeCustomAttributes (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetMethodDef' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "77ae0f11e76bdf0f": {
@@ -2431,6 +2575,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[4:m_parameters].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "7f33a48400bbad32": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. Presentation: hexdbg shows a value's user-visible ToString override in braces (step 4: '{Void Boom(Int32)}', '{Graphs.Program}', '{System.Void}', '{Graphs.dll}' -- interpreted, or made under always), netcoredbg calls no ToString and shows the type in braces. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[41:ReturnType (System.Reflection.MethodInfo)].value",
+      "right": "'{System.Void}'",
+      "verdict": "gap"
     },
     "7fe97936823a9ce1": {
       "left": "<absent>",
@@ -3064,6 +3216,14 @@
       "right": "'<unavailable: execution ran past the end of the method body>'",
       "verdict": "gap"
     },
+    "a5910f213cf56b06": {
+      "left": "'0'",
+      "note": "graphs, hexdbg-always vs netcoredbg, rows of $exception's TargetSite listing after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): IsCollectible (which answered true, wrongly, with no call) and the base-class rows ReturnParameter/ReturnType/ReturnTypeCustomAttributes/GenericParameterCount (System.Reflection.MethodInfo) (which ran the base getter without dispatch and threw NotImplementedException) now dispatch to RuntimeMethodInfo's own getters, which need calls; the listing has spent the request's 64-call budget by then, so each is offered by name (step 4's rule: past the budget every row still waiting is offered, and its expansion is a request of its own) where netcoredbg func-evaluates every getter. The same rows under error's TargetSite, a listing of its own, answer and agree. Gap on hexdbg: the budget, as recorded for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[43:GenericParameterCount (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetGenericParameterCount' run in the program; expand to run it>\"",
+      "verdict": "gap"
+    },
     "a5a5356491118a47": {
       "left": "11 members; only here: Item",
       "note": "hexdbg/net10.0 (funcEval onRequest), the user's decision on writing calls (2026-10-20): the harness's expansion of $exception's lazy Data row earlier in the same stop is a request, and makes get_Data, which creates _data -- what netcoredbg's own func-eval does. The caught error is the same exception, so its listing now reads _data and Data as a ListDictionaryInternal on both arms: the program state agrees. What differs is presentation, by the recorded classes: hexdbg shows the type's [DebuggerDisplay] ('Count = 0') and offers its [DebuggerTypeProxy] as a lazy Proxy View row (onRequest, step 4); netcoredbg renders neither and lists the raw members with the Item indexer row it func-evals. Gap on netcoredbg.",
@@ -3166,6 +3326,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[46:CallingConvention (System.Reflection.MethodBase)].value",
       "right": "\"<unavailable: its value is of type 'System.Reflection.CallingConventions', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
+    "a99df692d0e36266": {
+      "left": "'{System.Reflection.RuntimeParameterInfo}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[40:ReturnParameter (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetMethodDef' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "ab0580659f61dcf5": {
+      "left": "'Initialized'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[12:InvocationFlags].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.InvocationFlags', which is not rendered yet>\"",
       "verdict": "gap"
     },
     "ab50efdc49f530bf": {
@@ -3288,11 +3464,27 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b037f0390f424c3d": {
+      "left": "'0'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[43:GenericParameterCount (System.Reflection.MethodInfo)].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeMethodHandle.GetGenericParameterCount' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "b0b9620194fd49e0": {
       "left": "'{System.RuntimeType}'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[32:ReturnType].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_Cache' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "b0cb2e59ad204738": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[41:ReturnType (System.Reflection.MethodInfo)].value",
       "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_Cache' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
@@ -3558,6 +3750,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[17:BindingFlags].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c2a411dae1887a0b": {
+      "left": "'Private | Static | HideBySig'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[44:Attributes (System.Reflection.MethodBase)].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.MethodAttributes', which is not rendered yet>\"",
       "verdict": "gap"
     },
     "c36e3841933eef5f": {
@@ -4344,6 +4544,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "eaba70cba7fb1325": {
+      "left": "'Private | Static | HideBySig'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[44:Attributes (System.Reflection.MethodBase)].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.MethodAttributes', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "eafebb3f7f223c0b": {
       "left": "'System.Reflection.MethodAttributes'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4440,6 +4648,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "eff386794daf29ab": {
+      "left": "'Initialized'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo), after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): Attributes (System.Reflection.MethodBase) and InvocationFlags, whose getters ran past the end of an abstract body and stopped at 'or on an object reference and a 32-bit integer' (an enum array named by a TypeDef resolved as a class), now run to their end and answer an enum (MethodAttributes, InvocationFlags) that an interpreted getter's value is not rendered as yet ('its value is of type ..., which is not rendered yet'); netcoredbg func-evaluates and shows the flags by name. Gap on hexdbg: rendering an enum a getter computes is unbuilt work, the class 'values of types not rendered yet' already listed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[12:InvocationFlags].value",
+      "right": "\"<unavailable: its value is of type 'System.Reflection.InvocationFlags', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "f0341393bf9a49c5": {
       "left": "'Method'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4528,6 +4744,14 @@
       "right": "\"<not read: this may need the type initializer of 'System.LocalAppContextSwitches' to run first; expand to run it>\"",
       "verdict": "expected"
     },
+    "f536b5c74dd0c533": {
+      "left": "'false'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[35:IsCollectible].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_IsCollectible' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "f568c2149e02c79f": {
       "left": "'{System.RuntimeMethodHandleInternal}'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4559,6 +4783,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[1:head].children[2:Next].children[4:Peers].value",
       "right": "'Count = 0'",
       "verdict": "gap"
+    },
+    "f63160a8fda1de1e": {
+      "left": "'false'",
+      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[35:IsCollectible].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_IsCollectible' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "f6df801cd41cdf2c": {
       "left": "'{System.RuntimeType}'",
@@ -4647,6 +4879,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[31:ArgumentTypes].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "fef1b38cf861136d": {
+      "left": "'bool'",
+      "note": "graphs, hexdbg-always vs netcoredbg, rows of $exception's TargetSite listing after the 2026-10-20 fix of the bugs the user's two decisions' slice found (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): IsCollectible (which answered true, wrongly, with no call) and the base-class rows ReturnParameter/ReturnType/ReturnTypeCustomAttributes/GenericParameterCount (System.Reflection.MethodInfo) (which ran the base getter without dispatch and threw NotImplementedException) now dispatch to RuntimeMethodInfo's own getters, which need calls; the listing has spent the request's 64-call budget by then, so each is offered by name (step 4's rule: past the budget every row still waiting is offered, and its expansion is a request of its own) where netcoredbg func-evaluates every getter. The same rows under error's TargetSite, a listing of its own, answer and agree. Gap on hexdbg: the budget, as recorded for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[35:IsCollectible].type",
+      "right": "''",
+      "verdict": "gap"
     },
     "ff0569b2ca10e5ac": {
       "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",

@@ -7648,6 +7648,14 @@
       "right": "'{212}'",
       "verdict": "gap"
     },
+    "6ab2297b5ebbc28a": {
+      "left": "'{System.TimeSpan}'",
+      "note": "nc-variables, hexdbg/net10.0 (funcEval onRequest), the evaluate results nullable_dt1 (a DateTime?) and nullable_ts1 (a TimeSpan?), newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): their ToString() overrides, which render them, used to refuse at their first instruction ('ldobj through an object reference': a struct receiver) and the result fell back to the type in braces. Interpreted now, each needs a call in the program (CultureInfo.CurrentCulture; TimeSpan.ToString), so under onRequest the result is offered by name as a lazy node: the offer class, the specified behaviour of this mode. netcoredbg calls no ToString. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.nullable_ts1.result",
+      "right": "\"<not evaluated: this needs a call to 'System.TimeSpan.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "6ab35fe82ba535e7": {
       "left": "'error: 0xADDR'",
       "note": "Both arms refuse assigning true to a double?; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding), hexdbg says it cannot convert 'true' to 'double'. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
@@ -11702,6 +11710,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:litDecimal = 311u.type",
       "right": "'decimal'",
+      "verdict": "expected"
+    },
+    "a1be648f5b146b72": {
+      "left": "'{System.DateTime}'",
+      "note": "nc-variables, hexdbg/net10.0 (funcEval onRequest), the evaluate results nullable_dt1 (a DateTime?) and nullable_ts1 (a TimeSpan?), newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): their ToString() overrides, which render them, used to refuse at their first instruction ('ldobj through an object reference': a struct receiver) and the result fell back to the type in braces. Interpreted now, each needs a call in the program (CultureInfo.CurrentCulture; TimeSpan.ToString), so under onRequest the result is offered by name as a lazy node: the offer class, the specified behaviour of this mode. netcoredbg calls no ToString. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.nullable_dt1.result",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.CultureInfo.get_CurrentCulture' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "a1c9693152b76456": {
@@ -16672,6 +16688,14 @@
       "right": "'212'",
       "verdict": "gap"
     },
+    "e10fe8f4de790b7b": {
+      "left": "'{System.TimeSpan}'",
+      "note": "nc-variables, hexdbg-always/net10.0 (funcEval always), the evaluate results nullable_dt1 (a DateTime? holding DateTime.Now, so its text differs every run: a path rule on this one path and pairing) and nullable_ts1 (a TimeSpan?, '{00:00:42}'), rendered by their ToString() overrides since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": 'ldobj' through a struct receiver, a [ThreadStatic] closing escalation, type handles compared), in Visual Studio's braces, this box's culture -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows the type in braces. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.nullable_ts1.result",
+      "right": "'{00:00:42}'",
+      "verdict": "gap"
+    },
     "e1230405612ab9a1": {
       "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
       "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg.",
@@ -19168,6 +19192,12 @@
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5: System.Guid's ToString made with the struct in place (its live value as the receiver), so nullable_guid renders the Guid.NewGuid() the program holds, in braces -- a different value every run, so this one row is a rule (value-unstable, as the sharpdbg pairing's rule on the same path), and its stable twin nullable_guid3 an entry. netcoredbg renders {System.Guid}. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "pattern": "*.evaluate.nullable_guid.result",
+      "verdict": "gap"
+    },
+    {
+      "note": "nc-variables, hexdbg-always/net10.0 (funcEval always), the evaluate results nullable_dt1 (a DateTime? holding DateTime.Now, so its text differs every run: a path rule on this one path and pairing) and nullable_ts1 (a TimeSpan?, '{00:00:42}'), rendered by their ToString() overrides since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": 'ldobj' through a struct receiver, a [ThreadStatic] closing escalation, type handles compared), in Visual Studio's braces, this box's culture -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows the type in braces. The recorded rendering class; gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "pattern": ".stops[1].evaluate.nullable_dt1.result",
       "verdict": "gap"
     }
   ]

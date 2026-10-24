@@ -40,6 +40,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "061c93387e1b2ba6": {
+      "left": "6 members; only here: IsEmpty, Item, Length, Static members, _length, _reference",
+      "note": "collections, hexdbg/net10.0 (funcEval onRequest), Span<int> and ReadOnlySpan<char>'s [DebuggerDisplay(\"{ToString(),raw}\")], newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the fragment's ToString() is a struct method whose body starts 'ldarg.0; ldobj', which the interpreter refused ('ldobj through an object reference': the receiver an evaluation starts from is the program's value itself), so the value fell back to '{System.Span<int>}'. Interpreted now, the body needs a call in the program (Span<T>.ToString), so under onRequest the value is offered by name as a lazy node and its expansion is the one row the call answers -- the offer class, the specified behaviour of this mode. netcoredbg calls no display member. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].children",
+      "right": "1 members; only here: chars",
+      "verdict": "expected"
+    },
     "06ee76811adbf5ef": {
       "left": "<absent>",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
@@ -576,6 +584,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "6bbc88e1cb0a05a6": {
+      "left": "6 members; only here: IsEmpty, Item, Length, Static members, _length, _reference",
+      "note": "collections, hexdbg/net10.0 (funcEval onRequest), Span<int> and ReadOnlySpan<char>'s [DebuggerDisplay(\"{ToString(),raw}\")], newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the fragment's ToString() is a struct method whose body starts 'ldarg.0; ldobj', which the interpreter refused ('ldobj through an object reference': the receiver an evaluation starts from is the program's value itself), so the value fell back to '{System.Span<int>}'. Interpreted now, the body needs a call in the program (Span<T>.ToString), so under onRequest the value is offered by name as a lazy node and its expansion is the one row the call answers -- the offer class, the specified behaviour of this mode. netcoredbg calls no display member. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].children",
+      "right": "1 members; only here: span",
+      "verdict": "expected"
+    },
     "6c949e4ce7995f59": {
       "left": "6",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -638,6 +654,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.span[3].message",
       "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: 'System.Runtime.CompilerServices.Unsafe.Add' returns a reference (a managed pointer), which a func-eval cannot hand back; and 'System.Span`1.get_Item', the call it was reached from, cannot be made in the program in its place: 'System.Span`1.get_Item' returns a reference (a managed pointer), which a func-eval cannot hand back\"",
+      "verdict": "gap"
+    },
+    "7422cdd37604a546": {
+      "left": "'{System.ReadOnlySpan<char>}'",
+      "note": "collections, hexdbg-always/net10.0 (funcEval always), Span<int> and ReadOnlySpan<char>'s [DebuggerDisplay(\"{ToString(),raw}\")], newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": 'ldobj' through a struct receiver no longer refused): the fragment's ToString() is made, and the value is the display string, '\"System.Span<Int32>[4]\"' and '\"hello\"' -- a string fragment quoted as hexdbg quotes one without ',nq' (sharpdbg shows the same text unquoted, the recorded quoting class). netcoredbg calls no display member and shows the type in braces. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].value",
+      "right": "'\"hello\"'",
       "verdict": "gap"
     },
     "7776d5d4a93cc221": {
@@ -783,6 +807,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[8:chars].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "8fea70e4880da74c": {
+      "left": "'{System.Span<int>}'",
+      "note": "collections, hexdbg-always/net10.0 (funcEval always), Span<int> and ReadOnlySpan<char>'s [DebuggerDisplay(\"{ToString(),raw}\")], newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": 'ldobj' through a struct receiver no longer refused): the fragment's ToString() is made, and the value is the display string, '\"System.Span<Int32>[4]\"' and '\"hello\"' -- a string fragment quoted as hexdbg quotes one without ',nq' (sharpdbg shows the same text unquoted, the recorded quoting class). netcoredbg calls no display member and shows the type in braces. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].value",
+      "right": "'\"System.Span<Int32>[4]\"'",
+      "verdict": "gap"
     },
     "91750f4957af4bfd": {
       "left": "<absent>",
@@ -943,6 +975,14 @@
       "path": ".stops[0].evaluate.list.Exists(v => v > 990).success",
       "right": "True",
       "verdict": "gap"
+    },
+    "b3ff7dc1faf11743": {
+      "left": "'{System.Span<int>}'",
+      "note": "collections, hexdbg/net10.0 (funcEval onRequest), Span<int> and ReadOnlySpan<char>'s [DebuggerDisplay(\"{ToString(),raw}\")], newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the fragment's ToString() is a struct method whose body starts 'ldarg.0; ldobj', which the interpreter refused ('ldobj through an object reference': the receiver an evaluation starts from is the program's value itself), so the value fell back to '{System.Span<int>}'. Interpreted now, the body needs a call in the program (Span<T>.ToString), so under onRequest the value is offered by name as a lazy node and its expansion is the one row the call answers -- the offer class, the specified behaviour of this mode. netcoredbg calls no display member. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Span`1.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "b8604de813fb5d89": {
       "left": "2",
@@ -1183,6 +1223,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[4:grid].children",
       "right": "2 members; only here: [0, ...], [1, ...]",
       "verdict": "gap"
+    },
+    "de71ee898af00447": {
+      "left": "'{System.ReadOnlySpan<char>}'",
+      "note": "collections, hexdbg/net10.0 (funcEval onRequest), Span<int> and ReadOnlySpan<char>'s [DebuggerDisplay(\"{ToString(),raw}\")], newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the fragment's ToString() is a struct method whose body starts 'ldarg.0; ldobj', which the interpreter refused ('ldobj through an object reference': the receiver an evaluation starts from is the program's value itself), so the value fell back to '{System.Span<int>}'. Interpreted now, the body needs a call in the program (Span<T>.ToString), so under onRequest the value is offered by name as a lazy node and its expansion is the one row the call answers -- the offer class, the specified behaviour of this mode. netcoredbg calls no display member. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].value",
+      "right": "\"<not evaluated: this needs a call to 'System.ReadOnlySpan`1.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "dfe78559401f66af": {
       "left": "13 members; only here: Capacity, Comparer, Count, EffectiveComparer, System.Collections.Generic.ICollection<T>.IsReadOnly, _buckets, _comparer, _count, _entries, _fastModMultiplier (+3 more)",
