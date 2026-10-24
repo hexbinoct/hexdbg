@@ -190,6 +190,19 @@ Two layers of enforcement, and both are needed:
 types it is made of, and by a test that the `Stopped` → `Running` transition drops every
 value handle (a `Drop` counter on the table).
 
+**A stop re-established in place (2026-10-24, set next statement).** `Continue` is not the
+only thing that ends a stop's handles: `ICorDebugILFrame::SetIP` moves a thread without
+running the process, and the runtime throws that thread's frames away as it does
+(`CordbThread::SetIP` ends in `CleanupStack`). So a `goto` is a `Stopped` → `Stopped`
+transition: the process, the controller the next `Continue` belongs to, and every durable
+handle stay; the frame table, the walked-thread index and the value table are replaced, the
+generation moves on (every `frameId` and `variablesReference` the client holds now answers
+"stale", as after a resume), `$returnValue` goes (it belonged to the call site the thread has
+left), and the stop is reported again, reason `goto`, on the moved thread. Done in place on
+`Stopped`'s fields (`Controller::goto`) rather than by consuming and rebuilding it, because
+nothing about the stop but its stop-scoped tables changes. `engine/tests/goto.rs` checks
+that an old frame id answers stale and that the new frame reads the moved IP.
+
 ## 5. Launch, attach, and `stopAtEntry`
 
 The spike started the debuggee as an ordinary child and attached once `coreclr` was mapped.

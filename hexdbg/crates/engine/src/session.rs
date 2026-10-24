@@ -24,6 +24,8 @@ use crate::condition;
 use crate::eval;
 use crate::frames::{self, FrameInfo};
 use crate::funceval::{self, owner_identity, Owner, Pending, Why};
+use crate::goto::{self, GotoPlace};
+pub use crate::goto::GotoTarget;
 use crate::settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings};
 use crate::logpoint;
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
@@ -41,6 +43,9 @@ pub enum StopReason {
     Step,
     Pause,
     Exception { description: String },
+    /// The stop a `goto` re-established: the same stop, its thread moved (DAP's `goto`
+    /// reason). Never the runtime's; nothing competes with it.
+    Goto,
 }
 
 impl StopReason {
@@ -62,7 +67,7 @@ impl StopReason {
                 StopReason::Entry => 3,
                 StopReason::Breakpoint(_) => 2,
                 StopReason::Pause => 1,
-                StopReason::Step => 0,
+                StopReason::Step | StopReason::Goto => 0,
             }
         }
         match (self, other) {
@@ -174,6 +179,12 @@ pub enum Request {
     /// Replace the exception filters; an empty list clears them.
     SetExceptionBreakpoints(Vec<ExceptionFilter>),
     ExceptionInfo { thread_id: u32 },
+    /// Where execution could be moved to on a line (DAP `gotoTargets`): its statements in the
+    /// method the stopped thread is in, or, when that method has none there, in whichever
+    /// methods do. `column`, when it falls inside one statement, narrows the answer to it.
+    GotoTargets { path: String, line: u32, column: Option<u32> },
+    /// Move a thread's next statement to a target `GotoTargets` handed out (DAP `goto`).
+    Goto { thread_id: u32, target_id: u32 },
     /// The func-eval setting in force: the session's once launched, else what a launch
     /// with no `funcEval` attributes would resolve to (`settings.rs`).
     FuncEvalSettings,
@@ -347,6 +358,7 @@ pub enum Reply {
     Sources(Vec<SourceSummary>),
     /// A source's text.
     Source(String),
+    GotoTargets(Vec<GotoTarget>),
 }
 
 enum Msg {
@@ -1024,6 +1036,9 @@ struct Controller {
     /// A func-eval is pumping events: a breakpoint hit whose gates may make calls cannot run
     /// them now, and is deferred (`Process::deferred_gates`).
     evaluating: bool,
+    /// Every target `gotoTargets` has handed out; a target's id is its index plus one. Code
+    /// locations, so durable: an id stays good across stops (`goto.rs`).
+    goto_places: Vec<GotoPlace>,
 }
 
 /// A breakpoint hit whose gates may make calls in the program: the thread that hit it and
@@ -1055,6 +1070,7 @@ impl Controller {
             exception_filters: ExceptionFilters::default(),
             postponed: Vec::new(),
             evaluating: false,
+            goto_places: Vec::new(),
         }
     }
 
@@ -1877,7 +1893,136 @@ impl Controller {
                 self.put_back(s);
                 r.map(Reply::ExceptionInfo)
             }
+            Request::GotoTargets { path, line, column } => self.goto_targets(&path, line, column).map(Reply::GotoTargets),
+            Request::Goto { thread_id, target_id } => self.goto(thread_id, target_id),
         }
+    }
+
+    // -------------------------------------------------------------- set next statement
+
+    /// DAP `gotoTargets`. The request names a line and no thread, and VS Code's "Jump to
+    /// Cursor" then sends `goto` for the thread of the frame it has focused, which is the
+    /// stopped thread unless the user picked another; so the stopped thread's top method is
+    /// preferred: when it has a statement on the line, only its statements are offered, and
+    /// a line a lambda shares with the statement around it offers the one `goto` can move
+    /// to. Otherwise every method's statements on the line are, for a thread stopped in one
+    /// of them, and `goto` refuses the rest by name. VS Code sends the cursor's column, and
+    /// lists the targets for a pick when there is more than one; a column inside a
+    /// statement answers that statement alone, so a cursor on `i++` of a `for` header moves
+    /// there without asking.
+    fn goto_targets(&mut self, path: &str, line: u32, column: Option<u32>) -> Result<Vec<GotoTarget>> {
+        let current = match &mut self.state {
+            State::Stopped(s) => {
+                let tid = s.thread_id;
+                s.walk(tid).ok().and_then(|indices| indices.first().copied()).and_then(|i| {
+                    let f = &s.frames[i].1;
+                    f.module.map(|m| (m, f.method_token))
+                })
+            }
+            _ => None,
+        };
+        let modules = self.modules().ok_or_else(|| Error::State("no program is running; a goto target is a place in its loaded code".into()))?;
+        let mut found: Vec<(GotoPlace, Option<std::rc::Rc<String>>)> = Vec::new();
+        for (module_idx, doc) in modules.find_document(path) {
+            let Some(pdb) = modules.get(module_idx).and_then(|m| m.pdb.as_ref()) else { continue };
+            let source = pdb.documents().get(doc).and_then(|d| std::fs::read_to_string(&d.name).ok()).map(std::rc::Rc::new);
+            for (token, point) in pdb.statements_on_line(doc, line) {
+                found.push((GotoPlace::new(modules, module_idx, token, point), source.clone()));
+            }
+        }
+        if let Some((module, token)) = current {
+            if found.iter().any(|(p, _)| (p.module, p.method_token) == (module, token)) {
+                found.retain(|(p, _)| (p.module, p.method_token) == (module, token));
+            }
+        }
+        if let Some(column) = column {
+            // The innermost statement the cursor is in, when it is in one.
+            let inner = found
+                .iter()
+                .filter(|(p, _)| goto::covers(&p.point, line, column))
+                .min_by_key(|(p, _)| (p.point.end_line - p.point.start_line, p.point.end_column as i64 - p.point.start_column as i64))
+                .map(|(p, _)| p.clone());
+            if let Some(inner) = inner {
+                found.retain(|(p, _)| p.same_place(&inner));
+            }
+        }
+        let several_methods = found.windows(2).any(|w| (w[0].0.module, w[0].0.method_token) != (w[1].0.module, w[1].0.method_token));
+        let mut targets = Vec::with_capacity(found.len());
+        for (place, source) in found {
+            let label = place.label(source.as_deref().map(String::as_str), several_methods);
+            let id = match self.goto_places.iter().position(|p| p.same_place(&place)) {
+                Some(i) => i + 1,
+                None => {
+                    self.goto_places.push(place.clone());
+                    self.goto_places.len()
+                }
+            };
+            targets.push(place.target(id as u32, label));
+        }
+        Ok(targets)
+    }
+
+    /// DAP `goto`: move a thread's next statement to a target, then report the stop again.
+    ///
+    /// Only within the method the thread is stopped in, and only its top frame: `SetIP` is
+    /// the runtime's for the leaf frame (`CordbJITILFrame::SetIP` refuses any other with
+    /// `CORDBG_E_SET_IP_NOT_ALLOWED_ON_NONLEAF_FRAME`), and a target in another method is
+    /// refused here, by name, before the runtime is asked. `CanSetIP` first, and its refusal
+    /// is the answer, named and in words (`goto::refusal`); a success it qualifies
+    /// (`CORDBG_S_BAD_START_SEQUENCE_POINT`, a thread stopped mid-statement) moves the thread
+    /// and says so in the console.
+    ///
+    /// The process does not run: the stop stays, with its controller, and is re-established
+    /// as a new one. `SetIP` throws the thread's frames away in the runtime
+    /// (`CordbThread::SetIP` ends in `CleanupStack`), so every frame and value handle the
+    /// stop holds goes, the generation moves on so every `frameId` and `variablesReference`
+    /// the client holds answers stale rather than with a value read from a neutered frame,
+    /// and `$returnValue` goes with the call site it belonged to. Then `stopped` with reason
+    /// `goto`, after the response (DAP: "the debug adapter first sends the response and then
+    /// a stopped event"; the DAP layer holds the wire for it).
+    fn goto(&mut self, thread_id: u32, target_id: u32) -> Result<Reply> {
+        let place = (target_id as usize)
+            .checked_sub(1)
+            .and_then(|i| self.goto_places.get(i))
+            .cloned()
+            .ok_or_else(|| Error::Message(format!("no goto target {target_id}; gotoTargets hands out the ids")))?;
+        let generation = self.generation + 1;
+        let s = self.stopped_mut()?;
+        let tid = if thread_id == 0 { s.thread_id } else { thread_id };
+        let top = s.walk(tid)?.first().copied().ok_or_else(|| Error::Message(format!("thread {tid} has no managed frame to move")))?;
+        let frame = &s.frames[top].1;
+        let at = place.position();
+        if (frame.module, frame.method_token) != (Some(place.module), place.method_token) {
+            return Err(Error::Message(format!(
+                "Cannot set the next statement to {at}: it is in {}, and thread {tid} is stopped in {}. The next statement can only be moved within the method a thread is stopped in.",
+                place.method, frame.name
+            )));
+        }
+        let il = frame.il_frame.clone().ok_or_else(|| Error::Message(format!("Cannot set the next statement to {at}: the top frame is not an IL frame")))?;
+        let can = unsafe { (il.vtbl().CanSetIP)(il.as_raw(), place.il_offset) };
+        if can < 0 {
+            return Err(Error::Message(format!("Cannot set the next statement to {at}: {}.", goto::refusal(can))));
+        }
+        let set = unsafe { (il.vtbl().SetIP)(il.as_raw(), place.il_offset) };
+        if set < 0 {
+            return Err(Error::Message(format!("Cannot set the next statement to {at}: {}.", goto::refusal(set))));
+        }
+        trace(|| format!("SetIP {} IL_{:04X} on thread {tid}: CanSetIP 0x{can:08X}, SetIP 0x{set:08X}", place.method, place.il_offset));
+        let thread = s.process.threads.iter().find(|(id, _)| *id == tid).map(|(_, t)| t.clone()).unwrap_or_else(|| s.thread.clone());
+        s.thread = thread;
+        s.thread_id = tid;
+        s.reason = StopReason::Goto;
+        s.generation = generation;
+        s.frames.clear();
+        s.walked.clear();
+        s.values = ValueTable::new(generation);
+        s.return_value = None;
+        self.generation = generation;
+        if let Some(text) = goto::advisory(if can > 0 { can } else { set }) {
+            self.emit(DebugEvent::Log { text, source: None, line: None });
+        }
+        self.emit(DebugEvent::Stopped { reason: StopReason::Goto, thread_id: tid });
+        Ok(Reply::Done)
     }
 
     /// One phase of an exception's dispatch, and whether it is a stop. The decision is

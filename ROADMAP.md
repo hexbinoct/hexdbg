@@ -261,7 +261,34 @@ moving.
 ### E. Execution control
 
 - **Set next statement** — `SetIP` / `CanSetIP`, DAP `goto` / `gotoTargets`.
-  Frequently the #1 requested debugger feature.
+  Frequently the #1 requested debugger feature. **Done 2026-10-24** (`engine/src/goto.rs`,
+  `Controller::goto_targets` / `goto`; `supportsGotoTargetsRequest`). A target is a visible
+  sequence point of the line (`PortablePdb::statements_on_line`: every point *starting* on
+  it -- a `for` header is three -- else the points whose span covers it; nothing moves down,
+  unlike a breakpoint), with an id that names (module, method, IL offset) for the session.
+  `gotoTargets` carries no thread, and VS Code's "Jump to Cursor" sends `goto` for the
+  focused frame's thread (read from 1.138's workbench bundle), so the stopped thread's top
+  method is preferred: a line a lambda shares with its statement offers the one `goto` can
+  move to; the cursor's column, which VS Code always sends, narrows to the statement it is
+  in (otherwise VS Code shows a pick of the labels, which are the statements' text). `goto`
+  moves the top frame only (the runtime's rule: `CordbJITILFrame::SetIP` refuses a non-leaf
+  frame) and only within its method: **measured, without that check the runtime accepts
+  another method's IL offset as an offset into this one and moves the thread**. Then
+  `CanSetIP`, `SetIP`, and the stop is re-established in place (DESIGN.md §4): new
+  generation, every frame/value handle dropped, `$returnValue` gone, `stopped` reason
+  `goto` after the response. Refusals are the runtime's HRESULT, named and in words;
+  measured on linux-x64: into a catch `CORDBG_E_CANT_SET_IP_INTO_CATCH`, into a finally
+  `..._INTO_FINALLY`, out of a catch or finally `..._OUT_OF_CATCH_ON_WIN64` /
+  `..._OUT_OF_FINALLY_ON_WIN64` (handlers are funclets on every .NET 10 target), on an
+  exception stop `CORDBG_E_SET_IP_NOT_ALLOWED_ON_EXCEPTION`. From mid-statement (after a
+  step out) `CanSetIP` answers `CORDBG_S_BAD_START_SEQUENCE_POINT`, a success: the thread
+  is moved and the console says so. Neither oracle implements it (netcoredbg does not
+  advertise the capability, sharpdbg sets it false), so there is no difftest scenario: the
+  evidence is `engine/tests/goto.rs` on the new `corpus/Goto` (two tests, each part shown to
+  fail with its half switched off) and vscode-smoke's session 6 (the real "Jump to Cursor").
+  Not done: the other two machines are unmeasured (the out-of-handler codes assume
+  funclets); a target in a method version replaced by Edit and Continue is the runtime's
+  `CORDBG_E_SET_IP_IMPOSSIBLE`, untested; `instructionPointerReference` is not sent.
 - Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`)
 - Instruction breakpoints, `disassemble`, `readMemory` / `writeMemory`
 - Thread freeze / thaw; thread names
@@ -739,7 +766,8 @@ the same thing the five existing wrappers already ship.
 fallback. Turns "can't step into that" into "can."
 
 **Phase 6 — Execution control.** Set next statement → restart frame → data breakpoints
-→ thread freeze → disassembly / memory.
+→ thread freeze → disassembly / memory. *(2026-10-24: set next statement done, §4E; restart
+frame is next.)*
 
 **Phase 7 — Targets.** Pipe / SSH transport → multi-process → dump debugging (ClrMD
 second backend) → optionally .NET Framework.
