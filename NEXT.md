@@ -1,5 +1,40 @@
 # Resume here
 
+## Morning summary, 2026-10-25 (the overnight session; details in the wave paragraphs below)
+
+Branch `ccr-5f45fa7f-cxdpzh`, everything merged and pushed. **Built overnight**, each with
+engine tests that fail with it switched off, its record in ROADMAP / DESIGN / EVALUATOR /
+difftest README, and vscode-smoke checks where it is DAP surface:
+
+- **DAP surface:** value formatting (`format.hex`, `, h` `, d` `, nq`); completions;
+  step-in targets; modules / loaded sources / embedded and **SourceLink** sources; a
+  **symbol-server client**; set next statement (goto); **restartFrame** (top frame) and
+  **restart** (same session); **cancel**; **inline (column) breakpoints**;
+  **readMemory / writeMemory / memoryReference**; **disassemble**, instruction stepping and
+  instruction breakpoints; **async causality stacks** (`[Async]` frames); **`$returnValue`
+  rows after a step over**; exceptionInfo `stackTrace`; console lines for exceptions thrown.
+- **Launch / attach:** `sourceFileMap`; `envFile`; `console: integratedTerminal`
+  (runInTerminal); attach by `processName`; attach to a process **paused at startup**;
+  **child-process debugging** (`autoAttachChildProcesses`, opt-in); real **exit codes** on
+  Linux; **`hexdbg --server`** (DAP over TCP). Every setting: `hexdbg/CONFIGURATION.md`.
+- **Evaluator:** user-defined implicit conversions in a set; **user-defined operators**;
+  **null-conditional `?.` `?[` and `??`**; struct copies (read-only, the user's choice) with
+  their properties, `ToString` and calls; enums by name; program `Type` identity; a false
+  "the call threw NullReferenceException" fixed (an uninitialised comparer static).
+- **Agent surface (experimental):** `Request::Snapshot`, `Request::Trace`, `hexdbg mcp`
+  (DESIGN.md §11).
+- **Fixed on the way:** a stdio race the cancel thread exposed (the debuggee's EOF taken as
+  the client's); stale diagnostics sockets after a pid reuse; attach-by-name tests colliding
+  with other checkouts' processes; MCP arguments silently dropped.
+
+**Numbers:** `cargo test` 453+ green (last full run before the final merges); vscode-smoke
+222/222 in fourteen sessions; whole difftest suite 42 of 42 green (run6; run7 on the later
+merges recorded below when it finishes).
+
+**Waiting for you:** the eleven questions in "Questions waiting for the user" below -- none
+blocks anything merged; each default is recorded where it was chosen.
+
+
 **Overnight 2026-10-24/25 (cloud, linux-x64, the user asleep; coordinator plus agents in
 worktrees).** Built and merged, each with engine tests failing before and the record in its
 document: **value formatting** (DAP `format.hex`, watch specifiers `, h` `, d` `, nq`);
