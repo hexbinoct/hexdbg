@@ -2429,7 +2429,20 @@ netcoredbg#239.
    `DateTime` by mode). Every one fails on the engine before the fix (run with the source
    reverted).
 
-   *difftest*: DIFFTEST-TBD
+   *difftest* (the pass was stopped mid-run on 2026-10-20 and its triage applied and verified
+   2026-10-24): 196 entries in seven scenarios, recorded class by class -- `graphs` 30 (rows
+   under `TargetSite`/`_exceptionMethod` that the dispatch fix moved: 14 `expected`, 16 `gap`),
+   `nc-exceptionbreakpoint` 77 and `nc-nojmcexceptionbreakpoint` 59 (the always arm's
+   `TargetSite` listing, `gap`; one `SerializationStackTraceString` offered past the budget),
+   `nc-evaluate` 18 (a delegate's `Method`/`_methodBase` listing, `gap`), `collections` 6
+   (`Span`/`ReadOnlySpan`'s display now offered or made), `usings` 3 and `nc-variables` 3 plus
+   one rule (`DateTime` and `DateTime?` rendered by `ToString`). Whole suite 2026-10-24 on the
+   applied tree: **40 of 41 green**; the 41st, `nc-nojmcasyncstepping`, was sharpdbg failing to
+   stop within 30 s while this box was compiling (did not reproduce quietly, not recorded), and
+   its quiet re-run opened sharpdbg's decompiled line `470` for two runtime frames that already
+   carried 473, 485 and 773 under the same `gap` note (recorded there). `cargo test` 328,
+   vscode-smoke 104/104. The `IsCollectible` `gap` entries no longer match anything and are
+   left for the prune.
 
 ## 9. Kick-off checklist, 2026-09-11
 

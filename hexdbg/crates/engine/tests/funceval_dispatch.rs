@@ -224,3 +224,17 @@ fn a_struct_in_place_is_boxed_where_an_object_is_taken() {
     let hash = s.answer("myInts[1].GetHashCode()");
     assert!(hash.parse::<i32>().is_ok(), "{hash}");
 }
+
+/// `linq`'s `nums.Sum()`/`Max()`/`Min()` under `always`: LINQ's `TryGetSpan` asks
+/// `source.GetType() == typeof(List<int>)`, a `RuntimeType` the program holds (`GetType()`
+/// made in the program) against a type handle the interpretation holds. One `RuntimeType`
+/// per type, so the object is compared by the type its `m_handle` names (`type_object`);
+/// until 2026-10-24 the comparison refused ("comparing an object reference with a type
+/// handle"). The values are the source's: `{ 5, 3, 9, 1, 7 }`.
+#[test]
+fn a_program_type_is_the_handles_type_object() {
+    let s = Stop::at("Linq", "linq", "always");
+    assert_eq!(s.answer("nums.Sum()"), "25");
+    assert_eq!(s.answer("nums.Max()"), "9");
+    assert_eq!(s.answer("nums.Min()"), "1");
+}

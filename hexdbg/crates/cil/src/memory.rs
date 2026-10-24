@@ -311,6 +311,17 @@ pub trait Memory {
         Ok(a == b)
     }
 
+    /// The type a `System.Type` object the program holds names, so that it can be compared
+    /// with a type handle the evaluation holds (`source.GetType() == typeof(TSource[])` in
+    /// LINQ's `TryGetSpan`, `array.GetType() != typeof(T[])` in `Span<T>`'s constructor):
+    /// the runtime has one `RuntimeType` per type, so the object *is* the handle's object
+    /// exactly when they name one type. `None` where it is not known -- not a `RuntimeType`,
+    /// or a handle the implementation cannot map back -- and the comparison stays refused.
+    fn type_object(&mut self, obj: Ref) -> Result<Option<TypeId>, Self::Error> {
+        let _ = obj;
+        Ok(None)
+    }
+
     /// The type of the object a type handle stands for -- `System.RuntimeType`, the class of
     /// every `Type` the runtime hands out -- for a type test on one (`left is RuntimeType`
     /// in `Type.op_Equality`). `None` where the implementation has no such type; the test

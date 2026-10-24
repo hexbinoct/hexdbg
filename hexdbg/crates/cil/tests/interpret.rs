@@ -1911,3 +1911,43 @@ fn two_type_handles_compare_by_the_type_they_name() {
     il.extend_from_slice(&[0x14, 0xFE, 0x01, 0x2A]);
     assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(0))));
 }
+
+/// A `Type` the program holds against a type handle the evaluation holds:
+/// `source.GetType() == typeof(TSource[])` in LINQ's `TryGetSpan`. One `RuntimeType` per
+/// type, so the object is the handle's object exactly when it names the handle's type
+/// (`Memory::type_object`), in either order and under `ceq`, `cgt.un` and `bne.un`. An
+/// object the implementation cannot map is refused as before.
+#[test]
+fn a_program_type_compares_with_a_type_handle_by_the_type_it_names() {
+    let compare = |object_first: bool, ty: Option<TypeId>, tail: &[u8]| {
+        let mut arena = Arena::new();
+        let program_type = arena.object(&[]);
+        if let Some(ty) = ty {
+            arena.type_objects.insert(program_type, ty);
+        }
+        arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(5)));
+        let mut il = Vec::new();
+        if object_first {
+            il.push(0x02); // ldarg.0
+            tok(&mut il, &[0xD0], 0x0100_0001);
+        } else {
+            tok(&mut il, &[0xD0], 0x0100_0001);
+            il.push(0x02);
+        }
+        il.extend_from_slice(tail);
+        run(&mut arena, body(il, 0), vec![Value::Obj(program_type)])
+    };
+    const CEQ: &[u8] = &[0xFE, 0x01, 0x2A];
+    const CGT_UN: &[u8] = &[0xFE, 0x03, 0x2A];
+    // bne.un +2; ldc.i4.0; ret; ldc.i4.1; ret
+    const BNE: &[u8] = &[0x40, 0x02, 0x00, 0x00, 0x00, 0x16, 0x2A, 0x17, 0x2A];
+    for first in [true, false] {
+        assert_eq!(compare(first, Some(TypeId(5)), CEQ), Ok(Some(Value::I32(1))));
+        assert_eq!(compare(first, Some(TypeId(6)), CEQ), Ok(Some(Value::I32(0))));
+        assert_eq!(compare(first, Some(TypeId(6)), CGT_UN), Ok(Some(Value::I32(1))));
+        assert_eq!(compare(first, Some(TypeId(5)), BNE), Ok(Some(Value::I32(0))));
+        assert_eq!(compare(first, Some(TypeId(6)), BNE), Ok(Some(Value::I32(1))));
+        let refused = compare(first, None, CEQ).unwrap_err();
+        assert!(refused.contains("type handle"), "{refused}");
+    }
+}

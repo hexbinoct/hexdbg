@@ -1588,6 +1588,42 @@ impl Memory for DebuggeeMemory<'_> {
         Ok(type_identity(&a, self.modules)? == type_identity(&b, self.modules)?)
     }
 
+    /// A program `RuntimeType`'s type: its `m_handle` is the type handle the runtime keeps
+    /// one `RuntimeType` for (`RuntimeType.CoreCLR.cs`), and `ICorDebugProcess5::
+    /// GetTypeForTypeID` maps a handle back to a type (`token1` is the handle, as `GetTypeID`
+    /// makes it; a value type comes back as its boxed form, which `type_identity` treats as
+    /// the type). Refused -- `None` -- for anything but a `RuntimeType`, a null handle, and a
+    /// handle with CoreCLR's type-descriptor tag (bit 1: a pointer, a byref, a function
+    /// pointer, a generic parameter), which is not a `MethodTable` and maps to nothing here.
+    fn type_object(&mut self, obj: Ref) -> R<Option<TypeId>> {
+        let Some(runtime_type) = self.runtime_type()? else { return Ok(None) };
+        let ty = self.type_of(obj)?;
+        if !self.same_type(ty, runtime_type)? {
+            return Ok(None);
+        }
+        let value = self.handle(obj)?;
+        let Ok(field) = values::member(&value, "m_handle", self.modules, self.frame) else { return Ok(None) };
+        // An `IntPtr`: a native int, or the struct holding one where the runtime types the
+        // field by its class.
+        let handle = match self.to_stack(&field)? {
+            Value::NativeInt(h) | Value::I64(h) => h,
+            Value::Struct { fields, .. } => match fields.as_slice() {
+                [(_, Value::NativeInt(h) | Value::I64(h))] => *h,
+                _ => return Ok(None),
+            },
+            _ => return Ok(None),
+        };
+        if handle == 0 || handle & 2 != 0 {
+            return Ok(None);
+        }
+        let process = self.process()?.cast::<ICorDebugProcess5>()?;
+        let id = COR_TYPEID { token1: handle as u64, token2: 0 };
+        match com_get!(process, GetTypeForTypeID => ICorDebugType, id) {
+            Ok(named) => Ok(Some(self.intern_type(named))),
+            Err(_) => Ok(None),
+        }
+    }
+
     fn runtime_type(&mut self) -> R<Option<TypeId>> {
         match super::instantiate::named_type("System.RuntimeType", self.modules) {
             Ok(ty) => Ok(Some(self.intern_type(ty))),

@@ -2659,6 +2659,22 @@ impl Interpreter {
         if n < 2 {
             return Ok(());
         }
+        // A `Type` the program holds against one the evaluation names by handle: the object
+        // stands in as the handle of the type it names, where the implementation can say
+        // which (`Memory::type_object`), and the two handles are settled as any two are.
+        // Unknown, it stays an object and the comparison is refused below.
+        for (object, handle) in [(n - 2, n - 1), (n - 1, n - 2)] {
+            if let (Value::Obj(r), Value::TypeHandle(_)) = (&stack[object], &stack[handle]) {
+                if !r.is_null() {
+                    let r = *r;
+                    if let Some(named) = memory.type_object(r).map_err(ExecError::Memory)? {
+                        self.top().stack[object] = Value::TypeHandle(named);
+                    }
+                }
+                break;
+            }
+        }
+        let stack = &self.top_ref().stack;
         if let (Value::TypeHandle(a), Value::TypeHandle(b)) = (&stack[n - 2], &stack[n - 1]) {
             let (a, b) = (*a, *b);
             if a != b && memory.same_type(a, b).map_err(ExecError::Memory)? {
@@ -2755,8 +2771,9 @@ impl Interpreter {
             },
             // Two `Type` objects the evaluation names by handle: one `RuntimeType` per type,
             // so the same type is the same object (`settle_type_handles` made one id of
-            // two for one type). A handle is never null. Against a `Type` the program holds
-            // it stays refused: whether that object is this type's is not known here.
+            // two for one type). A handle is never null. A `Type` the program holds arrives
+            // here as the handle of the type it names where `Memory::type_object` knows it;
+            // otherwise it stays refused: whether that object is this type's is not known.
             (Value::TypeHandle(x), Value::TypeHandle(y)) => match (how, unsigned) {
                 (Comparison::Equal, _) => x == y,
                 (Comparison::Greater, true) => x != y,
