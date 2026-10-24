@@ -497,7 +497,7 @@ moving.
   whether it is in scope at all. Default: no.
 - **Remote transports** — `pipeTransport`. vsdbg's SSH / docker story is a real reason
   people stay on it. sharpdbg lacks this too (their issue #14).
-- Startup-suspend / wait-for-debugger (`DOTNET_DefaultDiagnosticPortSuspend`)
+- Startup-suspend / wait-for-debugger (`DOTNET_DefaultDiagnosticPortSuspend`) -- **attach to it done 2026-10-24 (Linux)** (`launch::paused_at_startup`, `launch::resume_runtime`): a process started with `DOTNET_DefaultDiagnosticPortSuspend=1` has its runtime loaded and its debugger not yet initialised -- the pause precedes `InitializeDebugger` in `EEStartup` (read from `vm/ceemain.cpp` at v10.0.13) -- so `DebugActiveProcess` refused it (`0x80131C08`, measured). Recognised by the flag in its environment, its open diagnostics socket and no `.NET Debugger` thread yet (measured: a paused process has two runtime threads, a running one seven), it is attached the way a launch is: registered for the runtime's startup, then released with the diagnostics protocol's `ResumeRuntime`, so the program is caught before its first line. Engine test `suspended.rs` (a breakpoint at the top of `Main` is hit; with the path off the attach fails). Not done: macOS (no `/proc`), Windows, and a process paused through a named `DOTNET_DiagnosticPorts` entry rather than the default port.
 - **Explicitly out of scope**, so nobody wanders in: Mono / Unity (different wire
   protocol), Blazor WASM (different protocol again).
 

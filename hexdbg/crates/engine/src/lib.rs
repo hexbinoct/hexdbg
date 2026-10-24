@@ -38,7 +38,7 @@ pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, 
 pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};
-pub use launch::{program_argv, HeldLaunch, LaunchConfig, OutputChunk};
+pub use launch::{paused_at_startup, program_argv, HeldLaunch, LaunchConfig, OutputChunk};
 pub use procs::find_process_by_name;
 pub use memory::MemoryRead;
 pub use disasm::Instruction;
