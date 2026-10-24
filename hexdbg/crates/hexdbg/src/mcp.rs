@@ -143,6 +143,20 @@ fn watch(events: Receiver<DebugEvent>, shared: Arc<Shared>) {
 
 // ------------------------------------------------------------------ the tools
 
+/// The refusal for an argument `name`'s schema does not list, naming the ones it does;
+/// `None` when every argument is the tool's (or the tool is unknown: `call` says so).
+fn unknown_argument(name: &str, args: &Value) -> Option<String> {
+    let tools = tools();
+    let schema = tools.as_array()?.iter().find(|t| t["name"] == name)?["inputSchema"].clone();
+    let known: Vec<&str> = schema["properties"].as_object().map(|p| p.keys().map(String::as_str).collect()).unwrap_or_default();
+    let extra: Vec<&String> = args.as_object()?.keys().filter(|k| !known.contains(&k.as_str())).collect();
+    if extra.is_empty() {
+        return None;
+    }
+    let takes = if known.is_empty() { "no arguments".to_string() } else { known.join(", ") };
+    Some(format!("{name} does not take {}; it takes {takes}", extra.iter().map(|k| format!("'{k}'")).collect::<Vec<_>>().join(", ")))
+}
+
 fn tools() -> Value {
     let wait = json!({ "type": "integer", "minimum": 1, "description": "How long to wait for the program to stop, in milliseconds (default 30000); it is paused when the time passes." });
     json!([
@@ -653,6 +667,14 @@ fn handle(session: &mut Session, out: &Out, msg: &Value) {
                     return;
                 }
             };
+            // Every tool's schema says `additionalProperties: false`; held to it here, so a
+            // misspelt argument (`max_hits` for `maxHits`) is a tool error naming the ones the
+            // tool takes, not silently dropped for its default (found 2026-10-24: a trace
+            // asked for 5 rows collected 100).
+            if let Some(unknown) = unknown_argument(name, &args) {
+                out.result(id, json!({ "content": [{ "type": "text", "text": unknown }], "isError": true }));
+                return;
+            }
             let ticket = session.ticket.fetch_add(1, Ordering::SeqCst);
             if let Some(engine) = &session.engine {
                 engine.issue_as(ticket);
@@ -670,5 +692,18 @@ fn handle(session: &mut Session, out: &Out, msg: &Value) {
             }
         }
         other => out.error(id, METHOD_NOT_FOUND, &format!("Method not found: {other}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn an_argument_the_schema_does_not_list_is_refused() {
+        let refused = super::unknown_argument("trace", &json!({ "file": "a.cs", "line": 3, "max_hits": 5 })).expect("refused");
+        assert!(refused.starts_with("trace does not take 'max_hits'; it takes ") && refused.contains("maxHits"), "{refused}");
+        assert_eq!(super::unknown_argument("trace", &json!({ "file": "a.cs", "line": 3, "maxHits": 5 })), None);
+        assert!(super::unknown_argument("terminate", &json!({ "now": true })).unwrap().ends_with("it takes no arguments"));
     }
 }

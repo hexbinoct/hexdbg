@@ -539,3 +539,10 @@ not offered. No DAP request exposes either operation, so the DAP surface is unch
    calls for it; a snapshot is an implicit read, like the Locals tree. Right split?
 8. Should the trace also answer structured rows (`structuredContent` with an
    `outputSchema`), at the cost of the text block being JSON for older clients?
+
+**Arguments held to the schemas (2026-10-24).** Every tool's `inputSchema` says
+`additionalProperties: false`, and the server now holds a call to it: an argument the schema
+does not list is a tool error naming the ones the tool takes (`mcp::unknown_argument`).
+Found driving the server by hand -- a trace asked for `max_hits: 5` (the schema's name is
+`maxHits`) collected the default 100 rows without a word, which is the silent misreading the
+amplification paragraph of ROADMAP §5 is about. Unit test in `mcp.rs`.
