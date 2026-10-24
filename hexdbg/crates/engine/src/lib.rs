@@ -33,7 +33,7 @@ pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, 
 pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};
-pub use launch::{LaunchConfig, OutputChunk};
+pub use launch::{program_argv, HeldLaunch, LaunchConfig, OutputChunk};
 pub use procs::find_process_by_name;
 pub use module::{ModuleSummary, SourceSummary};
 pub use session::{DebugEvent, CANCELLED, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};

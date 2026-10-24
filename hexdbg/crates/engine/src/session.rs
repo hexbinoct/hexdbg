@@ -146,6 +146,10 @@ impl EvalContext {
 #[derive(Debug, Clone)]
 pub enum Request {
     Launch(LaunchConfig),
+    /// A launch whose process the client started, in a terminal, and a launcher holds
+    /// (`launch::HeldLaunch`; DAP `runInTerminal`): the same session as `Launch`, without
+    /// the create and without the output relay.
+    LaunchHeld(LaunchConfig, crate::launch::HeldLaunch),
     /// Attach to a running process by pid; the settings a launch would carry.
     Attach { pid: u32, just_my_code: bool, step_filtering: bool, func_eval: FuncEvalOverrides },
     SetBreakpoints { path: String, breakpoints: Vec<LineBreakpoint> },
@@ -1695,7 +1699,8 @@ impl Controller {
 
     fn handle_request(&mut self, req: Request) -> Result<Reply> {
         match req {
-            Request::Launch(cfg) => self.launch(cfg),
+            Request::Launch(cfg) => self.launch(cfg, None),
+            Request::LaunchHeld(cfg, held) => self.launch(cfg, Some(held)),
             Request::Attach { pid, just_my_code, step_filtering, func_eval } => self.attach(pid, just_my_code, step_filtering, func_eval),
             Request::FuncEvalSettings => match &self.state {
                 State::Running(p) => Ok(Reply::FuncEvalSettings(p.func_eval.clone())),
@@ -2228,7 +2233,7 @@ impl Controller {
         }
     }
 
-    fn launch(&mut self, cfg: LaunchConfig) -> Result<Reply> {
+    fn launch(&mut self, cfg: LaunchConfig, held: Option<launch::HeldLaunch>) -> Result<Reply> {
         if !matches!(self.state, State::Idle) {
             return Err(Error::State("a program is already being debugged".into()));
         }
@@ -2260,7 +2265,10 @@ impl Controller {
                 }
             })
             .map_err(Error::Io)?;
-        let attached = launch::launch(&self.shim, &cfg, sink, otx)?;
+        let attached = match &held {
+            Some(held) => launch::launch_held(&self.shim, held, sink)?,
+            None => launch::launch(&self.shim, &cfg, sink, otx)?,
+        };
         self.launch_cfg = Some(cfg.clone());
         self.state = State::Running(Process {
             attached,

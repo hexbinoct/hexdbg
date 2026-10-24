@@ -44,6 +44,23 @@ pub struct LaunchConfig {
     pub func_eval: crate::settings::FuncEvalOverrides,
 }
 
+/// A process another party started and is holding before the runtime loads: it becomes
+/// the program (on Unix the launcher `exec`s it, keeping the pid) once `release` is called.
+/// The holder is the protocol layer's business (DAP `runInTerminal`); the engine registers
+/// for the runtime's startup on `pid` first, then releases it, as `launch` resumes a
+/// process it created suspended.
+#[derive(Clone)]
+pub struct HeldLaunch {
+    pub pid: u32,
+    pub release: Arc<dyn Fn() -> std::io::Result<()> + Send + Sync>,
+}
+
+impl std::fmt::Debug for HeldLaunch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HeldLaunch").field("pid", &self.pid).finish_non_exhaustive()
+    }
+}
+
 /// Debuggee stdout/stderr text, relayed as DAP `output`.
 #[derive(Debug, Clone)]
 pub struct OutputChunk {
@@ -135,15 +152,24 @@ pub fn find_dotnet() -> Option<PathBuf> {
 }
 
 fn command_line(cfg: &LaunchConfig) -> Result<String> {
+    Ok(program_argv(cfg)?.iter().map(|a| quote_arg(a)).collect::<Vec<_>>().join(" "))
+}
+
+/// What runs: `dotnet` and the program for a `.dll`, else the program; then its arguments.
+/// Unquoted, for a launcher that execs it.
+pub fn program_argv(cfg: &LaunchConfig) -> Result<Vec<String>> {
+    if !cfg.program.is_file() {
+        return Err(Error::Message(format!("program not found: {}", cfg.program.display())));
+    }
     let mut parts = Vec::new();
     let program = cfg.program.to_string_lossy().into_owned();
     if program.to_ascii_lowercase().ends_with(".dll") {
         let dotnet = find_dotnet().ok_or_else(|| Error::Message("dotnet was not found on PATH; needed to run a .dll".into()))?;
-        parts.push(quote_arg(&dotnet.to_string_lossy()));
+        parts.push(dotnet.to_string_lossy().into_owned());
     }
-    parts.push(quote_arg(&program));
-    parts.extend(cfg.args.iter().map(|a| quote_arg(a)));
-    Ok(parts.join(" "))
+    parts.push(program);
+    parts.extend(cfg.args.iter().cloned());
+    Ok(parts)
 }
 
 /// A complete environment block: ours plus the launch overrides. `None` when there are no
@@ -192,16 +218,31 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
     spawn_reader(stdout.read, false, output.clone());
     spawn_reader(stderr.read, true, output);
 
+    wait_for_startup(shim, suspended.pid, sink, || shim.resume_process(&suspended).map_err(Error::from))
+}
+
+/// The program a launcher holds (`HeldLaunch`): register for its runtime's startup, release
+/// it, and wait for the attach -- `launch` without the create. Its stdio is the terminal's.
+pub fn launch_held(shim: &DbgShim, held: &HeldLaunch, sink: EventSink) -> Result<Attached> {
+    wait_for_startup(shim, held.pid, sink, || (held.release)().map_err(|e| Error::Message(format!("the launcher in the terminal could not be released: {e}"))))
+}
+
+/// Register for the runtime's startup in `pid`, let the process go, and wait for the
+/// startup callback's attach.
+fn wait_for_startup(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce() -> Result<()>) -> Result<Attached> {
     let state = Arc::new(StartupState {
         sink: Mutex::new(Some(sink)),
-        pid: suspended.pid,
+        pid,
         result: Mutex::new(None),
         ready: Condvar::new(),
     });
     let registration = unsafe {
-        shim.register_for_runtime_startup(suspended.pid, startup_callback, Arc::as_ptr(&state) as *mut c_void)?
+        shim.register_for_runtime_startup(pid, startup_callback, Arc::as_ptr(&state) as *mut c_void)?
     };
-    shim.resume_process(&suspended)?;
+    if let Err(e) = go() {
+        let _ = shim.unregister_for_runtime_startup(registration);
+        return Err(e);
+    }
 
     let waited = {
         let guard = state.result.lock().unwrap();

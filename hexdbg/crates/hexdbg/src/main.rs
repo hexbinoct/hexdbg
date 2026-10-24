@@ -6,13 +6,21 @@
 //! hexdbg --interpreter=vscode  the same, spelled the way netcoredbg's clients spell it
 //! hexdbg --log FILE            append every message in and out to FILE
 //! hexdbg --version
+//! hexdbg --launch-held ADDR TOKEN -- PROGRAM ARGS...   (internal: the terminal launcher)
 //! ```
 
 mod dap;
+mod srcmap;
+mod terminal;
 
 fn main() {
     let mut log: Option<String> = std::env::var("HEXDBG_LOG").ok();
-    let mut args = std::env::args().skip(1);
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    // The launcher a `console: integratedTerminal` launch runs in the terminal (`terminal.rs`).
+    if all.first().map(String::as_str) == Some("--launch-held") {
+        std::process::exit(terminal::launcher(&all[1..]));
+    }
+    let mut args = all.into_iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--version" | "-V" => {

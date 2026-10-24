@@ -137,6 +137,18 @@ on a one-line `for` header with its braced body lists its six statements by thei
 `goto` from a `try` into its `catch` is refused with `CORDBG_E_CANT_SET_IP_INTO_CATCH` named.
 133 checks with the others (2026-10-24, merged).
 
+**Session 8, `difftest/corpus/Goto` under `sourceFileMap`** (2026-10-24): the corpus's
+`Program.cs` copied to a fresh temporary directory, the corpus folder mapped onto it in the
+launch configuration; the breakpoint VS Code sets in the copy binds and is hit, the frame names
+the copy, and VS Code opens the copy for the stop.
+
+**Session 9, `difftest/corpus/Terminal` with `console: "integratedTerminal"`** (2026-10-24):
+the adapter sends `runInTerminal` (kind `integrated`, this binary's `--launch-held` launcher in
+front of the program), the launch succeeds once the launcher calls back, the test types `smoke`
+into the new terminal, the breakpoint after the program's `Console.ReadLine()` stops with
+`name` reading `"smoke"`, and the program's output went to the terminal, not the Debug Console.
+147 checks with session 8 (2026-10-24).
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the

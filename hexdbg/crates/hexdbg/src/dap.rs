@@ -13,6 +13,8 @@ use std::sync::{Arc, Mutex};
 use engine::{BreakpointStatus, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason};
 use serde_json::{json, Value};
 
+use crate::srcmap::SourceMap;
+
 /// DAP's `Module`. `symbolStatus` in netcoredbg's (and vsdbg's) words; `isOptimized` as
 /// the runtime reported the module's JIT flags when it loaded; `path` only for a module
 /// loaded from a file.
@@ -178,9 +180,36 @@ fn read_message(input: &mut impl BufRead) -> Option<Value> {
     serde_json::from_slice(&body).ok()
 }
 
+/// This process's stdin and stdout, as handles of the protocol's own. A launch swaps the
+/// standard handles for the debuggee's pipes while it creates the process
+/// (`icordebug::proc::StdioSwap`), and the reader and the event thread do not stop for it: a
+/// read through fd 0 inside that window reads the child's stdin pipe, and gets end of file
+/// when the launch closes it (measured: vscode-smoke's `embedded` session, whose three
+/// requests arrive together, lost its adapter that way). Duplicated before anything runs,
+/// and not inheritable, so the debuggee never holds them either.
+fn protocol_handles() -> std::io::Result<(File, File)> {
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsFd;
+        Ok((File::from(std::io::stdin().as_fd().try_clone_to_owned()?), File::from(std::io::stdout().as_fd().try_clone_to_owned()?)))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsHandle;
+        Ok((File::from(std::io::stdin().as_handle().try_clone_to_owned()?), File::from(std::io::stdout().as_handle().try_clone_to_owned()?)))
+    }
+}
+
 pub fn serve(log: Option<&str>) -> i32 {
     let log_file = log.and_then(|p| File::options().create(true).append(true).open(p).ok()).map(Mutex::new);
-    let writer = Arc::new(Writer { out: Mutex::new(Box::new(std::io::stdout())), seq: AtomicI64::new(1), log: log_file, cancelled: Mutex::new(HashSet::new()) });
+    let (input, output) = match protocol_handles() {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("hexdbg: the protocol's stdin and stdout could not be duplicated: {e}");
+            return 1;
+        }
+    };
+    let writer = Arc::new(Writer { out: Mutex::new(Box::new(std::io::BufWriter::new(output))), seq: AtomicI64::new(1), log: log_file, cancelled: Mutex::new(HashSet::new()) });
 
     let (engine, events) = match Engine::start() {
         Ok(e) => e,
@@ -197,6 +226,9 @@ pub fn serve(log: Option<&str>) -> i32 {
         attached_by_pid: std::sync::atomic::AtomicBool::new(false),
         columns_from_1: std::sync::atomic::AtomicBool::new(true),
         in_flight: AtomicI64::new(0),
+        source_map: Mutex::new(SourceMap::default()),
+        run_in_terminal: std::sync::atomic::AtomicBool::new(false),
+        reverse: Mutex::new(HashMap::new()),
     });
 
     // Engine events → DAP events, until the engine hangs up.
@@ -222,9 +254,16 @@ pub fn serve(log: Option<&str>) -> i32 {
         std::thread::Builder::new()
             .name("hexdbg-reader".into())
             .spawn(move || {
-                let mut input = BufReader::new(std::io::stdin());
+                let mut input = BufReader::new(input);
                 while let Some(request) = read_message(&mut input) {
                     adapter.writer.log("<-", &request);
+                    if request["type"] == "response" {
+                        // The client's answer to a request of ours (`runInTerminal`).
+                        if let Some(waiter) = request["request_seq"].as_i64().and_then(|seq| adapter.reverse.lock().unwrap().remove(&seq)) {
+                            let _ = waiter.send(request);
+                        }
+                        continue;
+                    }
                     if request["type"] != "request" {
                         continue;
                     }
@@ -295,6 +334,12 @@ struct Adapter {
     references: Mutex<HashMap<String, u32>>,
     /// The seq of the request being answered; 0 between requests.
     in_flight: AtomicI64,
+    /// The configuration's `sourceFileMap` (`srcmap`).
+    source_map: Mutex<SourceMap>,
+    /// The client's `supportsRunInTerminalRequest`.
+    run_in_terminal: std::sync::atomic::AtomicBool,
+    /// Requests this adapter sent the client (`runInTerminal`), by seq, awaiting a response.
+    reverse: Mutex<HashMap<i64, std::sync::mpsc::Sender<Value>>>,
 }
 
 /// One file, one key: Windows paths compare without case and with either separator;
@@ -308,9 +353,33 @@ fn path_key(path: &str) -> String {
 }
 
 impl Adapter {
-    /// `path` as the client spelled it, when it sent the same file; otherwise unchanged.
+    /// `path` as the client spelled it, when it sent the same file; otherwise where
+    /// `sourceFileMap` puts it, or unchanged.
     fn client_spelling(&self, path: &str) -> String {
-        self.sources.lock().unwrap().get(&path_key(path)).cloned().unwrap_or_else(|| path.to_string())
+        if let Some(spelled) = self.sources.lock().unwrap().get(&path_key(path)).cloned() {
+            return spelled;
+        }
+        self.source_map.lock().unwrap().to_local(path).unwrap_or_else(|| path.to_string())
+    }
+
+    /// A path the client sent, as the PDB spells it: back through `sourceFileMap`.
+    fn built_path(&self, path: &str) -> String {
+        self.source_map.lock().unwrap().to_built(path).unwrap_or_else(|| path.to_string())
+    }
+
+    /// The configuration's `sourceFileMap`, kept for the session; false when the request
+    /// was refused for it.
+    fn take_source_map(&self, request: &Value) -> bool {
+        match SourceMap::parse(&request["arguments"]["sourceFileMap"]) {
+            Ok(map) => {
+                *self.source_map.lock().unwrap() = map;
+                true
+            }
+            Err(e) => {
+                self.writer.fail(request, &e);
+                false
+            }
+        }
     }
 
     /// DAP's `Source` for a document: its name, its path as the client spells it, and the
@@ -366,11 +435,50 @@ impl Adapter {
         self.writer.respond(request, None);
     }
 
+    /// A request to the client, and its response; `None` when none comes within `wait`.
+    fn ask_client(&self, command: &str, arguments: Value, wait: std::time::Duration) -> Option<Value> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        {
+            // The seq this message will take is read under the wire's lock, which
+            // `write_locked` takes it under, so the waiter is in place before the response
+            // can arrive.
+            let mut out = self.writer.out.lock().unwrap();
+            let seq = self.writer.seq.load(Ordering::Relaxed);
+            self.reverse.lock().unwrap().insert(seq, tx);
+            self.writer.write_locked(&mut **out, json!({ "type": "request", "command": command, "arguments": arguments }));
+        }
+        rx.recv_timeout(wait).ok()
+    }
+
+    /// `console: integratedTerminal` / `externalTerminal` (`terminal.rs`): the client runs
+    /// this binary as a launcher in a terminal, the launcher calls back with its pid and
+    /// waits, and the engine launches into it.
+    fn launch_in_terminal(&self, cfg: LaunchConfig, kind: &str) -> engine::Result<Reply> {
+        let argv = engine::program_argv(&cfg)?;
+        let call_back = crate::terminal::CallBack::listen()?;
+        let me = std::env::current_exe()?;
+        let mut args = vec![me.to_string_lossy().into_owned(), "--launch-held".into(), call_back.addr(), call_back.token.clone(), "--".into()];
+        args.extend(argv);
+        let cwd = cfg.cwd.clone().or_else(|| cfg.program.parent().map(|p| p.to_path_buf())).unwrap_or_default();
+        let env: serde_json::Map<String, Value> = cfg.env.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
+        let title = cfg.program.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let deadline = std::time::Instant::now() + crate::terminal::CALL_BACK;
+        let answer = self
+            .ask_client("runInTerminal", json!({ "kind": kind, "title": title, "cwd": cwd.to_string_lossy(), "args": args, "env": env }), crate::terminal::CALL_BACK)
+            .ok_or_else(|| Error::Message(format!("the client did not answer runInTerminal within {} s", crate::terminal::CALL_BACK.as_secs())))?;
+        if answer["success"] != true {
+            return Err(Error::Message(format!("the client could not run the program in a terminal: {}", answer["message"].as_str().unwrap_or("no reason given"))));
+        }
+        let held = call_back.accept(deadline).map_err(Error::Message)?;
+        self.engine.request(Request::LaunchHeld(cfg, held))
+    }
+
     fn handle(&self, request: &Value) -> bool {
         let command = request["command"].as_str().unwrap_or("");
         let args = &request["arguments"];
         match command {
             "initialize" => {
+                self.run_in_terminal.store(args["supportsRunInTerminalRequest"].as_bool().unwrap_or(false), Ordering::Relaxed);
                 self.columns_from_1.store(args["columnsStartAt1"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
                 self.writer.respond(
                     request,
@@ -431,6 +539,9 @@ impl Adapter {
                         return false;
                     }
                 };
+                if !self.take_source_map(request) {
+                    return false;
+                }
                 let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
                 let cfg = LaunchConfig {
                     program,
@@ -442,6 +553,30 @@ impl Adapter {
                     step_filtering: args["enableStepFiltering"].as_bool().unwrap_or(true),
                     func_eval,
                 };
+                match args["console"].as_str().unwrap_or("internalConsole") {
+                    kind @ ("integratedTerminal" | "externalTerminal") => {
+                        let refusal = if !cfg!(unix) {
+                            Some("a launch in a terminal is not supported on this system yet")
+                        } else if !self.run_in_terminal.load(Ordering::Relaxed) {
+                            Some("the client does not run programs in a terminal (supportsRunInTerminalRequest)")
+                        } else {
+                            None
+                        };
+                        match refusal {
+                            None => {
+                                let launched = self.launch_in_terminal(cfg, if kind == "integratedTerminal" { "integrated" } else { "external" });
+                                self.reply(request, launched, |_| None);
+                                return false;
+                            }
+                            Some(why) => self.writer.event("output", json!({ "category": "console", "output": format!("hexdbg: console \"{kind}\": {why}; the program's output is shown here instead.\n") })),
+                        }
+                    }
+                    "internalConsole" => {}
+                    other => {
+                        self.writer.fail(request, &format!("console \"{other}\" in the launch configuration is not one of internalConsole, integratedTerminal, externalTerminal"));
+                        return false;
+                    }
+                }
                 self.reply(request, self.engine.request(Request::Launch(cfg)), |_| None);
                 false
             }
@@ -472,6 +607,9 @@ impl Adapter {
                         return false;
                     }
                 };
+                if !self.take_source_map(request) {
+                    return false;
+                }
                 self.attached_by_pid.store(true, Ordering::Relaxed);
                 self.reply(request, self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering, func_eval }), |_| None);
                 false
@@ -500,9 +638,13 @@ impl Adapter {
                 };
                 // Only an absolute spelling names one file; `../Program.cs` is left to the
                 // engine's resolve and never replaces the PDB's name in an answer.
+                // Under `sourceFileMap` the engine is asked for the path the PDB knows, and its
+                // answers are spelled back as the client sent it.
+                let built = self.built_path(&path);
                 if std::path::Path::new(&path).is_absolute() {
-                    self.sources.lock().unwrap().insert(path_key(&path), path.clone());
+                    self.sources.lock().unwrap().insert(path_key(&built), path.clone());
                 }
+                let path = built;
                 self.reply(request, self.engine.request(Request::SetBreakpoints { path, breakpoints }), |r| self.breakpoints_body(r));
                 false
             }
@@ -527,7 +669,7 @@ impl Adapter {
             "breakpointLocations" => {
                 // `line` and an optional `endLine`; columns are not read, since a
                 // breakpoint binds by line and the answer says which column it lands on.
-                let path = args["source"]["path"].as_str().unwrap_or("").to_string();
+                let path = self.built_path(args["source"]["path"].as_str().unwrap_or(""));
                 let line = args["line"].as_u64().unwrap_or(0) as u32;
                 let end_line = args["endLine"].as_u64().map(|l| l as u32);
                 self.reply(request, self.engine.request(Request::BreakpointLocations { path, line, end_line }), |r| match r {
@@ -733,7 +875,7 @@ impl Adapter {
             "gotoTargets" => {
                 // `source.path`, `line` and the cursor's `column` when the client sends it
                 // (VS Code always does); the engine narrows to the statement it falls in.
-                let path = args["source"]["path"].as_str().unwrap_or("").to_string();
+                let path = self.built_path(args["source"]["path"].as_str().unwrap_or(""));
                 let line = args["line"].as_u64().unwrap_or(0) as u32;
                 let column = args["column"].as_u64().map(|c| c as u32);
                 self.reply(request, self.engine.request(Request::GotoTargets { path, line, column }), |r| match r {
@@ -768,7 +910,7 @@ impl Adapter {
                 // The reference from `source` first, the deprecated top-level one after it;
                 // with neither, the engine looks the path up among the embedded documents.
                 let reference = args["source"]["sourceReference"].as_u64().filter(|&r| r > 0).or_else(|| args["sourceReference"].as_u64()).unwrap_or(0) as u32;
-                let path = args["source"]["path"].as_str().map(str::to_string);
+                let path = args["source"]["path"].as_str().map(|p| self.built_path(p));
                 self.reply(request, self.engine.request(Request::Source { reference, path }), |r| match r {
                     Reply::Source(content) => Some(json!({ "content": content })),
                     _ => None,

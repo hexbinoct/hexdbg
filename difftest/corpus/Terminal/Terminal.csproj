@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Settings live in ../Directory.Build.props -->
+</Project>

@@ -23,6 +23,10 @@
 //            loadedSources and their events.
 //   goto  -- difftest's Goto corpus: "Jump to Cursor" (gotoTargets/goto) over a statement,
 //            the goto stop and fresh values; a for header's targets; a refusal named.
+//   sourcemap -- the Goto corpus with its source copied elsewhere and `sourceFileMap`: a
+//            breakpoint in the copy binds, the frame and the editor name the copy.
+//   terminal -- difftest's Terminal corpus with `console: "integratedTerminal"`: runInTerminal,
+//            the program reads what the test types in VS Code's terminal.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -827,12 +831,106 @@ async function gotoSession(check) {
   check("the program ran to its end having skipped the statement", /skipped=2 repeated=211 guarded=12/.test(outputAfter(from)), outputAfter(from));
 }
 
+// ---- session 8: sources somewhere else (sourceFileMap) ----------------------------------
+
+/**
+ * The Goto corpus again, its source copied to a directory the PDB has never heard of and
+ * mapped with `sourceFileMap`: the breakpoint VS Code sets in the copy binds, the stop's
+ * frame names the copy, and VS Code opens the copy, not the path the PDB recorded.
+ */
+async function sourceMapSession(check) {
+  const corpus = path.dirname(GOTO_DIR);
+  const local = fs.mkdtempSync(path.join(require("os").tmpdir(), "hexdbg-srcmap-"));
+  const source = path.join(local, "Goto", "Program.cs");
+  fs.mkdirSync(path.dirname(source));
+  fs.copyFileSync(path.join(GOTO_DIR, "Program.cs"), source);
+  const program = path.join(GOTO_DIR, "bin", "Debug", "net10.0", "Goto.dll");
+  clearBreakpoints();
+  const line0 = lineOf(source, "BREAK: skip_over");
+  vscode.debug.addBreakpoints([breakpointAt(source, line0)]);
+
+  const from = ext.traffic.length;
+  const started = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+    type: "hexdbg",
+    request: "launch",
+    name: "hexdbg smoke: sourceFileMap",
+    program,
+    cwd: path.dirname(program),
+    justMyCode: true,
+    sourceFileMap: { [corpus]: local },
+  });
+  check("startDebugging accepted", started);
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  check("the breakpoint set in the mapped copy is hit", stop.reason === "breakpoint", stop);
+  const frame = (await topFrame(session, stop.threadId))[0];
+  check("the frame names the mapped copy", frame.source && frame.source.path === source && frame.line === line0 + 1, frame.source);
+  await until("VS Code to open the mapped copy", () => vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath === source, 15000).catch(() => {});
+  const shown = vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath;
+  check("VS Code shows the stop in the mapped copy", shown === source, shown);
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId: stop.threadId });
+  await waitForEnd(beforeContinue);
+  clearBreakpoints();
+  fs.rmSync(local, { recursive: true, force: true });
+}
+
+// ---- session 9: a program in VS Code's terminal (console: integratedTerminal) -------------
+
+/**
+ * difftest's Terminal corpus, which reads a line from its console: launched with
+ * `console: "integratedTerminal"` the adapter asks VS Code to run it (`runInTerminal`, the
+ * launcher that holds until the engine is registered), the program's console is a terminal
+ * the test types into, and the breakpoint after the read shows what was typed.
+ */
+async function terminalSession(check) {
+  const dir = path.join(REPO, "difftest", "corpus", "Terminal");
+  const source = path.join(dir, "Program.cs");
+  const program = path.join(dir, "bin", "Debug", "net10.0", "Terminal.dll");
+  check("program is built", fs.existsSync(program), program);
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "BREAK: read"))]);
+  const terminalsBefore = new Set(vscode.window.terminals);
+
+  const from = ext.traffic.length;
+  const started = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+    type: "hexdbg",
+    request: "launch",
+    name: "hexdbg smoke: terminal",
+    program,
+    cwd: dir,
+    justMyCode: true,
+    console: "integratedTerminal",
+  });
+  check("startDebugging accepted", started);
+  const asked = await until("runInTerminal", () => ext.traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "request" && t.m.command === "runInTerminal"), 30000);
+  check("the adapter asks VS Code to run the program in its integrated terminal", asked.m.arguments.kind === "integrated" && asked.m.arguments.args.includes("--launch-held"), asked.m.arguments);
+  const launched = await until("the launch response", () => ext.traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "response" && t.m.command === "launch"), 60000);
+  check("the launch succeeds", launched.m.success, launched.m);
+  const terminal = await until("the program's terminal", () => vscode.window.terminals.find((t) => !terminalsBefore.has(t)), 15000);
+  // The program waits on its read; what is typed in the terminal is its console input.
+  await sleep(2000);
+  terminal.sendText("smoke", true);
+  const stop = (await until("the breakpoint after the read", () => eventAfter("stopped", from), 60000)).body;
+  const session = vscode.debug.activeDebugSession;
+  check("stopped at the breakpoint after the read", stop.reason === "breakpoint", stop);
+  const frame = (await topFrame(session, stop.threadId))[0];
+  const name = await evaluate(session, frame.id, "name", "watch");
+  check("the program read what was typed in the terminal", name.ok && name.result === "\"smoke\"", name);
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId: stop.threadId });
+  await waitForEnd(beforeContinue);
+  check("its output went to the terminal, not the debug console", !/hello smoke/.test(outputAfter(from)), outputAfter(from));
+  clearBreakpoints();
+  terminal.dispose();
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["sourcemap", sourceMapSession], ["terminal", terminalSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);
