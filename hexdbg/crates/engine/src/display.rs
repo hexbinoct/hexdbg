@@ -182,9 +182,13 @@ fn parse_format(s: &str) -> Vec<Fragment> {
 /// dropped: they are formatting hints (`h`, `d`, `ac`) this engine does not act on, and
 /// dropping one renders the value rather than failing the display.
 fn split_specifier(inner: &str) -> (String, bool) {
+    // A specifier is one of Visual Studio's, after the last comma, spaces allowed around it
+    // (`{GetDisplayType(), nq}` is how the framework writes one; until 2026-10-24 the space
+    // kept it from being split off and the display was abandoned).
+    const KNOWN: &[&str] = &["nq", "raw", "h", "d", "nse", "ac", "results", "hidden", "x"];
     match inner.rsplit_once(',') {
-        Some((expr, spec)) if !spec.is_empty() && spec.chars().all(|c| c.is_ascii_alphabetic()) => {
-            (expr.trim().to_string(), spec.eq_ignore_ascii_case("nq"))
+        Some((expr, spec)) if KNOWN.iter().any(|k| spec.trim().eq_ignore_ascii_case(k)) => {
+            (expr.trim().to_string(), spec.trim().eq_ignore_ascii_case("nq"))
         }
         _ => (inner.trim().to_string(), false),
     }
@@ -281,7 +285,10 @@ fn fragment_value(
         match read {
             Some(Ok(Got::Live(v))) => current = v,
             Some(Ok(Got::Computed { value, text, .. })) if last => return Ok(Fragmented::Computed { value, text }),
-            Some(Ok(Got::Computed { .. })) => return Err(unsupported(expr)),
+            // A computed value with more of the path after it (`{Full.Length}`): the path
+            // is an expression, and the evaluator reads on from a computed value
+            // (`after_computed`); until 2026-10-24 the display was abandoned here.
+            Some(Ok(Got::Computed { .. })) => return expression_value(root, expr, modules, frame),
             Some(Err(e)) => {
                 let sentence = e.to_string();
                 // The program's own answer: the member threw.
@@ -447,6 +454,15 @@ mod tests {
                 Fragment::Expr { expr, nq } => format!("expr:{expr}{}", if nq { ",nq" } else { "" }),
             })
             .collect()
+    }
+
+    #[test]
+    fn a_specifier_is_split_off_with_or_without_a_space() {
+        assert_eq!(split_specifier("Name,nq"), ("Name".to_string(), true));
+        assert_eq!(split_specifier("GetDisplayType(), nq"), ("GetDisplayType()".to_string(), true));
+        assert_eq!(split_specifier("Count, raw"), ("Count".to_string(), false));
+        assert_eq!(split_specifier("Max(a, b)"), ("Max(a, b)".to_string(), false));
+        assert_eq!(split_specifier("Pick(a, b)"), ("Pick(a, b)".to_string(), false));
     }
 
     #[test]

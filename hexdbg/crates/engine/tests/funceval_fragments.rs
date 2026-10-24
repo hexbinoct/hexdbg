@@ -170,3 +170,13 @@ fn never_falls_back_and_on_request_offers_what_needs_a_call() {
     assert_eq!(s.expand(bumping.reference)[0].value, "bumped 2");
     assert_eq!(bumped(&s), "2", "the expansion made it");
 }
+
+/// A display path through a computed value (`{Full.Length}`) and a specifier after a space
+/// (`{Full, nq}`): evaluated where code may run, the type under `never` (2026-10-24).
+#[test]
+fn a_display_path_through_a_computed_value() {
+    for (mode, want) in [("always", "12 Ada Lovelace"), ("onRequest", "12 Ada Lovelace"), ("never", "{FuncEval.Named}")] {
+        let s = Stop::at("FuncEval", "funceval", mode);
+        assert_eq!(s.value("FuncEval.Paths.Sample", EvalContext::Watch).value, want, "{mode}");
+    }
+}

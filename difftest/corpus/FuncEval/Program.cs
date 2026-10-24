@@ -1095,3 +1095,33 @@ internal static class StepTargetsInitializer
         }
     }
 }
+
+/// <summary>
+/// A <c>[DebuggerDisplay]</c> member path that runs through a computed value
+/// (<c>{Full.Length}</c>, <c>Full</c> a property that concatenates) and a specifier after a
+/// space (<c>{Full, nq}</c>): <c>12 Ada Lovelace</c> where code may run, the type under
+/// <c>never</c> (2026-10-24; both abandoned the display before). Appended, so no line above
+/// moves; touched by a module initializer, as <c>Fragments.Sample</c> is.
+/// </summary>
+[System.Diagnostics.DebuggerDisplay("{Full.Length} {Full, nq}")]
+public sealed class Named
+{
+    public string First = "Ada";
+    public string Last = "Lovelace";
+
+    public string Full => First + " " + Last;
+}
+
+public static class Paths
+{
+    public static readonly Named Sample = new Named();
+}
+
+internal static class PathsInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        _ = Paths.Sample;
+    }
+}
