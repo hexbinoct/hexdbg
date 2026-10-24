@@ -64,6 +64,20 @@ operator inside a primitive expression** (agent; every answer checked against th
 compiler; `nc-evaluate` 88 more divergences closed per arm -- the Phase 1 catch-all now covers no
 row an oracle answers). `cargo test` 437+ green, vscode-smoke 207/207.
 
+**Found tonight, queued for the next evaluator agent (measured on the Linq corpus and a
+scratch program, alt build of `e9ff1c5`):** (1) a LINQ chain refuses at its *intermediate*:
+`nums.Where(n => n > 2).Sum()`, `people.Where(...).Select(...).ToList()` (ROADMAP §4B's own
+verification target), `big.Take(3).ToArray()` -- "its result is a new
+`ListWhereIterator<int>` that this evaluation built ... not shown". EVALUATOR.md §8 question 8
+admits exactly this as stage 1 ("the iterator `Where` returns to `Count`"); the binder walks a
+chain link by link, so the iterator is treated as a final result. A defect against the recorded
+design, not a new decision. (2) `people.Select(p => p.Age).Max()` and `people.OrderBy(p =>
+p.Age)`: "the type arguments for method ... cannot be inferred" -- an inference gap (C# 12.6.3,
+the lambda's return type as an output type). (3) `people.Count(p => ...)` on an array or a list
+stops at `GetArrayDataReference`, the held placeholder (question 1 below). Performance probed
+on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first page in under
+1 ms, a 50,000-entry dictionary's in 2 ms.
+
 **Questions waiting for the user (none blocks anything merged):**
 1. `wip/spans-2026-10-24/` -- two more JIT placeholders, which cross "the rest stay refused".
 2. writeMemory: offered, but only inside a primitive value the stop has shown. Keep, or drop the capability?
