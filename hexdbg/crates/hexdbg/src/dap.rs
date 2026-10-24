@@ -9,24 +9,32 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{BreakpointStatus, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, Reply, Request, StepKind, StopReason};
+use engine::{BreakpointStatus, DebugEvent, Engine, Error, EvalContext, ExceptionDetails, ExceptionFilter, FuncEvalOverrides, FunctionBreakpoint, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StepKind, StopReason};
 use serde_json::{json, Value};
 
-/// DAP's `Breakpoint`: `line` and `message` only when there is one to give.
-fn breakpoint_json(s: &BreakpointStatus) -> Value {
-    let mut b = json!({ "id": s.id, "verified": s.verified });
-    if let Some(l) = s.line {
-        b["line"] = json!(l);
+/// DAP's `Module`. `symbolStatus` in netcoredbg's (and vsdbg's) words; `isOptimized` as
+/// the runtime reported the module's JIT flags when it loaded; `path` only for a module
+/// loaded from a file.
+fn module_json(m: &ModuleSummary) -> Value {
+    let mut out = json!({
+        "id": m.id,
+        "name": m.name,
+        "isUserCode": m.user_code,
+        "symbolStatus": if m.symbols { "Symbols loaded." } else { "Symbols not found." },
+    });
+    if let Some(path) = &m.path {
+        out["path"] = json!(path);
     }
-    if let Some(m) = &s.message {
-        b["message"] = json!(m);
+    if let Some(optimized) = m.optimized {
+        out["isOptimized"] = json!(optimized);
     }
-    if let Some(path) = &s.source {
-        // Which document a spelled path bound to; the resolve question's answer.
-        let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
-        b["source"] = json!({ "name": name, "path": path });
+    if let Some(pdb) = &m.symbol_file {
+        out["symbolFilePath"] = json!(pdb);
     }
-    b
+    if m.size > 0 {
+        out["addressRange"] = json!(format!("0x{:x}-0x{:x}", m.base, m.base + u64::from(m.size)));
+    }
+    out
 }
 
 /// `funcEval` and `funcEvalTimeoutMs` from a launch or attach configuration
@@ -48,13 +56,6 @@ fn func_eval_overrides(args: &Value) -> Result<FuncEvalOverrides, String> {
 /// A string field a client sends as `""` when it has nothing to say: read as absent.
 fn non_empty(v: &Value) -> Option<String> {
     v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
-}
-
-fn breakpoints_body(reply: &Reply) -> Option<Value> {
-    match reply {
-        Reply::Breakpoints(statuses) => Some(json!({ "breakpoints": statuses.iter().map(breakpoint_json).collect::<Vec<_>>() })),
-        _ => None,
-    }
 }
 
 /// DAP's `ExceptionDetails`: the message only when there is one, and the inner exception
@@ -177,7 +178,13 @@ pub fn serve(log: Option<&str>) -> i32 {
             return 1;
         }
     };
-    let engine = Arc::new(Adapter { engine, writer: writer.clone(), sources: Mutex::new(HashMap::new()), attached_by_pid: std::sync::atomic::AtomicBool::new(false) });
+    let engine = Arc::new(Adapter {
+        engine,
+        writer: writer.clone(),
+        sources: Mutex::new(HashMap::new()),
+        references: Mutex::new(HashMap::new()),
+        attached_by_pid: std::sync::atomic::AtomicBool::new(false),
+    });
 
     // Engine events → DAP events, until the engine hangs up.
     {
@@ -216,6 +223,10 @@ struct Adapter {
     /// whatever spelling the build ran under (`f:\` from one shell, `F:\` from another), and
     /// a client that compares paths as strings would not recognise its own file.
     sources: Mutex<HashMap<String, String>>,
+    /// The `sourceReference` of every document the engine serves the text of, keyed by
+    /// [`path_key`], from the `loadedSource` events: so a breakpoint's or a logpoint's
+    /// source names the same reference a frame's does.
+    references: Mutex<HashMap<String, u32>>,
 }
 
 /// One file, one key: Windows paths compare without case and with either separator;
@@ -232,6 +243,42 @@ impl Adapter {
     /// `path` as the client spelled it, when it sent the same file; otherwise unchanged.
     fn client_spelling(&self, path: &str) -> String {
         self.sources.lock().unwrap().get(&path_key(path)).cloned().unwrap_or_else(|| path.to_string())
+    }
+
+    /// DAP's `Source` for a document: its name, its path as the client spells it, and the
+    /// `sourceReference` the text is asked for by when the engine serves it -- `reference`
+    /// when the engine gave one with the answer, else the one its `loadedSource` event did.
+    fn source_json(&self, path: &str, reference: Option<u32>) -> Value {
+        let path = self.client_spelling(path);
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
+        let mut source = json!({ "name": name, "path": path });
+        if let Some(r) = reference.or_else(|| self.references.lock().unwrap().get(&path_key(&path)).copied()) {
+            source["sourceReference"] = json!(r);
+        }
+        source
+    }
+
+    fn breakpoints_body(&self, reply: &Reply) -> Option<Value> {
+        match reply {
+            Reply::Breakpoints(statuses) => Some(json!({ "breakpoints": statuses.iter().map(|s| self.breakpoint_json(s)).collect::<Vec<_>>() })),
+            _ => None,
+        }
+    }
+
+    /// DAP's `Breakpoint`: `line` and `message` only when there is one to give, and the
+    /// document a spelled path bound to, which is the resolve question's answer.
+    fn breakpoint_json(&self, s: &BreakpointStatus) -> Value {
+        let mut b = json!({ "id": s.id, "verified": s.verified });
+        if let Some(l) = s.line {
+            b["line"] = json!(l);
+        }
+        if let Some(m) = &s.message {
+            b["message"] = json!(m);
+        }
+        if let Some(path) = &s.source {
+            b["source"] = self.source_json(path, None);
+        }
+        b
     }
 
     /// Returns true when the session is over and the loop should exit.
@@ -258,6 +305,8 @@ impl Adapter {
                         "supportsExceptionFilterOptions": true,
                         "supportsDelayedStackTraceLoading": true,
                         "supportsVariablePaging": true,
+                        "supportsModulesRequest": true,
+                        "supportsLoadedSourcesRequest": true,
                         // The two filters every .NET adapter offers, with vsdbg's ids and
                         // defaults: a client that enables nothing gets user-unhandled.
                         "exceptionBreakpointFilters": [
@@ -352,7 +401,7 @@ impl Adapter {
                 if std::path::Path::new(&path).is_absolute() {
                     self.sources.lock().unwrap().insert(path_key(&path), path.clone());
                 }
-                self.reply(request, self.engine.request(Request::SetBreakpoints { path, breakpoints }), breakpoints_body);
+                self.reply(request, self.engine.request(Request::SetBreakpoints { path, breakpoints }), |r| self.breakpoints_body(r));
                 false
             }
             "setFunctionBreakpoints" => {
@@ -370,7 +419,7 @@ impl Adapter {
                             .collect()
                     })
                     .unwrap_or_default();
-                self.reply(request, self.engine.request(Request::SetFunctionBreakpoints(requests)), breakpoints_body);
+                self.reply(request, self.engine.request(Request::SetFunctionBreakpoints(requests)), |r| self.breakpoints_body(r));
                 false
             }
             "breakpointLocations" => {
@@ -445,9 +494,7 @@ impl Adapter {
                                 frame["endColumn"] = json!(f.end_column);
                             }
                             if let Some(path) = &f.source {
-                                let client_path = self.client_spelling(path);
-                                let name = std::path::Path::new(&client_path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                                frame["source"] = json!({ "name": name, "path": client_path });
+                                frame["source"] = self.source_json(path, f.source_reference);
                             }
                             frame
                         }).collect::<Vec<_>>(),
@@ -550,7 +597,36 @@ impl Adapter {
                 self.writer.respond(request, None);
                 command == "disconnect"
             }
-            "source" | "modules" | "loadedSources" | "completions" | "restart" | "gotoTargets" => {
+            "modules" => {
+                // `startModule` and `moduleCount` page the list; a count of 0 or none is
+                // the rest of it.
+                let start = args["startModule"].as_u64().unwrap_or(0) as usize;
+                let count = args["moduleCount"].as_u64().unwrap_or(0) as usize;
+                self.reply(request, self.engine.request(Request::Modules { start, count }), |r| match r {
+                    Reply::Modules { modules, total } => Some(json!({ "modules": modules.iter().map(module_json).collect::<Vec<_>>(), "totalModules": total })),
+                    _ => None,
+                });
+                false
+            }
+            "loadedSources" => {
+                self.reply(request, self.engine.request(Request::LoadedSources), |r| match r {
+                    Reply::Sources(sources) => Some(json!({ "sources": sources.iter().map(|s| self.source_json(&s.path, s.reference)).collect::<Vec<_>>() })),
+                    _ => None,
+                });
+                false
+            }
+            "source" => {
+                // The reference from `source` first, the deprecated top-level one after it;
+                // with neither, the engine looks the path up among the embedded documents.
+                let reference = args["source"]["sourceReference"].as_u64().filter(|&r| r > 0).or_else(|| args["sourceReference"].as_u64()).unwrap_or(0) as u32;
+                let path = args["source"]["path"].as_str().map(str::to_string);
+                self.reply(request, self.engine.request(Request::Source { reference, path }), |r| match r {
+                    Reply::Source(content) => Some(json!({ "content": content })),
+                    _ => None,
+                });
+                false
+            }
+            "completions" | "restart" | "gotoTargets" => {
                 self.writer.fail(request, &format!("{command} is not implemented yet"));
                 false
             }
@@ -615,9 +691,7 @@ impl Adapter {
                 // written from, which is what the specification lets an `output` carry.
                 let mut body = json!({ "category": "console", "output": text });
                 if let Some(path) = source {
-                    let path = self.client_spelling(&path);
-                    let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
-                    body["source"] = json!({ "name": name, "path": path });
+                    body["source"] = self.source_json(&path, None);
                 }
                 if let Some(line) = line {
                     body["line"] = json!(line);
@@ -627,12 +701,16 @@ impl Adapter {
             DebugEvent::ThreadStarted(id) => self.writer.event("thread", json!({ "reason": "started", "threadId": id })),
             DebugEvent::ThreadExited(id) => self.writer.event("thread", json!({ "reason": "exited", "threadId": id })),
             DebugEvent::Breakpoint(s) => {
-                self.writer.event("breakpoint", json!({ "reason": "changed", "breakpoint": breakpoint_json(&s) }));
+                self.writer.event("breakpoint", json!({ "reason": "changed", "breakpoint": self.breakpoint_json(&s) }));
             }
-            DebugEvent::Module { name, path, symbols } => self.writer.event(
-                "module",
-                json!({ "reason": "new", "module": { "id": path, "name": name, "path": path, "symbolStatus": if symbols { "Symbols loaded." } else { "Symbols not found." } } }),
-            ),
+            DebugEvent::Module(m) => self.writer.event("module", json!({ "reason": "new", "module": module_json(&m) })),
+            DebugEvent::ModuleRemoved(m) => self.writer.event("module", json!({ "reason": "removed", "module": { "id": m.id, "name": m.name } })),
+            DebugEvent::LoadedSource(source) => {
+                if let Some(r) = source.reference {
+                    self.references.lock().unwrap().insert(path_key(&source.path), r);
+                }
+                self.writer.event("loadedSource", json!({ "reason": "new", "source": self.source_json(&source.path, source.reference) }));
+            }
         }
     }
 }

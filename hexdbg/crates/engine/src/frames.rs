@@ -22,6 +22,8 @@ pub struct FrameInfo {
     pub mapping: u32,
     pub name: String,
     pub source_path: Option<String>,
+    /// The index of `source_path` among its module's PDB documents.
+    pub document: Option<usize>,
     pub line: u32,
     pub column: u32,
     pub end_line: u32,
@@ -96,6 +98,7 @@ fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
         mapping,
         name: String::from("<unknown>"),
         source_path: None,
+        document: None,
         line: 0,
         column: 0,
         end_line: 0,
@@ -127,6 +130,7 @@ fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
         info.user_code = pdb.has_user_code(token);
         if let Some(sp) = pdb.location(token, ip) {
             info.source_path = pdb.documents().get(sp.document).map(|d| d.name.clone());
+            info.document = Some(sp.document);
             info.line = sp.start_line;
             info.column = sp.start_column as u32;
             info.end_line = sp.end_line;
@@ -187,6 +191,7 @@ impl FrameInfo {
             mapping: 0,
             name: String::new(),
             source_path: None,
+            document: None,
             line: 0,
             column: 0,
             end_line: 0,
