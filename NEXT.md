@@ -47,6 +47,17 @@ breakpoints** (agent; iced-x86 / yaxpeax-arm, arm64 unrun); **`restartFrame`** f
 agent's concurrent smoke run's `Smoke` was a second match). The disk filled once with agents'
 build directories; merged agents' `target/` folders are deleted.
 
+**Overnight, fifth wave (merged, pushed):** whole suite **42 of 42 green** (run6) on the
+fourth wave; then **the agent surface, experimental** (agent; ROADMAP §5: `Request::Snapshot` --
+a frame's locals to a depth, cut to a character budget, read through the same `variables` path
+as the DAP tree, byte-for-byte; `Request::Trace` -- a line's hits collected as a table without
+visible stops, cells through the logpoint evaluator; `hexdbg mcp`, an MCP server over stdio with
+seven tools; DESIGN.md §11); **attach to a process paused at startup**
+(`DOTNET_DefaultDiagnosticPortSuspend=1`: registered for its runtime's startup, released with the
+diagnostics protocol's `ResumeRuntime`, caught before its first line); **`hexdbg --server[=PORT]`**
+(DAP over TCP, loopback); symbol-server misses remembered for a day; managed data breakpoints
+found to be Windows-only in the runtime source. vscode-smoke **207/207**.
+
 **Questions waiting for the user (none blocks anything merged):**
 1. `wip/spans-2026-10-24/` -- two more JIT placeholders, which cross "the rest stay refused".
 2. writeMemory: offered, but only inside a primitive value the stop has shown. Keep, or drop the capability?
@@ -55,7 +66,16 @@ build directories; merged agents' `target/` folders are deleted.
 5. `logging.moduleLoad` defaults to off here (vsdbg: on); `logging.exceptions` on.
 6. Disassembly: `symbol` carries the containing method and a call target goes in the text, as VS shows it; just-my-code does not apply at instruction granularity.
 7. The listing call budget (64, `graphs`' `TargetSite` spends 74) -- still open from before.
-8. The agent surface (ROADMAP §5) is being built by an agent tonight as an experimental first cut; its report will list the design choices to confirm.
+8. The agent surface (ROADMAP §5), experimental, merged: its tool names and set (`launch`,
+   `set_breakpoint`, `continue`, `snapshot`, `evaluate`, `trace`, `terminate`; add `step`,
+   `clear_breakpoints`, `threads`, `exception_info`?); `launch` stopping at entry by default; the
+   snapshot text format and defaults (3 frames, depth 1, 8,000 characters, 50 children, 400 per
+   value); a trace leaving the program stopped at `max_hits` (default 100); refused cells as
+   `<error: ...>`; MCP `evaluate` counting as an explicit request (`repl`) and a snapshot as an
+   implicit read; structured rows (`structuredContent`). DESIGN.md §11.
+9. Assignment in the Debug Console (`x = 5`): EVALUATOR.md says "no assignment inside expressions
+   beyond what `setExpression` already routes to `set`" -- routing a top-level assignment typed in
+   the REPL to that same `set` is the user's call.
 
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
