@@ -231,6 +231,8 @@ pub fn serve(log: Option<&str>) -> i32 {
         in_flight: AtomicI64::new(0),
         source_map: Mutex::new(SourceMap::default()),
         run_in_terminal: std::sync::atomic::AtomicBool::new(false),
+        log_exceptions: std::sync::atomic::AtomicBool::new(true),
+        log_modules: std::sync::atomic::AtomicBool::new(false),
         reverse: Mutex::new(HashMap::new()),
         memory_references: std::sync::atomic::AtomicBool::new(false),
         invalidated_event: std::sync::atomic::AtomicBool::new(false),
@@ -347,6 +349,13 @@ struct Adapter {
     in_flight: AtomicI64,
     /// The configuration's `sourceFileMap` (`srcmap`).
     source_map: Mutex<SourceMap>,
+    /// The launch's `logging.exceptions` (vsdbg's setting, on by default): a console line
+    /// for every exception thrown.
+    log_exceptions: std::sync::atomic::AtomicBool,
+    /// The launch's `logging.moduleLoad`: a console line for every module loaded. Off by
+    /// default here, unlike vsdbg -- the modules list and its events carry the same, and a
+    /// line per framework assembly buries the program's own output.
+    log_modules: std::sync::atomic::AtomicBool,
     /// The client's `supportsRunInTerminalRequest`.
     run_in_terminal: std::sync::atomic::AtomicBool,
     /// Requests this adapter sent the client (`runInTerminal`), by seq, awaiting a response.
@@ -391,6 +400,10 @@ impl Adapter {
     /// The configuration's `sourceFileMap`, kept for the session; false when the request
     /// was refused for it.
     fn take_source_map(&self, request: &Value) -> bool {
+        // `logging`, read with the rest of the configuration's console settings.
+        let logging = &request["arguments"]["logging"];
+        self.log_exceptions.store(logging["exceptions"].as_bool().unwrap_or(true), Ordering::Relaxed);
+        self.log_modules.store(logging["moduleLoad"].as_bool().unwrap_or(false), Ordering::Relaxed);
         match SourceMap::parse(&request["arguments"]["sourceFileMap"]) {
             Ok(map) => {
                 *self.source_map.lock().unwrap() = map;
@@ -1101,7 +1114,19 @@ impl Adapter {
             DebugEvent::Breakpoint(s) => {
                 self.writer.event("breakpoint", json!({ "reason": "changed", "breakpoint": self.breakpoint_json(&s) }));
             }
-            DebugEvent::Module(m) => self.writer.event("module", json!({ "reason": "new", "module": module_json(&m) })),
+            DebugEvent::Module(m) => {
+                if self.log_modules.load(Ordering::Relaxed) {
+                    let place = m.path.clone().unwrap_or_else(|| m.name.clone());
+                    let symbols = if m.symbols { "Symbols loaded." } else { "Symbols not found." };
+                    self.writer.event("output", json!({ "category": "console", "output": format!("Loaded '{place}'. {symbols}\n") }));
+                }
+                self.writer.event("module", json!({ "reason": "new", "module": module_json(&m) }))
+            }
+            DebugEvent::ExceptionThrown { text } => {
+                if self.log_exceptions.load(Ordering::Relaxed) {
+                    self.writer.event("output", json!({ "category": "console", "output": format!("{text}\n") }));
+                }
+            }
             DebugEvent::ModuleRemoved(m) => self.writer.event("module", json!({ "reason": "removed", "module": { "id": m.id, "name": m.name } })),
             DebugEvent::LoadedSource(source) => {
                 if let Some(r) = source.reference {

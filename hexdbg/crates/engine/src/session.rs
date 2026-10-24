@@ -99,6 +99,10 @@ pub enum DebugEvent {
     /// A source document no module loaded before had, from the symbols of one that just
     /// loaded.
     LoadedSource(SourceSummary),
+    /// An exception was thrown (its first chance), whether or not anything stops for it:
+    /// vsdbg's `Exception thrown: 'T' in M.dll`, which the protocol layer writes to the
+    /// console when the launch's `logging.exceptions` asks.
+    ExceptionThrown { text: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2141,6 +2145,8 @@ impl Controller {
 
         let mode: Option<&'static str> = match event_type {
             DEBUG_EXCEPTION_FIRST_CHANCE => {
+                let module = frame_module().unwrap_or_else(|| "<unknown module>".into());
+                self.emit(DebugEvent::ExceptionThrown { text: format!("Exception thrown: '{full_type_name}' in {module}") });
                 let stop = self.exception_filters.throw_matches(&full_type_name);
                 process.exceptions.insert(tid, ExceptionInFlight { reached_user: frame.map(is_user_code_frame).unwrap_or(false), reported_throw: stop, module: frame_module() });
                 stop.then_some("always")
