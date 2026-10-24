@@ -1,5 +1,16 @@
 # Resume here
 
+**Overnight 2026-10-24/25 (cloud, linux-x64, the user asleep; coordinator plus agents in
+worktrees).** Built and merged, each with engine tests failing before and the record in its
+document: **value formatting** (DAP `format.hex`, watch specifiers `, h` `, d` `, nq`);
+**completions**; **stepInTargets**; **modules / loadedSources / source** (embedded sources
+read from the PDB; corpus `Embedded`); **set next statement** (`gotoTargets`/`goto`, corpus
+`Goto`); the **same dropped-member wrong answer at a chain's root** (a computed static
+property) fixed. `cargo test` 370, vscode-smoke 133/133 (seven sessions). **Held for the
+user:** `wip/spans-2026-10-24/` -- two more JIT placeholders answered (`GetArrayDataReference`,
+`Unsafe.Add`), which crosses the 2026-09-24 decision "the rest stay refused"; its README says
+how to take or leave it. Later entries of this paragraph's night follow below as they merge.
+
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
 104/104. Since the paragraph below: the struct copy shown read-only (the user's choice), enums by
