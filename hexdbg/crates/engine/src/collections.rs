@@ -12,7 +12,11 @@
 //! (`difftest/README.md` "`DebuggerBrowsable` and `DebuggerTypeProxy`"); it is why
 //! sharpdbg, which has an IL interpreter, views every collection here including the
 //! tree-backed ones, and this table views only the ones whose elements can be read
-//! straight out of their fields.
+//! straight out of their fields -- since 2026-10-24 also by *walking* fields, node to node,
+//! for the linked, tree, concurrent and immutable collections (the walks below,
+//! `walked.rs` for the reads). The proxy is offered or made since step 4 (`render.rs`), but
+//! the views stay the primary path: they are what every func-eval mode shows, `never`
+//! included, because nothing is run for them.
 //!
 //! So this is a **deliberate stopgap for known layouts**, not a general rule, and Phase 3
 //! replaces it. Two things follow, and both are load-bearing:

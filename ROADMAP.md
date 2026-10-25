@@ -243,6 +243,46 @@ moving.
   entry types spell their fields differently, and a freed entry's `next` is **-2, not -3**.
   A ninth sharpdbg defect (a dictionary view `ToString()`s its values) and one hexdbg bug
   (an accessor lookup stopping at a generic base class) came out of it.
+- **Walked collection views — Done 2026-10-24** (`engine/src/walked.rs`, the walks and the
+  layout table in `collections.rs`): the node-backed BCL collections the first table left
+  raw, read the same way -- field by field, **no func-eval and no interpreter**, so `never`,
+  `onRequest` and `always` show the same view and the `[DebuggerTypeProxy]` (offered or
+  made since step 4) stays behind it. `LinkedList<T>` (the circular `next` chain from
+  `head`), `SortedSet<T>` and `SortedDictionary<K,V>` (an in-order walk of the red-black
+  tree, the dictionary's `TreeSet` of `KeyValuePair`s named by key), `ImmutableList<T>`
+  (element `i` by descent over subtree counts), `ImmutableDictionary<K,V>` (the hash trie in
+  order, a bucket's first pair before its collisions), `ConcurrentDictionary<K,V>` (bucket
+  chains under `_tables`, counted from `_countPerLock`), `ConcurrentQueue<T>` (segments from
+  each head, `GetCount`'s own arithmetic; a slot whose enqueue has not finished is said in
+  place), `ConcurrentStack<T>` (no count field: counted by the walk), and the two windows,
+  `ArraySegment<T>` and `ImmutableArray<T>` (summary `Length = N`, its own display's text; a
+  default one has no view). `ObservableCollection<T>` was already viewed through
+  `Collection<T>`. Each order is the type's `GetEnumerator`, read at v10.0.13 in
+  `dotnet/runtime` (the non-CoreLib files fetched at the tag), and the node field names
+  measured live -- `SortedSet<T>.Node`'s are auto-property backing fields. **Bounds:** the
+  count field, a hard cap of a million nodes per walk and 128 levels per tree; a walk that
+  ends early says so in each missing element's place. **Refusals:** a missing field (the
+  collection's, or the first node's) is no view; `GetViewBetween`'s `TreeSubSet` derives from
+  `SortedSet<T>` but walks the whole set's tree under a stale cached count (measured: it read
+  `Count = 0` with the refusal off), so it is refused on the way up the hierarchy;
+  **`PriorityQueue<TElement,TPriority>` is decided against**: its array is a heap, whose
+  order after `[0]` is not the dequeue order, and its proxy sorts by running the queue's
+  comparer -- program code -- so array order under `[0]`, `[1]`, … would be a plausible
+  wrong sequence; it stays raw (the proxy is offered/made as before). A walked child's path
+  is a new `Source::Walk` (a field followed `n` times), so a list's element 900 is one path
+  node and `setVariable` re-resolves it by a loop. The summary is the `[DebuggerDisplay]`
+  reproduced only where the attribute is the one the view knows (`Count = {Count}`), so a
+  subclass's own display is rendered as before; `immArray.Count` (an explicit interface
+  member) is not answered from the view. **Tests:** `engine/tests/walked_views.rs` on corpus
+  `NodeViews` (every view element by element, paging, writes through seven layouts, the
+  refusals, `never`), unit tests on each walk with a fake heap (early ends, cycles, the cap)
+  and on the layout table's refusal, each failing with its part switched off. **Measured:**
+  `cargo test` 470, the new `nodeviews` scenario (five arms) and `views` triaged
+  (`difftest/README.md` "Walked collection views"); every walked view's elements agree with
+  sharpdbg's proxy-made ones, in order. **Not done:** positional indexing through the new
+  views (`seg[0]`, `immList[3]` still go to the indexer), `ImmutableSortedSet`/`SortedList`
+  of immutable, `ImmutableHashSet`, `ConcurrentBag` (per-thread lists), the
+  `KeyCollection`/`ValueCollection` wrappers.
 - Static members node **done**; non-public members node
 - Hex / decimal formatting
 - **Return value on step-out** — **Done 2026-10-04** (`session::return_value_after_step_out`):
