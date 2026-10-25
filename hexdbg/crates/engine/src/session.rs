@@ -1834,22 +1834,24 @@ impl Controller {
     fn hole_with_calls(&mut self, s: &mut Stopped, top: Option<usize>, expr: &str) -> std::result::Result<String, String> {
         let Some(idx) = top else { return Err("no managed frame to evaluate in".to_string()) };
         let thread_id = s.frames[idx].0;
-        let _replay = funceval::ReplayGuard::open();
-        let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
-            let frame = &s.frames[idx].1;
-            match funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules)) {
-                // A struct copy's presentation, rendered as an evaluate renders it.
-                Err(Error::Copy(copy)) => Ok(funceval::as_rendering(|| values::copy_text(&copy, &s.process.modules, Some(&frame.frame)))),
-                Err(e) => Err(e),
-                Ok(value) => funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| d.value),
+        with_specifier(expr, |expr| {
+            let _replay = funceval::ReplayGuard::open();
+            let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
+                let frame = &s.frames[idx].1;
+                match funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules)) {
+                    // A struct copy's presentation, rendered as an evaluate renders it.
+                    Err(Error::Copy(copy)) => Ok((funceval::as_rendering(|| values::copy_text(&copy, &s.process.modules, Some(&frame.frame))), copy.type_name.clone())),
+                    Err(e) => Err(e),
+                    Ok(value) => funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| (d.value, d.type_name)),
+                }
+            });
+            match read {
+                Ok(read) => Ok(read),
+                Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
+                Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
+                Err(e) => Err(e.to_string()),
             }
-        });
-        match read {
-            Ok(text) => Ok(text),
-            Err(Error::Synthetic { value, .. }) => Ok(value),
-            Err(Error::Copy(copy)) => Ok(copy.text()),
-            Err(e) => Err(e.to_string()),
-        }
+        })
     }
 
     /// The hits held while code ran in the program, before the process is resumed: a stop
@@ -5279,14 +5281,30 @@ fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
 /// of a trace's row in that mode (`agent.rs`): the evaluator `evaluate` uses, rendered as
 /// the value layer renders a watch; the refusal's text where it is refused.
 fn hole(expr: &str, top: Option<&FrameInfo>, modules: &Modules) -> std::result::Result<String, String> {
-    match top {
-        None => Err("no managed frame to evaluate in".to_string()),
-        Some(frame) => match eval::evaluate(expr, frame, modules) {
-            Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| d.value).map_err(|e| e.to_string()),
-            Err(Error::Synthetic { value, .. }) => Ok(value),
-            Err(Error::Copy(copy)) => Ok(copy.text()),
-            Err(e) => Err(e.to_string()),
-        },
+    let Some(frame) = top else { return Err("no managed frame to evaluate in".to_string()) };
+    with_specifier(expr, |expr| match eval::evaluate(expr, frame, modules) {
+        Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| (d.value, d.type_name)).map_err(|e| e.to_string()),
+        Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
+        Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
+        Err(e) => Err(e.to_string()),
+    })
+}
+
+/// A logpoint's (or a trace's) hole with a Visual Studio format specifier after a comma --
+/// `{n, h}`, `{name, nq}` -- applied to the answer as a watch's is (`engine::format`), never
+/// inside the evaluation. Found 2026-10-24: `{n, h}` was evaluated as the expression
+/// `n, h` and refused. `eval` answers the text and its type.
+fn with_specifier(expr: &str, eval: impl FnOnce(&str) -> std::result::Result<(String, String), String>) -> std::result::Result<String, String> {
+    match format::split(expr) {
+        None => eval(expr).map(|(text, _)| text),
+        Some((inner, spec)) => {
+            let (text, type_name) = eval(inner)?;
+            Ok(match spec {
+                format::Specifier::Hex => format::hex(&text, &type_name).unwrap_or(text),
+                format::Specifier::NoQuotes => format::unquoted(&text, &type_name).unwrap_or(text),
+                format::Specifier::Decimal => text,
+            })
+        }
     }
 }
 
