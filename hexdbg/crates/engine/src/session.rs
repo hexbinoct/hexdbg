@@ -3366,9 +3366,9 @@ impl Controller {
                         || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))) =>
             {
                 let mut owners = funceval::missing_owner_names(&noted, &s.process.modules);
-                for (name, _) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
-                    if !owners.contains(&name) {
-                        owners.push(name);
+                for (name, declared) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
+                    if !owners.iter().any(|(n, _)| *n == name) {
+                        owners.push((name, declared));
                     }
                 }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
@@ -4703,8 +4703,8 @@ fn unrun_initializers(noted: &[Pending], process: &Process) -> Vec<Pending> {
 
 /// What a lazy `evaluate` result shows: which initializer would run, hedged as the lazy
 /// static row is (`values::lazy_static_text`).
-fn lazy_eval_text(owners: &[String]) -> String {
-    format!("<not evaluated: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
+fn lazy_eval_text(owners: &[(String, bool)]) -> String {
+    format!("<not evaluated: this may need {} first; expand to run it>", funceval::missing_phrase(owners))
 }
 
 /// `System.Diagnostics.Debugger+CrossThreadDependencyNotification`, the class CoreLib's

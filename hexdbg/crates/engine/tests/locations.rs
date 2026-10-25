@@ -2,7 +2,8 @@
 //! its target method's source, so VS Code renders it as a link that opens the lambda. At
 //! `corpus/Stepping`'s `call_lambda`, `twice` holds `v => v * 2` from the line above: its
 //! location is that line, at the lambda body's column. `total`, an `int`, links to nothing,
-//! and a reference from this stop answers nothing once the program has run on.
+//! and a reference from this stop answers nothing once the program has run on. The
+//! delegate's `Target` row, offered under `onRequest`, names what its read waits on truly.
 //!
 //! Needs `dotnet` and dbgshim; fails rather than skips without them.
 
@@ -40,6 +41,16 @@ fn a_delegate_links_to_its_lambda() {
     assert_eq!((at.line, at.column), (lambda_line, body_column), "the lambda's body, not the declaring statement: {at:?}");
     assert!(at.path.ends_with("Program.cs"), "{at:?}");
     assert_eq!(var(&locals, "total").value_location, None, "an int links to nothing");
+
+    // Its `Target` row reads `IntPtr.Zero`, whose storage the runtime has not allocated (the
+    // JIT folds the constant): offered under `onRequest`, and saying what is missing -- `nint`
+    // declares no type initializer, so the row does not name one (`funceval::missing_phrase`).
+    let rows = variables(&engine, twice.reference);
+    let target = var(&rows, "Target");
+    assert!(target.lazy, "{target:?}");
+    assert_eq!(target.value, "<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>");
+    let expanded = variables(&engine, target.reference);
+    assert_eq!(expanded[0].type_name, "Stepping.Program.<>c", "expanding it answers: {expanded:?}");
 
     // A reference is this stop's: after the program runs on, it names nothing.
     engine.request(Request::SetBreakpoints { path, breakpoints: vec![LineBreakpoint { line: marker_line(&source, "done"), ..Default::default() }] }).unwrap();

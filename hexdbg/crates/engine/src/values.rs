@@ -1695,14 +1695,14 @@ fn static_read_error(e: icordebug::ComError) -> crate::Error {
 /// What a lazy row shows in place of a static that needs its type initializer run. It
 /// says "may": two of the three HRESULTs behind it do not prove the initializer is what is
 /// missing (`static_read_error`), and expanding the row is how to find out.
-pub(crate) fn lazy_static_text(owner: &str) -> String {
-    format!("<not read: this static may need the type initializer of '{owner}' to run first; expand to run it>")
+pub(crate) fn lazy_static_text(owner: &str, declared: bool) -> String {
+    format!("<not read: this static may need {} first; expand to run it>", funceval::missing_phrase(&[(owner.to_string(), declared)]))
 }
 
 /// What a lazy property row shows: its getter reached a static that may need a type
 /// initializer run first.
-pub(crate) fn lazy_row_text(owners: &[String]) -> String {
-    format!("<not read: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
+pub(crate) fn lazy_row_text(owners: &[(String, bool)]) -> String {
+    format!("<not read: this may need {} first; expand to run it>", funceval::missing_phrase(owners))
 }
 
 /// What a lazy row or result shows when the value is a call in the program away: a JIT
@@ -1838,7 +1838,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                 Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
-                    out.push(Variable { name, value: lazy_static_text(&owner), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None });
+                    out.push(Variable { name, value: lazy_static_text(&owner, has_cctor), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None });
                 }
                 Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
             }
