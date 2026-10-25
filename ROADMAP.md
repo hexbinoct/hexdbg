@@ -280,10 +280,65 @@ moving.
   and on the layout table's refusal, each failing with its part switched off. **Measured:**
   `cargo test` 470, the new `nodeviews` scenario (five arms) and `views` triaged
   (`difftest/README.md` "Walked collection views"); every walked view's elements agree with
-  sharpdbg's proxy-made ones, in order. **Not done:** positional indexing through the new
-  views (`seg[0]`, `immList[3]` still go to the indexer), `ImmutableSortedSet`/`SortedList`
-  of immutable, `ImmutableHashSet`, `ConcurrentBag` (per-thread lists), the
-  `KeyCollection`/`ValueCollection` wrappers.
+  sharpdbg's proxy-made ones, in order. (The "not done" list this entry ended with is the
+  next entry.)
+- **Walked views, second batch, and indexing through them — Done 2026-10-25**
+  (`collections.rs`, `walked.rs`, `values::view_element` / `view_lookup`). **Positional
+  indexing** answered out of the view, as `List<T>`'s already was: `ArraySegment<T>`,
+  `ImmutableList<T>`, `ImmutableSortedSet<T>` (element `i` by descent, what their `ItemRef`
+  does) and `ImmutableArray<T>` (`collections::indexes_by_position`). Past either end the
+  indexer's own exception and message, read off each indexer at v10.0.13
+  (`collections::out_of_range`: `ArgumentOutOfRangeException` with ThrowHelper's
+  `IndexMustBeLess` for a segment and `Requires.Range`'s default message for the AVL lists,
+  `IndexOutOfRangeException` for `ImmutableArray`), and a default `ImmutableArray`'s
+  `NullReferenceException` whatever the index -- in every mode, where `never` used to refuse
+  (the interpreter needed `System.SR`'s initializer for the message) and `onRequest` offered
+  to run it. **Key lookups** for `ConcurrentDictionary<K,V>` and `SortedDictionary<K,V>`,
+  by finding the child the view names by that key, under the rule the 2026-09-10 record set
+  for `dict["c"]` ("a comparer check written on purpose", `collections::lookup_rule`): the
+  value's own type (no subclass, which could declare its own indexer); an integral, `char`,
+  `bool` or `string` `TKey`, whose rendering is injective (`collections::KeyType` says why
+  not `double`, `decimal`, enums or `object`); the argument converted to `TKey` as C#
+  converts it (`convert_key`: `sortedInt[20]` reaches a `long` key; `concurrentInt[2L]` is
+  CS1503 and the view declines it -- the interpreter's indexer call then answers `"two"`,
+  a pre-existing overload-resolution leniency in the binder, not this); and a comparer whose equality is the rendering's -- measured live:
+  `ConcurrentDictionary`'s null comparer for a value key and its non-randomized (or
+  randomized) ordinal wrapper for a string one, `SortedDictionary`'s `GenericComparer<TKey>`
+  for value keys and `OrdinalCaseSensitiveComparer` (`StringComparer.Ordinal`) for strings.
+  `SortedDictionary<string,V>`'s *default* comparer is the culture's: a key found by its text
+  is the program's answer (keys comparing equal cannot both be in the tree), a key not found
+  is not proved absent, so it goes to the indexer as before (`LookupRule::FoundOnly`).
+  `OrdinalIgnoreCase` and any comparer the program supplied are never answered. A key not
+  there is `KeyNotFoundException` with `SR.Arg_KeyNotFoundWithKey`'s text; a walk that ends
+  early is said, never taken for "not there". `Dictionary<K,V>` itself (`dict["c"]`) and
+  `ImmutableDictionary` are not given the lookup -- still the interpreter's. **New views:**
+  `ImmutableSortedSet<T>` (`Counted`, the same node fields as `ImmutableList<T>`),
+  `ImmutableHashSet<T>` (the `Trie` of single values, `pairs: false`), `ConcurrentBag<T>`
+  (`Layout::Bag`: the work-stealing queues along `_nextQueue`, each read *tail first* because
+  `DangerousCopyTo` copies backwards -- `ToArray` is `GetEnumerator`; the count is each
+  queue's adds-and-takes less its steals; a queue whose `_currentOp` is not `None` or whose
+  counters disagree with head and tail -- a thread stopped inside a push, pop or steal -- is
+  said in place of its elements, `collections::bag_slots`), and the `.Keys`/`.Values`
+  objects of `Dictionary` and `SortedDictionary` (`Layout::Projected`, the dictionary's own
+  view with one half of each pair, named `[i]`). `.Count` on each is the view's count. Every
+  order measured against the program's own enumeration (corpus `NodeViews` prints its
+  `string.Join`s before the stop) and sharpdbg's proxy: `1,3,5,7`; `9,6,2`; `x,xx,y`;
+  `20,10,2,1`; `c,a,d` across a removed entry. A key, and an element of an immutable set, are
+  refused by `setVariable` (each is filed by its own value; the program cannot write one
+  either); `SortedSet<T>`/`HashSet<T>` elements are the same shape and are still writable, as
+  before -- **the user's call**. A throw the view raises goes through `walked::threw`, today
+  the refusal shape (`"System.X: message"`), the one line that becomes `Error::thrown` when
+  the typed throw reaches the surface. **Tests:** `engine/tests/walked_views.rs` (four new,
+  each failing with its part off: positional and throws under `never` and `onRequest`, key
+  lookups and the two declined comparers under `never`, the batch's order, the writes and
+  refusals) and unit tests on `bag_slots`, `convert_key`, `lookup_rule`, `out_of_range`.
+  `cargo test` 501 green, vscode-smoke 232/232, `nodeviews` (five arms), `views`,
+  `collections`, `comparer`, `nc-evalarraysindexers` green live (`difftest/README.md`
+  "Walked views, second batch"). **Not done:** `SortedList`'s `KeyList`/`ValueList`, the
+  `Dictionary`/`ImmutableDictionary` key lookup by the same rule; a `long` index on a
+  positional view is read as a position (`binder::positions` flattens every integral to
+  `i64`), which C# rejects for `List<T>`, `ArraySegment<T>` and the immutable lists --
+  pre-existing for `List<T>`, now reaching the new positional views too.
 - Static members node **done**; non-public members node
 - Hex / decimal formatting
 - **Return value on step-out** — **Done 2026-10-04** (`session::return_value_after_step_out`):
