@@ -4879,6 +4879,18 @@ for them in this sitting; one that asks them is how both oracles would be put be
 compiler. `linq`, `collections`, `display`, `gates` and `nc-evaluate` ran live on the final tree
 (all six entries in): green.
 
+### Patterns and `switch` expressions: nothing recorded moves (2026-10-25, linux-x64)
+
+EVALUATOR.md section 8's "patterns after `is`, and `switch` expressions". No scenario asks a
+pattern or a `switch` expression (every `evaluate` list was searched for ` is ` and `switch`),
+so the 342 expressions behind `hexdbg/crates/engine/tests/patterns.rs` were checked against the
+.NET 10 compiler instead. The change also touches three things recorded rows could reach -- the
+lexer (`}}` in an interpolation hole), the `?` after a type in `as`, and the fold's `?:` -- so
+fifteen scenarios ran live on the tree merged with the working branch: `linq`, `gates`,
+`nc-evaluate`, `collections`, `display`, `generics`, `members`, `views`, `shapes`, `usings`,
+`modern`, `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` --
+green, untriaged 0 in every pairing. No scenario was added, as for the staples.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
