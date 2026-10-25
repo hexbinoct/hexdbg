@@ -101,6 +101,9 @@ enum Root {
     /// its own heap, consumed by what follows (`.Length`, `[i]`, a call), and refused as an
     /// answer, as every object the interpretation built is (2026-10-24).
     NewArray(Box<Expr>),
+    /// `(a, 2)`, `(x: a, y: 2)`: a tuple literal, a `ValueTuple` copy the evaluation holds
+    /// (2026-10-24).
+    Tuple(Box<Expr>),
     /// A shape C# rejects at parse time that this parser reads another way, refused with the
     /// compiler's sentence: `new int[3][2]` is a jagged array's rank specifier to C# (CS0178),
     /// not an index into `new int[3]`.
@@ -139,7 +142,7 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
     // it names a framework type and that walk only looks in the frame's own module.
     let keyword_root = matches!(root, Root::Keyword(_));
     // `a?.b`, `a?[0]`: Phase 1 refuses either on its shape (2026-10-24).
-    let new_array = matches!(root, Root::NewArray(_) | Root::Refused(_));
+    let new_array = matches!(root, Root::NewArray(_) | Root::Refused(_) | Root::Tuple(_));
     let null_conditional = matches!(root, Root::Group(_))
         || links.iter().any(|l| match l {
             Link::Member { null_conditional, .. } | Link::Index { null_conditional, .. } | Link::Call { null_conditional, .. } => *null_conditional,
@@ -182,6 +185,7 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
         {
             Some(Root::NewArray(Box::new(expr.clone())))
         }
+        ExprKind::Tuple(_) => Some(Root::Tuple(Box::new(expr.clone()))),
         ExprKind::Member { receiver, name, type_args, null_conditional } => {
             links.push(Link::Member { name: name.clone(), type_args: type_args.clone(), null_conditional: *null_conditional });
             walk(receiver, links)
@@ -446,6 +450,19 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
             primitive::literal(lit).map_err(|e| Error::Message(e.message()))?,
         ),
         Root::Refused(sentence) => return Err(Error::Message(sentence.clone())),
+        Root::Tuple(tuple) => {
+            let (copy, names) = tuple_literal(tuple, source, frame, modules)?;
+            // An element's name is the compiler's alias for its `ItemN` field.
+            let mut links = chain.links;
+            if let Some(Link::Member { name, type_args, .. }) = links.first_mut() {
+                if type_args.is_empty() {
+                    if let Some(i) = names.iter().position(|n| n.as_deref() == Some(name.as_str())) {
+                        *name = format!("Item{}", i + 1);
+                    }
+                }
+            }
+            return continue_chain(Carried::Copy(copy), links, None, source, frame, modules);
+        }
         Root::NewArray(new) => {
             let (built, kept) = new_array(new, source, frame, modules)?;
             return continue_chain_kept(built, chain.links, None, source, frame, modules, Some(kept));
@@ -3960,6 +3977,71 @@ fn best_common_type(elements: &[Arg], modules: &Modules) -> Option<ComPtr<ICorDe
 }
 
 // =========================================================================================
+// Tuple literals (C# §12.8.6)
+// =========================================================================================
+
+/// `(a, 2)`: a `System.ValueTuple<A, B>` with `Item1`, `Item2` as the elements, each evaluated
+/// as an argument is and converted to its own type. **A struct copy the evaluation holds**, and
+/// so shown as the user's 2026-10-24 decision shows every copy: read-only, with its fields
+/// (an edit is CS1612), its `ToString` as its presentation where one runs, a member read through
+/// it. The element names -- written, or inferred from a name -- are the compiler's aliases for
+/// `ItemN` and are handed back with it.
+/// Two to seven elements; an element with no type of its own (`null`) is C#'s CS8135.
+fn tuple_literal(tuple: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<(values::StructCopy, Vec<Option<String>>)> {
+    let ExprKind::Tuple(elements) = &tuple.kind else { return Err(Error::State("a tuple that is not one".into())) };
+    let quoted = tuple.span.slice(source).unwrap_or_default();
+    let lead = format!("'{quoted}' is not evaluated: ");
+    if elements.len() > 7 {
+        return Err(Error::Unsupported(format!("{lead}a tuple of more than seven elements nests a ValueTuple in its Rest field, which is not built here")));
+    }
+    let mut args = Vec::with_capacity(elements.len());
+    for element in elements {
+        let text = element.value.span.slice(source).unwrap_or_default();
+        let arg = argument(&element.value, source, frame, modules).map_err(|e| match e {
+            Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!("{lead}its element '{text}' is not evaluated")),
+            other => other,
+        })?;
+        if arg.ty.is_none() {
+            return Err(Error::Message(format!("{lead}its element '{text}' has no type, so the tuple has none (C# needs a target type for it)")));
+        }
+        args.push(arg);
+    }
+    let types: Vec<ComPtr<ICorDebugType>> = args.iter().filter_map(|a| a.ty.clone()).collect();
+    let full = format!("System.ValueTuple`{}", types.len());
+    let (_, module, td) = modules.find_type(&full).ok_or_else(|| Error::Message(format!("{lead}the type '{full}' is not loaded in the debuggee")))?;
+    let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
+    let tuple_ty = instantiate::instantiate(&class, &types, modules)?;
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame)).with_frame_info(frame);
+    let zero = memory.zero_value(&tuple_ty).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?;
+    let cil::Value::Struct { ty, mut fields } = zero else {
+        return Err(Error::Unsupported(format!("{lead}its ValueTuple is not a struct here")));
+    };
+    if fields.len() != args.len() {
+        return Err(Error::Unsupported(format!("{lead}its ValueTuple has {} fields for {} elements", fields.len(), args.len())));
+    }
+    for (slot, arg) in fields.iter_mut().zip(args) {
+        let element = arg.type_name.clone();
+        slot.1 = to_stack(arg, &element, &mut memory, &lead, source)?;
+    }
+    // A name written, else the one C# infers from an element that is a name or a member
+    // access (§12.8.6's projection initializers): `(this_i, 2).this_i` is `Item1`.
+    let names = elements
+        .iter()
+        .map(|e| {
+            e.name.clone().or_else(|| match &e.value.kind {
+                ExprKind::Ident { name, type_args } if type_args.is_empty() => Some(name.clone()),
+                ExprKind::Member { name, type_args, .. } if type_args.is_empty() => Some(name.clone()),
+                _ => None,
+            })
+        })
+        .collect();
+    match memory.struct_copy(&cil::Value::Struct { ty, fields }).map_err(|e| Error::Unsupported(format!("{lead}{e}")))? {
+        Some(copy) => Ok((copy, names)),
+        None => Err(Error::Unsupported(format!("{lead}its ValueTuple could not be held as a copy"))),
+    }
+}
+
+// =========================================================================================
 // `x is T` (C# §12.12.12)
 // =========================================================================================
 
@@ -4420,6 +4502,7 @@ mod tests {
             Root::Group(_) => "group".to_string(),
             Root::NewArray(_) => "new array".to_string(),
             Root::Refused(_) => "refused".to_string(),
+            Root::Tuple(_) => "tuple".to_string(),
         };
         Some((root, chain.links.len()))
     }

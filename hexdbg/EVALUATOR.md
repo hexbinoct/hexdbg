@@ -3126,6 +3126,23 @@ netcoredbg#239.
    *Tests.* `tests/built_chains.rs` +1 (all three modes; the LINQ rows under `onRequest` and
    `always`), failing with the creation switched off. No scenario asks one.
 
+   **Built 2026-10-24 (linux-x64): tuple literals** (`eval/binder.rs` `Root::Tuple`,
+   `tuple_literal`; `eval/mod.rs` `is_tuple_equality`). `(a, 2)` is a `System.ValueTuple<A, B>`
+   built from metadata's zero (`zero_value`) with each element evaluated as an argument is and
+   put in its `ItemN` field -- **a struct copy the evaluation holds**, so shown exactly as the
+   user's 2026-10-24 decision shows every copy: read-only, expandable to its fields (an edit is
+   CS1612), `ValueTuple.ToString` as its presentation where the mode makes what that needs
+   (`{(4, 2)}` under `always`, the span inside it a placeholder; `{System.ValueTuple<int,
+   int>}` under `never`), a member read through it. A written element name and one C# infers
+   from a name element (§12.8.6's projection initializers) are aliases for `ItemN`:
+   `(x: this_i, y: "s").y`, `(this_i, 2).this_i`. Two to seven elements (eight nest a `Rest`).
+   *Refused by name*: tuple equality (`(a, b) == (c, d)`, §12.12.11, element by element -- the
+   compiler answers `true`), an element with no type (`(null, 2)`). *Divergences, recorded*: the
+   type is spelt `System.ValueTuple<int, int>` where C# says `(int this_i, int)`, and CS1061 for
+   `(this_i, 2).Item3` is the binder's member sentence without the extension clause. *Checked
+   against the compiler*: 11 expressions at `BREAK4`. *Tests.* `tests/tuples.rs` +1, all three
+   modes, failing with the literal switched off. No scenario asks one.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

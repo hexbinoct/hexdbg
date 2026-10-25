@@ -353,6 +353,11 @@ fn evaluate_in(
         Ok(operand) => Err(folded(&operand)),
         Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
+        // `(a, b) == (c, d)`: tuple equality (C# §12.12.11) compares element by element, which
+        // is not built; refused by name rather than as a missing operator (2026-10-24).
+        Err(FoldError::NotPrimitive) if is_tuple_equality(tree) => Err(Error::Unsupported(format!(
+            "'{quoted}' is not evaluated: tuple equality compares the tuples element by element, and that is not built here"
+        ))),
         // `default(S).field`: a member of the zeroed copy, read through it as a member of any
         // copy is; a member of a null is the program's NullReferenceException (2026-10-24).
         Err(FoldError::NotPrimitive) if default_rooted(tree).is_some() => {
@@ -374,6 +379,17 @@ fn evaluate_in(
             Some(result) => result,
             None => Err(unsupported(quoted)),
         },
+    }
+}
+
+/// `x == y` or `x != y` with a tuple literal on either side.
+fn is_tuple_equality(expr: &Expr) -> bool {
+    use csharp_expr::ast::BinaryOp;
+    match &unparenthesised(expr).kind {
+        ExprKind::Binary { op: BinaryOp::Equal | BinaryOp::NotEqual, left, right } => {
+            matches!(unparenthesised(left).kind, ExprKind::Tuple(_)) || matches!(unparenthesised(right).kind, ExprKind::Tuple(_))
+        }
+        _ => false,
     }
 }
 
