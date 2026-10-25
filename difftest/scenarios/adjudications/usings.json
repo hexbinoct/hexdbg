@@ -904,6 +904,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "b5f7c157373d86cf": {
+      "left": "'{System.DateTime}'",
+      "note": "usings, hexdbg-always/net10.0 (funcEval always), the DateTime local 'touched' (DateTime.MaxValue) rendered by its ToString() override: the osx-arm64 shape of the entry recorded on linux-x64 ('{12/31/9999 23:59:59}', that box's invariant culture). On the Mac (2026-10-25, first run of this arm here) the same call formats in the box's culture with macOS's ICU, '{31/12/9999 11:59:59 PM}' with a narrow no-break space (U+202F) before PM -- the culture split the sharpdbg sibling entries already record three ways. Same cause, culture-dependent value, so an entry, not a rule; netcoredbg calls no ToString and shows the type in braces. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'{31/12/9999 11:59:59\\u202fPM}'",
+      "verdict": "gap"
+    },
     "b680f4a17bd92b35": {
       "left": "19",
       "note": "usings, hexdbg/net10.0 (funcEval onRequest), the DateTime local 'touched' (DateTime.MaxValue), newly reached 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): its ToString() override, which renders the value, used to refuse at its first instruction ('ldobj through an object reference') and the row fell back to '{System.DateTime}'. Interpreted now, it reaches CultureInfo.CurrentCulture, whose type initializer this session has not run, so under onRequest the row is offered by name -- the initializer, then the calls its expansion makes -- as a lazy node with no namedVariables promised: the offer class, the specified behaviour of this mode. netcoredbg calls no ToString. Expected for this mode.",
