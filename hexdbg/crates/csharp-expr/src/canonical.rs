@@ -162,6 +162,29 @@ fn write_expr(out: &mut String, expr: &Expr, text: &str) {
             write_type(out, ty, text);
             out.push(')');
         }
+        ExprKind::IsPattern { operand, pattern } => {
+            out.push_str("(is ");
+            write_expr(out, operand, text);
+            out.push(' ');
+            write_pattern(out, pattern, text);
+            out.push(')');
+        }
+        ExprKind::Switch { governing, arms } => {
+            out.push_str("(switch ");
+            write_expr(out, governing, text);
+            for arm in arms {
+                out.push_str(" (arm ");
+                write_pattern(out, &arm.pattern, text);
+                if let Some(guard) = &arm.guard {
+                    out.push_str(" when:");
+                    write_expr(out, guard, text);
+                }
+                out.push(' ');
+                write_expr(out, &arm.value, text);
+                out.push(')');
+            }
+            out.push(')');
+        }
 
         ExprKind::New { ty, args, initializer, array_sizes } => {
             out.push_str("(new ");
@@ -279,6 +302,105 @@ fn write_expr(out: &mut String, expr: &Expr, text: &str) {
         ExprKind::Paren(inner) => {
             out.push_str("(paren ");
             write_expr(out, inner, text);
+            out.push(')');
+        }
+    }
+}
+
+/// A pattern, as `tools/roslyn-oracle/Canonical.cs` renders Roslyn's: a constant as its
+/// expression, a type as its compact text, every other kind as a form named for it.
+fn write_pattern(out: &mut String, pattern: &Pattern, text: &str) {
+    let form = |out: &mut String, name: &str, inner: &[&Pattern]| {
+        out.push('(');
+        out.push_str(name);
+        for p in inner {
+            out.push(' ');
+            write_pattern(out, p, text);
+        }
+        out.push(')');
+    };
+    match &pattern.kind {
+        PatternKind::Constant(value) => write_expr(out, value, text),
+        PatternKind::Type(ty) => write_type(out, ty, text),
+        PatternKind::Declaration { ty, designation } => {
+            out.push_str("(decl ");
+            write_type(out, ty, text);
+            out.push(' ');
+            write_designation(out, designation);
+            out.push(')');
+        }
+        PatternKind::Var(designation) => {
+            out.push_str("(var ");
+            write_designation(out, designation);
+            out.push(')');
+        }
+        PatternKind::Discard => out.push_str("discard"),
+        PatternKind::Not(inner) => form(out, "not", &[inner]),
+        PatternKind::And(a, b) => form(out, "and", &[a, b]),
+        PatternKind::Or(a, b) => form(out, "or", &[a, b]),
+        PatternKind::Paren(inner) => form(out, "ppat", &[inner]),
+        PatternKind::Relational { op, value } => {
+            out.push_str("(rel ");
+            out.push_str(op.text());
+            out.push(' ');
+            write_expr(out, value, text);
+            out.push(')');
+        }
+        PatternKind::Recursive { ty, positional, properties, designation } => {
+            out.push_str("(rec");
+            if let Some(ty) = ty {
+                out.push(' ');
+                write_type(out, ty, text);
+            }
+            for (name, clause) in [("pos", positional), ("props", properties)] {
+                let Some(subpatterns) = clause else { continue };
+                out.push_str(" (");
+                out.push_str(name);
+                for sub in subpatterns {
+                    out.push(' ');
+                    if let Some(name) = &sub.name {
+                        out.push_str(&compact(name.span, text));
+                        out.push(':');
+                    }
+                    write_pattern(out, &sub.pattern, text);
+                }
+                out.push(')');
+            }
+            if let Some(designation) = designation {
+                out.push(' ');
+                write_designation(out, designation);
+            }
+            out.push(')');
+        }
+        PatternKind::List { patterns, designation } => {
+            out.push_str("(list");
+            for p in patterns {
+                out.push(' ');
+                write_pattern(out, p, text);
+            }
+            if let Some(designation) = designation {
+                out.push(' ');
+                write_designation(out, designation);
+            }
+            out.push(')');
+        }
+        PatternKind::Slice(None) => out.push_str("(slice)"),
+        PatternKind::Slice(Some(inner)) => form(out, "slice", &[inner]),
+    }
+}
+
+fn write_designation(out: &mut String, designation: &Designation) {
+    match designation {
+        Designation::Single { name, .. } => out.push_str(name),
+        Designation::Discard(_) => out.push('_'),
+        Designation::Parenthesized(parts) => {
+            out.push('(');
+            for (i, part) in parts.iter().enumerate() {
+                if i > 0 {
+                    out.push(' ');
+                }
+                write_designation(out, part);
+            }
             out.push(')');
         }
     }

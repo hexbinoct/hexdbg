@@ -173,6 +173,9 @@ fn the_expressions_roslyn_refuses_are_the_ones_we_expect() {
             "array1[] [\"CS0443\"]".to_string(),
             "multi_array2[,] [\"CS0443\", \"CS0443\"]".to_string(),
             "multi_array2[] [\"CS0443\"]".to_string(),
+            // the grammar corpus's: after `int?`, `and` followed by something that is not a
+            // pattern makes Roslyn read the `?` as a conditional's (2026-10-25)
+            "x is int? and > 5 [\"CS1003\", \"CS1733\"]".to_string(),
             // ours, and not C# at all
             "$exception [\"CS1525\", \"CS1073\", \"CS1056\"]".to_string(),
             "$exception.InnerException.StackTrace [\"CS1525\", \"CS1073\", \"CS1056\"]".to_string(),

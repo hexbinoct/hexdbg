@@ -240,24 +240,35 @@ impl Parser {
     /// included: they sit at the relational level and take a type on the right.
     fn parse_binary(&mut self, min_precedence: u8) -> Option<Expr> {
         let mut left = self.parse_unary()?;
+        // `x switch { ... }` binds tighter than `*` and looser than a unary operator (C#
+        // §12.11): `-x switch { }` switches on `-x`, `a * b switch { }` on `b`.
+        while self.at_switch() {
+            left = self.parse_switch(left)?;
+        }
 
         loop {
-            // `is` and `as` are at relational precedence and take a type, not an expression
+            // `is` takes a pattern and `as` a type; both sit at relational precedence
             if let TokenKind::Keyword(kw @ (Keyword::Is | Keyword::As)) = self.peek() {
                 let kw = *kw;
                 if RELATIONAL < min_precedence {
                     break;
                 }
                 self.advance();
-                let Some(ty) = self.parse_type() else { return Some(left) };
-                let span = left.span.to(ty.span);
-                left = Expr::new(
-                    match kw {
-                        Keyword::Is => ExprKind::Is { operand: Box::new(left), ty },
-                        _ => ExprKind::As { operand: Box::new(left), ty },
-                    },
-                    span,
-                );
+                if kw == Keyword::As {
+                    let Some(ty) = self.parse_type_in(TypeMode::AfterAs) else { return Some(left) };
+                    let span = left.span.to(ty.span);
+                    left = Expr::new(ExprKind::As { operand: Box::new(left), ty }, span);
+                    continue;
+                }
+                let Some(pattern) = self.parse_pattern(false) else { return Some(left) };
+                let span = left.span.to(pattern.span);
+                // Roslyn's split, which the oracle corpus holds us to: a pattern that is only
+                // a type -- or a name, or `_` -- stays the old type test, and anything else is
+                // a pattern.
+                left = match self.bare_type(&pattern) {
+                    Some(ty) => Expr::new(ExprKind::Is { operand: Box::new(left), ty }, span),
+                    None => Expr::new(ExprKind::IsPattern { operand: Box::new(left), pattern: Box::new(pattern) }, span),
+                };
                 continue;
             }
 
@@ -824,11 +835,419 @@ impl Parser {
         InterpolationPart::Hole { expr: Box::new(expr), alignment, format }
     }
 
+    // ----------------------------------------------------------------- patterns
+
+    /// A pattern (C# §11): `or` over `and` over `not` over a primary pattern, each
+    /// combinator left-associative, as Roslyn groups them. `arm` is true in a `switch` arm,
+    /// where `when` begins the arm's guard rather than naming a variable.
+    fn parse_pattern(&mut self, arm: bool) -> Option<Pattern> {
+        let mut left = self.parse_and_pattern(arm)?;
+        while self.at_contextual("or") {
+            self.advance();
+            let right = self.parse_and_pattern(arm)?;
+            let span = left.span.to(right.span);
+            left = Pattern { kind: PatternKind::Or(Box::new(left), Box::new(right)), span };
+        }
+        Some(left)
+    }
+
+    fn parse_and_pattern(&mut self, arm: bool) -> Option<Pattern> {
+        let mut left = self.parse_not_pattern(arm)?;
+        while self.at_contextual("and") {
+            self.advance();
+            let right = self.parse_not_pattern(arm)?;
+            let span = left.span.to(right.span);
+            left = Pattern { kind: PatternKind::And(Box::new(left), Box::new(right)), span };
+        }
+        Some(left)
+    }
+
+    fn parse_not_pattern(&mut self, arm: bool) -> Option<Pattern> {
+        if self.at_contextual("not") {
+            let start = self.span();
+            self.advance();
+            let inner = self.parse_not_pattern(arm)?;
+            let span = start.to(inner.span);
+            return Some(Pattern { kind: PatternKind::Not(Box::new(inner)), span });
+        }
+        self.parse_primary_pattern(arm)
+    }
+
+    /// One pattern with no combinator at its top.
+    fn parse_primary_pattern(&mut self, arm: bool) -> Option<Pattern> {
+        let start = self.span();
+        match self.peek().clone() {
+            TokenKind::LParen => return self.parse_parenthesised_pattern(arm),
+            TokenKind::LBrace => {
+                let properties = self.parse_property_clause()?;
+                let designation = self.parse_optional_designation(arm);
+                let span = start.to(self.previous_span());
+                return Some(Pattern {
+                    kind: PatternKind::Recursive { ty: None, positional: None, properties: Some(properties), designation },
+                    span,
+                });
+            }
+            TokenKind::LBracket => {
+                self.advance();
+                let mut patterns = Vec::new();
+                if !matches!(self.peek(), TokenKind::RBracket) {
+                    loop {
+                        patterns.push(self.parse_pattern(arm)?);
+                        if !self.eat(&TokenKind::Comma) || matches!(self.peek(), TokenKind::RBracket) {
+                            break;
+                        }
+                    }
+                }
+                self.expect(&TokenKind::RBracket, "']'");
+                let designation = self.parse_optional_designation(arm);
+                let span = start.to(self.previous_span());
+                return Some(Pattern { kind: PatternKind::List { patterns, designation }, span });
+            }
+            TokenKind::Lt | TokenKind::Le | TokenKind::Gt | TokenKind::Ge => {
+                let op = match self.peek() {
+                    TokenKind::Lt => BinaryOp::Less,
+                    TokenKind::Le => BinaryOp::LessOrEqual,
+                    TokenKind::Gt => BinaryOp::Greater,
+                    _ => BinaryOp::GreaterOrEqual,
+                };
+                self.advance();
+                // the operand is a shift-level expression: `> 1 + 2` compares with 3
+                let value = self.parse_binary(precedence::SHIFT)?;
+                let span = start.to(value.span);
+                return Some(Pattern { kind: PatternKind::Relational { op, value: Box::new(value) }, span });
+            }
+            TokenKind::Dot if self.at_range() => {
+                self.advance();
+                self.advance();
+                let inner = if self.can_start_pattern() { Some(Box::new(self.parse_not_pattern(arm)?)) } else { None };
+                let span = start.to(self.previous_span());
+                return Some(Pattern { kind: PatternKind::Slice(inner), span });
+            }
+            TokenKind::Ident(name) if name == "_" => {
+                self.advance();
+                return Some(Pattern { kind: PatternKind::Discard, span: start });
+            }
+            TokenKind::Ident(name)
+                if name == "var" && matches!(self.peek_at(1), TokenKind::Ident(_) | TokenKind::LParen) =>
+            {
+                self.advance();
+                let designation = self.parse_designation()?;
+                let span = start.to(self.previous_span());
+                return Some(Pattern { kind: PatternKind::Var(designation), span });
+            }
+            _ => {}
+        }
+
+        if self.looks_like_type_of_pattern() {
+            let checkpoint = self.checkpoint();
+            if let Some(ty) = self.parse_type_in(TypeMode::Pattern) {
+                match self.peek().clone() {
+                    TokenKind::Ident(name) if !is_combinator(&name) && !(arm && name == "when") => {
+                        let designation = self.parse_designation()?;
+                        let span = start.to(self.previous_span());
+                        return Some(Pattern { kind: PatternKind::Declaration { ty, designation }, span });
+                    }
+                    TokenKind::LBrace | TokenKind::LParen => return self.parse_recursive_pattern(Some(ty), start, arm),
+                    next => {
+                        // A name followed by something that continues an expression is the
+                        // start of a constant (`a.b + c`, `int.MaxValue`); a plain name is a
+                        // constant too, which the caller turns back into a type when it is
+                        // the whole pattern, as Roslyn does. Anything that can only be a type
+                        // -- a predefined one, `T?`, `T[]`, `List<int>` -- is a type pattern.
+                        let continues = matches!(next, TokenKind::Dot | TokenKind::QuestionDot | TokenKind::LBracket | TokenKind::QuestionBracket)
+                            || matches!(binary_op(&next), Some((_, p)) if p > RELATIONAL);
+                        if !continues && !name_chain_type(&ty) {
+                            let span = ty.span;
+                            return Some(Pattern { kind: PatternKind::Type(ty), span });
+                        }
+                        self.rewind(checkpoint);
+                    }
+                }
+            } else {
+                self.rewind(checkpoint);
+            }
+        }
+
+        let value = self.parse_binary(precedence::SHIFT)?;
+        let span = value.span;
+        Some(Pattern { kind: PatternKind::Constant(Box::new(value)), span })
+    }
+
+    /// `(...)` in a pattern: a parenthesised pattern, a parenthesised constant, or a
+    /// positional pattern, told apart as Roslyn tells them -- one unnamed subpattern with
+    /// nothing after the `)` is a parenthesised pattern, and a constant inside one is a
+    /// parenthesised *expression* (`(1)` is the constant `(1)`).
+    fn parse_parenthesised_pattern(&mut self, arm: bool) -> Option<Pattern> {
+        let start = self.span();
+        let checkpoint = self.checkpoint();
+        self.advance(); // '('
+        if !matches!(self.peek(), TokenKind::RParen) {
+            let first = self.parse_subpattern(arm)?;
+            if first.name.is_none() && matches!(self.peek(), TokenKind::RParen) {
+                self.advance();
+                let continues = matches!(self.peek(), TokenKind::LBrace)
+                    || matches!(self.peek(), TokenKind::Ident(name) if !is_combinator(name) && !(arm && name == "when"));
+                if !continues {
+                    let span = start.to(self.previous_span());
+                    let kind = match first.pattern.kind {
+                        PatternKind::Constant(value) => {
+                            PatternKind::Constant(Box::new(Expr::new(ExprKind::Paren(value), span)))
+                        }
+                        other => PatternKind::Paren(Box::new(Pattern { kind: other, span: first.pattern.span })),
+                    };
+                    return Some(Pattern { kind, span });
+                }
+            }
+        }
+        self.rewind(checkpoint);
+        self.parse_recursive_pattern(None, start, arm)
+    }
+
+    /// `T(p, q) { A: r } name`, every part but one optional: the type, the positional
+    /// clause, the property clause, the designation.
+    fn parse_recursive_pattern(&mut self, ty: Option<TypeRef>, start: Span, arm: bool) -> Option<Pattern> {
+        let positional = if self.eat(&TokenKind::LParen) {
+            let mut subpatterns = Vec::new();
+            if !matches!(self.peek(), TokenKind::RParen) {
+                loop {
+                    subpatterns.push(self.parse_subpattern(arm)?);
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+            }
+            self.expect(&TokenKind::RParen, "')'");
+            Some(subpatterns)
+        } else {
+            None
+        };
+        let properties = if matches!(self.peek(), TokenKind::LBrace) { Some(self.parse_property_clause()?) } else { None };
+        let designation = self.parse_optional_designation(arm);
+        let span = start.to(self.previous_span());
+        Some(Pattern { kind: PatternKind::Recursive { ty, positional, properties, designation }, span })
+    }
+
+    /// `{ A: p, B.C: q }`, a trailing comma allowed.
+    fn parse_property_clause(&mut self) -> Option<Vec<Subpattern>> {
+        self.advance(); // '{'
+        let mut subpatterns = Vec::new();
+        if !matches!(self.peek(), TokenKind::RBrace) {
+            loop {
+                subpatterns.push(self.parse_subpattern(false)?);
+                if !self.eat(&TokenKind::Comma) || matches!(self.peek(), TokenKind::RBrace) {
+                    break;
+                }
+            }
+        }
+        self.expect(&TokenKind::RBrace, "'}'");
+        Some(subpatterns)
+    }
+
+    /// `Name: pattern`, `A.B: pattern` (an extended property pattern), or a bare pattern.
+    fn parse_subpattern(&mut self, arm: bool) -> Option<Subpattern> {
+        let mut ahead = 0usize;
+        let mut names_end = None;
+        while matches!(self.peek_at(ahead), TokenKind::Ident(_)) {
+            match self.peek_at(ahead + 1) {
+                TokenKind::Colon => {
+                    names_end = Some(ahead);
+                    break;
+                }
+                TokenKind::Dot => ahead += 2,
+                _ => break,
+            }
+        }
+        let name = match names_end {
+            Some(last) => {
+                let mut chain: Option<Expr> = None;
+                let mut i = 0usize;
+                while i <= last {
+                    let token = self.advance();
+                    let TokenKind::Ident(name) = token.kind else { return None };
+                    chain = Some(match chain {
+                        None => Expr::new(ExprKind::Ident { name, type_args: Vec::new() }, token.span),
+                        Some(receiver) => {
+                            let span = receiver.span.to(token.span);
+                            Expr::new(
+                                ExprKind::Member { receiver: Box::new(receiver), name, type_args: Vec::new(), null_conditional: false },
+                                span,
+                            )
+                        }
+                    });
+                    if i < last {
+                        self.advance(); // '.'
+                    }
+                    i += 2;
+                }
+                self.advance(); // ':'
+                chain
+            }
+            None => None,
+        };
+        let pattern = self.parse_pattern(arm)?;
+        Some(Subpattern { name, pattern })
+    }
+
+    fn parse_optional_designation(&mut self, arm: bool) -> Option<Designation> {
+        match self.peek() {
+            TokenKind::Ident(name) if !is_combinator(name) && !(arm && name == "when") => self.parse_designation(),
+            _ => None,
+        }
+    }
+
+    /// `s`, `_`, `(a, b)`.
+    fn parse_designation(&mut self) -> Option<Designation> {
+        let span = self.span();
+        match self.peek().clone() {
+            TokenKind::Ident(name) if name == "_" => {
+                self.advance();
+                Some(Designation::Discard(span))
+            }
+            TokenKind::Ident(name) => {
+                self.advance();
+                Some(Designation::Single { name, span })
+            }
+            TokenKind::LParen => {
+                self.advance();
+                let mut parts = Vec::new();
+                if !matches!(self.peek(), TokenKind::RParen) {
+                    loop {
+                        parts.push(self.parse_designation()?);
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                }
+                self.expect(&TokenKind::RParen, "')'");
+                Some(Designation::Parenthesized(parts))
+            }
+            _ => {
+                let found = self.tokens[self.pos.min(self.tokens.len() - 1)].describe();
+                self.error(span, format!("expected a variable name, found {found}"));
+                None
+            }
+        }
+    }
+
+    /// `x switch { pattern when guard => value, ... }`, a trailing comma allowed.
+    fn parse_switch(&mut self, governing: Expr) -> Option<Expr> {
+        self.advance(); // 'switch'
+        self.advance(); // '{'
+        let mut arms = Vec::new();
+        while !matches!(self.peek(), TokenKind::RBrace | TokenKind::Eof) {
+            let pattern = self.parse_pattern(true)?;
+            let guard = if self.at_contextual("when") {
+                self.advance();
+                // not a lambda: `_ when y => 1` is the guard `y` and the value `1`
+                Some(Box::new(self.parse_conditional()?))
+            } else {
+                None
+            };
+            self.expect(&TokenKind::FatArrow, "'=>' in a switch expression arm");
+            let value = self.parse_expression()?;
+            let span = pattern.span.to(value.span);
+            arms.push(SwitchArm { pattern, guard, value: Box::new(value), span });
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::RBrace, "'}' to close the switch expression");
+        let span = governing.span.to(self.previous_span());
+        Some(Expr::new(ExprKind::Switch { governing: Box::new(governing), arms }, span))
+    }
+
+    fn at_switch(&self) -> bool {
+        matches!(self.peek(), TokenKind::Ident(name) if name == "switch") && matches!(self.peek_at(1), TokenKind::LBrace)
+    }
+
+    fn at_contextual(&self, word: &str) -> bool {
+        matches!(self.peek(), TokenKind::Ident(name) if name == word)
+    }
+
+    /// `..`: two dots with nothing between them.
+    fn at_range(&self) -> bool {
+        if !matches!(self.peek(), TokenKind::Dot) || !matches!(self.peek_at(1), TokenKind::Dot) {
+            return false;
+        }
+        let first = self.tokens[self.pos.min(self.tokens.len() - 1)].span;
+        let second = self.tokens[(self.pos + 1).min(self.tokens.len() - 1)].span;
+        first.end == second.start
+    }
+
+    fn can_start_pattern(&self) -> bool {
+        !matches!(
+            self.peek(),
+            TokenKind::Comma | TokenKind::RBracket | TokenKind::RParen | TokenKind::RBrace | TokenKind::FatArrow | TokenKind::Eof
+        )
+    }
+
+    /// Roslyn's `LooksLikeTypeOfPattern`: a predefined type, or an identifier that is not
+    /// the discard.
+    fn looks_like_type_of_pattern(&self) -> bool {
+        match self.peek() {
+            TokenKind::Keyword(kw) => kw.predefined_type().is_some() && *kw != Keyword::Void,
+            TokenKind::Ident(name) => name != "_",
+            _ => false,
+        }
+    }
+
+    /// The whole pattern as the type an `is` tests, when it is only that: a type, a name
+    /// (simple, dotted or generic), or `_`. Roslyn keeps every one of these as the old
+    /// `IsExpression`, so the binder sees one shape for `x is string` and `x is Color.Red`.
+    fn bare_type(&self, pattern: &Pattern) -> Option<TypeRef> {
+        match &pattern.kind {
+            PatternKind::Type(ty) => Some(ty.clone()),
+            PatternKind::Discard => Some(TypeRef {
+                kind: TypeRefKind::Named(vec![TypeNamePart { name: "_".into(), type_args: Vec::new() }]),
+                span: pattern.span,
+                nullable: false,
+                array_ranks: Vec::new(),
+                pointer_depth: 0,
+            }),
+            PatternKind::Constant(value) => {
+                let parts = name_chain(value)?;
+                Some(TypeRef { kind: TypeRefKind::Named(parts), span: value.span, nullable: false, array_ranks: Vec::new(), pointer_depth: 0 })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the `?` at the cursor makes the type before it nullable, in a context where
+    /// it could instead begin a conditional (`x is int ? a : b`). Roslyn's rule, read off
+    /// its own parses (the oracle corpus): an identifier after the `?` is a declaration's
+    /// variable unless the token after *it* would continue an expression (`x is int? n`,
+    /// against `x is A? b ? c : d`); anything else makes it nullable only when it could not
+    /// start an expression. `and` and `or` are combinators when a pattern follows them.
+    fn nullable_follows(&self, mode: TypeMode) -> bool {
+        let next = self.peek_at(1);
+        if matches!(next, TokenKind::LBracket) && matches!(self.peek_at(2), TokenKind::RBracket | TokenKind::Comma) {
+            return true; // `int?[]`
+        }
+        match (mode, next) {
+            (TypeMode::Plain, _) => true,
+            (TypeMode::Pattern, TokenKind::Ident(name)) => {
+                let after = self.peek_at(2);
+                if is_combinator(name) {
+                    matches!(after, TokenKind::Ident(_) | TokenKind::Eof)
+                } else {
+                    !can_continue_expression(after)
+                }
+            }
+            (_, next) => !can_start_expression(next),
+        }
+    }
+
     // -------------------------------------------------------------------- types
 
     /// A type as it appears inside an expression. Returns `None` without reporting when
     /// the tokens are not a type, because every caller is speculating.
     fn parse_type(&mut self) -> Option<TypeRef> {
+        self.parse_type_in(TypeMode::Plain)
+    }
+
+    /// [`parse_type`](Self::parse_type) where a `?` after the type might be a conditional
+    /// operator's instead: after `as`, and in a pattern.
+    fn parse_type_in(&mut self, mode: TypeMode) -> Option<TypeRef> {
         let start = self.span();
 
         let kind = match self.peek().clone() {
@@ -890,14 +1309,31 @@ impl Parser {
             _ => return None,
         };
 
-        let nullable = self.eat(&TokenKind::Question);
+        // `int?[]`: the lexer reads `?[` as one token, the null-conditional index's, so a
+        // nullable element type of an array arrives as that token and its rank's `]`.
+        let mut array_ranks = Vec::new();
+        let nullable = if matches!(self.peek(), TokenKind::QuestionBracket)
+            && matches!(self.peek_at(1), TokenKind::RBracket | TokenKind::Comma)
+        {
+            self.advance();
+            let mut rank = 1u8;
+            while self.eat(&TokenKind::Comma) {
+                rank = rank.saturating_add(1);
+            }
+            if !self.eat(&TokenKind::RBracket) {
+                return None;
+            }
+            array_ranks.push(rank);
+            true
+        } else {
+            matches!(self.peek(), TokenKind::Question) && self.nullable_follows(mode) && self.eat(&TokenKind::Question)
+        };
 
         let mut pointer_depth = 0u8;
         while self.eat(&TokenKind::Star) {
             pointer_depth = pointer_depth.saturating_add(1);
         }
 
-        let mut array_ranks = Vec::new();
         while matches!(self.peek(), TokenKind::LBracket)
             && matches!(self.peek_at(1), TokenKind::RBracket | TokenKind::Comma)
         {
@@ -1078,6 +1514,100 @@ fn starts_cast_operand(kind: &TokenKind, predefined: bool) -> bool {
     }
 }
 
+// ------------------------------------------------------------------- patterns
+
+/// Where a type is being read, which decides what a `?` after it means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TypeMode {
+    /// A cast, `typeof`, a type argument: a `?` is always `Nullable`.
+    Plain,
+    /// After `as`: the `?` may be a conditional's (`x as int ? a : b`).
+    AfterAs,
+    /// In a pattern, where a declaration's variable may also follow (`x is int? n`).
+    Pattern,
+}
+
+/// `and` and `or`, which combine patterns and so never name a pattern's variable.
+fn is_combinator(name: &str) -> bool {
+    name == "and" || name == "or"
+}
+
+/// The names of a chain of identifiers and member accesses, `A.B<C>.D`, as a type's parts;
+/// `None` for anything else.
+fn name_chain(expr: &Expr) -> Option<Vec<TypeNamePart>> {
+    match &expr.kind {
+        ExprKind::Ident { name, type_args } => Some(vec![TypeNamePart { name: name.clone(), type_args: type_args.clone() }]),
+        ExprKind::Member { receiver, name, type_args, null_conditional: false } => {
+            let mut parts = name_chain(receiver)?;
+            parts.push(TypeNamePart { name: name.clone(), type_args: type_args.clone() });
+            Some(parts)
+        }
+        _ => None,
+    }
+}
+
+/// A written type that is also an expression: a dotted name with no type arguments, no
+/// `?`, no rank. Inside a pattern Roslyn reads such a name as a constant, which is the
+/// reading `Color.Red` needs.
+fn name_chain_type(ty: &TypeRef) -> bool {
+    ty.array_ranks.is_empty()
+        && !ty.nullable
+        && ty.pointer_depth == 0
+        && matches!(&ty.kind, TypeRefKind::Named(parts) if parts.iter().all(|p| p.type_args.is_empty()))
+}
+
+/// Whether a token can begin an expression, for the `?` after a type.
+fn can_start_expression(kind: &TokenKind) -> bool {
+    match kind {
+        TokenKind::Ident(_)
+        | TokenKind::PseudoVar(_)
+        | TokenKind::Int { .. }
+        | TokenKind::Real { .. }
+        | TokenKind::Decimal(_)
+        | TokenKind::Char(_)
+        | TokenKind::Str(_)
+        | TokenKind::InterpolatedStr(_)
+        | TokenKind::LParen
+        | TokenKind::LBracket
+        | TokenKind::Minus
+        | TokenKind::Plus
+        | TokenKind::Bang
+        | TokenKind::Tilde
+        | TokenKind::PlusPlus
+        | TokenKind::MinusMinus
+        | TokenKind::Amp
+        | TokenKind::Star
+        | TokenKind::Caret
+        | TokenKind::Dot => true,
+        TokenKind::Keyword(kw) => !matches!(kw, Keyword::Is | Keyword::As | Keyword::In | Keyword::Out | Keyword::Static),
+        _ => false,
+    }
+}
+
+/// Whether a token after a complete expression would continue it: an operator, a member
+/// access, a call, an index, the parts of a conditional, an assignment, a lambda arrow.
+fn can_continue_expression(kind: &TokenKind) -> bool {
+    binary_op(kind).is_some()
+        || matches!(
+            kind,
+            TokenKind::Dot
+                | TokenKind::QuestionDot
+                | TokenKind::LParen
+                | TokenKind::LBracket
+                | TokenKind::QuestionBracket
+                | TokenKind::PlusPlus
+                | TokenKind::MinusMinus
+                | TokenKind::Question
+                | TokenKind::QuestionQuestion
+                | TokenKind::Colon
+                | TokenKind::Eq
+                | TokenKind::CompoundAssign(_)
+                | TokenKind::FatArrow
+                | TokenKind::Arrow
+                | TokenKind::Keyword(Keyword::Is | Keyword::As)
+        )
+}
+
 // ------------------------------------------------------------------- interpolation
 
 fn find_hole_end(body: &str, from: usize) -> Option<usize> {
@@ -1176,7 +1706,88 @@ fn shift_expr(mut expr: Expr, by: usize) -> Expr {
             ExprKind::Coalesce { left: rebase(left), right: rebase(right) }
         }
         ExprKind::Paren(inner) => ExprKind::Paren(rebase(inner)),
+        ExprKind::Is { operand, mut ty } => {
+            shift_type(&mut ty, by);
+            ExprKind::Is { operand: rebase(operand), ty }
+        }
+        ExprKind::IsPattern { operand, pattern } => {
+            ExprKind::IsPattern { operand: rebase(operand), pattern: Box::new(shift_pattern(*pattern, by)) }
+        }
+        ExprKind::Switch { governing, arms } => ExprKind::Switch {
+            governing: rebase(governing),
+            arms: arms
+                .into_iter()
+                .map(|arm| SwitchArm {
+                    pattern: shift_pattern(arm.pattern, by),
+                    guard: arm.guard.map(rebase),
+                    value: rebase(arm.value),
+                    span: shift(arm.span, by),
+                })
+                .collect(),
+        },
         other => other,
     };
     expr
+}
+
+fn shift_type(ty: &mut TypeRef, by: usize) {
+    ty.span = shift(ty.span, by);
+}
+
+fn shift_designation(designation: Designation, by: usize) -> Designation {
+    match designation {
+        Designation::Single { name, span } => Designation::Single { name, span: shift(span, by) },
+        Designation::Discard(span) => Designation::Discard(shift(span, by)),
+        Designation::Parenthesized(parts) => {
+            Designation::Parenthesized(parts.into_iter().map(|d| shift_designation(d, by)).collect())
+        }
+    }
+}
+
+/// [`shift_expr`] for a pattern in an interpolation hole (`$"{x is null}"`).
+fn shift_pattern(pattern: Pattern, by: usize) -> Pattern {
+    let rebase = |e: Box<Expr>| Box::new(shift_expr(*e, by));
+    let sub = |p: Box<Pattern>| Box::new(shift_pattern(*p, by));
+    let subs = |list: Option<Vec<Subpattern>>| {
+        list.map(|l| {
+            l.into_iter()
+                .map(|s| Subpattern { name: s.name.map(|n| shift_expr(n, by)), pattern: shift_pattern(s.pattern, by) })
+                .collect()
+        })
+    };
+    let kind = match pattern.kind {
+        PatternKind::Constant(value) => PatternKind::Constant(rebase(value)),
+        PatternKind::Type(mut ty) => {
+            shift_type(&mut ty, by);
+            PatternKind::Type(ty)
+        }
+        PatternKind::Declaration { mut ty, designation } => {
+            shift_type(&mut ty, by);
+            PatternKind::Declaration { ty, designation: shift_designation(designation, by) }
+        }
+        PatternKind::Var(designation) => PatternKind::Var(shift_designation(designation, by)),
+        PatternKind::Discard => PatternKind::Discard,
+        PatternKind::Not(inner) => PatternKind::Not(sub(inner)),
+        PatternKind::And(a, b) => PatternKind::And(sub(a), sub(b)),
+        PatternKind::Or(a, b) => PatternKind::Or(sub(a), sub(b)),
+        PatternKind::Paren(inner) => PatternKind::Paren(sub(inner)),
+        PatternKind::Relational { op, value } => PatternKind::Relational { op, value: rebase(value) },
+        PatternKind::Recursive { mut ty, positional, properties, designation } => {
+            if let Some(ty) = ty.as_mut() {
+                shift_type(ty, by);
+            }
+            PatternKind::Recursive {
+                ty,
+                positional: subs(positional),
+                properties: subs(properties),
+                designation: designation.map(|d| shift_designation(d, by)),
+            }
+        }
+        PatternKind::List { patterns, designation } => PatternKind::List {
+            patterns: patterns.into_iter().map(|p| shift_pattern(p, by)).collect(),
+            designation: designation.map(|d| shift_designation(d, by)),
+        },
+        PatternKind::Slice(inner) => PatternKind::Slice(inner.map(sub)),
+    };
+    Pattern { kind, span: shift(pattern.span, by) }
 }

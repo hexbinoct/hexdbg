@@ -865,6 +865,34 @@ pub(super) fn mentions<'n>(expr: &Expr, names: &[&'n str]) -> Option<&'n str> {
             }
         }),
         ExprKind::Assign { target, value, .. } => mentions(target, names).or_else(|| mentions(value, names)),
+        ExprKind::IsPattern { operand, pattern } => mentions(operand, names).or_else(|| pattern_mentions(pattern, names)),
+        ExprKind::Switch { governing, arms } => mentions(governing, names).or_else(|| {
+            arms.iter().find_map(|arm| {
+                pattern_mentions(&arm.pattern, names)
+                    .or_else(|| arm.guard.as_ref().and_then(|g| mentions(g, names)))
+                    .or_else(|| mentions(&arm.value, names))
+            })
+        }),
+    }
+}
+
+/// [`mentions`] for the expressions inside a pattern: its constants and relational
+/// operands. A subpattern's name is a member's, never a variable's, and a designation
+/// declares rather than mentions.
+fn pattern_mentions<'n>(pattern: &csharp_expr::ast::Pattern, names: &[&'n str]) -> Option<&'n str> {
+    use csharp_expr::ast::PatternKind;
+    match &pattern.kind {
+        PatternKind::Constant(value) | PatternKind::Relational { value, .. } => mentions(value, names),
+        PatternKind::Type(_) | PatternKind::Declaration { .. } | PatternKind::Var(_) | PatternKind::Discard => None,
+        PatternKind::Not(inner) | PatternKind::Paren(inner) => pattern_mentions(inner, names),
+        PatternKind::Slice(inner) => inner.as_ref().and_then(|p| pattern_mentions(p, names)),
+        PatternKind::And(a, b) | PatternKind::Or(a, b) => pattern_mentions(a, names).or_else(|| pattern_mentions(b, names)),
+        PatternKind::Recursive { positional, properties, .. } => positional
+            .iter()
+            .chain(properties.iter())
+            .flatten()
+            .find_map(|sub| pattern_mentions(&sub.pattern, names)),
+        PatternKind::List { patterns, .. } => patterns.iter().find_map(|p| pattern_mentions(p, names)),
     }
 }
 
