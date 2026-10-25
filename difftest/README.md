@@ -4772,6 +4772,51 @@ into the query's lambdas. Set next statement (hexdbg only) moved within a switch
 iterator, an async method and around a `stackalloc`, and refused out of a `catch` and a
 `finally` with the runtime's own HRESULT.
 
+### A chain through what it built: LINQ intermediates (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8 question 8, "Built 2026-10-24 ... a chain through
+what it built": an object the interpretation built (an iterator, a `List<int>` from
+`FindAll`) is handed to the next link of the chain in the same interpretation instead of
+being refused as that link's result; only a chain that *ends* at one is refused, with the
+sentence it always had. Every answer was checked against the .NET 10 compiler on a copy of
+the corpus types. Five more fixes the chain exposed are in that entry (a bare call's dropped
+links, extension methods behind an inapplicable instance method, the generic interface walk,
+inference through a class-typed lambda, a lambda answering an object); none of them moved a
+recorded row on its own.
+
+**`linq` live: 7 always-arm rows moved, two classes, both `gap`:**
+
+- **`nums.OrderBy(n => n).First()` answered** (4 rows, `netcoredbg/net10.0 vs
+  hexdbg-always/net10.0`): 1, the program's `orderedFirst`, sharpdbg's value and the
+  compiler's. netcoredbg cannot evaluate a lambda at all. `gap` on netcoredbg.
+- **The wall moved to the terminal operator** (3 rows, `.message` of `nums.Select(n => n *
+  2).Sum()`, `nums.Take(2).Sum()`, `nums.Where(n => n > 3).Count()`): no longer the
+  built-intermediate refusal but the next wall the terminal operator's body reaches, named --
+  `Sum`'s `source.GetType()` on an object only this evaluation has (`Object.GetType` is
+  `RuntimeHelpers.GetMethodTable`, a placeholder; answering it for a built object is raised
+  for the user), and `ListWhereIterator.GetCount`'s span over the list's array (the held
+  `GetArrayDataReference` decision). sharpdbg answers 50, 8 and 3. `gap` on hexdbg.
+
+The onRequest arm's rows are unchanged: a watch read never runs program code, so they still
+offer `CurrentManagedThreadId`; the REPL, or the offer's expansion, answers what the always
+arm answers. `collections`, `graphs`, `views`, `generics`, `comparer`, `members`, `display`,
+`shapes`, `nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic` and `nc-evaluate` ran
+live on the change: green, nothing new. The four always-arm entries the moved rows carried
+(the "wall moved to the built-intermediate rule" note) no longer match and are left for the
+prune.
+
+### Debug Console staples: nothing recorded moves (2026-10-24, linux-x64)
+
+EVALUATOR.md section 8's entries for `nameof`, `default`, interpolated strings, `x is T`,
+array creation and tuple literals: Debug Console expressions that fell to the Phase 1
+catch-all. **No scenario asks any of them** -- every `evaluate` list in `scenarios/*.json` and
+`scenarios/ported/*.json` was searched for each form, and the 2026-10-24 ranking of refusals
+(`captures-run5`) has none -- so each answer and refusal was checked against the .NET 10
+compiler on copies of the corpus types, and there is nothing to triage. No scenario was added
+for them in this sitting; one that asks them is how both oracles would be put beside the
+compiler. `linq`, `collections`, `display`, `gates` and `nc-evaluate` ran live on the final tree
+(all six entries in): green.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

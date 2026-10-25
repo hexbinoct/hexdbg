@@ -464,6 +464,14 @@
       "right": "'\"\"'",
       "verdict": "gap"
     },
+    "16687445d5f2735b": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): an object the interpretation built is handed to the next link of the chain in the same interpretation, on its heap (binder::Kept, Carried::Built), and only a chain that ends at one is refused. Under always, Environment.CurrentManagedThreadId is made in the program as before, OrderBy's OrderedIterator is built, and First() runs on it: 1, the program's own orderedFirst, sharpdbg's value and the .NET 10 compiler's (checked on a copy of the corpus types). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "176aeaa3a5727ed1": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -486,6 +494,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "181640b9611231c1": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): the iterator the first operator builds is no longer refused as the chain's intermediate -- it is handed to the terminal operator in the same interpretation (binder::Kept, Carried::Built) -- so the wall moved again, to the next one the terminal operator's own body reaches, named: Sum's TryGetSpan asks source.GetType() of an object only this evaluation has, and Object.GetType's body is RuntimeHelpers.GetMethodTable, a JIT placeholder that cannot be made in the program for a receiver the program does not have (answering GetType for a built object would be a new placeholder answer, which the 2026-09-24 decision leaves refused; raised for the user); ListWhereIterator.GetCount spans the list's array, MemoryMarshal.GetArrayDataReference (the held decision, wip/spans-2026-10-24). sharpdbg answers 50, 8 and 3, the program's own locals. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
+      "right": "\"'nums.Where(n => n > 3).Count()' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret; it is not run in the program instead: 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' returns a reference (a managed pointer), which a func-eval cannot hand back; and 'System.Linq.Enumerable.Count', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
       "verdict": "gap"
     },
     "189bdb2332cbaffd": {
@@ -2840,6 +2856,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "899d61f5a7c69c45": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): the iterator the first operator builds is no longer refused as the chain's intermediate -- it is handed to the terminal operator in the same interpretation (binder::Kept, Carried::Built) -- so the wall moved again, to the next one the terminal operator's own body reaches, named: Sum's TryGetSpan asks source.GetType() of an object only this evaluation has, and Object.GetType's body is RuntimeHelpers.GetMethodTable, a JIT placeholder that cannot be made in the program for a receiver the program does not have (answering GetType for a built object would be a new placeholder answer, which the 2026-09-24 decision leaves refused; raised for the user); ListWhereIterator.GetCount spans the list's array, MemoryMarshal.GetArrayDataReference (the held decision, wip/spans-2026-10-24). sharpdbg answers 50, 8 and 3, the program's own locals. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
+      "right": "\"'nums.Select(n => n * 2).Sum()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret; it is not run in the program instead: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program; and 'System.Linq.Enumerable.Sum', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
+      "verdict": "gap"
+    },
     "89bee5d9844ca639": {
       "left": "False",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -3376,6 +3400,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "a1f682c568560c32": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): an object the interpretation built is handed to the next link of the chain in the same interpretation, on its heap (binder::Kept, Carried::Built), and only a chain that ends at one is refused. Under always, Environment.CurrentManagedThreadId is made in the program as before, OrderBy's OrderedIterator is built, and First() runs on it: 1, the program's own orderedFirst, sharpdbg's value and the .NET 10 compiler's (checked on a copy of the corpus types). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "a1fef8aa774b404d": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg answers 7 and netcoredbg answers nothing. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. Last<TSource> is reachable where Any and First are not because it takes the IList<TSource> fast path and indexes backwards rather than going through TryGetSpan -- the same reason ElementAt and Count() answer. sharpdbg also answers 7, by loading a compiled assembly into the debuggee; hexdbg computes it with the program executing nothing. gap on netcoredbg.",
@@ -3413,6 +3445,14 @@
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Age.ToString() == \"27\").type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "a41b6d1a219226de": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): an object the interpretation built is handed to the next link of the chain in the same interpretation, on its heap (binder::Kept, Carried::Built), and only a chain that ends at one is refused. Under always, Environment.CurrentManagedThreadId is made in the program as before, OrderBy's OrderedIterator is built, and First() runs on it: 1, the program's own orderedFirst, sharpdbg's value and the .NET 10 compiler's (checked on a copy of the corpus types). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().type",
       "right": "'int'",
       "verdict": "gap"
     },
@@ -4528,6 +4568,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "dcf9fcaad16d643f": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): the iterator the first operator builds is no longer refused as the chain's intermediate -- it is handed to the terminal operator in the same interpretation (binder::Kept, Carried::Built) -- so the wall moved again, to the next one the terminal operator's own body reaches, named: Sum's TryGetSpan asks source.GetType() of an object only this evaluation has, and Object.GetType's body is RuntimeHelpers.GetMethodTable, a JIT placeholder that cannot be made in the program for a receiver the program does not have (answering GetType for a built object would be a new placeholder answer, which the 2026-09-24 decision leaves refused; raised for the user); ListWhereIterator.GetCount spans the list's array, MemoryMarshal.GetArrayDataReference (the held decision, wip/spans-2026-10-24). sharpdbg answers 50, 8 and 3, the program's own locals. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().message",
+      "right": "\"'nums.Take(2).Sum()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret; it is not run in the program instead: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program; and 'System.Linq.Enumerable.Sum', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
+      "verdict": "gap"
+    },
     "dd958ee4c9a1f9c5": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -4661,6 +4709,14 @@
       "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:nums].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e2ddd111650bcb8e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): an object the interpretation built is handed to the next link of the chain in the same interpretation, on its heap (binder::Kept, Carried::Built), and only a chain that ends at one is refused. Under always, Environment.CurrentManagedThreadId is made in the program as before, OrderBy's OrderedIterator is built, and First() runs on it: 1, the program's own orderedFirst, sharpdbg's value and the .NET 10 compiler's (checked on a copy of the corpus types). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
       "right": "<absent>",
       "verdict": "gap"
     },

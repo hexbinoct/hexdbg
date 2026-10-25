@@ -2916,6 +2916,254 @@ netcoredbg#239.
    the rule off. This is plausibly the ranking's "bare `NullReferenceException`" row (6 / 4);
    the live scenarios say which rows moved.
 
+   **Built 2026-10-24 (linux-x64): a chain through what it built -- question 8's stage 1 as it
+   was written** (`eval/binder.rs`: `Carried::Built`, `Kept`, `continue_chain_kept`,
+   `built_member`, `built_index`, `carry_value`, `extension_receiver_arg`, `lambda_parameters`,
+   `lambda_result_type`, `declared_chain_type`, `declared_member_type`; `run_call`'s `kept`;
+   `cil::Interpreter::next_call`; `eval/memory.rs` `next_call`, `live_type`, `implements`'s
+   argument-carrying walk, `invoke_delegate`'s object answer; `eval/mod.rs`
+   `lambda_body_object`, `built_sentence`).
+
+   *The defect.* Question 8 admits "the iterator `Where` returns to `Count`" as stage 1, and
+   the binder refused exactly that: it walks a chain link by link with a fresh interpreter per
+   call, so the iterator the inner link returned was that link's final result, refused "its
+   result is a new 'ListWhereIterator<Linq.Person>' that this evaluation built" -- under both
+   `onRequest` and `always`, for `people.Where(p => p.Age > 30).Count()`, `nums.OrderBy(n =>
+   n).First()` and every chain like them. *What.* A call whose result is an object the
+   interpretation built hands back `Carried::Built` and **its interpretation** (`Kept`: the
+   `DebuggeeMemory` and the `Interpreter`, heap and all) to the chain walk, which passes both to
+   the next link: a call on it (its receiver, or an extension method's first argument), a
+   property (its getter, with the object as `this`), an indexer, an array's `Length` and
+   element. `Interpreter::next_call` and `DebuggeeMemory::next_call` forget what one call's run
+   learnt (a refused store, a catching frame, a settled escalation, the instruction count and
+   clock) and keep the heap, its budget and every id the heap's objects carry, so each link is
+   budgeted and escalated as a fresh call would be. The interpretation lives exactly as long as
+   an object of its own is in hand; **a chain that ends at one is refused by its type, with the
+   sentence it always had** (stage 2 is not decided): `nums.Where(n => n > 3)` and
+   `list.FindAll(v => v > 998)` refuse word for word as before. A field of a built object is not
+   read (it would show state only this evaluation wrote). Nothing new is made in the program.
+
+   *Found on the way, each a wrong answer or a refusal the chain exposed, each fixed:* (1) **a
+   bare call's links were dropped**: `walk_chain` returned `Calc1()`'s result as the whole
+   chain's, so `Calc1().ToString()` answered the int 15 (no scenario asks one); it now walks
+   on. (2) **An instance method of the name hid every extension method**, where C# tries
+   extensions when no instance method *applies* (§12.8.10.3): `OrderedIterator<T>` declares a
+   private `Last(T[])`, and `nums.OrderBy(n => n).Last()` answered "No overload for method
+   'Last' takes 0 arguments"; it is `Enumerable.Last`, 9. Where no extension applies either the
+   type's own refusal is reported, as C# reports it. (3) **The interface walk gave up at every
+   generic base interface**: `x is ICollection<T>` -- `Enumerable.Count`'s first question --
+   refused "needs more of the interface table" for any generic class not implementing it,
+   because a base interface's arguments were not carried; a row rendered under a closed
+   instantiation now carries them (`IEnumerable<int>` walks under `int`), so the `false` is
+   proven (`words.Where(w => w.Length > 2).Count()` is 2). (4) **Output type inference typed a
+   lambda only over C# primitives** (§12.6.3.7): `people.Select(p => p.Age)` was CS0411 and
+   `people.Max(p => p.Age)` ambiguous between all ten `Max` overloads; a parameter of a declared
+   type now types its body's member chain from declarations (a field's type, a getter's return
+   type, `Length`), and an operator over such members by the promotion rules (`p.Age * 2`),
+   never by running it. (5) **A lambda that comes to an object** (`p => p.Home`, `p => p`)
+   was refused "a lambda's body is evaluated only when it comes to a C# primitive"; a chain of
+   members from a parameter that ends at a reference the program holds now answers that object
+   (`people.Select(p => p.Home).First().City` is "Oslo").
+
+   *Checked against the compiler.* Every expression below, and the rows measured failing that
+   evening, were compiled and run on a copy of the `Linq` and `Collections` corpus types with the .NET 10 SDK.
+   Answered, under `onRequest` (REPL) and `always`: `nums.OrderBy(n => n).First()` 1,
+   `people.OrderBy(p => p.Age).First().Name` "Bo", `OrderByDescending(...).First().Name`
+   "Cyd", `people.Select(p => p.Name).First()` "Ann", `.Select(p => p.Home).First().City`
+   "Oslo", `.Select(p => p).Last().Name` "Cyd", `people.Where(p => p.Age > 30).Select(p =>
+   p.Name).First()` "Ann", `nums.Select(n => n * 2).First()`/`.Count()`/`.ElementAt(1)` 10/5/6,
+   `nums.OrderBy(n => n).Last()` 9, `nums.Take(2).First()` 5, `nums.Skip(1).First()` 3,
+   `nums.Skip(1).Take(2).Last()` 9, `words.Where(w => w.Length > 2).Count()`/`.First()`
+   2/"delta"; in every mode `people.Max(p => p.Age)` 41, `list.FindAll(v => v > 995).Count` 4,
+   `[1]` 997, `.Capacity` 4, `.FindAll(v => v > 997).Count` 2. Under `never` a LINQ iterator's
+   constructor still stops at `Environment.CurrentManagedThreadId` (this thread has no `Thread`
+   object), as recorded.
+
+   *What still refuses, by name, and why.* `nums.Where(n => n > 2).Sum()`,
+   `people.Where(p => p.Age > 30).Count()`, `people.Select(p => p.Age).Max()`, `.ToList()` and
+   `.ToArray()` of any LINQ chain now stop at the **terminal
+   operator's own walls**, not at the intermediate: `Sum`/`Max`/`Min` over an iterator ask
+   `source.GetType() == typeof(TSource[])` (`TryGetSpan`), and `Object.GetType()`'s body is
+   `RuntimeHelpers.GetMethodTable`, a JIT placeholder that cannot be made in the program for a
+   receiver the program does not have; `Count()`, `Any()`, `First()` over a `Where` and every
+   `ToList`/`ToArray` span the list's array through `MemoryMarshal.GetArrayDataReference`, the
+   placeholder held for the user (`wip/spans-2026-10-24/`). **A question for the user, not
+   answered here:** `Object.GetType()` on an object *the interpretation built* is a question
+   about a value it holds in its own representation (the 2026-09-24 line), but answering it
+   means handing back a type handle where the program would see a `RuntimeType`, and
+   `eval::intrinsic`'s rule names three families "and nothing else"; admitting it would answer
+   `Sum`/`Max`/`Min`/`Average` over every iterator. `nums.Where(...).Where(...)` stops at
+   `ldftn` (predicate combining), `OrderBy(...).Select(...)` at a delegate comparison; both
+   refused by name.
+
+   *Measured, difftest* (live): `linq` -- 7 always-arm rows moved, two classes triaged
+   (`OrderBy(...).First()` answered 1, `gap` on netcoredbg; three refusals whose wall moved to
+   the terminal operator, `gap` on hexdbg); the onRequest arm's watch rows still offer
+   `CurrentManagedThreadId` (an implicit read never runs program code), unchanged.
+   `collections`, `graphs`, `views`, `generics`, `comparer`, `members`, `display`, `shapes`,
+   `nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic`, `nc-evaluate`: green, nothing
+   moved (the interface walk and the extension fallback change no recorded row).
+
+   *Tests.* `cargo test` 445 -> **449**, warning-free: `tests/built_chains.rs` +4 (a built
+   `List<int>`'s property, indexer and method and the final refusal, all three modes; LINQ over
+   built iterators against the compiler's table under `onRequest` and `always`, the walls named,
+   `never`'s first-link refusal; inference through a class-typed lambda in all three modes; a
+   bare call's links). Each fails with its change switched off (checked: the kept
+   interpretation off -- three fail; class-typed inference off; the bare-call walk off; the
+   extension fallback, the interface walk and the object-answering lambda off together, the
+   three rows they carry probed failing).
+
+   **Built 2026-10-24 (linux-x64): `nameof` and `default`** (`eval/names.rs`; `eval/fold.rs`
+   `Default`, `is_default_literal`, `default_operand`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s
+   `NameOf`, `default_rooted`; `eval/memory.rs` `zeroed_copy_of`). Two everyday Debug Console
+   staples that fell to the Phase 1 catch-all; **no scenario asks either** (the scenarios were
+   grepped for every form in this entry and the next: none), so nothing recorded moves and the
+   order is the user's list.
+
+   *What, as C# says it.* **`nameof(x)`** (§12.8.23) is the constant string of `x`'s last
+   identifier; `x` is *bound* and never evaluated -- a parameter, a local (one that shadows a
+   field included), a member through `this`, a static, a method group, a type (by C#'s lookup,
+   `type_prefix`), a namespace, a member of a value or a type -- walked from declarations as
+   the null-conditional walk types a chain: a local's type is its value's, a field's or a
+   getter's is its declaration's, and no getter runs. It is a constant operand
+   (`nameof(arg_test) + "!"`). Refused in C#'s words: CS0103, CS1061, CS0117, CS8081 for a
+   literal, `this`, a call or a parenthesised name. **`default(T)`** (§9.3): a primitive's zero
+   as a constant (`default(char)` is `0 '\0'`, `default(string)` a null *string*), a null of a
+   reference type or of a `T?`, and **a struct's zero as a copy the evaluation holds**, shown
+   as the user's 2026-10-24 decision shows every struct copy -- read-only, expandable to its
+   fields, read through (`default(test_struct1_t).field_i1` is 0); a member of a null default
+   is the program's NullReferenceException. **The `default` literal** takes its type from a
+   cast (`(int)default`, `(string)default`) or from the other operand of `==`/`!=`
+   (`this_i == default`), and from nothing else: every other operator is CS8310 over it, `&&`,
+   `||` and a unary operator give it no target (CS8716), `default == default` is CS8315, bare
+   `default` CS8716 -- each measured against the compiler, which is how the first version's
+   `default + 1` = 1 was caught (C# refuses it). Nothing runs in the program for any of it, so
+   every mode answers alike.
+
+   *Checked against the compiler.* 54 expressions at `nc-evaluate`'s `BREAK4`
+   (`test_this_t.func`), compiled and run on a copy of the corpus types with the .NET 10 SDK, the
+   rejected lines' errors read off the build: hexdbg agrees on every value, type and refusal
+   but two, both deliberate. **`nameof(System.Console)`** is `"Console"` to the compiler (the
+   assembly is referenced) and **`nameof(System.nosuch)`** CS0234; at that stop
+   `System.Console.dll` is not loaded, so a debugger cannot tell the two apart and refuses both
+   with a sentence saying so ("no module the program has loaded declares ..."). And CS1061's
+   trailing "(are you missing a using directive or an assembly reference?)" is left off, as
+   the binder's own CS1061 leaves it.
+
+   *Approximation, recorded:* `nameof(local.Member)` types the local by the value it holds, the
+   runtime type, where C# uses the declared type; a member declared only on a subclass the
+   variable is not declared as is answered where C# says CS1061. A name with type arguments
+   (`nameof(List<int>)`) is refused by name.
+
+   *Tests.* `cargo test` 449 -> **450**: `tests/names.rs` +1 (the compiler's table in all three
+   modes; the namespace refusal; the zeroed copy expands), failing with `nameof` switched off
+   and again with `default(T)` of a primitive switched off. No scenario moves.
+
+   **Built 2026-10-24 (linux-x64): interpolated strings** (`eval/binder.rs`, the "Interpolated
+   strings" section: `interpolate`, `alignment_width`, `hole_text`, `carried_text`;
+   `eval/mod.rs` `DebuggeeLeaves::leaf`'s `Interpolation`). No scenario asks one.
+
+   *The design question, decided by what the compiler emits.* `$"x{local}"` lowers to
+   `String.Concat` when every hole is a string and to a `DefaultInterpolatedStringHandler`
+   otherwise (M3a's distinction, above); neither is run. The handler rents its buffer from
+   `ArrayPool<char>.Shared` -- program state, which the interpreter refuses to write -- and
+   its `AppendFormatted<T>(value)` writes nothing for a null, the string for a string, and for
+   anything else the value's own formatting. So each hole is evaluated as a call's argument is
+   and turned into the text **this evaluator answers for `hole.ToString()`**: a primitive by
+   `eval::intrinsic`, an object or a struct by its `ToString`, interpreted, with what that needs
+   offered or made by the mode's rules. **The culture question is inherited, not re-decided**:
+   `eval::intrinsic` formats a number invariantly and records that as a named divergence under
+   a culture that overrides the number format; a hole's number is the same text. **An
+   alignment** (`{x,5}`, `{x,-5}`) is padding to the width -- no culture in it -- and C#
+   requires a constant (CS0150 otherwise). **A format string** (`{x:F2}`) is the value's
+   `IFormattable.ToString(format, provider)` under the program's current culture, CoreLib's
+   number formatting: **refused by name** rather than reimplemented (the compiler answers
+   `"004"` for `{this_i:D3}`); on a string, which is not `IFormattable`, the handler ignores it
+   and so does this. The result is a string operand (`$"{arg_test}" + "!"`).
+
+   *Checked against the compiler.* 25 expressions at `BREAK4`, compiled and run on a copy of
+   the corpus types: every value and refusal agrees, `{this_i:D3}` refused where the compiler
+   answers. *Not done, found on the way*: a verbatim interpolated string (`$@"..."`, `@$"..."`)
+   is refused with the Phase 1 sentence, not looked into; a hole that is a call returning `void` (`$"{TestVoidReturn()}"`)
+   is C#'s compile-time CS1503, but here the call is evaluated first -- under `always` it is
+   made in the program before the refusal -- which is the argument path's existing behaviour
+   for any `void` argument, not this entry's; a hole that is `default(S)` of a struct is refused
+   ("the hole ... is not evaluated").
+
+   *Tests.* `cargo test` 450 -> **451**: `tests/interpolation.rs` +1 (the compiler's table in
+   all three modes), failing with the interpolation switched off.
+
+   **Built 2026-10-24 (linux-x64): `x is T`** (`eval/binder.rs` `is_type_test`; `eval/memory.rs`
+   `is_instance_of`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s `Is`). The type test the grammar
+   already parsed (§12.12.12): the operand is evaluated as an argument is, and the answer is
+   whether its value is non-null and its **runtime** type converts to `T` by a reference,
+   boxing or unboxing conversion -- `T?` tests `T`, every non-null value is an `object`, every
+   value type a `System.ValueType`, a primitive is tested as its framework struct
+   (`arg_test is IComparable`), and an interface is the interface walk's answer, which refuses
+   rather than answer `false` from an incomplete walk (`is_assignable`'s rule). `System.Enum`
+   is refused by name (the hierarchy walk does not list it). A bool operand like any
+   (`(arg_test is int) && this_i > 3`). Nothing runs. **Not built: patterns** -- `is null`, `is
+   not null`, `is not T`, and the declaration pattern `o is string s && s.Length > 3`, whose
+   variable is in scope for the rest of the `&&`. The parser takes only a type after `is`
+   (`ast::ExprKind::Is` says so), so these are refused as a parse with the Phase 1 sentence;
+   they need the pattern grammar (with its Roslyn oracle corpus re-read) and a scope for the
+   declared variable, the lambda scope's mechanism. *Checked against the compiler*: 22
+   expressions at `BREAK4`, every one agreeing (`CS0837` for a lambda operand). *Tests.* `cargo
+   test` 451 -> **452**: `tests/is_type.rs` +1, all three modes, failing with the test switched
+   off. No scenario asks one.
+
+   **Built 2026-10-24 (linux-x64): array creation, consumed** (`eval/binder.rs`, "Array
+   creation": `Root::NewArray`, `new_array`, `best_common_type`, `Root::Refused`;
+   `cil::Interpreter::build_array`; `eval/memory.rs` `type_id`, `zero_value`). `new int[] { 1, 2
+   }`, `new[] { a, b }`, `new int[3]` (zeroed) and `new int[n] { ... }` build a
+   single-dimensional array **in an interpretation's heap** -- each element evaluated as an
+   argument is and converted to the element type as an argument is to a parameter, a
+   constant by C#'s constant conversion (`new byte[] { 1, 2 }`) -- and hand it to the chain
+   walk with its interpretation, exactly as `Where`'s iterator is (the entry above): `.Length`,
+   `[i]`, a member of an element, a call on it (`new[] { 3, 1, 2 }.OrderBy(x => x).First()` is
+   1). `new[]`'s element type is the elements' best common type, narrowly: one element's type
+   that every element converts to implicitly, else CS0826.
+
+   **How an array the interpreter holds renders, decided by the struct-copy rule's
+   reasoning, not by a new rule.** The user's 2026-10-24 decision shows a struct copy read-only
+   because a copy has no identity: what is shown is a value the program could equally hold.
+   An array is an object, with identity; showing one shows an object the program does not have,
+   which is question 8's stage 2 and is not decided. So **an array the expression built is
+   consumed and never an answer**: `new int[] { 1, 2 }` alone is refused with the sentence every
+   built object gets ("its result is a new 'int[]' that this evaluation built and the program
+   does not have"), never shown as if the program held it. If stage 2 is decided, this follows
+   it with no change of its own.
+
+   *Checked against the compiler* (the `Linq` corpus types, .NET 10): 21 expressions agree,
+   value and type, and the refusals are its sentences -- CS0847 (`new int[3] { 4, 5 }`), CS0826,
+   CS0031 (`new byte[] { 300 }`), and **CS0178 for `new int[3][2]`**, which this parser read as an
+   index into `new int[3]` and C# reads as a jagged array's (invalid) rank specifier: found by the
+   compiler check, refused with its sentence (`(new int[3])[2]` is the index, 0). An index past
+   the end is the program's IndexOutOfRangeException sentence. `new[] { 1, 2, 3 }.Sum()` stops at
+   `Sum`'s `GetType()` wall (the LINQ entry). *Not built*: multi-dimensional and jagged
+   creation, an array as a call's argument (it is the end of its own chain there, so refused),
+   object creation (`new T(...)`), collection initializers.
+
+   *Tests.* `tests/built_chains.rs` +1 (all three modes; the LINQ rows under `onRequest` and
+   `always`), failing with the creation switched off. No scenario asks one.
+
+   **Built 2026-10-24 (linux-x64): tuple literals** (`eval/binder.rs` `Root::Tuple`,
+   `tuple_literal`; `eval/mod.rs` `is_tuple_equality`). `(a, 2)` is a `System.ValueTuple<A, B>`
+   built from metadata's zero (`zero_value`) with each element evaluated as an argument is and
+   put in its `ItemN` field -- **a struct copy the evaluation holds**, so shown exactly as the
+   user's 2026-10-24 decision shows every copy: read-only, expandable to its fields (an edit is
+   CS1612), `ValueTuple.ToString` as its presentation where the mode makes what that needs
+   (`{(4, 2)}` under `always`, the span inside it a placeholder; `{System.ValueTuple<int,
+   int>}` under `never`), a member read through it. A written element name and one C# infers
+   from a name element (§12.8.6's projection initializers) are aliases for `ItemN`:
+   `(x: this_i, y: "s").y`, `(this_i, 2).this_i`. Two to seven elements (eight nest a `Rest`).
+   *Refused by name*: tuple equality (`(a, b) == (c, d)`, §12.12.11, element by element -- the
+   compiler answers `true`), an element with no type (`(null, 2)`). *Divergences, recorded*: the
+   type is spelt `System.ValueTuple<int, int>` where C# says `(int this_i, int)`, and CS1061 for
+   `(this_i, 2).Item3` is the binder's member sentence without the extension clause. *Checked
+   against the compiler*: 11 expressions at `BREAK4`. *Tests.* `tests/tuples.rs` +1, all three
+   modes, failing with the literal switched off. No scenario asks one.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
