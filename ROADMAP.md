@@ -1129,7 +1129,12 @@ launch/attach schema (checked both ways against `crates/hexdbg/src/settings.rs` 
 the program MSBuild names. `npm run package` makes a one-platform `.vsix` (3.3 MB on linux-x64:
 the stripped adapter, dbgshim with its MIT notice). Its VS Code test, 11 checks, stops at a
 breakpoint through F5 with both the release build and the bundled one. Not published: the
-publisher namespace, the per-platform builds and the licence file are the user's.)*
+publisher namespace, the per-platform builds and the licence file are the user's.)* *(Also 2026-10-25: `tools/package_release.py`
+makes the adapter's own archive for clients other than VS Code -- `hexdbg-<version>-<rid>.tar.gz`
+(3.5 MB on linux-x64): the stripped adapter, dbgshim beside it, `CONFIGURATION.md`, a notice.
+`--check` unpacks it and launches `corpus/Basics` to its entry with `HOME` and `NUGET_PACKAGES`
+pointed at an empty folder and `HEXDBG_DBGSHIM` unset; with the archive's dbgshim removed the
+same check fails with the adapter's "dbgshim not found".)*
 
 Rationale for the order: Phases 1–2 are what a user notices in the first ten minutes.
 Phase 3 is what actually closes the gap with vsdbg. Phase 4 is the differentiator, and
