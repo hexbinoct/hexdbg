@@ -344,6 +344,14 @@ impl Interpreter {
         self.heap.len()
     }
 
+    /// A single-dimensional array of `items` in this interpretation's heap, as `newarr` and a
+    /// run of `stelem`s would have made it: `new int[] { 1, 2 }` written in an expression, an
+    /// object only this evaluation has (`EVALUATOR.md` section 8 question 8). `None` when the
+    /// heap's budget is spent.
+    pub fn build_array(&mut self, ty: TypeId, element: TypeId, items: Vec<Value>) -> Option<Value> {
+        self.allocate::<()>(Built::Array { ty, element, items }).ok()
+    }
+
     /// Ready this interpreter for another top-level [`invoke`](Interpreter::invoke) **on the
     /// same heap**: the next link of one chain (`EVALUATOR.md` section 8 question 8, stage 1 --
     /// "the iterator `Where` returns to `Count`"), whose receiver is an object the previous

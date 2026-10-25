@@ -194,6 +194,61 @@ fn a_lambda_over_a_class_is_typed_by_its_members_declarations() {
     }
 }
 
+/// `new int[] { 1, 2 }`, `new[] { ... }`, `new int[3]` written in an expression: an array the
+/// evaluation builds in its own heap, consumed by what follows and refused as an answer -- the
+/// struct-copy rule's reasoning (a copy has no identity; an array is an object the program does
+/// not have, which is question 8's undecided stage 2). At the `Linq` stop; the LINQ rows need
+/// the iterator constructors' `CurrentManagedThreadId`, so they answer under `onRequest` (the
+/// REPL) and `always`.
+#[test]
+fn an_array_the_expression_creates_is_consumed_and_never_shown() {
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(
+            mode,
+            &[
+                ("new int[] { 1, 2 }.Length", "2", "int"),
+                ("new[] { 1, 2, 3 }[1]", "2", "int"),
+                ("new[] { \"a\", \"bb\" }[1]", "\"bb\"", "string"),
+                ("new[] { \"a\", \"bb\" }[1].Length", "2", "int"),
+                ("new int[3].Length", "3", "int"),
+                ("(new int[3])[2]", "0", "int"),
+                ("new int[2] { 4, 5 }[1]", "5", "int"),
+                // The best common type, and a constant converted to a narrower element type.
+                ("new[] { 1, 2L }[0]", "1", "long"),
+                ("new[] { 1.5, 2 }[1]", "2", "double"),
+                ("new byte[] { 1, 2 }[1]", "2", "byte"),
+                // Elements read out of the program, and an object element read through.
+                ("new[] { nums.Count, 7 }[0]", "5", "int"),
+                ("new[] { people[0], people[1] }[1].Name", "\"Bo\"", "string"),
+                ("new[] { people[0], null }[1]", "null", "Linq.Person"),
+                ("new[] { 5, 6 }.Length + 1", "3", "int"),
+                ("new int[0].Length", "0", "int"),
+            ],
+        );
+        // Never shown as if the program held it.
+        assert_eq!(stop.answer("new int[] { 1, 2 }"), Err(built_sentence("new int[] { 1, 2 }", "int[]")), "{mode}");
+        assert_eq!(stop.answer("new string[2]"), Err(built_sentence("new string[2]", "string[]")), "{mode}");
+        // What C# refuses, in its words.
+        for (expression, sentence) in [
+            ("new int[3] { 4, 5 }", "An array initializer of length '3' is expected"),
+            ("new[] { 1, \"a\" }", "No best type found for implicitly-typed array"),
+            ("new byte[] { 300 }", "Constant value '300' cannot be converted to a 'byte'"),
+            // A rank specifier to C#, not an index into `new int[3]` (CS0178).
+            ("new int[3][2]", "Invalid rank specifier: expected ',' or ']'"),
+            ("new int[] { 1, 2 }[5]", "Index was outside the bounds of the array."),
+        ] {
+            assert_eq!(stop.answer(expression), Err(sentence.to_string()), "{expression} under {mode}");
+        }
+        if mode != "never" {
+            stop.check(
+                mode,
+                &[("new[] { 3, 1, 2 }.OrderBy(x => x).First()", "1", "int"), ("new[] { 1, 2, 3 }.Where(x => x > 1).Count()", "2", "int")],
+            );
+        }
+    }
+}
+
 /// A bare call with something after it walks on from the call's result. Until 2026-10-24 the
 /// walk returned the call's result as the whole chain's, so `Calc1().ToString()` answered the
 /// int 15. At `nc-evaluate`'s `BREAK4`, inside `test_this_t.func`.

@@ -2861,6 +2861,16 @@ impl DebuggeeMemory<'_> {
         Some(!has.is_truthy())
     }
 
+    /// A type id for a live type, for a value the binder builds into the interpreter's heap.
+    pub(super) fn type_id(&mut self, ty: &ComPtr<ICorDebugType>) -> TypeId {
+        self.intern_type(ty.clone())
+    }
+
+    /// The zero of a type as the interpreter's stack holds it: an element of `new T[n]`.
+    pub(super) fn zero_value(&mut self, ty: &ComPtr<ICorDebugType>) -> R<Value> {
+        self.zero_of(ty)
+    }
+
     /// `x is T` on a value whose runtime type is `from` (C# §12.12.12): a reference, boxing or
     /// unboxing conversion from `from` to `to` exists. Every non-null value is an `object`; a
     /// primitive is tested as its framework struct, so `5 is IComparable` reaches `Int32`'s

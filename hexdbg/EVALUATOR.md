@@ -3091,6 +3091,41 @@ netcoredbg#239.
    test` 451 -> **452**: `tests/is_type.rs` +1, all three modes, failing with the test switched
    off. No scenario asks one.
 
+   **Built 2026-10-24 (linux-x64): array creation, consumed** (`eval/binder.rs`, "Array
+   creation": `Root::NewArray`, `new_array`, `best_common_type`, `Root::Refused`;
+   `cil::Interpreter::build_array`; `eval/memory.rs` `type_id`, `zero_value`). `new int[] { 1, 2
+   }`, `new[] { a, b }`, `new int[3]` (zeroed) and `new int[n] { ... }` build a
+   single-dimensional array **in an interpretation's heap** -- each element evaluated as an
+   argument is and converted to the element type as an argument is to a parameter, a
+   constant by C#'s constant conversion (`new byte[] { 1, 2 }`) -- and hand it to the chain
+   walk with its interpretation, exactly as `Where`'s iterator is (the entry above): `.Length`,
+   `[i]`, a member of an element, a call on it (`new[] { 3, 1, 2 }.OrderBy(x => x).First()` is
+   1). `new[]`'s element type is the elements' best common type, narrowly: one element's type
+   that every element converts to implicitly, else CS0826.
+
+   **How an array the interpreter holds renders, decided by the struct-copy rule's
+   reasoning, not by a new rule.** The user's 2026-10-24 decision shows a struct copy read-only
+   because a copy has no identity: what is shown is a value the program could equally hold.
+   An array is an object, with identity; showing one shows an object the program does not have,
+   which is question 8's stage 2 and is not decided. So **an array the expression built is
+   consumed and never an answer**: `new int[] { 1, 2 }` alone is refused with the sentence every
+   built object gets ("its result is a new 'int[]' that this evaluation built and the program
+   does not have"), never shown as if the program held it. If stage 2 is decided, this follows
+   it with no change of its own.
+
+   *Checked against the compiler* (the `Linq` corpus types, .NET 10): 21 expressions agree,
+   value and type, and the refusals are its sentences -- CS0847 (`new int[3] { 4, 5 }`), CS0826,
+   CS0031 (`new byte[] { 300 }`), and **CS0178 for `new int[3][2]`**, which this parser read as an
+   index into `new int[3]` and C# reads as a jagged array's (invalid) rank specifier: found by the
+   compiler check, refused with its sentence (`(new int[3])[2]` is the index, 0). An index past
+   the end is the program's IndexOutOfRangeException sentence. `new[] { 1, 2, 3 }.Sum()` stops at
+   `Sum`'s `GetType()` wall (the LINQ entry). *Not built*: multi-dimensional and jagged
+   creation, an array as a call's argument (it is the end of its own chain there, so refused),
+   object creation (`new T(...)`), collection initializers.
+
+   *Tests.* `tests/built_chains.rs` +1 (all three modes; the LINQ rows under `onRequest` and
+   `always`), failing with the creation switched off. No scenario asks one.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

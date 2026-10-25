@@ -97,6 +97,14 @@ enum Root {
     /// parentheses end what `?.` short-circuits (C# §12.8.8), so the inner chain is
     /// evaluated on its own -- null when it short-circuits -- and the rest applies to that.
     Group(Box<Expr>),
+    /// `new int[] { 1, 2 }`, `new[] { a, b }`, `new int[3]`: an array the evaluation builds in
+    /// its own heap, consumed by what follows (`.Length`, `[i]`, a call), and refused as an
+    /// answer, as every object the interpretation built is (2026-10-24).
+    NewArray(Box<Expr>),
+    /// A shape C# rejects at parse time that this parser reads another way, refused with the
+    /// compiler's sentence: `new int[3][2]` is a jagged array's rank specifier to C# (CS0178),
+    /// not an index into `new int[3]`.
+    Refused(String),
 }
 
 struct Chain {
@@ -131,11 +139,12 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
     // it names a framework type and that walk only looks in the frame's own module.
     let keyword_root = matches!(root, Root::Keyword(_));
     // `a?.b`, `a?[0]`: Phase 1 refuses either on its shape (2026-10-24).
+    let new_array = matches!(root, Root::NewArray(_) | Root::Refused(_));
     let null_conditional = matches!(root, Root::Group(_))
         || links.iter().any(|l| match l {
             Link::Member { null_conditional, .. } | Link::Index { null_conditional, .. } | Link::Call { null_conditional, .. } => *null_conditional,
         });
-    (has_call || has_type_args || has_index_expr || keyword_root || null_conditional).then_some(Chain { root, links })
+    (has_call || has_type_args || has_index_expr || keyword_root || null_conditional || new_array).then_some(Chain { root, links })
 }
 
 /// Whether a chain's own spine -- its members, indexes and calls, not their arguments --
@@ -168,9 +177,19 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
         // chain: what `?.` skips stops at the parenthesis.
         ExprKind::Paren(inner) if !links.is_empty() && conditional_spine(inner) => Some(Root::Group(inner.clone())),
         ExprKind::Paren(inner) => walk(inner, links),
+        ExprKind::New { ty, args, array_sizes, .. }
+            if args.is_empty() && (ty.is_none() || !array_sizes.is_empty() || ty.as_ref().is_some_and(|t| !t.array_ranks.is_empty())) =>
+        {
+            Some(Root::NewArray(Box::new(expr.clone())))
+        }
         ExprKind::Member { receiver, name, type_args, null_conditional } => {
             links.push(Link::Member { name: name.clone(), type_args: type_args.clone(), null_conditional: *null_conditional });
             walk(receiver, links)
+        }
+        ExprKind::Index { receiver, .. }
+            if matches!(&receiver.kind, ExprKind::New { ty: Some(_), array_sizes, initializer, .. } if !array_sizes.is_empty() && initializer.is_empty()) =>
+        {
+            Some(Root::Refused("Invalid rank specifier: expected ',' or ']'".to_string()))
         }
         ExprKind::Index { receiver, args, null_conditional } if !args.is_empty() => {
             links.push(Link::Index { args: args.clone(), span: expr.span, null_conditional: *null_conditional });
@@ -426,6 +445,11 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
         Root::Literal(lit) => Carried::Computed(
             primitive::literal(lit).map_err(|e| Error::Message(e.message()))?,
         ),
+        Root::Refused(sentence) => return Err(Error::Message(sentence.clone())),
+        Root::NewArray(new) => {
+            let (built, kept) = new_array(new, source, frame, modules)?;
+            return continue_chain_kept(built, chain.links, None, source, frame, modules, Some(kept));
+        }
         // `(a?.b).c`: the parenthesised chain on its own, short-circuit and all.
         Root::Group(inner) => match chain_of(inner) {
             Some(inner) => walk_chain(inner, source, frame, modules)?,
@@ -1113,7 +1137,9 @@ fn carry_value(value: cil::Value, declared: &str, lead: &str, k: &mut Kept<'_>) 
     Ok(match value {
         cil::Value::Obj(r) => match k.memory.value_of(r) {
             Some(live) => Carried::Live(live.clone()),
-            None => Carried::Computed(CsValue::Null),
+            // A null element is a null of the element type: `new string[2][0]` is a null
+            // `string`.
+            None => Carried::Typed { value: None, type_name: declared.to_string() },
         },
         cil::Value::Str(text) => Carried::Computed(CsValue::String(text)),
         other => match cs_type(declared).and_then(|t| super::intrinsic::as_primitive(t, &other)) {
@@ -3804,6 +3830,136 @@ pub fn evaluate_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: 
 }
 
 // =========================================================================================
+// Array creation (C# §12.8.17.5)
+// =========================================================================================
+
+/// `new T[] { a, b }`, `new T[n]` (zeroed), `new T[n] { ... }` (`n` must be the count, a
+/// constant) and `new[] { a, b }` (the element type is the elements' best common type, C#
+/// §12.6.3.15, here: one type all of them convert to implicitly, else CS0826): a
+/// single-dimensional array built in an interpretation's heap, each element converted to the
+/// element type as an argument is to a parameter (CS0029 where it does not convert). It is
+/// handed to the chain walk with its interpretation, as `Where`'s iterator is.
+///
+/// **How one renders, decided by the struct-copy rule's reasoning** (the user's 2026-10-24
+/// decision shows a struct copy read-only): a copy has no identity, so showing its fields shows
+/// a value the program could hold too; an array is an object, and showing one shows an object
+/// the program does not have -- question 8's stage 2, which is not decided. So an array the
+/// expression built is consumed (`.Length`, `[i]`, a call on it) and **refused as an answer**,
+/// with the same sentence as any object the interpretation built. Never shown as if the program
+/// held it.
+fn new_array<'a>(new: &Expr, source: &str, frame: &'a FrameInfo, modules: &'a Modules) -> Result<(Carried, Kept<'a>)> {
+    let ExprKind::New { ty, initializer, array_sizes, .. } = &new.kind else {
+        return Err(Error::State("an array creation that is not one".into()));
+    };
+    let quoted = new.span.slice(source).unwrap_or_default();
+    let lead = format!("'{quoted}' is not evaluated: ");
+    let (element_ref, length) = match (ty, array_sizes.as_slice()) {
+        (Some(t), []) if t.array_ranks == [1] => {
+            let mut element = t.clone();
+            element.array_ranks.clear();
+            (Some(element), None)
+        }
+        (Some(t), [size]) if t.array_ranks.is_empty() => (Some(t.clone()), Some(size)),
+        (None, []) => (None, None),
+        _ => {
+            return Err(Error::Unsupported(format!(
+                "{lead}only a single-dimensional array is built here (a jagged or multi-dimensional one is not)"
+            )))
+        }
+    };
+    let mut elements = Vec::with_capacity(initializer.len());
+    let mut texts = Vec::with_capacity(initializer.len());
+    for expr in initializer {
+        texts.push(expr.span.slice(source).unwrap_or_default().to_string());
+        elements.push(argument(expr, source, frame, modules).map_err(|e| match e {
+            Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!(
+                "{lead}its element '{}' is not evaluated",
+                expr.span.slice(source).unwrap_or_default()
+            )),
+            other => other,
+        })?);
+    }
+    let length = match length {
+        None => None,
+        Some(size) => {
+            let n = match fold::fold(size, &mut fold::ConstantsOnly).ok().and_then(|o| primitive::convert(&o.value, CsType::Int).ok().map(|v| (v, o.constant))) {
+                Some((CsValue::Int(n), constant)) if n >= 0 => (n as usize, constant),
+                Some((CsValue::Int(_), _)) => return Err(Error::Message(format!("{lead}the size of an array cannot be negative"))),
+                _ => return Err(Error::Unsupported(format!("{lead}its size is not a constant this evaluates"))),
+            };
+            if !initializer.is_empty() && (!n.1 || n.0 != initializer.len()) {
+                return Err(Error::Message(if n.1 {
+                    format!("An array initializer of length '{}' is expected", n.0)
+                } else {
+                    "A constant value is expected".to_string()
+                }));
+            }
+            if n.0 > 4096 {
+                return Err(Error::Unsupported(format!("{lead}an array of {} elements is more than this builds", n.0)));
+            }
+            Some(n.0)
+        }
+    };
+    let element_ty = match &element_ref {
+        Some(t) => instantiate::type_from_ast(t, frame, modules)?,
+        None => best_common_type(&elements, modules).ok_or_else(|| Error::Message("No best type found for implicitly-typed array".to_string()))?,
+    };
+    let element_name = types::type_name(&element_ty, modules)?;
+    for (arg, text) in elements.iter().zip(&texts) {
+        if conversion(arg, &element_name, None).is_none() {
+            // C#'s CS0031 for a constant that does not fit, CS0029 for anything else.
+            let fits_some_way = matches!(&arg.value, Carried::Computed(v) if cs_type(&element_name).is_some_and(|t| primitive::cast(t, v).is_ok()));
+            return Err(Error::Message(if arg.constant && fits_some_way && cs_type(&arg.type_name).is_some() {
+                format!("Constant value '{text}' cannot be converted to a '{element_name}'")
+            } else {
+                format!("Cannot implicitly convert type '{}' to '{element_name}'", arg.type_name)
+            }));
+        }
+    }
+    let module = modules.iter().next().map(|(_, m)| m).ok_or_else(|| Error::State("no module is loaded".into()))?;
+    let array_ty = instantiate::composite(module, ELEMENT_TYPE_SZARRAY, 1, &element_ty)?;
+    let type_name = types::type_name(&array_ty, modules)?;
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame)).with_frame_info(frame);
+    let mut interpreter = cil::Interpreter::new(cil::Budget::default());
+    let mut items = Vec::with_capacity(elements.len());
+    if elements.is_empty() {
+        for _ in 0..length.unwrap_or(0) {
+            items.push(memory.zero_value(&element_ty).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?);
+        }
+    } else {
+        for mut arg in elements {
+            // A constant reaches a narrower element type by C#'s constant conversion
+            // (`new byte[] { 1, 2 }`), which `conversion` has already allowed; the call site's
+            // conversion knows only the implicit ones, so the value is converted here.
+            if let (true, Carried::Computed(v), Some(target)) = (arg.constant, &arg.value, cs_type(&element_name)) {
+                if let Ok(converted) = primitive::cast(target, v) {
+                    arg.value = Carried::Computed(converted);
+                }
+            }
+            items.push(to_stack(arg, &element_name, &mut memory, &lead, source)?);
+        }
+    }
+    let (array_id, element_id) = (memory.type_id(&array_ty), memory.type_id(&element_ty));
+    let value = interpreter
+        .build_array(array_id, element_id, items)
+        .ok_or_else(|| Error::Message(format!("{lead}the evaluation ran out of heap")))?;
+    Ok((Carried::Built { value, ty: array_ty, type_name, lead }, Kept { memory, interpreter }))
+}
+
+/// The best common type of `new[] { ... }`'s elements, narrowly: the one element type every
+/// element converts to implicitly. `None` when there is none, which is C#'s CS0826 -- `null`
+/// on its own included.
+fn best_common_type(elements: &[Arg], modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let candidates: Vec<&Arg> = elements.iter().filter(|a| a.ty.is_some()).collect();
+    for candidate in &candidates {
+        if elements.iter().all(|a| conversion(a, &candidate.type_name, None).is_some()) {
+            return candidate.ty.clone().or_else(|| named_type_of(&candidate.type_name, modules));
+        }
+    }
+    None
+}
+
+// =========================================================================================
 // `x is T` (C# §12.12.12)
 // =========================================================================================
 
@@ -4262,6 +4418,8 @@ mod tests {
             Root::BareCall { name, type_args, .. } if type_args.is_empty() => format!("bare call {name}"),
             Root::BareCall { name, type_args, .. } => format!("bare call {name}<{}>", type_args.len()),
             Root::Group(_) => "group".to_string(),
+            Root::NewArray(_) => "new array".to_string(),
+            Root::Refused(_) => "refused".to_string(),
         };
         Some((root, chain.links.len()))
     }
