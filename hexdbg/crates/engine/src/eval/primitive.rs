@@ -308,6 +308,11 @@ pub enum PrimError {
     DivideByZero,
     /// `System.OverflowException`, which only decimal throws — the integral types wrap.
     Overflow,
+    /// A pattern's variable read on a path where it is unassigned. Only the fold's typing of a
+    /// branch it will not take gets here -- C#'s definite assignment refuses every other use
+    /// before evaluation (`eval::patterns`) -- so it is a value nobody reads, like a throw the
+    /// short circuit skipped (2026-10-25).
+    Unassigned(String),
 }
 
 impl PrimError {
@@ -319,7 +324,7 @@ impl PrimError {
             PrimError::NoUnaryOperator { .. } => "CS0023",
             PrimError::NullOperand { .. } => "CS8310",
             PrimError::NoConversion { .. } => "CS0030",
-            PrimError::Lifted | PrimError::DivideByZero | PrimError::Overflow => return None,
+            PrimError::Lifted | PrimError::DivideByZero | PrimError::Overflow | PrimError::Unassigned(_) => return None,
         })
     }
 
@@ -347,6 +352,7 @@ impl PrimError {
             PrimError::Lifted => "the operator is lifted to a nullable type".to_string(),
             PrimError::DivideByZero => "Attempted to divide by zero".to_string(),
             PrimError::Overflow => "Value was either too large or too small for a Decimal".to_string(),
+            PrimError::Unassigned(name) => format!("Use of unassigned local variable '{name}'"),
         }
     }
 }

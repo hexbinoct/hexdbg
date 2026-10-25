@@ -327,6 +327,12 @@ x is var x and var y
 f(x is int? n)
 x as int ? a : b
 x as int? ?? 0
+x is (Shade)1
+x is (A)b
+x is (int)-1
+x is (A)
+x is (A) or B
+x is (A.B)c
 $"{x is null}"
 $"{x switch { _ => 0 }}"
 

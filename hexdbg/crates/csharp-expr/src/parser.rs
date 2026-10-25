@@ -877,7 +877,21 @@ impl Parser {
     fn parse_primary_pattern(&mut self, arm: bool) -> Option<Pattern> {
         let start = self.span();
         match self.peek().clone() {
-            TokenKind::LParen => return self.parse_parenthesised_pattern(arm),
+            TokenKind::LParen => {
+                // `(Shade)1` is a cast, so a constant; `(A)` alone and `(int)` are not.
+                // `(A) or B` combines two patterns: `or` and `and` are no cast's operand here.
+                let checkpoint = self.checkpoint();
+                let cast = self.try_parse_cast();
+                let combinator = matches!(&cast, Some(Expr { kind: ExprKind::Cast { operand, .. }, .. })
+                    if matches!(&operand.kind, ExprKind::Ident { name, .. } if is_combinator(name)));
+                self.rewind(checkpoint);
+                if cast.is_some() && !combinator {
+                    let value = self.parse_binary(precedence::SHIFT)?;
+                    let span = value.span;
+                    return Some(Pattern { kind: PatternKind::Constant(Box::new(value)), span });
+                }
+                return self.parse_parenthesised_pattern(arm);
+            }
             TokenKind::LBrace => {
                 let properties = self.parse_property_clause()?;
                 let designation = self.parse_optional_designation(arm);

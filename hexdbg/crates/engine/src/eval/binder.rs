@@ -4083,6 +4083,99 @@ pub(super) fn is_type_test(operand: &Expr, ty: &TypeRef, source: &str, frame: &F
 }
 
 // =========================================================================================
+// What `eval::patterns` needs of the binder (2026-10-25)
+// =========================================================================================
+
+/// A pattern's input, evaluated as an argument is: the program's value where there is one,
+/// the C# primitive it holds or was computed as, a struct copy, or a typed null.
+pub(super) struct PatternInput {
+    pub(super) live: Option<ComPtr<ICorDebugValue>>,
+    pub(super) value: Option<CsValue>,
+    pub(super) copy: Option<values::StructCopy>,
+    pub(super) null: bool,
+}
+
+/// [`PatternInput`] for `operand`: refused as an argument would be (a lambda, `void`, an
+/// object the interpretation built).
+pub(super) fn pattern_input(operand: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<PatternInput> {
+    let arg = argument(operand, source, frame, modules)?;
+    let none = PatternInput { live: None, value: None, copy: None, null: false };
+    Ok(match arg.value {
+        Carried::Live(v) => {
+            let null = values::is_null_reference(&v);
+            PatternInput { live: Some(v), null, ..none }
+        }
+        Carried::Computed(CsValue::Null) => PatternInput { null: true, ..none },
+        Carried::Computed(v) => PatternInput { value: Some(v), ..none },
+        Carried::Typed { value, .. } => PatternInput { null: value.is_none(), value, ..none },
+        Carried::Copy(copy) => PatternInput { copy: Some(copy), ..none },
+        Carried::Void => return Err(Error::Message("an expression that returns no value cannot be an operand".into())),
+        Carried::Lambda(_) => {
+            return Err(Error::Message(
+                "The first operand of an 'is' or 'as' operator may not be a lambda expression, anonymous method, or method group.".into(),
+            ))
+        }
+        Carried::Built { lead, type_name, .. } => return Err(built_refusal(&lead, &type_name)),
+    })
+}
+
+/// The type `expr` is *declared* as, worked out without evaluating it: a literal's, a
+/// local's or a parameter's slot (not the type of what it holds -- an `object` local holding
+/// 42 is an `object`), a field or property of the frame's class by its declaration, and
+/// members, indexes and calls off one by theirs ([`static_step`]). `None` for anything
+/// else: an operator, a lambda's parameter, a bare call.
+pub(super) fn declared_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    if let ExprKind::Paren(inner) = &expr.kind {
+        return declared_type(inner, source, frame, modules);
+    }
+    let mut links = Vec::new();
+    let root = walk(expr, &mut links)?;
+    links.reverse();
+    let mut ty = match root {
+        Root::Literal(lit) => {
+            let value = primitive::literal(&lit).ok()?;
+            instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok()?
+        }
+        Root::Keyword(_) => return None,
+        Root::Name { name, type_args } if type_args.is_empty() => {
+            if !super::LambdaScope::visible(source).iter().all(|a| a.name != name) {
+                return None;
+            }
+            let locals = frames::locals(frame, modules).ok()?;
+            match locals.iter().find(|(n, _)| *n == name) {
+                Some((n, v)) if n == "this" => values::peel(v).ok()?.ty,
+                // `$exception`, `$returnValue`: no signature declares them.
+                Some((n, _)) if n.starts_with('$') => return None,
+                Some(_) => super::patterns::declared_slot_type(&name, frame, modules)?,
+                None => enclosing_types(frame, modules).iter().find_map(|t| declared_member_type(t, &name, modules))?,
+            }
+        }
+        _ => return None,
+    };
+    for link in &links {
+        ty = static_step(&ty, link, source, frame, modules).ok()??;
+    }
+    Some(ty)
+}
+
+/// The C# primitive type of an expression typed rather than run, over operators, literals,
+/// casts and conditionals ([`lambda_body_type_with`]'s subset), with `params` the names it
+/// knows the types of and `leaf` typing anything else.
+pub(super) fn expression_type(expr: &Expr, params: &[(String, CsType)], leaf: &dyn Fn(&Expr) -> Option<CsType>) -> Option<(CsType, Option<CsValue>)> {
+    lambda_body_type_with(expr, params, leaf)
+}
+
+/// A Constant row's value (II.22.9), for an enum member's.
+pub(super) fn constant_blob(et: u32, bytes: &[u8]) -> Option<CsValue> {
+    constant_value(et, bytes)
+}
+
+/// The framework type a C# primitive's name denotes.
+pub(super) fn named_type_public(spelt: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    named_type_of(spelt, modules)
+}
+
+// =========================================================================================
 // Interpolated strings (C# §12.8.3)
 // =========================================================================================
 

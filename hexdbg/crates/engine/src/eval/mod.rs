@@ -29,6 +29,7 @@ pub mod instantiate;
 pub mod intrinsic;
 pub mod memory;
 pub mod names;
+pub mod patterns;
 pub mod primitive;
 
 use csharp_expr::ast::{Expr, ExprKind, Literal};
@@ -338,6 +339,14 @@ fn evaluate_in(
     // sentence, which is a large change to recorded behaviour disguised as a small one.
     if phase1_chain(tree, source).is_ok() {
         return evaluate_chain(tree, source, frame, modules);
+    }
+
+    // An expression with a pattern in it is checked as C# checks the variables its patterns
+    // declare, and holds their scope open while it is evaluated (2026-10-25); a `switch` that
+    // is the whole expression answers its chosen arm, which may be a live value.
+    let _patterns = patterns::prepare(tree, source, frame, modules)?;
+    if let Some(answer) = patterns::root(tree, source, frame, modules) {
+        return answer;
     }
 
     // Not a chain. A call next, because M3's binder answers shapes the fold cannot see
@@ -947,6 +956,8 @@ impl LambdaScope {
                 .rev()
                 .filter(|(source, _)| source == text)
                 .flat_map(|(_, bindings)| bindings.iter().cloned())
+                // the variables a pattern of the same expression has bound (2026-10-25)
+                .chain(patterns::bound(text))
                 .collect()
         })
     }
@@ -1062,15 +1073,10 @@ impl Leaves for DebuggeeLeaves<'_> {
                     other => FoldError::Leaf(other.to_string()),
                 });
         }
-        // `x is T`: a type test on the value's runtime type (2026-10-24).
-        if let ExprKind::Is { operand, ty } = &expr.kind {
-            return binder::is_type_test(operand, ty, self.text, self.frame, self.modules)
-                .map(|is| Operand::live(CsValue::Bool(is)))
-                .map_err(|e| match e {
-                    Error::Message(m) | Error::Unsupported(m) if !m.is_empty() => FoldError::Leaf(m),
-                    Error::Unsupported(_) => FoldError::NotPrimitive,
-                    other => FoldError::Leaf(other.to_string()),
-                });
+        // `x is T` (2026-10-24), `x is <pattern>`, a `switch`, and a variable a pattern
+        // declared (2026-10-25): `patterns`' own leaves.
+        if let Some(answer) = patterns::leaf(expr, self.text, self.frame, self.modules) {
+            return answer;
         }
         // `default` with no type and nothing to take one from (C#'s CS8716); a target-typed
         // one is the fold's (a cast, an operator's other operand).
