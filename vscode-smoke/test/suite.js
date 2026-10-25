@@ -578,10 +578,10 @@ async function attachSession(check) {
     fs.rmSync(copyDir, { recursive: true, force: true });
   }
 
-  // A program started paused for a diagnostics client (2026-10-24, Linux): its runtime waits
-  // before initialising its debugger, and the attach resumes it, catching it before its first
-  // line -- the breakpoint on `Main`'s first statement is hit.
-  if (process.platform === "linux") {
+  // A program started paused for a diagnostics client (2026-10-24 Linux, 2026-10-25 macOS):
+  // its runtime waits before initialising its debugger, and the attach resumes it, catching
+  // it before its first line -- the breakpoint on `Main`'s first statement is hit.
+  if (process.platform === "linux" || process.platform === "darwin") {
     clearBreakpoints();
     const firstLine = lineOf(source, 'if (args.Length > 0 && args[0] == "more")');
     vscode.debug.addBreakpoints([breakpointAt(source, firstLine)]);
@@ -591,10 +591,15 @@ async function attachSession(check) {
     let exit3 = null;
     paused.on("exit", (code) => (exit3 = code));
     try {
-      // Its socket is named for its pid and start time (field 22 of /proc/<pid>/stat): a dead
-      // process's socket under the same pid does not count.
+      // Its socket is named for its pid and start time (field 22 of /proc/<pid>/stat on Linux;
+      // on macOS the start in seconds, in $TMPDIR): a dead process's socket under the same pid
+      // does not count on Linux. On macOS any socket for the pid is taken, as the start time
+      // is not readable from here without a native call.
       const socketOf = () => {
         try {
+          if (process.platform === "darwin") {
+            return fs.readdirSync(os.tmpdir()).some((n) => n.startsWith(`dotnet-diagnostic-${paused.pid}-`) && n.endsWith("-socket"));
+          }
           const start = fs.readFileSync(`/proc/${paused.pid}/stat`, "utf8").split(") ")[1].split(" ")[19];
           return fs.existsSync(`/tmp/dotnet-diagnostic-${paused.pid}-${start}-socket`);
         } catch {

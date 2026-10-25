@@ -110,11 +110,11 @@ fn disassemble_decodes_the_frames_method_around_its_instruction_pointer() {
     // 3. The loop's call to `Add` (jitted by the call before the loop), on the call's line,
     //    named by where it lands; the result stored after it.
     let line_rows: Vec<&Instruction> = rows.iter().filter(|r| r.line == call_line).collect();
-    let call = line_rows.iter().position(|r| mnemonic(r) == if cfg!(target_arch = "x86_64") { "call" } else { "bl" }).unwrap_or_else(|| panic!("a call on line {call_line}: {line_rows:#?}"));
+    let call = line_rows.iter().position(|r| if cfg!(target_arch = "x86_64") { mnemonic(r) == "call" } else { matches!(mnemonic(r), "bl" | "blr") }).unwrap_or_else(|| panic!("a call on line {call_line}: {line_rows:#?}"));
+    // arm64 calls through a register loaded from a cell (measured on osx-arm64), followed
+    // back to where the register was built.
+    assert!(line_rows[call].text.ends_with("; Disasm.Program.Add(int a, int b)"), "{:?}", line_rows[call]);
     if cfg!(target_arch = "x86_64") {
-        // arm64 calls through a register loaded from a cell, which is not followed: the
-        // name is checked where it is built.
-        assert!(line_rows[call].text.ends_with("; Disasm.Program.Add(int a, int b)"), "{:?}", line_rows[call]);
         assert_eq!(mnemonic(line_rows[call + 1]), "mov", "the result is stored: {:?}", line_rows[call + 1]);
         assert!(line_rows[call + 1].text.contains("eax"), "{:?}", line_rows[call + 1]);
     }

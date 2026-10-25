@@ -50,7 +50,7 @@ dbgshim is found through `$HEXDBG_DBGSHIM`, beside the binary, or the
 | `symbolOptions` | none | `searchPaths` (symbol-server URLs or folders), `searchMicrosoftSymbolServer`, `searchNuGetOrgSymbolServer`, `cachePath`: PDBs for modules that have none beside them; used with `justMyCode: false`. Off unless set. ROADMAP §4D. |
 | `sourceLinkOptions` | none | `{ "<URL pattern>": { "enabled": true } }`: which SourceLink URLs a source may be fetched from when it is not on disk. Off unless set. ROADMAP §4D. |
 | `suppressJITOptimizations` | `false` | Compile modules whose symbols a search found for debugging, so a step can enter them. |
-| `autoAttachChildProcesses` | `false` | Debug the .NET processes the program starts, each in a child session the client opens (`startDebugging`). Linux. ROADMAP §4F. |
+| `autoAttachChildProcesses` | `false` | Debug the .NET processes the program starts, each in a child session the client opens (`startDebugging`). Linux and macOS. ROADMAP §4F. |
 | `pipeTransport` | none | Read by the VS Code extension, not the adapter: run the adapter on another machine or in a container through `pipeProgram` (ssh, `docker exec`), with `pipeArgs`, `debuggerPath`, `pipeCwd`, `pipeEnv`, `quoteArgs` -- the C# extension's names. `vscode-extension/README.md`. |
 
 ## `attach`
@@ -64,7 +64,7 @@ dbgshim is found through `$HEXDBG_DBGSHIM`, beside the binary, or the
 `logging`, `symbolOptions`, `sourceLinkOptions`, `suppressJITOptimizations`,
 `autoAttachChildProcesses` and `pipeTransport` apply as for a launch. A process started paused for a diagnostics
 client (`DOTNET_DefaultDiagnosticPortSuspend=1`) is attached before its first line and then
-resumed (Linux, ROADMAP §4F).
+resumed (Linux and macOS, ROADMAP §4F).
 
 ## The settings file
 

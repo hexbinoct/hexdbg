@@ -5579,10 +5579,11 @@ fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
     code as i32
 }
 
-/// Linux: the status the PAL reaped, kept by `exitcode`'s `waitpid` -- waited for briefly,
-/// since `ExitProcess` can arrive before the reap. 0 when it is not known: a process this
-/// engine did not create (an attach, a launch in a terminal) is not its to reap.
-#[cfg(target_os = "linux")]
+/// Linux and macOS: the status `exitcode` kept (the PAL's reap through its `waitpid` on
+/// Linux, the kernel's exit event on macOS) -- waited for briefly, since `ExitProcess` can
+/// arrive first. 0 when it is not known: a process this engine did not create (an attach, a
+/// launch in a terminal) is not its to reap.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
     let Some(pid) = pid_of(process) else { return 0 };
     let deadline = Instant::now() + Duration::from_millis(500);
@@ -5597,8 +5598,8 @@ fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
     }
 }
 
-/// macOS: not read (`exitcode.rs` says why).
-#[cfg(all(unix, not(target_os = "linux")))]
+/// Other Unix: not read.
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
 fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
     0
 }

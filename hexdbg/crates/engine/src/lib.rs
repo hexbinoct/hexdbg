@@ -14,7 +14,7 @@ mod condition;
 mod disasm;
 mod display;
 mod error;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod exitcode;
 mod format;
 pub mod eval;

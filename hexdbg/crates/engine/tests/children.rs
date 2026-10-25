@@ -9,9 +9,8 @@
 //! when the watcher starts (an attach to a parent whose child is up) is announced as found
 //! late.
 //!
-//! Linux (the late case reads `/proc` itself; the watcher would read `ps` on macOS); needs
-//! `dotnet` and dbgshim.
-#![cfg(target_os = "linux")]
+//! Linux and macOS; needs `dotnet` and dbgshim.
+#![cfg(any(target_os = "linux", target_os = "macos"))]
 
 mod common;
 
@@ -183,17 +182,41 @@ fn children_are_not_watched_unless_asked() {
 fn running_child(parent: u32) -> u32 {
     let deadline = Instant::now() + WAIT;
     while Instant::now() < deadline {
-        for task in std::fs::read_dir(format!("/proc/{parent}/task")).into_iter().flatten().flatten() {
-            let children = std::fs::read_to_string(task.path().join("children")).unwrap_or_default();
-            for pid in children.split_whitespace().filter_map(|p| p.parse::<u32>().ok()) {
-                if std::fs::read_to_string(format!("/proc/{pid}/maps")).unwrap_or_default().contains("libcoreclr.so") {
-                    return pid;
-                }
+        for pid in children_of(parent) {
+            if runtime_loaded(pid) {
+                return pid;
             }
         }
         std::thread::sleep(Duration::from_millis(50));
     }
     panic!("no child of {parent} loaded a runtime");
+}
+
+#[cfg(target_os = "linux")]
+fn children_of(parent: u32) -> Vec<u32> {
+    let mut out = Vec::new();
+    for task in std::fs::read_dir(format!("/proc/{parent}/task")).into_iter().flatten().flatten() {
+        let children = std::fs::read_to_string(task.path().join("children")).unwrap_or_default();
+        out.extend(children.split_whitespace().filter_map(|p| p.parse::<u32>().ok()));
+    }
+    out
+}
+
+#[cfg(target_os = "linux")]
+fn runtime_loaded(pid: u32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/maps")).unwrap_or_default().contains("libcoreclr.so")
+}
+
+#[cfg(target_os = "macos")]
+fn children_of(parent: u32) -> Vec<u32> {
+    let out = Command::new("pgrep").args(["-P", &parent.to_string()]).output().expect("pgrep");
+    String::from_utf8_lossy(&out.stdout).split_whitespace().filter_map(|p| p.parse().ok()).collect()
+}
+
+#[cfg(target_os = "macos")]
+fn runtime_loaded(pid: u32) -> bool {
+    let out = Command::new("lsof").args(["-p", &pid.to_string(), "-Fn"]).output().expect("lsof");
+    String::from_utf8_lossy(&out.stdout).contains("libcoreclr.dylib")
 }
 
 #[test]

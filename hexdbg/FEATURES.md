@@ -55,7 +55,7 @@ expected to work but not yet measured. Linux arm64: built, not tested. No 32-bit
 - Modules (symbol status, optimized or not, path), loaded sources, and sources embedded in the
   PDB or fetched by SourceLink (off unless allowed, checked against the PDB's checksum), and PDBs
   fetched from symbol servers (off unless configured).
-- Disassembly of the JIT's code (x64; arm64 built, not tested), and the bytes behind a value
+- Disassembly of the JIT's code (x64 and arm64, a call's target named on both), and the bytes behind a value
   (read memory; write memory only inside a primitive value the stop has shown).
 
 ## Looking at values
@@ -105,9 +105,9 @@ refusal naming the exception (a change to answer it as Visual Studio does is hel
   or VS Code's terminal (`console: integratedTerminal`, Linux and macOS, so the program can read
   input), stop at entry, run without debugging (`noDebug`).
 - Attach by process id, by name (Linux, macOS), or to a process started paused for a debugger
-  (`DOTNET_DefaultDiagnosticPortSuspend=1`, Linux).
-- Debug the .NET processes the program starts (`autoAttachChildProcesses`, opt-in, Linux).
-- The program's real exit code (Linux), `sourceFileMap` for a program built elsewhere, console
+  (`DOTNET_DefaultDiagnosticPortSuspend=1`, Linux and macOS).
+- Debug the .NET processes the program starts (`autoAttachChildProcesses`, opt-in, Linux and macOS).
+- The program's real exit code (Linux and macOS), `sourceFileMap` for a program built elsewhere, console
   lines for exceptions thrown (and modules loaded, if asked), every unread setting named.
 
 ## For agents (experimental)
