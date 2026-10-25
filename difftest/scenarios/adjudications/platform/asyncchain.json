@@ -1,0 +1,29 @@
+{
+  "entries": {
+    "166d1ef6cb21e958": {
+      "left": "9 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): netcoredbg's .NET 10 arm composes the bottom of a pool thread's stack differently by platform. On linux-arm64 it lists System.Threading.Thread.StartCallback() below WorkerThreadStart(); on darwin-arm64 (and linux-x64) it ends at WorkerThreadStart(), one frame fewer. Seen at every timer-resumed stop of asyncchain and modern, the same way each run. Runtime frames at the bottom only; the user's frames on top identical on both. expected.",
+      "pair": "asyncchain netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].frames",
+      "right": "10 items",
+      "verdict": "expected"
+    },
+    "50e1ff4a4fa329fb": {
+      "left": "9 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): netcoredbg's .NET 10 arm composes the bottom of a pool thread's stack differently by platform. On linux-arm64 it lists System.Threading.Thread.StartCallback() below WorkerThreadStart(); on darwin-arm64 (and linux-x64) it ends at WorkerThreadStart(), one frame fewer. Seen at every timer-resumed stop of asyncchain and modern, the same way each run. Runtime frames at the bottom only; the user's frames on top identical on both. expected.",
+      "pair": "asyncchain netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[1].frames",
+      "right": "10 items",
+      "verdict": "expected"
+    },
+    "ac445e1793178aec": {
+      "left": "9 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): netcoredbg's .NET 10 arm composes the bottom of a pool thread's stack differently by platform. On linux-arm64 it lists System.Threading.Thread.StartCallback() below WorkerThreadStart(); on darwin-arm64 (and linux-x64) it ends at WorkerThreadStart(), one frame fewer. Seen at every timer-resumed stop of asyncchain and modern, the same way each run. Runtime frames at the bottom only; the user's frames on top identical on both. expected.",
+      "pair": "asyncchain netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[2].frames",
+      "right": "10 items",
+      "verdict": "expected"
+    }
+  },
+  "rules": []
+}

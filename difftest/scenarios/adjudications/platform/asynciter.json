@@ -47,6 +47,14 @@
       "path": ".stops[3].frames",
       "right": "6 items",
       "verdict": "expected"
+    },
+    "d909285c904ac2d4": {
+      "left": "7 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the race asynciter.json records as flaky on the hexdbg pairing (6 or 7 frames at after_await): AddAsync's 'await Task.Yield()' queues its continuation to the pool before Main has awaited the task AddAsync returns, so whether the [Async] AsyncIter.Program.Main() caller frame is there depends on whether Main's continuation was registered when the pool thread reached the breakpoint. The Mac's run had it (7), the container's did not (6); sharpdbg found Main in both its runs. flaky.",
+      "pair": "asynciter hexdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[3].frames",
+      "right": "6 items",
+      "verdict": "flaky"
     }
   },
   "rules": []

@@ -1,0 +1,37 @@
+{
+  "entries": {
+    "22835f5bedc5d05a": {
+      "left": "'4463332240'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): sharpdbg expands an exception's TargetSite (a RuntimeMethodInfo), whose m_handle is a per-process pointer and whose MetadataToken is CoreLib's token for the method -- 100666243 in the Mac's CoreLib 10.0.11, 100666239 in the container's 10.0.13. Different CoreLib builds number their methods differently; nothing about the debugger. expected.",
+      "pair": "nodeviews sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].scopes[0:Locals].variables[17:segment].children[17:TargetSite].children[0:m_handle].value",
+      "right": "'281472018832992'",
+      "verdict": "expected"
+    },
+    "3e6eaeb0c0746ce1": {
+      "left": "'100666243'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): sharpdbg expands an exception's TargetSite (a RuntimeMethodInfo), whose m_handle is a per-process pointer and whose MetadataToken is CoreLib's token for the method -- 100666243 in the Mac's CoreLib 10.0.11, 100666239 in the container's 10.0.13. Different CoreLib builds number their methods differently; nothing about the debugger. expected.",
+      "pair": "nodeviews sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].scopes[0:Locals].variables[17:segment].children[17:TargetSite].children[23:MetadataToken].value",
+      "right": "'100666239'",
+      "verdict": "expected"
+    },
+    "54e5bbea97beecc6": {
+      "left": "'100666243'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): sharpdbg expands an exception's TargetSite (a RuntimeMethodInfo), whose m_handle is a per-process pointer and whose MetadataToken is CoreLib's token for the method -- 100666243 in the Mac's CoreLib 10.0.11, 100666239 in the container's 10.0.13. Different CoreLib builds number their methods differently; nothing about the debugger. expected.",
+      "pair": "nodeviews sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].scopes[0:Locals].variables[18:defaultSegment].children[17:TargetSite].children[23:MetadataToken].value",
+      "right": "'100666239'",
+      "verdict": "expected"
+    },
+    "d75f20b800e4d27a": {
+      "left": "'4463332240'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): sharpdbg expands an exception's TargetSite (a RuntimeMethodInfo), whose m_handle is a per-process pointer and whose MetadataToken is CoreLib's token for the method -- 100666243 in the Mac's CoreLib 10.0.11, 100666239 in the container's 10.0.13. Different CoreLib builds number their methods differently; nothing about the debugger. expected.",
+      "pair": "nodeviews sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].scopes[0:Locals].variables[18:defaultSegment].children[17:TargetSite].children[0:m_handle].value",
+      "right": "'281472018832992'",
+      "verdict": "expected"
+    }
+  },
+  "rules": []
+}

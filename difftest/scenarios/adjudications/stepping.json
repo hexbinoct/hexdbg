@@ -8,6 +8,14 @@
       "right": "\"The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "028a96d29aa2e33c": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
@@ -256,6 +264,22 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "20f7ab0598bac19f": {
+      "left": "7 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "15 items",
+      "verdict": "flaky"
+    },
+    "22a33b1ef722b76a": {
+      "left": "7 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "2318c6cd4085770a": {
       "left": "<absent>",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -360,6 +384,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "311dc3f398ec8a38": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "3203bc74ed1c2d48": {
       "left": "<absent>",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -384,12 +416,28 @@
       "right": "\"The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "3587b8c9fa2ae9af": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "35e9b32294d08e5a": {
       "left": "5 items",
       "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].steps[0].frames",
       "right": "14 items",
+      "verdict": "flaky"
+    },
+    "365b3403373220c3": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "13 items",
       "verdict": "flaky"
     },
     "380c8034dd044dd3": {
@@ -696,6 +744,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "6300152d9d3ae5b1": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "641045d8fec61010": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
@@ -927,6 +983,22 @@
       "path": ".stops[0].steps[2].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "85fc9c062918dd0b": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
+    "8690781a2d86827c": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "14 items",
+      "verdict": "flaky"
     },
     "8746c256facfbb49": {
       "left": "12 items",
@@ -1192,6 +1264,14 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "ade7e1b0668dbb49": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "aea601026eb04e52": {
       "left": "5 items",
       "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
@@ -1207,6 +1287,14 @@
       "path": ".stops[5].steps[1].evaluate.$returnValue.type",
       "right": "'int'",
       "verdict": "gap"
+    },
+    "b5ec172115fc4749": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "b85082005fc44d2f": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
@@ -1352,6 +1440,14 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "ca4045ef5f060853": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "ca9a46d706d8e0ff": {
       "left": "False",
       "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
@@ -1480,6 +1576,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "de81e2959dd8fa02": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "e16d62e92989a76d": {
       "left": "12 items",
       "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
@@ -1503,6 +1607,14 @@
       "path": ".stops[4].frames",
       "right": "13 items",
       "verdict": "expected"
+    },
+    "e3dcf720e678c136": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "14 items",
+      "verdict": "flaky"
     },
     "e459655cef3794ce": {
       "left": "'Program.cs'",
@@ -1568,6 +1680,14 @@
       "right": "5 members; only here: n",
       "verdict": "gap"
     },
+    "eaf32b01ff2a263b": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "eb45ddff32d3274a": {
       "left": "12 items",
       "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
@@ -1616,6 +1736,14 @@
       "right": "5 items",
       "verdict": "flaky"
     },
+    "ef98a855303e95db": {
+      "left": "7 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "effddc139318f56e": {
       "left": "12 items",
       "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
@@ -1623,6 +1751,22 @@
       "path": ".stops[4].steps[0].frames",
       "right": "14 items",
       "verdict": "gap"
+    },
+    "f27ea18f29cad09f": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
+    "f6933a491004041d": {
+      "left": "6 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "f78b17daab44d017": {
       "left": "5 items",

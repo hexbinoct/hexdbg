@@ -24,6 +24,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0eeb4b5997145445": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the runtime-version entry recorded on linux-x64 (9 against 11): netcoredbg/net10.0 here also lists System.Threading.Thread.StartCallback() at the bottom (10 frames), so frames[9] is StartCallback() where the .NET 9 arm, which ends at WorkerThreadStart(), has ThreadPoolWorkQueue.Dispatch(). The .NET 9 arm's TimerQueue.FireNextTimers() and Dispatch() above WorkerThreadStart are the recorded .NET 9 / .NET 10 composition; runtime frames only, the user's frames on top identical. expected.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
     "1569f8b06d2765ad": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -56,6 +64,14 @@
       "right": "14 items",
       "verdict": "expected"
     },
+    "22ccec7888efa399": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the runtime-version entry recorded on linux-x64 (9 against 11): netcoredbg/net10.0 here also lists System.Threading.Thread.StartCallback() at the bottom (10 frames), so frames[9] is StartCallback() where the .NET 9 arm, which ends at WorkerThreadStart(), has ThreadPoolWorkQueue.Dispatch(). The .NET 9 arm's TimerQueue.FireNextTimers() and Dispatch() above WorkerThreadStart are the recorded .NET 9 / .NET 10 composition; runtime frames only, the user's frames on top identical. expected.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[1].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "2a6d0acd2143fb4a": {
       "left": "\"error: The name 'input' does not exist in the current context\"",
       "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
@@ -79,6 +95,22 @@
       "path": ".stops[1].evaluate.innerLocal.result",
       "right": "\"error: The name 'innerLocal' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "449f8dca9436c477": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the runtime-version entry recorded on linux-x64 (9 against 11): netcoredbg/net10.0 here also lists System.Threading.Thread.StartCallback() at the bottom (10 frames), so frames[9] is StartCallback() where the .NET 9 arm, which ends at WorkerThreadStart(), has ThreadPoolWorkQueue.Dispatch(). The .NET 9 arm's TimerQueue.FireNextTimers() and Dispatch() above WorkerThreadStart are the recorded .NET 9 / .NET 10 composition; runtime frames only, the user's frames on top identical. expected.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "4610ff416f285ec8": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "15 items",
+      "verdict": "expected"
     },
     "49173231b094f4c4": {
       "left": "False",
@@ -120,6 +152,14 @@
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
+    "6b833df102b8f02b": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "6bca2ba6132655e7": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -134,6 +174,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[2].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "7714cb1a18cf3c6a": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the runtime-version entry recorded on linux-x64 (9 against 11): netcoredbg/net10.0 here also lists System.Threading.Thread.StartCallback() at the bottom (10 frames), so frames[9] is StartCallback() where the .NET 9 arm, which ends at WorkerThreadStart(), has ThreadPoolWorkQueue.Dispatch(). The .NET 9 arm's TimerQueue.FireNextTimers() and Dispatch() above WorkerThreadStart are the recorded .NET 9 / .NET 10 composition; runtime frames only, the user's frames on top identical. expected.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].frames",
+      "right": "11 items",
       "verdict": "expected"
     },
     "785e9fa79abbfc0a": {
@@ -176,6 +224,14 @@
       "right": "\"error: The name 'input' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "88ea8d63624f614f": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "898d1754bb84db9b": {
       "left": "9 items",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). Here, under a timer (Task.Delay's continuation), netcoredbg's .NET 9 arm lists System.Threading.TimerQueue.FireNextTimers() and System.Threading.ThreadPoolWorkQueue.Dispatch() between TimerQueueTimer.Fire() and WorkerThreadStart() where its .NET 10 arm lists neither (frames[8] is the first frame that differs, 9 against 11 in all). Runtime frames only; the user's frame on top is the same.",
@@ -216,6 +272,14 @@
       "right": "\"The name 'input' does not exist in the current context\"",
       "verdict": "expected"
     },
+    "ac9550550a18fe6d": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "14 items",
+      "verdict": "expected"
+    },
     "ae42edc5889b3669": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (names not in scope at this stop: the scenario evaluates Inner's innerLocal and input and Fanned's n at every stop). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -248,6 +312,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d8fe373bbe6ec7dd": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "db6c91c1c5e6884c": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "defa0a23b90c3f86": {
       "left": "9 items",
       "note": "2026-10-24: hexdbg's awaiting-caller frames (ROADMAP 4E, frames::async_callers), read off the heap. Below the physical frames -- with ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, the two-against-one class -- hexdbg lists at `inner` [Async] AsyncChain.Program.Middle(int value), [Async] AsyncChain.Program.Outer(int seed) and [Async] AsyncChain.Program.Main() on the lines of the awaits each is suspended on (48, 40, 24; Outer's is its third await and Middle's its second, so <>1__state indexed the PDB's awaits), the same three frames sharpdbg reconstructs, line and column for line and column; and at both `fanned` stops [Async] AsyncChain.Program.Main() on its Task.WhenAll line (25), found through the combinator's promise, a task whose own continuation is Main -- which sharpdbg does not look through. netcoredbg lists the physical stack only, which is not wrong, only less. Deterministic: every caller registers its continuation microseconds after the call and the timers fire 100-200 ms later. expected, value-keyed on the counts (9 vs 14, 9 vs 12); engine/tests/async_stack.rs checks the same frames, their locals and their refusals.",
@@ -256,12 +336,28 @@
       "right": "12 items",
       "verdict": "expected"
     },
+    "df3d4f9ff23ca503": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the runtime-version entry recorded on linux-x64 (9 against 11): netcoredbg/net10.0 here also lists System.Threading.Thread.StartCallback() at the bottom (10 frames), so frames[9] is StartCallback() where the .NET 9 arm, which ends at WorkerThreadStart(), has ThreadPoolWorkQueue.Dispatch(). The .NET 9 arm's TimerQueue.FireNextTimers() and Dispatch() above WorkerThreadStart are the recorded .NET 9 / .NET 10 composition; runtime frames only, the user's frames on top identical. expected.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "e960bc66e9236c61": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".breakpoints[1].message",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "ef4785485cc1d758": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the runtime-version entry recorded on linux-x64 (9 against 11): netcoredbg/net10.0 here also lists System.Threading.Thread.StartCallback() at the bottom (10 frames), so frames[9] is StartCallback() where the .NET 9 arm, which ends at WorkerThreadStart(), has ThreadPoolWorkQueue.Dispatch(). The .NET 9 arm's TimerQueue.FireNextTimers() and Dispatch() above WorkerThreadStart are the recorded .NET 9 / .NET 10 composition; runtime frames only, the user's frames on top identical. expected.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[1].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
     },
     "f49e997b5924a8ba": {

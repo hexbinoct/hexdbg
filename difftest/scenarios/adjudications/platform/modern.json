@@ -1,0 +1,13 @@
+{
+  "entries": {
+    "09bbc7535b2c6c74": {
+      "left": "16 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): netcoredbg's .NET 10 arm composes the bottom of a pool thread's stack differently by platform. On linux-arm64 it lists System.Threading.Thread.StartCallback() below WorkerThreadStart(); on darwin-arm64 (and linux-x64) it ends at WorkerThreadStart(), one frame fewer. Seen at every timer-resumed stop of asyncchain and modern, the same way each run. Runtime frames at the bottom only; the user's frames on top identical on both. expected.",
+      "pair": "modern netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].frames",
+      "right": "17 items",
+      "verdict": "expected"
+    }
+  },
+  "rules": []
+}
