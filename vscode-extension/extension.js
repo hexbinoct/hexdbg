@@ -1,0 +1,179 @@
+// The hexdbg extension: the `hexdbg` debug type, its adapter found and started, a process
+// picker for attach, and F5 without a launch.json (build the workspace's project, then debug
+// it). The adapter is the whole debugger; this file only finds it and hands VS Code the
+// configuration. Settings are documented in hexdbg/CONFIGURATION.md.
+const vscode = require("vscode");
+const path = require("path");
+const fs = require("fs");
+const cp = require("child_process");
+
+const EXE = process.platform === "win32" ? "hexdbg.exe" : "hexdbg";
+
+const { platformDir } = require("./tools/platform");
+
+/**
+ * The adapter to run: the `hexdbg.adapterPath` setting, else the build bundled in this
+ * extension, else `hexdbg` on PATH. The answer says where it came from, for the error.
+ */
+function findAdapter(extensionPath, setting) {
+  const tried = [];
+  if (setting) {
+    if (fs.existsSync(setting)) return { path: setting, tried };
+    tried.push(`hexdbg.adapterPath: ${setting} (not found)`);
+  }
+  const bundled = path.join(extensionPath, "bin", platformDir(), EXE);
+  if (fs.existsSync(bundled)) return { path: bundled, tried };
+  tried.push(`bundled: ${bundled} (not found)`);
+  for (const dir of (process.env.PATH || "").split(path.delimiter)) {
+    if (!dir) continue;
+    const candidate = path.join(dir, EXE);
+    if (fs.existsSync(candidate)) return { path: candidate, tried };
+  }
+  tried.push(`${EXE} on PATH (not found)`);
+  return { path: null, tried };
+}
+
+/** Every process this user can see: `{ pid, name, command }`. */
+function listProcesses() {
+  if (process.platform === "win32") {
+    const out = cp.execFileSync("powershell.exe", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"], { encoding: "utf8", maxBuffer: 64 << 20 });
+    const rows = JSON.parse(out || "[]");
+    return (Array.isArray(rows) ? rows : [rows]).map((r) => ({ pid: r.ProcessId, name: r.Name || "", command: r.CommandLine || "" }));
+  }
+  // `comm=` is cut at 15 characters on Linux; the name is taken from the command line's first
+  // word instead, which is the whole path.
+  const out = cp.execFileSync("ps", ["-A", "-ww", "-o", "pid=", "-o", "args="], { encoding: "utf8", maxBuffer: 64 << 20 });
+  return out
+    .split("\n")
+    .map((line) => line.match(/^\s*(\d+)\s+(.*)$/))
+    .filter(Boolean)
+    .map(([, pid, command]) => ({ pid: Number(pid), name: path.basename(command.split(" ")[0] || ""), command }))
+    .filter((p) => p.pid !== process.pid);
+}
+
+/** Whether a process looks like .NET: `dotnet` itself, or a command naming a .dll. */
+function looksDotnet(p) {
+  return /^dotnet(\.exe)?$/i.test(p.name) || /\.dll(\s|"|$)/i.test(p.command);
+}
+
+/** `${command:pickProcess}`: a quick pick, .NET-looking processes first; the pid as a string. */
+async function pickProcess() {
+  let processes;
+  try {
+    processes = listProcesses();
+  } catch (e) {
+    vscode.window.showErrorMessage(`hexdbg: could not list processes: ${e.message}`);
+    return undefined;
+  }
+  processes.sort((a, b) => Number(looksDotnet(b)) - Number(looksDotnet(a)) || a.name.localeCompare(b.name) || a.pid - b.pid);
+  const picked = await vscode.window.showQuickPick(
+    processes.map((p) => ({ label: p.name || String(p.pid), description: String(p.pid), detail: p.command, pid: p.pid })),
+    { placeHolder: "Pick the process to attach to", matchOnDescription: true, matchOnDetail: true }
+  );
+  return picked ? String(picked.pid) : undefined;
+}
+
+/**
+ * The project F5 debugs when there is no launch.json: the one project file at the top of the
+ * workspace folder (else the only one a level below). Its target framework (the first of
+ * several) and the built program's path are MSBuild's answer (`-getProperty`), so
+ * Directory.Build.props, AssemblyName and OutputPath count as they do in the build.
+ */
+function findProject(folder) {
+  const projectFiles = (dir) => {
+    try {
+      return fs.readdirSync(dir).filter((f) => /\.(cs|fs|vb)proj$/i.test(f)).map((f) => path.join(dir, f));
+    } catch {
+      return [];
+    }
+  };
+  let found = projectFiles(folder);
+  if (found.length === 0) {
+    let dirs = [];
+    try {
+      dirs = fs.readdirSync(folder, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".") && !["bin", "obj", "node_modules"].includes(d.name));
+    } catch {}
+    found = dirs.flatMap((d) => projectFiles(path.join(folder, d.name)));
+  }
+  if (found.length !== 1) return { error: found.length === 0 ? "no project file in the workspace folder" : `${found.length} project files (${found.slice(0, 3).map((f) => path.relative(folder, f)).join(", ")}${found.length > 3 ? ", ..." : ""}); a launch.json says which to debug` };
+  const file = found[0];
+  const ask = (props, extra) => JSON.parse(cp.execFileSync("dotnet", ["msbuild", file, "-nologo", ...extra, ...props.map((p) => `-getProperty:${p}`)], { encoding: "utf8", cwd: path.dirname(file) })).Properties;
+  let framework;
+  let program;
+  try {
+    const tf = ask(["TargetFramework", "TargetFrameworks"], []);
+    framework = tf.TargetFramework || (tf.TargetFrameworks || "").split(";").map((f) => f.trim()).filter(Boolean)[0];
+    if (!framework) return { error: `${path.basename(file)} names no target framework` };
+    // One property asked for answers as bare text, not JSON.
+    program = cp.execFileSync("dotnet", ["msbuild", file, "-nologo", `-p:TargetFramework=${framework}`, "-p:Configuration=Debug", "-getProperty:TargetPath"], { encoding: "utf8", cwd: path.dirname(file) }).trim();
+  } catch (e) {
+    return { error: `could not read ${path.basename(file)} with dotnet msbuild: ${e.message.split("\n")[0]}` };
+  }
+  return { file, dir: path.dirname(file), program, framework };
+}
+
+/** `dotnet build` of `project` as a task, so its output is in the terminal; true on success. */
+async function build(project, folder) {
+  const task = new vscode.Task({ type: "process", hexdbg: "build" }, folder, "build", "hexdbg", new vscode.ProcessExecution("dotnet", ["build", project.file, "-f", project.framework, "-c", "Debug"]), "$msCompile");
+  const execution = await vscode.tasks.executeTask(task);
+  return new Promise((resolve) => {
+    const done = vscode.tasks.onDidEndTaskProcess((e) => {
+      if (e.execution === execution) {
+        done.dispose();
+        resolve(e.exitCode === 0);
+      }
+    });
+  });
+}
+
+function activate(context) {
+  context.subscriptions.push(
+    vscode.commands.registerCommand("hexdbg.pickProcess", pickProcess),
+    vscode.debug.registerDebugAdapterDescriptorFactory("hexdbg", {
+      createDebugAdapterDescriptor(session) {
+        const setting = vscode.workspace.getConfiguration("hexdbg").get("adapterPath");
+        const found = findAdapter(context.extensionPath, setting);
+        if (!found.path) {
+          throw new Error(`hexdbg: the debugger was not found. Looked for: ${found.tried.join("; ")}. Set hexdbg.adapterPath to a hexdbg build.`);
+        }
+        return new vscode.DebugAdapterExecutable(found.path, ["--interpreter=vscode"]);
+      },
+    }),
+    // The "Run and Debug" list: the workspace's project, offered without a launch.json.
+    vscode.debug.registerDebugConfigurationProvider("hexdbg", {
+      provideDebugConfigurations(folder) {
+        const project = folder && findProject(folder.uri.fsPath);
+        if (!project || project.error) return [];
+        return [{ name: `hexdbg: ${path.basename(project.program, ".dll")}`, type: "hexdbg", request: "launch", program: project.program, args: [], cwd: project.dir, stopAtEntry: false }];
+      }
+    }, vscode.DebugConfigurationProviderTriggerKind.Dynamic),
+    // Every start: an empty configuration (F5 with no launch.json) becomes the project's.
+    // launch.json itself starts from package.json's initialConfigurations.
+    vscode.debug.registerDebugConfigurationProvider("hexdbg", {
+      async resolveDebugConfiguration(folder, config) {
+        // F5 with no launch.json sends an empty configuration (or one with only a type, or
+        // `noDebug`); a launch with no program is completed the same way, its own settings kept.
+        if (config.request === "attach" || config.program) return config;
+        const ws = folder || (vscode.workspace.workspaceFolders || [])[0];
+        if (!ws) {
+          vscode.window.showErrorMessage("hexdbg: open a folder with a .NET project, or add a launch.json.");
+          return undefined;
+        }
+        const project = findProject(ws.uri.fsPath);
+        if (project.error) {
+          vscode.window.showErrorMessage(`hexdbg: ${project.error}.`);
+          return null; // null: VS Code opens launch.json
+        }
+        if (!(await build(project, ws))) {
+          vscode.window.showErrorMessage(`hexdbg: the build of ${path.basename(project.file)} failed; see the terminal.`);
+          return undefined;
+        }
+        return { name: `hexdbg: ${path.basename(project.program, ".dll")}`, args: [], cwd: project.dir, ...config, type: "hexdbg", request: "launch", program: project.program };
+      }
+    })
+  );
+  // The extension's API (`ext.activate()`'s answer), for its test.
+  return { findAdapter, findProject, listProcesses, looksDotnet, platformDir };
+}
+
+module.exports = { activate, deactivate() {}, findAdapter, findProject, listProcesses, looksDotnet, platformDir };

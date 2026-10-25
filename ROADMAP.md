@@ -1079,7 +1079,15 @@ by the real VS Code client in `vscode-smoke/`, an integration test with a throwa
 extension: 43 checks across two sessions pass on VS Code 1.138; 76 across four since
 2026-09-28, adding function breakpoints, `setExpression`, two threads on one breakpoint, a
 step over an `await`, restart and attach. The extension proper can
-start from its debug-type contribution and adapter-descriptor factory.)*
+start from its debug-type contribution and adapter-descriptor factory.)* *(2026-10-25: **the extension, first cut**,
+`vscode-extension/`: the `hexdbg` debug type with every setting the adapter reads in its
+launch/attach schema (checked both ways against `crates/hexdbg/src/settings.rs` by
+`test/schema.js`), the adapter found from `hexdbg.adapterPath`, the bundled build or `PATH`,
+`${command:pickProcess}`, and F5 with no launch.json building the folder's project and debugging
+the program MSBuild names. `npm run package` makes a one-platform `.vsix` (3.3 MB on linux-x64:
+the stripped adapter, dbgshim with its MIT notice). Its VS Code test, 11 checks, stops at a
+breakpoint through F5 with both the release build and the bundled one. Not published: the
+publisher namespace, the per-platform builds and the licence file are the user's.)*
 
 Rationale for the order: Phases 1–2 are what a user notices in the first ten minutes.
 Phase 3 is what actually closes the gap with vsdbg. Phase 4 is the differentiator, and
