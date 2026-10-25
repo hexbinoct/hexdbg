@@ -328,8 +328,10 @@ pub struct ExceptionDetails {
     pub inner: Option<Box<ExceptionDetails>>,
     /// The `StackTrace` property, as the program would answer it, on the outermost exception
     /// only, and only where `exceptionInfo` may read it (`render::exception_stack_trace`): a
-    /// call under `always`; absent otherwise, never rebuilt from the frames, which are the
-    /// stop's and not the exception's once it has been rethrown.
+    /// call under `always`. Where it is not read, `exceptionInfo` gives the exception's own
+    /// captured frames as the runtime records them (`render::exception_call_stack`, since
+    /// 2026-10-25), nothing run; never the stop's frames, which are not the exception's once
+    /// it has been rethrown.
     pub stack_trace: Option<String>,
 }
 
@@ -636,6 +638,9 @@ enum AsyncPhase {
     Resume,
     /// Waiting for the method to complete.
     Completing,
+    /// It completed with an awaiting caller found on the heap: waiting for that caller's
+    /// continuation at its await's resume offset, where the step out lands.
+    Awaiter,
 }
 
 impl Drop for AsyncStep {
@@ -3000,6 +3005,7 @@ impl Controller {
             // makes of it (`AsyncStepper::SetupStep`).
             let kind = match &asynch {
                 Some(ctx) if kind != StepKind::Out && ctx.at_end => StepKind::Out,
+                Some(ctx) if kind == StepKind::Over && ctx.at_yield => StepKind::Out,
                 _ => kind,
             };
             let (range, start) = match (kind, frame) {
@@ -3385,7 +3391,17 @@ impl Controller {
             Some(info) if matches!(s.reason, StopReason::Exception { .. }) || s.thread_id != thread_id => info.clone(),
             Some(_) | None => return Err(Error::State(format!("thread {thread_id} is not stopped on an exception"))),
         };
-        if s.process.func_eval.mode == FuncEvalMode::Never || thread_id != s.thread_id {
+        if thread_id != s.thread_id {
+            return Ok(info);
+        }
+        // Where it was thrown, from the runtime's record when the `StackTrace` property is
+        // not read (`render::exception_call_stack`: nothing runs in the program).
+        let thrown_at = |s: &Stopped| {
+            let exception = com_get!(s.thread, GetCurrentException => ICorDebugValue).ok()?;
+            render::exception_call_stack(&exception, &s.process.modules)
+        };
+        if s.process.func_eval.mode == FuncEvalMode::Never {
+            info.details.stack_trace = info.details.stack_trace.or_else(|| thrown_at(s));
             return Ok(info);
         }
         let allow = Self::allow(s, false);
@@ -3402,6 +3418,9 @@ impl Controller {
         if let Ok(details) = read {
             info.description = exception_description(&info.text, &details);
             info.details = details;
+        }
+        if info.details.stack_trace.is_none() {
+            info.details.stack_trace = thrown_at(s);
         }
         Ok(info)
     }
@@ -4956,8 +4975,12 @@ struct AsyncContext<'a> {
     /// is an ordinary one (netcoredbg: `AsyncVoidMethodBuilder`).
     is_void: bool,
     /// Where the method completes: the hidden code after its last visible point, and
-    /// the catch handler.
+    /// the catch handler. For an async iterator also each `yield return`'s hand-over, where
+    /// the awaiting consumer gets its value and runs while this `MoveNext` is suspended.
     completion_offsets: Vec<u32>,
+    /// An async iterator's IP is on a `yield return`: a step over it hands the value to the
+    /// consumer, which runs inside the hand-over, so it is the step out of the method.
+    at_yield: bool,
 }
 
 fn async_context<'a>(frame: &FrameInfo, modules: &'a Modules) -> Option<AsyncContext<'a>> {
@@ -4973,7 +4996,56 @@ fn async_context<'a>(frame: &FrameInfo, modules: &'a Modules) -> Option<AsyncCon
         .unwrap_or(false);
     let mut completion_offsets: Vec<u32> = pdb.sequence_points(frame.method_token).iter().map(|p| p.il_offset).filter(|&o| o > last_user).take(1).collect();
     completion_offsets.extend(info.catch_handler);
-    Some(AsyncContext { module: module_idx, info, at_end: frame.ip >= last_user, is_void, completion_offsets })
+    let yields = iterator_yield_blocks(frame, module);
+    let at_yield = !yields.is_empty() && statement_range(frame, modules).is_some_and(|range| leaves_to(frame, range, &yields));
+    completion_offsets.extend(&yields);
+    Some(AsyncContext { module: module_idx, info, at_end: frame.ip >= last_user, is_void, completion_offsets, at_yield })
+}
+
+/// The `yield return` hand-overs of an async iterator's `MoveNext`, the IL offset of each
+/// `<>v__promiseOfValueOrEnd.SetResult(true)` (`ldarg.0; ldflda; ldc.i4.1; call`), which
+/// every `yield return` leaves to once it has stored `<>2__current`. Roslyn's lowering
+/// (`AsyncIteratorMethodToStateMachineRewriter`), read off the IL: the PDB records the
+/// awaits of an async iterator but not its yields. Empty for any other `MoveNext`.
+fn iterator_yield_blocks(frame: &FrameInfo, module: &Module) -> Vec<u32> {
+    use cil::opcode::Instr;
+    let meta = &module.metadata;
+    let is_promise = |fd: u32| fd >> 24 == 0x04 && meta.field_props(fd).is_ok_and(|f| f.name == "<>v__promiseOfValueOrEnd");
+    let is_set_result = |t: u32| t >> 24 == 0x0A && meta.member_ref_props(t).is_ok_and(|m| m.name == "SetResult");
+    let Some(il) = frame_il(frame) else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut last: Vec<(u32, Instr)> = Vec::new();
+    let mut offset = 0u32;
+    while (offset as usize) < il.len() {
+        let Ok(decoded) = cil::opcode::decode(&il, offset) else { break };
+        last.push((offset, decoded.instr));
+        if last.len() > 4 {
+            last.remove(0);
+        }
+        if let [(at, Instr::LdArg(0)), (_, Instr::LdFldA(fd)), (_, Instr::LdcI4(1)), (_, Instr::Call(call))] = last.as_slice() {
+            if is_promise(fd.0) && is_set_result(call.0) {
+                out.push(*at);
+            }
+        }
+        offset = decoded.next;
+    }
+    out
+}
+
+/// Whether the IL in `range` of the frame's method holds a `leave` to one of `targets`.
+fn leaves_to(frame: &FrameInfo, range: (u32, u32), targets: &[u32]) -> bool {
+    let Some(il) = frame_il(frame) else { return false };
+    let mut offset = range.0;
+    while offset < range.1 && (offset as usize) < il.len() {
+        let Ok(decoded) = cil::opcode::decode(&il, offset) else { return false };
+        if let cil::opcode::Instr::Leave(delta) = decoded.instr {
+            if targets.contains(&((decoded.next as i64 + delta as i64) as u32)) {
+                return true;
+            }
+        }
+        offset = decoded.next;
+    }
+    false
 }
 
 impl AsyncStep {
@@ -5097,19 +5169,98 @@ fn async_breakpoint(process: &mut Process, thread: &ComPtr<ICorDebugThread>, bp:
         }
         AsyncPhase::Completing => {
             // The method is about to complete. A user frame waiting below is a step out
-            // away (the caller ran `MoveNext` synchronously and has not awaited yet).
-            // Otherwise the awaiting caller's continuation runs inline inside `SetResult`,
-            // and a just-my-code step in through the runtime stops at its `MoveNext`
-            // entry; the prologue follow-up takes it to the resume label.
+            // away when the caller ran `MoveNext` synchronously and has not awaited yet.
+            // A method that was *resumed* has no caller on the stack: what is below it is
+            // whatever ran its continuation -- often the `SetResult` of the method it
+            // awaited, user code that has already finished. Its caller is the one awaiting
+            // its task, read off the heap as the `[Async]` frames are, and the step lands
+            // where that caller's continuation resumes, on whichever thread it runs.
+            // Resumed with no awaiting caller (a blocking wait on `async Main`'s task),
+            // there is nothing to step out to and the program runs on. Otherwise the
+            // awaiting caller's continuation runs inline inside `SetResult`, and a
+            // just-my-code step in through the runtime stops at its `MoveNext` entry; the
+            // prologue follow-up takes it to the resume label.
             let _ = process.async_step.take();
             let waiting_below = frames.iter().skip(1).any(|f| f.user_code);
+            if !(waiting_below && started_synchronously(&frames, &process.modules)) {
+                if let Some((caller, resume)) = awaiting_resume(top, &process.modules) {
+                    let bp = il_breakpoint(&caller, resume)?;
+                    let instance = caller.logical.as_ref().and_then(strong_handle);
+                    trace(|| format!("AsyncComplete: awaited by {} (IL_{:04X}), waiting at its resume IL_{resume:04X}", caller.name, caller.ip));
+                    process.async_step = Some(AsyncStep {
+                        thread_id: tid,
+                        kind: StepKind::Out,
+                        module: caller.module.unwrap_or(usize::MAX),
+                        method_token: caller.method_token,
+                        phase: AsyncPhase::Awaiter,
+                        instance,
+                        breakpoints: vec![(resume, bp)],
+                    });
+                    process.step_plan = None;
+                    return Ok(Some(None));
+                }
+                if waiting_below {
+                    trace(|| "AsyncComplete: resumed and awaited by nothing; running on".to_string());
+                    process.step_plan = None;
+                    return Ok(Some(None));
+                }
+            }
             let (kind, range) = if waiting_below { (StepKind::Out, None) } else { (StepKind::Into, statement_range(top, &process.modules)) };
             let stepper = make_stepper(thread, kind, range)?;
             process.steppers.push(stepper);
             process.step_plan = Some(StepPlan { kind: StepKind::Out, start: None, filtered: false, target: None });
             Ok(Some(None))
         }
+        AsyncPhase::Awaiter => {
+            // The awaiting caller resumed: the step out lands here, in the hidden code
+            // after its await, which is shown as the await's statement.
+            let _ = process.async_step.take();
+            process.step_plan = None;
+            for s in process.steppers.drain(..) {
+                let _ = com_call!(s, Deactivate);
+            }
+            Ok(Some(Some((thread.clone(), StopReason::Step))))
+        }
     }
+}
+
+/// Whether the async `MoveNext` on top of `frames` is running its first segment, called
+/// synchronously through the builder's `Start` from its kickoff method (or, for an async
+/// iterator, from `MoveNextAsync`), rather than resumed as a continuation.
+fn started_synchronously(frames: &[FrameInfo], modules: &Modules) -> bool {
+    let (Some(top), Some(below)) = (frames.first(), frames.get(1)) else { return false };
+    if below.name.contains("AsyncMethodBuilderCore.Start<") {
+        return true;
+    }
+    let kickoff = top.module.and_then(|m| modules.get(m)).and_then(|m| m.pdb.as_ref()).and_then(|p| p.kickoff_method(top.method_token));
+    below.module == top.module && kickoff == Some(below.method_token)
+}
+
+/// The caller awaiting the async method on top of the stack -- its task's continuation,
+/// or for an async iterator the consumer awaiting its promise -- as `frames::async_callers`
+/// finds it, and the IL offset where that caller's continuation resumes.
+fn awaiting_resume(top: &FrameInfo, modules: &Modules) -> Option<(FrameInfo, u32)> {
+    let caller = frames::async_callers(std::slice::from_ref(top), modules).into_iter().next()?;
+    let pdb = modules.get(caller.module?)?.pdb.as_ref()?;
+    let resume = pdb.async_info(caller.method_token)?.awaits.iter().find(|a| a.yield_offset == caller.ip)?.resume_offset;
+    Some((caller, resume))
+}
+
+/// A strong handle on the object a reference points to (a state machine read off the heap).
+fn strong_handle(value: &ComPtr<ICorDebugValue>) -> Option<ComPtr<ICorDebugHandleValue>> {
+    let object = match value.cast::<ICorDebugReferenceValue>() {
+        Ok(r) => {
+            let mut is_null = 0i32;
+            com_call!(r, IsNull, &mut is_null).ok()?;
+            if is_null != 0 {
+                return None;
+            }
+            com_get!(r, Dereference => ICorDebugValue).ok()?
+        }
+        Err(_) => value.clone(),
+    };
+    let heap = object.cast::<ICorDebugHeapValue2>().ok()?;
+    com_get!(heap, CreateHandle => ICorDebugHandleValue, HANDLE_STRONG).ok()
 }
 
 /// `[DebuggerHidden]` or `[DebuggerStepThrough]` on the method, or `[DebuggerStepThrough]`
@@ -5178,17 +5329,33 @@ fn call_targets(frame: &FrameInfo, process: &Process) -> Vec<CallTarget> {
         };
         offset = decoded.next;
         let Some((type_name, method, own)) = token.and_then(|t| callee_name(module, t)) else { continue };
-        if (process.cfg.just_my_code && !own) || method.contains('<') || type_name.contains('<') {
+        // A local function is the user's own method under a generated name; anything else
+        // with one (a lambda's body, a record's `<Clone>$`) is the compiler's.
+        let local = local_function_name(&method);
+        if (process.cfg.just_my_code && !own) || (method.contains('<') && local.is_none()) || type_name.contains('<') {
             continue;
         }
         if process.cfg.step_filtering && (method.starts_with("get_") || method.starts_with("set_") || method.starts_with("op_")) {
             continue;
         }
         let short = type_name.rsplit(['.', '/', '+']).next().unwrap_or(&type_name).to_string();
-        let label = if method == ".ctor" { format!("new {short}") } else { format!("{short}.{method}") };
+        let label = match local {
+            Some(name) => format!("{short}.{name}"),
+            None if method == ".ctor" => format!("new {short}"),
+            None => format!("{short}.{method}"),
+        };
         out.push(CallTarget { type_name, method, label });
     }
     out
+}
+
+/// The name a local function was written with, from the one Roslyn emits for it:
+/// `<Containing>g__Name|4_0` (`g` is the local function kind in Roslyn's generated names).
+fn local_function_name(method: &str) -> Option<&str> {
+    let rest = method.strip_prefix('<')?;
+    let (_, after) = rest.split_once(">g__")?;
+    let name = after.split('|').next()?;
+    (!name.is_empty()).then_some(name)
 }
 
 /// A method token's declaring type (generic arguments and arity dropped) and name, and

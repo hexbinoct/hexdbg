@@ -423,12 +423,25 @@ pub fn async_callers(physical: &[FrameInfo], modules: &Modules) -> Vec<FrameInfo
         }
         let Ok(mut machine) = com_get!(il, GetArgument => ICorDebugValue, 0) else { continue };
         while out.len() < MAX_ASYNC_CALLERS {
-            let Some(task) = task_of(&machine, modules) else { break };
-            let Some(address) = object_address(&task) else { break };
-            if !seen_tasks.insert(address) {
-                break;
-            }
-            let continuation = crate::values::member(&task, "m_continuationObject", modules, None).ok();
+            let continuation = match task_of(&machine, modules) {
+                Some(task) => {
+                    let Some(address) = object_address(&task) else { break };
+                    if !seen_tasks.insert(address) {
+                        break;
+                    }
+                    crate::values::member(&task, "m_continuationObject", modules, None).ok()
+                }
+                // An async iterator has no task: its consumer awaits the iterator itself, as
+                // an `IValueTaskSource`, and the continuation is in its promise.
+                None => {
+                    let Some(state) = iterator_continuation(&machine, modules) else { break };
+                    let Some(address) = object_address(&machine) else { break };
+                    if !seen_tasks.insert(address) {
+                        break;
+                    }
+                    Some(state)
+                }
+            };
             let Some(next) = continuation.and_then(|c| awaiting_machine(&c, modules, 0)) else { break };
             let Some(caller) = logical_frame(&next, &frame.frame, modules) else { break };
             out.push(caller);
@@ -446,6 +459,17 @@ fn task_of(machine: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<ComPtr
     let builder = crate::values::member(machine, "<>t__builder", modules, None).ok()?;
     let task = crate::values::member(&builder, "m_task", modules, None).ok()?;
     (!crate::values::is_null_reference(&task) && is_task(&task, modules)).then_some(task)
+}
+
+/// Who awaits an async iterator: the consumer's `await` of `MoveNextAsync()` hands the
+/// iterator (an `IValueTaskSource<bool>`) its state-machine box, which
+/// `ManualResetValueTaskSourceCore<bool>.OnCompleted` keeps as `_continuationState` in the
+/// iterator's `<>v__promiseOfValueOrEnd` until the next `MoveNextAsync` resets it. `None`
+/// for any other state machine and while nothing awaits it.
+fn iterator_continuation(machine: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<ComPtr<ICorDebugValue>> {
+    let promise = crate::values::member(machine, "<>v__promiseOfValueOrEnd", modules, None).ok()?;
+    let state = crate::values::member(&promise, "_continuationState", modules, None).ok()?;
+    (!crate::values::is_null_reference(&state)).then_some(state)
 }
 
 fn object_address(v: &ComPtr<ICorDebugValue>) -> Option<u64> {

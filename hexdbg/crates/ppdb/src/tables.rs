@@ -691,7 +691,22 @@ impl PortablePdb {
         };
 
         let candidates = |method: usize| self.sequence_points[method].iter().filter(|p| visible(p) && p.end_line >= line);
-        let first_point = |method: usize| candidates(method).min_by_key(|p| (p.end_line, p.end_column)).copied();
+        // The point ending soonest is the statement on the line -- unless it starts *below*
+        // the line, which with a statement starting on (or spanning) the line means it is
+        // nested inside that statement: a switch expression's arm ends long before the
+        // `var r = x switch { ... };` holding it, and binding the arm meant a breakpoint on
+        // the statement's own line stopped only if that arm was taken (netcoredbg's rule,
+        // which this one was, has the same hole). The statement is what the line names:
+        // the outermost point starting on the line, else the innermost spanning it.
+        let first_point = |method: usize| {
+            let soonest = candidates(method).min_by_key(|p| (p.end_line, p.end_column)).copied()?;
+            if soonest.start_line <= line {
+                return Some(soonest);
+            }
+            let spanning = || candidates(method).filter(|p| p.start_line <= line);
+            let starting = spanning().filter(|p| p.start_line == line).min_by_key(|p| (p.start_column, p.il_offset));
+            starting.or_else(|| spanning().min_by_key(|p| (p.end_line, p.end_column))).copied().or(Some(soonest))
+        };
         let last_point = |method: usize| candidates(method).max_by_key(|p| (p.end_line, p.end_column)).copied();
         let Some(current) = first_point(result.method) else { return Vec::new() };
         let mut chosen = current;

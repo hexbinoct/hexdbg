@@ -273,8 +273,9 @@ fn resolve_type(name: &str, first: usize, modules: &Modules) -> Option<(usize, u
 /// `exceptionInfo`'s `details.stackTrace` (Visual Studio Code's exception widget shows it).
 /// The getter builds the text with a `System.Diagnostics.StackTrace`, whose frames come from
 /// the runtime, so it is a call: made under `always`, absent under `onRequest` and `never`.
-/// Nothing is put in its place: the exception's frames are in its `_stackTrace` bytes, and
-/// the stop's frames are not the exception's once it has been caught and rethrown.
+/// The stop's frames are not put in its place (they are not the exception's once it has been
+/// caught and rethrown); the exception's own, as the runtime records them, are
+/// ([`exception_call_stack`], 2026-10-25).
 pub(crate) fn exception_stack_trace(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<String> {
     if funceval::mode() == crate::settings::FuncEvalMode::Never {
         return None;
@@ -285,6 +286,100 @@ pub(crate) fn exception_stack_trace(exception: &ComPtr<ICorDebugValue>, modules:
         _ => None,
     }
     .filter(|t| !t.is_empty())
+}
+
+/// Where an exception was thrown, from the runtime's own record of it rather than from a
+/// call: `ICorDebugExceptionObjectValue::EnumerateExceptionCallStack`, which reads the
+/// exception's captured frames (the `_stackTrace` its throws filled in, every segment an
+/// `await` or `ExceptionDispatchInfo` carried) through the DAC, nothing run in the program.
+/// So under `onRequest` and `never` too, where the `StackTrace` getter is a call this
+/// setting does not make -- and those are the stops where it matters most: an exception
+/// that faulted a task and was rethrown by an awaiter stops at `ExceptionDispatchInfo.Throw`
+/// with no user frame on the stack at all (every unhandled exception out of `async Main`).
+///
+/// One line per frame, `   at Ns.Type.Method(params) in path:line N` where the module has
+/// symbols, as the property's own text reads; a state machine's `MoveNext` named for the
+/// method the user wrote, as the property names it; `[StackTraceHidden]` frames left out, as
+/// the property leaves them; and the property's separator after the last frame of a segment
+/// that was captured elsewhere, which it leaves out after an async method's frame. It is the debugger's rendering of the same frames, not the
+/// property's text: parameter types are C# keywords, and a generic method is named by its
+/// parameters, the instantiation not being recorded. `None` when the runtime has no frames.
+pub(crate) fn exception_call_stack(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<String> {
+    let peeled = values::peel(exception).ok()?;
+    if peeled.is_null {
+        return None;
+    }
+    let object = peeled.value.cast::<ICorDebugExceptionObjectValue>().ok()?;
+    let frames = com_get!(object, EnumerateExceptionCallStack => ICorDebugExceptionObjectCallStackEnum).ok()?;
+    let mut lines = Vec::new();
+    loop {
+        let mut frame = CorDebugExceptionObjectStackFrame { pModule: std::ptr::null_mut(), ip: 0, methodDef: 0, isLastForeignExceptionFrame: 0 };
+        let mut fetched = 0u32;
+        let hr = unsafe { (frames.vtbl().Next)(frames.as_raw(), 1, &mut frame, &mut fetched) };
+        if hr < 0 || fetched == 0 {
+            break;
+        }
+        // The enumerator keeps the module's reference; ours is taken and dropped here.
+        let module = unsafe { ComPtr::<ICorDebugModule>::clone_from_raw_opt(frame.pModule) };
+        let Some((line, in_async)) = module.and_then(|m| exception_frame_line(&m, frame.methodDef, frame.ip, modules)) else { continue };
+        lines.push(line);
+        // The property marks where a rethrow carried the trace, except after an async
+        // method's frame, where every `await` would mark one.
+        if frame.isLastForeignExceptionFrame != 0 && !in_async {
+            lines.push("--- End of stack trace from previous location ---".to_string());
+        }
+        if lines.len() > 512 {
+            break;
+        }
+    }
+    while lines.last().is_some_and(|l| l.starts_with("---")) {
+        lines.pop();
+    }
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// One frame of [`exception_call_stack`], and whether it is an async method's; `None` for a
+/// frame the property hides.
+fn exception_frame_line(raw: &ComPtr<ICorDebugModule>, method_def: u32, ip: u64, modules: &Modules) -> Option<(String, bool)> {
+    const HIDDEN: &str = "System.Diagnostics.StackTraceHiddenAttribute";
+    let (_, module) = modules.for_raw(raw).ok()?;
+    let meta = &module.metadata;
+    let props = meta.method_props(method_def).ok()?;
+    if meta.custom_attribute(method_def, HIDDEN).is_some() || meta.custom_attribute(props.class, HIDDEN).is_some() {
+        return None;
+    }
+    let pdb = module.pdb.as_ref();
+    // A state machine's `MoveNext` is the method the user wrote.
+    let named = pdb.and_then(|p| p.kickoff_method(method_def)).unwrap_or(method_def);
+    let name = crate::frames::method_display_name(meta, named, &[]).unwrap_or_else(|_| format!("<method 0x{named:08x}>"));
+    let mut line = format!("   at {name}");
+    let location = pdb.and_then(|pdb| {
+        // A recorded IP is a return address (of the call, or of the throw helper's call);
+        // the instruction it belongs to is the one before it.
+        let il = native_to_il(&module.function(method_def).ok()?, ip.checked_sub(1)?)?;
+        let point = pdb.location(method_def, il)?;
+        Some((pdb.documents().get(point.document)?.name.clone(), point.start_line))
+    });
+    if let Some((path, number)) = location {
+        line.push_str(&format!(" in {path}:line {number}"));
+    }
+    Some((line, pdb.is_some_and(|p| p.async_info(method_def).is_some())))
+}
+
+/// The IL offset whose native code holds `address`, in the function's current native code.
+fn native_to_il(function: &ComPtr<ICorDebugFunction>, address: u64) -> Option<u32> {
+    let code = com_get!(function, GetNativeCode => ICorDebugCode).ok()?;
+    let (mut start, mut size) = (0u64, 0u32);
+    com_call!(code, GetAddress, &mut start).ok()?;
+    com_call!(code, GetSize, &mut size).ok()?;
+    let offset = u32::try_from(address.checked_sub(start)?).ok().filter(|&o| o < size)?;
+    let mut count = 0u32;
+    com_call!(code, GetILToNativeMapping, 0, &mut count, std::ptr::null_mut()).ok()?;
+    let mut map = vec![COR_DEBUG_IL_TO_NATIVE_MAP { ilOffset: 0, nativeStartOffset: 0, nativeEndOffset: 0 }; count as usize];
+    com_call!(code, GetILToNativeMapping, count, &mut count, map.as_mut_ptr()).ok()?;
+    map.truncate(count as usize);
+    // Negative IL offsets are the prolog, the epilog and unmapped code.
+    map.iter().filter(|m| (m.ilOffset as i32) >= 0 && m.nativeStartOffset <= offset && offset < m.nativeEndOffset).map(|m| m.ilOffset).max()
 }
 
 pub(crate) fn exception_message(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<String> {

@@ -1,0 +1,120 @@
+{
+  "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "058b73c1beb3e4b5": {
+      "left": "True",
+      "note": "2026-10-25: netcoredbg binds a breakpoint on the first line of 'var result = o switch { ... };' (eight lines, Modern.Classify) to the sequence point ending soonest at or after the line -- the first arm's, 'Point { X: 0, Y: 0 } => \"origin\"', which this program never takes -- so it never stops on the statement and its run ends owing that stop (SymbolReader.ResolveBreakPoints, Position.First). hexdbg had the same rule (it was netcoredbg's, ppdb resolve_line) and the same hole until this date; it and sharpdbg bind the statement's first point and stop on its line before any arm is tested. gap: netcoredbg is worse. The stops both arms make are still compared.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".exited_before_stop",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "64658214da1a7106": {
+      "left": "16 items",
+      "note": "2026-10-25: at middle_after (Middle resumed inside Inner's SetResult, on a pool thread a timer woke) hexdbg lists below the physical frames ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() -- the recorded two-against-one bottom-of-stack class -- and then its awaiting-caller frames [Async] Modern.Program.Outer() and [Async] Modern.Program.Main() on the lines of the awaits each is suspended on (the outer_await and outer_call lines), as sharpdbg does; netcoredbg lists the physical stack only, which is not wrong, only less. The list is cut at the harness's 20 levels. expected, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "20 items",
+      "verdict": "expected"
+    },
+    "6566d559b8738682": {
+      "left": "16 items",
+      "note": "2026-10-25: at middle_after sharpdbg's extra frames are the bottom of the pool thread's stack -- ThreadPoolWorkQueue.Dispatch(), Thread.StartCallback() and [Native to Managed Transition], the recorded class -- and then its synthetic awaiting-caller frame Outer() on the line of its await (outer_await), which hexdbg lists too; netcoredbg lists the physical stack only, which is not wrong, only less. The list is cut at the harness's 20 levels. expected, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "20 items",
+      "verdict": "expected"
+    },
+    "7f4767b2b5c9b713": {
+      "left": "True",
+      "note": "2026-10-25: netcoredbg binds a breakpoint on the first line of 'var result = o switch { ... };' (eight lines, Modern.Classify) to the sequence point ending soonest at or after the line -- the first arm's, 'Point { X: 0, Y: 0 } => \"origin\"', which this program never takes -- so it never stops on the statement and its run ends owing that stop (SymbolReader.ResolveBreakPoints, Position.First). hexdbg had the same rule (it was netcoredbg's, ppdb resolve_line) and the same hole until this date; it and sharpdbg bind the statement's first point and stop on its line before any arm is tested. gap: netcoredbg is worse. The stops both arms make are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".exited_before_stop",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f58c84cc0c324969": {
+      "left": "2 members; middle_after, outer_end",
+      "note": "2026-10-25: netcoredbg binds a breakpoint on the first line of 'var result = o switch { ... };' (eight lines, Modern.Classify) to the sequence point ending soonest at or after the line -- the first arm's, 'Point { X: 0, Y: 0 } => \"origin\"', which this program never takes -- so it never stops on the statement and its run ends owing that stop (SymbolReader.ResolveBreakPoints, Position.First). hexdbg had the same rule (it was netcoredbg's, ppdb resolve_line) and the same hole until this date; it and sharpdbg bind the statement's first point and stop on its line before any arm is tested. gap: netcoredbg is worse. The stops both arms make are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops",
+      "right": "3 members; only here: switch_statement",
+      "verdict": "gap"
+    },
+    "fea22fcc2ce21934": {
+      "left": "2 members; middle_after, outer_end",
+      "note": "2026-10-25: netcoredbg binds a breakpoint on the first line of 'var result = o switch { ... };' (eight lines, Modern.Classify) to the sequence point ending soonest at or after the line -- the first arm's, 'Point { X: 0, Y: 0 } => \"origin\"', which this program never takes -- so it never stops on the statement and its run ends owing that stop (SymbolReader.ResolveBreakPoints, Position.First). hexdbg had the same rule (it was netcoredbg's, ppdb resolve_line) and the same hole until this date; it and sharpdbg bind the statement's first point and stop on its line before any arm is tested. gap: netcoredbg is worse. The stops both arms make are still compared.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "3 members; only here: switch_statement",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    }
+  ]
+}

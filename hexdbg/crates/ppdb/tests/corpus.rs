@@ -95,7 +95,7 @@ fn basics_pdb_matches_its_assembly_and_names_its_source() {
 
 #[test]
 fn every_break_marker_resolves_to_a_sequence_point_on_its_own_line() {
-    for project in ["Basics", "Stepping", "Graphs"] {
+    for project in ["Basics", "Stepping", "Graphs", "Modern"] {
         let dll = built(project, "net10.0");
         let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
         let program = repo_root().join("difftest/corpus").join(project).join("Program.cs");
@@ -113,6 +113,33 @@ fn every_break_marker_resolves_to_a_sequence_point_on_its_own_line() {
                 assert_eq!(back.document, doc);
             }
         }
+    }
+}
+
+#[test]
+fn a_switch_expression_statement_binds_to_the_statement_not_to_an_arm() {
+    // Modern.Classify: `var result = o switch { ... };` spans eight lines, and each arm's
+    // point ends before the statement's does. Binding the line to the point ending soonest
+    // put the breakpoint on the first arm, which stops only when that arm is taken (and
+    // here it never is). The statement's own line, and its brace lines, bind to the
+    // statement; an arm's line still binds to the arm.
+    let dll = built("Modern", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Modern/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let marker = |name: &str| markers(&program).into_iter().find(|(n, _)| n == name).unwrap().1;
+    let statement = marker("switch_statement");
+    let first = &pdb.resolve_line(doc, statement)[0];
+    let point = pdb.location(first.method_token, first.il_offset).unwrap();
+    assert_eq!((point.start_line, point.end_line), (statement, marker("switch_return") - 1), "the whole statement, from its first line to its closing line");
+    let lowest = pdb.sequence_points(first.method_token).iter().filter(|p| !p.hidden && p.start_line == statement).map(|p| p.il_offset).min().unwrap();
+    assert_eq!(first.il_offset, lowest, "the statement's first point, not the switch expression's inside it");
+    for line in [statement + 1, marker("switch_return") - 1] {
+        let hit = &pdb.resolve_line(doc, line)[0];
+        assert_eq!(hit.line, statement, "line {line}, inside the statement's span, binds to the statement");
+    }
+    for arm in ["arm_origin", "arm_when", "arm_tall", "arm_point", "arm_other"] {
+        assert_eq!(pdb.resolve_line(doc, marker(arm))[0].line, marker(arm), "{arm} binds to its own line");
     }
 }
 

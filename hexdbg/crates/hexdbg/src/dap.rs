@@ -62,8 +62,9 @@ fn non_empty(v: &Value) -> Option<String> {
 }
 
 /// DAP's `ExceptionDetails`: the message only when there is one, and the inner exception
-/// as the one-element array the schema makes it; `stackTrace` when the func-eval setting
-/// let the `StackTrace` property be read (`always`).
+/// as the one-element array the schema makes it; `stackTrace`: the `StackTrace` property
+/// where the func-eval setting lets it be read (`always`), else the runtime's record of the
+/// frames the exception was thrown through.
 fn exception_details_json(details: &ExceptionDetails) -> Value {
     let mut body = json!({
         "fullTypeName": details.full_type_name,
