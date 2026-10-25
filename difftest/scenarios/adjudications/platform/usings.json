@@ -1,5 +1,13 @@
 {
   "entries": {
+    "3ddfc225b823e314": {
+      "left": "'31/12/9999 11:59:59\\u202fPM'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): the DateTime local 'touched' (DateTime.MaxValue) rendered through its ToString(), which formats in the box's culture -- '31/12/9999 11:59:59 PM' with macOS ICU's narrow no-break space (U+202F) on the Mac, '12/31/9999 23:59:59' in the container's invariant culture. Both arms that call ToString (sharpdbg, and hexdbg under funcEval always) move together, which is the culture, not either debugger. expected.",
+      "pair": "usings sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'12/31/9999 23:59:59'",
+      "verdict": "expected"
+    },
     "51e24cbbdd56d5c5": {
       "left": "'31/12/9999 11:59:59 PM'",
       "note": "The DateTime local 'touched' as sharpdbg renders it, the value's ToString in each box's culture: win-x64 '31/12/9999 11:59:59 PM' with an ordinary space, linux-arm64 (the container's invariant culture) '12/31/9999 23:59:59'. Culture and ICU, not the debugger. expected.",
@@ -14,6 +22,14 @@
       "pair": "usings hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
       "right": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "expected"
+    },
+    "b00e0ce55a4dfbea": {
+      "left": "'{31/12/9999 11:59:59\\u202fPM}'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25): the DateTime local 'touched' (DateTime.MaxValue) rendered through its ToString(), which formats in the box's culture -- '31/12/9999 11:59:59 PM' with macOS ICU's narrow no-break space (U+202F) on the Mac, '12/31/9999 23:59:59' in the container's invariant culture. Both arms that call ToString (sharpdbg, and hexdbg under funcEval always) move together, which is the culture, not either debugger. expected.",
+      "pair": "usings hexdbg-always/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'{12/31/9999 23:59:59}'",
       "verdict": "expected"
     },
     "c7196603547188ec": {

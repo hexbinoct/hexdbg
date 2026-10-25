@@ -3984,6 +3984,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult>.TrySetResult(System.Threading.Tasks.VoidTaskResult result)'",
       "verdict": "gap"
     },
+    "61fdbb495fcf1167": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[23].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "621474c7caa1827f": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -5072,6 +5080,14 @@
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
+    "783b95003306db19": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[17].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "786b9a22fd32bb64": {
       "left": "'System.Threading.Tasks.Task.TrySetResult()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -5118,6 +5134,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[11].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "79bebcca92caaaef": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[11].frames",
+      "right": "12 items",
       "verdict": "expected"
     },
     "79f70e4c2d287f11": {
@@ -9399,6 +9423,14 @@
       "path": ".stops[0].steps[4].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "verdict": "gap"
+    },
+    "e196a956ad9924c7": {
+      "left": "10 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[29].frames",
+      "right": "12 items",
+      "verdict": "expected"
     },
     "e1b3638d71c082fe": {
       "left": "16 items",

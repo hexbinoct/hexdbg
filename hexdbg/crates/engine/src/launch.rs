@@ -210,7 +210,7 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
         let _swap = StdioSwap::install(&stdin.read, &stdout.write, &stderr.write)?;
         shim.create_process_for_launch(&cmdline, env.as_deref(), cfg.cwd.as_deref())?
     };
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     crate::exitcode::track(suspended.pid);
     // Our copies of the child's ends must close, or EOF never arrives on the readers.
     drop(stdin.read);
@@ -327,7 +327,64 @@ pub fn paused_at_startup(pid: u32) -> Option<PathBuf> {
     socket.exists().then_some(socket)
 }
 
-#[cfg(not(target_os = "linux"))]
+/// macOS: the same three facts, read without `/proc`. The environment is the process's
+/// `KERN_PROCARGS2`; the runtime's debugger is taken to be up when its transport pipe
+/// (`clr-debug-pipe-<pid>-...-in`) exists, which `Debugger::Startup` makes after the pause;
+/// the socket is named for the pid and the start time in seconds (`proc_pidinfo`). Measured
+/// 2026-10-25 (osx-arm64, .NET 10.0.11): a paused process has
+/// `$TMPDIR/dotnet-diagnostic-<pid>-<start seconds>-socket` and no transport pipe.
+#[cfg(target_os = "macos")]
+pub fn paused_at_startup(pid: u32) -> Option<PathBuf> {
+    let vars = macos_environment(pid)?;
+    let var = |name: &str| vars.iter().find_map(|v| v.strip_prefix(name).and_then(|r| r.strip_prefix('='))).map(str::to_string);
+    if var("DOTNET_DefaultDiagnosticPortSuspend").as_deref() != Some("1") {
+        return None;
+    }
+    let dir = var("TMPDIR").filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+    let pipe = format!("clr-debug-pipe-{pid}-");
+    let debugger_up = std::fs::read_dir(&dir).into_iter().flatten().flatten().any(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(&pipe) && n.ends_with("-in")));
+    if debugger_up {
+        return None;
+    }
+    let start = crate::children::libproc::bsd_info(pid)?.pbi_start_tvsec;
+    let socket = dir.join(format!("dotnet-diagnostic-{pid}-{start}-socket"));
+    socket.exists().then_some(socket)
+}
+
+/// A process's environment, from `sysctl` `KERN_PROCARGS2`: its argument count, its
+/// executable's path, padding, its arguments, then its environment, each NUL-terminated.
+#[cfg(target_os = "macos")]
+fn macos_environment(pid: u32) -> Option<Vec<String>> {
+    use std::ffi::{c_int, c_void};
+    extern "C" {
+        fn sysctl(name: *const c_int, namelen: u32, oldp: *mut c_void, oldlenp: *mut usize, newp: *const c_void, newlen: usize) -> c_int;
+    }
+    const CTL_KERN: c_int = 1;
+    const KERN_ARGMAX: c_int = 8;
+    const KERN_PROCARGS2: c_int = 49;
+    let mut argmax: c_int = 0;
+    let mut len = std::mem::size_of::<c_int>();
+    if unsafe { sysctl([CTL_KERN, KERN_ARGMAX].as_ptr(), 2, (&mut argmax as *mut c_int).cast(), &mut len, std::ptr::null(), 0) } != 0 || argmax <= 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; argmax as usize];
+    let mut len = buf.len();
+    if unsafe { sysctl([CTL_KERN, KERN_PROCARGS2, pid as c_int].as_ptr(), 3, buf.as_mut_ptr().cast(), &mut len, std::ptr::null(), 0) } != 0 || len < 4 {
+        return None;
+    }
+    let buf = &buf[..len];
+    let argc = i32::from_ne_bytes(buf[..4].try_into().ok()?) as usize;
+    let mut fields = buf[4..].split(|&b| b == 0);
+    // The executable's path, then the padding's empty fields.
+    fields.next()?;
+    let mut fields = fields.skip_while(|f| f.is_empty());
+    for _ in 0..argc {
+        fields.next()?;
+    }
+    Some(fields.take_while(|f| !f.is_empty()).map(|f| String::from_utf8_lossy(f).into_owned()).collect())
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn paused_at_startup(_pid: u32) -> Option<PathBuf> {
     None
 }

@@ -53,15 +53,13 @@ use crate::session::DebugEvent;
 
 /// How often the watcher looks. A `dotnet` child goes from its fork to its debugger transport
 /// -- past which it cannot be held -- in 10 to 18 ms on the Linux box this was measured on
-/// (2026-10-24, ten runs of corpus `Children/Parent`, load 5 on 4 cores), so on Linux the
-/// look is every millisecond, and cheap: the newest pid the kernel handed out
-/// (`/proc/loadavg`), with the tree read only when it has changed or every [`WALK`]. macOS
-/// has no such counter and asks `ps`, so it looks less often and catches fewer children at
-/// startup.
-#[cfg(not(target_os = "macos"))]
+/// (2026-10-24, ten runs of corpus `Children/Parent`, load 5 on 4 cores), so the look is
+/// every millisecond, and cheap: on Linux the newest pid the kernel handed out
+/// (`/proc/loadavg`), on macOS the root's tree itself (`proc_listchildpids`, a syscall per
+/// process in it), with the tree read in full only when that has changed or every [`WALK`].
+/// (macOS first asked `ps` every 50 ms; on an M4, 2026-10-25, the parent, its child and the
+/// child's exit all fit between two looks.)
 const POLL: Duration = Duration::from_millis(1);
-#[cfg(target_os = "macos")]
-const POLL: Duration = Duration::from_millis(50);
 
 /// How often the tree is read, and the tracked children's state checked, when no process has
 /// been created.
@@ -74,6 +72,14 @@ pub const HOLD: Duration = Duration::from_secs(30);
 /// How long a child still held when its parent's session ends (or the parent exits) is given
 /// for the session being opened for it to attach, before it is abandoned.
 const GRACE: Duration = Duration::from_secs(5);
+
+/// How often a tracked child is looked at for a mapped runtime that never announced itself:
+/// every walk where that is a read of `/proc`; on macOS it is an `lsof`, so once a second
+/// (well inside [`LATE`]).
+#[cfg(not(target_os = "macos"))]
+const RUNTIME_LOOK: Duration = WALK;
+#[cfg(target_os = "macos")]
+const RUNTIME_LOOK: Duration = Duration::from_secs(1);
 
 /// How long a child first seen with its runtime already mapped is given for the startup
 /// announcement before it is taken to have started before it was seen.
@@ -242,6 +248,8 @@ struct Tracked {
     registration: Option<StartupRegistration>,
     /// When its runtime was first seen mapped while no announcement had come.
     runtime_seen: Option<Instant>,
+    /// When it was last looked at for a mapped runtime ([`RUNTIME_LOOK`]).
+    runtime_looked: Option<Instant>,
     /// Handed to a session (announced at startup or late): not descended into.
     given: bool,
 }
@@ -282,7 +290,7 @@ fn run(root: u32, shim: DbgShim, events: Sender<DebugEvent>, stop: Arc<AtomicBoo
     let mut walked = Instant::now() - WALK;
     while !stop.load(Ordering::SeqCst) {
         // Nothing created since the last look and nothing due: look again shortly.
-        let now = newest_pid();
+        let now = newest_pid(root);
         if now == newest && walked.elapsed() < WALK && !now.is_empty() {
             std::thread::sleep(POLL);
             continue;
@@ -306,7 +314,7 @@ fn run(root: u32, shim: DbgShim, events: Sender<DebugEvent>, stop: Arc<AtomicBoo
             if ready {
                 // Its runtime is past the point a registration could hold it.
                 *hold.phase.lock().unwrap() = Phase::Late;
-                tracked.insert(pid, Tracked { hold, registration: None, runtime_seen: None, given: true });
+                tracked.insert(pid, Tracked { hold, registration: None, runtime_seen: None, runtime_looked: None, given: true });
                 let _ = events.send(DebugEvent::ChildProcess(ChildProcess { pid, command_line: command_line(pid), at_startup: false, hold: None }));
                 continue;
             }
@@ -314,7 +322,7 @@ fn run(root: u32, shim: DbgShim, events: Sender<DebugEvent>, stop: Arc<AtomicBoo
             if let Err(e) = &registration {
                 crate::session::trace(|| format!("children: RegisterForRuntimeStartup({pid}) failed: {e}"));
             }
-            tracked.insert(pid, Tracked { hold, registration: registration.ok(), runtime_seen: None, given: false });
+            tracked.insert(pid, Tracked { hold, registration: registration.ok(), runtime_seen: None, runtime_looked: None, given: false });
         }
         for (&pid, t) in tracked.iter_mut() {
             t.given |= t.hold.announced.load(Ordering::SeqCst);
@@ -329,8 +337,14 @@ fn run(root: u32, shim: DbgShim, events: Sender<DebugEvent>, stop: Arc<AtomicBoo
                     if !tree.contains(&pid) {
                         continue;
                     }
-                    if icordebug::proc::find_coreclr(pid).is_none() {
-                        continue;
+                    if t.runtime_seen.is_none() {
+                        if t.runtime_looked.is_some_and(|at| at.elapsed() < RUNTIME_LOOK) {
+                            continue;
+                        }
+                        t.runtime_looked = Some(Instant::now());
+                        if icordebug::proc::find_coreclr(pid).is_none() {
+                            continue;
+                        }
                     }
                     let seen = *t.runtime_seen.get_or_insert_with(Instant::now);
                     if seen.elapsed() < LATE {
@@ -420,14 +434,35 @@ fn transport_ready(pid: u32) -> bool {
     std::fs::read_dir(dir).into_iter().flatten().flatten().any(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix) && n.ends_with("-in")))
 }
 
-/// The last pid the kernel handed out (`/proc/loadavg`'s last field); empty where there is
-/// none to read, which makes every look a walk.
-fn newest_pid() -> String {
+/// What changes when a process is created: on Linux the last pid the kernel handed out
+/// (`/proc/loadavg`'s last field), on macOS `root`'s tree as pids; empty where there is
+/// neither, which makes every look a walk.
+fn newest_pid(root: u32) -> String {
     #[cfg(target_os = "linux")]
     if let Ok(text) = std::fs::read_to_string("/proc/loadavg") {
+        let _ = root;
         return text.split_whitespace().last().unwrap_or("").to_string();
     }
-    String::new()
+    #[cfg(target_os = "macos")]
+    {
+        let children = children_map(root);
+        let mut tree = Vec::new();
+        let mut stack = vec![root];
+        while let Some(pid) = stack.pop() {
+            for child in children(pid) {
+                if !tree.contains(&child) && child != root {
+                    tree.push(child);
+                    stack.push(child);
+                }
+            }
+        }
+        return format!("{tree:?}");
+    }
+    #[allow(unreachable_code)]
+    {
+        let _ = root;
+        String::new()
+    }
 }
 
 /// Whether `pid` is a running process (not a zombie). Linux reads `/proc`; elsewhere `ps`,
@@ -438,7 +473,14 @@ pub fn alive(pid: u32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat")).ok().and_then(|s| s.rsplit_once(')').map(|(_, rest)| !rest.trim_start().starts_with('Z'))).unwrap_or(false)
 }
 
-#[cfg(not(target_os = "linux"))]
+/// macOS: `proc_pidinfo`'s BSD info, whose status is `SZOMB` for a zombie; it fails for a
+/// process that is gone.
+#[cfg(target_os = "macos")]
+pub fn alive(pid: u32) -> bool {
+    libproc::bsd_info(pid).is_some_and(|info| info.pbi_status != libproc::SZOMB)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn alive(pid: u32) -> bool {
     std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().map(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).trim_start().starts_with('Z')).unwrap_or(false)
 }
@@ -499,7 +541,13 @@ fn parents() -> Vec<(u32, u32)> {
     out
 }
 
-#[cfg(not(target_os = "linux"))]
+/// macOS: `proc_listchildpids`, one syscall per process asked about.
+#[cfg(target_os = "macos")]
+fn children_map(_root: u32) -> Box<dyn Fn(u32) -> Vec<u32>> {
+    Box::new(libproc::children)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn children_map(_root: u32) -> Box<dyn Fn(u32) -> Vec<u32>> {
     let listing = std::process::Command::new("ps").args(["-axo", "pid=,ppid="]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     let parents: Vec<(u32, u32)> = listing
@@ -522,9 +570,96 @@ fn command_line(pid: u32) -> Vec<String> {
     std::process::Command::new("ps").args(["-o", "args=", "-p", &pid.to_string()]).output().map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().map(str::to_string).collect()).unwrap_or_default()
 }
 
+/// The two libproc calls the macOS watcher makes (`<libproc.h>`, `<sys/proc_info.h>`).
+#[cfg(target_os = "macos")]
+pub(crate) mod libproc {
+    use std::ffi::{c_int, c_void};
+
+    /// `struct proc_bsdinfo`.
+    #[repr(C)]
+    pub(crate) struct BsdInfo {
+        pub pbi_flags: u32,
+        pub pbi_status: u32,
+        pub pbi_xstatus: u32,
+        pub pbi_pid: u32,
+        pub pbi_ppid: u32,
+        pub pbi_uid: u32,
+        pub pbi_gid: u32,
+        pub pbi_ruid: u32,
+        pub pbi_rgid: u32,
+        pub pbi_svuid: u32,
+        pub pbi_svgid: u32,
+        pub rfu_1: u32,
+        pub pbi_comm: [u8; 16],
+        pub pbi_name: [u8; 32],
+        pub pbi_nfiles: u32,
+        pub pbi_pgid: u32,
+        pub pbi_pjobc: u32,
+        pub e_tdev: u32,
+        pub e_tpgid: u32,
+        pub pbi_nice: i32,
+        pub pbi_start_tvsec: u64,
+        pub pbi_start_tvusec: u64,
+    }
+
+    const PROC_PIDTBSDINFO: c_int = 3;
+    pub(crate) const SZOMB: u32 = 5;
+
+    extern "C" {
+        fn proc_pidinfo(pid: c_int, flavor: c_int, arg: u64, buffer: *mut c_void, size: c_int) -> c_int;
+        fn proc_listchildpids(ppid: c_int, buffer: *mut c_void, size: c_int) -> c_int;
+    }
+
+    pub(crate) fn bsd_info(pid: u32) -> Option<BsdInfo> {
+        let mut info = std::mem::MaybeUninit::<BsdInfo>::zeroed();
+        let size = std::mem::size_of::<BsdInfo>() as c_int;
+        let n = unsafe { proc_pidinfo(pid as c_int, PROC_PIDTBSDINFO, 0, info.as_mut_ptr().cast(), size) };
+        (n == size).then(|| unsafe { info.assume_init() })
+    }
+
+    /// `ppid`'s children; the buffer grows while the answer fills it.
+    pub(crate) fn children(ppid: u32) -> Vec<u32> {
+        let mut buf = vec![0 as c_int; 64];
+        loop {
+            let n = unsafe { proc_listchildpids(ppid as c_int, buf.as_mut_ptr().cast(), (buf.len() * 4) as c_int) };
+            if n <= 0 {
+                return Vec::new();
+            }
+            let n = n as usize;
+            if n < buf.len() {
+                return buf[..n].iter().filter(|&&p| p > 0).map(|&p| p as u32).collect();
+            }
+            buf.resize(buf.len() * 2, 0);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
+
+    /// macOS: the libproc calls name this process's children, and a zombie is not alive.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn libproc_lists_children_and_tells_a_zombie() {
+        let mut sleeps: Vec<_> = (0..3).map(|_| std::process::Command::new("sleep").arg("5").spawn().unwrap()).collect();
+        let quick = std::process::Command::new("true").spawn().unwrap();
+        let mine = libproc::children(std::process::id());
+        for s in &sleeps {
+            assert!(mine.contains(&s.id()), "{mine:?} lacks {}", s.id());
+            assert!(alive(s.id()));
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while alive(quick.id()) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!alive(quick.id()), "an exited, unreaped child is a zombie");
+        for s in &mut sleeps {
+            let _ = s.kill();
+            let _ = s.wait();
+        }
+    }
 
     #[test]
     #[cfg(target_os = "linux")]

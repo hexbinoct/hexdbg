@@ -87,10 +87,11 @@ fn a_held_process_is_launched_with_its_console() {
     let _ = holder.wait();
 }
 
-/// The exit code of a program the engine launched (`exitcode.rs`, Linux): the status the
-/// PAL reaps, kept by the `waitpid` the test binary exports. Under the internal console the
-/// read answers null, so `Main` returns `"(end of input)".Length`.
-#[cfg(target_os = "linux")]
+/// The exit code of a program the engine launched (`exitcode.rs`): on Linux the status the
+/// PAL reaps, kept by the `waitpid` the test binary exports; on macOS the kernel's exit
+/// event. Under the internal console the read answers null, so `Main` returns
+/// `"(end of input)".Length`.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn a_launched_program_reports_its_exit_code() {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());

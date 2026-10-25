@@ -3,11 +3,11 @@
 //! initialised, so `DebugActiveProcess` refuses it; the attach registers for the runtime's
 //! startup and resumes it with the diagnostics protocol's `ResumeRuntime`
 //! (`launch::paused_at_startup`, `launch::resume_runtime`), and the program is caught before
-//! its first line -- a breakpoint at the top of `Main` is hit. Linux only.
+//! its first line -- a breakpoint at the top of `Main` is hit. Linux and macOS.
 //!
 //! Needs `dotnet` and dbgshim (NuGet `Microsoft.Diagnostics.DbgShim.<rid>`); fails rather
 //! than skips without them.
-#![cfg(target_os = "linux")]
+#![cfg(any(target_os = "linux", target_os = "macos"))]
 
 mod common;
 

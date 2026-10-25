@@ -23,9 +23,9 @@
 //! The bytes are read with `ICorDebugProcess::ReadMemory`, which hides the debugger's own
 //! breakpoint patches, so a breakpoint's `int3` is shown as the instruction it replaced.
 //!
-//! x64 is decoded by iced-x86 (Intel syntax), arm64 by yaxpeax-arm. Only x64 has run: this
-//! was built on linux-x64, and the arm64 path is checked by a unit test on known encodings
-//! and nothing else.
+//! x64 is decoded by iced-x86 (Intel syntax), arm64 by yaxpeax-arm. Built on linux-x64; the
+//! arm64 path first ran live on osx-arm64 (2026-10-25), where calls go through registers
+//! (`decode_arm64`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -94,6 +94,14 @@ impl Arch {
         match self {
             Arch::X64 => 15,
             Arch::Arm64 => 4,
+        }
+    }
+
+    /// How many bytes at a call's target are read for the jump a precode makes.
+    fn precode_len(self) -> usize {
+        match self {
+            Arch::X64 => 15,
+            Arch::Arm64 => 16,
         }
     }
 }
@@ -170,11 +178,32 @@ fn decode_x64(start: u64, bytes: &[u8]) -> Vec<Decoded> {
     out
 }
 
+/// What a general-purpose register is known to hold, within a straight run of code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// This address, built by `movz`/`movk`, `adr`/`adrp` and `add`.
+    Address(u64),
+    /// The pointer loaded from the cell at this address (`ldr` from a known address).
+    Cell(u64),
+}
+
+/// arm64 calls and jumps to a register: the JIT builds an indirection cell's address
+/// (`movz`/`movk`, or `adrp` and `add`), loads it, and `blr`s the register; a precode loads
+/// a literal and `br`s. So each register's known value is followed through the run, and
+/// forgotten at any other write to it, at a call (the callee may change any) and at a branch
+/// (code after one may be reached from elsewhere). Measured 2026-10-25 (osx-arm64, .NET
+/// 10.0.11): `mov x2, #0x7330; movk x2, #0xe34, lsl #16; movk x2, #0x1, lsl #32;
+/// ldr x2, [x2]; blr x2` for a call to a method jitted before it.
 fn decode_arm64(start: u64, bytes: &[u8]) -> Vec<Decoded> {
     use yaxpeax_arch::{Decoder, U8Reader};
-    use yaxpeax_arm::armv8::a64::{InstDecoder, Opcode, Operand};
+    use yaxpeax_arm::armv8::a64::{InstDecoder, Opcode, Operand, SizeCode};
     let decoder = InstDecoder::default();
     let mut out = Vec::new();
+    let mut held: [Option<Held>; 32] = [None; 32];
+    let x = |op: &Operand| match *op {
+        Operand::Register(SizeCode::X, r) | Operand::RegisterOrSP(SizeCode::X, r) if r < 31 => Some(r as usize),
+        _ => None,
+    };
     for (i, word) in bytes.chunks(4).enumerate() {
         let address = start + 4 * i as u64;
         if word.len() < 4 {
@@ -185,18 +214,72 @@ fn decode_arm64(start: u64, bytes: &[u8]) -> Vec<Decoded> {
         }
         match decoder.decode(&mut U8Reader::new(word)) {
             Ok(inst) => {
-                let relative = match inst.operands[0] {
+                let ops = &inst.operands;
+                let relative = match ops[0] {
                     Operand::PCOffset(offset) => Some(Target::Direct(address.wrapping_add_signed(offset))),
                     _ => None,
+                };
+                let through = |held: &[Option<Held>; 32]| match x(&ops[0]).and_then(|r| held[r]) {
+                    Some(Held::Address(a)) => Some(Target::Direct(a)),
+                    Some(Held::Cell(c)) => Some(Target::Through(c)),
+                    None => None,
                 };
                 let (call, jump) = match inst.opcode {
                     Opcode::BL => (relative, None),
                     Opcode::B => (None, relative),
+                    Opcode::BLR => (through(&held), None),
+                    Opcode::BR => (None, through(&held)),
                     _ => (None, None),
                 };
+                // What this instruction leaves in its destination, when it is followed.
+                let dest = x(&ops[0]);
+                let value = match (inst.opcode, ops[1], ops[2]) {
+                    (Opcode::MOVZ, Operand::ImmShift(imm, shift), _) => Some(Held::Address((imm as u64) << shift)),
+                    (Opcode::MOVK, Operand::ImmShift(imm, shift), _) => match dest.and_then(|r| held[r]) {
+                        Some(Held::Address(a)) => Some(Held::Address((a & !(0xFFFFu64 << shift)) | ((imm as u64) << shift))),
+                        _ => None,
+                    },
+                    (Opcode::ADR, Operand::PCOffset(offset), _) => Some(Held::Address(address.wrapping_add_signed(offset))),
+                    (Opcode::ADRP, Operand::PCOffset(offset), _) => Some(Held::Address((address & !0xFFF).wrapping_add_signed(offset))),
+                    (Opcode::ADD, base, Operand::Immediate(imm)) => match x(&base).and_then(|r| held[r]) {
+                        Some(Held::Address(a)) => Some(Held::Address(a.wrapping_add(imm as u64))),
+                        _ => None,
+                    },
+                    (Opcode::ADD, base, Operand::ImmShift(imm, shift)) => match x(&base).and_then(|r| held[r]) {
+                        Some(Held::Address(a)) => Some(Held::Address(a.wrapping_add((imm as u64) << shift))),
+                        _ => None,
+                    },
+                    (Opcode::LDR, Operand::PCOffset(offset), _) => Some(Held::Cell(address.wrapping_add_signed(offset))),
+                    (Opcode::LDR, Operand::RegPreIndex(base, offset, false), _) => match held.get(base as usize).copied().flatten() {
+                        Some(Held::Address(a)) => Some(Held::Cell(a.wrapping_add_signed(offset as i64))),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let branch = matches!(inst.opcode, Opcode::B | Opcode::BR | Opcode::Bcc(_) | Opcode::CBZ | Opcode::CBNZ | Opcode::TBZ | Opcode::TBNZ | Opcode::RET);
+                if branch || call.is_some() || matches!(inst.opcode, Opcode::BL | Opcode::BLR) {
+                    held = [None; 32];
+                } else {
+                    // Any other write forgets the register; the second operand too, for the
+                    // instructions that write two (`ldp`) -- forgetting a source is only lost
+                    // knowledge, never a wrong answer.
+                    for op in &ops[..2] {
+                        if let Operand::Register(_, r) | Operand::RegisterOrSP(_, r) = *op {
+                            if (r as usize) < 32 {
+                                held[r as usize] = None;
+                            }
+                        }
+                    }
+                    if let (Some(r), Some(v)) = (dest, value) {
+                        held[r] = Some(v);
+                    }
+                }
                 out.push(Decoded { address, len: 4, text: inst.to_string(), invalid: false, call, jump });
             }
-            Err(_) => out.push(Decoded { address, len: 4, text: "??".into(), invalid: true, call: None, jump: None }),
+            Err(_) => {
+                held = [None; 32];
+                out.push(Decoded { address, len: 4, text: "??".into(), invalid: true, call: None, jump: None });
+            }
         }
     }
     out
@@ -656,9 +739,14 @@ fn landing(process: &ComPtr<ICorDebugProcess>, index: &CodeIndex, arch: Arch, ta
         if let Some(&m) = index.by_entry.get(&at) {
             return Some(index.methods[m].name.clone());
         }
-        let bytes = read_exact(process, at, arch.max_len()).or_else(|| read_exact(process, at, 4))?;
-        let first = decode(arch, at, &bytes).into_iter().next()?;
-        at = match first.jump? {
+        // x64's precode jumps in its first instruction; arm64's loads the target first
+        // (`ldr x11, <literal>; br x11`), so its first few are read for the jump.
+        let bytes = read_exact(process, at, arch.precode_len()).or_else(|| read_exact(process, at, arch.max_len())).or_else(|| read_exact(process, at, 4))?;
+        let jump = match arch {
+            Arch::X64 => decode(arch, at, &bytes).into_iter().next()?.jump,
+            Arch::Arm64 => decode(arch, at, &bytes).into_iter().take_while(|d| !d.invalid && d.call.is_none()).find_map(|d| d.jump),
+        };
+        at = match jump? {
             Target::Direct(a) => a,
             Target::Through(c) => cell(c)?,
         };
@@ -736,6 +824,20 @@ mod tests {
         assert_eq!(rows[2].jump, Some(Target::Direct(0x2004)));
         assert_eq!(rows[3].text, "ret");
         assert!(rows.iter().all(|d| !d.invalid));
+    }
+
+    #[test]
+    fn arm64_follows_a_call_through_a_register_to_its_cell() {
+        // As the JIT emitted it on osx-arm64: mov x2, #0x7330; movk x2, #0xe34, lsl #16;
+        // movk x2, #0x1, lsl #32; ldr x2, [x2]; blr x2; then a precode's ldr x11, [pc+8];
+        // br x11; and a blr whose register was overwritten (add x2, x2, x3) on the way.
+        let words: [u32; 10] = [0xD28E6602, 0xF2A1C682, 0xF2C00022, 0xF9400042, 0xD63F0040, 0x5800004B, 0xD61F0160, 0xD28E6602, 0x8B030042, 0xD63F0040];
+        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let rows = decode(Arch::Arm64, 0x3000, &bytes);
+        assert_eq!(rows.iter().map(|d| d.text.as_str()).take(5).collect::<Vec<_>>(), ["mov x2, #0x7330", "movk x2, #0xe34, lsl #16", "movk x2, #0x1, lsl #32", "ldr x2, [x2]", "blr x2"]);
+        assert_eq!(rows[4].call, Some(Target::Through(0x1_0E34_7330)));
+        assert_eq!(rows[6].jump, Some(Target::Through(0x3014 + 8)));
+        assert_eq!(rows[9].call, None, "x2 was overwritten by the add");
     }
 
     #[test]

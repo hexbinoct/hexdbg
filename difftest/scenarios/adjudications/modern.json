@@ -72,6 +72,22 @@
       "right": "True",
       "verdict": "expected"
     },
+    "a4cfe5f681f20f17": {
+      "left": "17 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "20 items",
+      "verdict": "expected"
+    },
+    "c27add7cd3e98307": {
+      "left": "17 items",
+      "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "20 items",
+      "verdict": "expected"
+    },
     "e960bc66e9236c61": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",

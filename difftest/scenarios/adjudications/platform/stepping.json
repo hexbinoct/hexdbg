@@ -16,6 +16,14 @@
       "right": "5 items",
       "verdict": "flaky"
     },
+    "023adf82a46f2dc2": {
+      "left": "'System.Threading.ExecutionContext.RunInternal()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "flaky"
+    },
     "03e78b101e4df110": {
       "left": "'System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
       "note": "PLATFORM linux-aarch64 vs darwin-arm64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on the Mac at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens.",
@@ -136,6 +144,14 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "1bd2127ebf5ba63b": {
+      "left": "'System.Threading.Tasks.Task<int>.TrySetResult()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[1].frames[5:System.Threading.Tasks.Task<int>.TrySetResult()].name",
+      "right": "'System.Threading.Thread.StartCallback()'",
+      "verdict": "flaky"
+    },
     "1e73ade436bcd326": {
       "left": "5 items",
       "note": "The await-continuation race, now witnessed on both Unix boxes against themselves, and the mirror image of the 2026-09-19 entry on this pairing. After 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is dispatched to the pool (5 frames through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). On 2026-09-19 this pairing was recorded as macOS 13 against Linux 5 and attributed to the .NET 9 patch (9.0.19 against 9.0.20). Today it is macOS 5 against Linux 13: darwin-arm64 at 9.0.19 unchanged took the dispatched shape on 2026-09-22 after inline on 09-14 and 09-18, and linux-aarch64 at 9.0.20 unchanged took the inline shape on 2026-09-23 after dispatched on 09-15 and 09-18. Two boxes, each contradicting itself at a fixed patch, in opposite directions: the debuggee's scheduling, the race the arm-vs-arm stepping.json records as flaky. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens; the 2026-09-19 entries on this pairing (13 against 5, re-noted flaky on 2026-09-22) match nothing today and go to the stale report, as their re-note said they would.",
@@ -150,6 +166,14 @@
       "pair": "stepping netcoredbg/net9.0 on darwin-arm64 vs linux-aarch64",
       "path": ".stops[5].steps[1].frames[4:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "verdict": "flaky"
+    },
+    "1f0756503975db28": {
+      "left": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[1].frames[4:System.Threading.Tasks.Task.RunContinuations()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
       "verdict": "flaky"
     },
     "2313931a509fbd17": {
@@ -288,12 +312,28 @@
       "right": "'System.Threading.Thread.StartCallback()'",
       "verdict": "flaky"
     },
+    "2f2b0347b1f0ceb7": {
+      "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[0].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
     "2f7c9ac2c65339b6": {
       "left": "'System.Threading.Tasks.Task<int>.TrySetResult(int result)'",
       "note": "PLATFORM linux-aarch64 vs win32-AMD64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on Windows at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens.",
       "pair": "stepping hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[4].steps[1].frames[5:System.Threading.Tasks.Task<int>.TrySetResult(int result)].name",
       "right": "'System.Threading.Thread.StartCallback()'",
+      "verdict": "flaky"
+    },
+    "2fba0e2f3cc88024": {
+      "left": "12 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[1].frames",
+      "right": "6 items",
       "verdict": "flaky"
     },
     "33f21dea203c644e": {
@@ -320,6 +360,14 @@
       "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "verdict": "flaky"
     },
+    "3587607ba63d6ae7": {
+      "left": "'System.Threading.ExecutionContext.RunInternal()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[1].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "flaky"
+    },
     "35feae67d6c09c03": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "note": "PLATFORM linux-aarch64 vs win32-AMD64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on Windows at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens.",
@@ -342,6 +390,14 @@
       "pair": "stepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[5].steps[1].frames[4:System.Threading.Tasks.Task.RunContinuations()].name",
       "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "flaky"
+    },
+    "3d38029c147c2b5b": {
+      "left": "12 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[1].frames",
+      "right": "6 items",
       "verdict": "flaky"
     },
     "3df0612db9326ed5": {
@@ -464,6 +520,14 @@
       "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
       "verdict": "flaky"
     },
+    "4c64b3f7f4bbc91d": {
+      "left": "'System.Threading.Tasks.Task<int>.TrySetResult()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].frames[5:System.Threading.Tasks.Task<int>.TrySetResult()].name",
+      "right": "'System.Threading.Thread.StartCallback()'",
+      "verdict": "flaky"
+    },
     "4ca8520838e879a9": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "A race, not a platform difference -- and not the .NET 9 patch axis this entry was first recorded under. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). RE-NOTED 2026-09-22 (Mac): the 2026-09-19 triage attributed the 13-vs-5 split to the runtime patch because Windows 9.0.19 and macOS 9.0.19 gave 13 and Linux 9.0.20 gave 5 across four archives, and said the mechanism was not established. It is now contradicted by the Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave 13 in its 2026-09-14 and 2026-09-18 archives and 5 on 2026-09-22, in a run where netcoredbg/net10.0 on the same box took the inline shape. Same build, same runtime, same patch, both shapes: the debuggee's scheduling, the race the arm-vs-arm stepping.json records as flaky on netcoredbg/net10.0 vs net9.0 and netcoredbg vs sharpdbg. The four archives agreed by coincidence. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. Only net9 diverged in the archives that produced this entry; nothing says net10 cannot. Verdict changed from expected to flaky: a recorded race, deliberately not blessed. Kept as entries so that a third shape re-opens; expected to go stale whenever both sides of a pairing happen to take the same shape, and to come back when they do not.",
@@ -472,12 +536,28 @@
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "flaky"
     },
+    "4d7de8c9e04e5c8e": {
+      "left": "'System.Threading.ExecutionContext.RunInternal()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[1].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "flaky"
+    },
     "4e8a55a5c71c67d5": {
       "left": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task<int>.TrySetResult(int result)'",
       "note": "The async continuation race on the sharpdbg arm, win-x64 against linux-arm64: after 'await DelayedAsync' Main's continuation either runs inline on the pool thread that completed DelayedAsync (Windows this dump: 14 frames at call_async's step landings and before_loop -- TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool (Linux this dump: 7 frames, RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart). Both platforms have shown both branches (stepping's arm-vs-arm file records the flip as flaky on every pairing); which one a dump catches is timing. The user's frames -- Stepping.Program.* -- agree. flaky, value-keyed on the runtime frames' names and counts.",
       "pair": "stepping sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[4].steps[1].frames[5:System.Private.CoreLib.dll!System.Threading.Tasks.Task<int>.TrySetResult(int result)].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()'",
+      "verdict": "flaky"
+    },
+    "4ed9acf62d8cf042": {
+      "left": "12 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].frames",
+      "right": "6 items",
       "verdict": "flaky"
     },
     "4f2129171c563cae": {
@@ -504,6 +584,14 @@
       "right": "'[Native to Managed Transition]'",
       "verdict": "flaky"
     },
+    "55a4226bc75b1d94": {
+      "left": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[1].frames[4:System.Threading.Tasks.Task.RunContinuations()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "flaky"
+    },
     "5618fd610815960a": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "A race -- not a platform difference, and not the .NET 9 patch axis either -- and this entry is the witness that corrects the two entries beside it. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). The 2026-09-19 triage recorded the 13-vs-5 split on the win-vs-linux and darwin-vs-linux pairings as following the RUNTIME PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape on 2026-09-22 -- this entry, Windows 13 against macOS 5 at the same patch, in the same run where netcoredbg/net10.0 on the Mac took the inline shape. Same build, same runtime, same patch, both shapes: it is the debuggee's scheduling, the race the arm-vs-arm stepping.json already records as flaky on netcoredbg/net10.0 vs net9.0 and on netcoredbg vs sharpdbg. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens it. The 'four archives, four ways' reasoning was four archives agreeing by coincidence; what it did establish -- that this is not a platform difference -- still stands, for a different reason, and the two patch-axis entries are re-noted to say so.",
@@ -519,6 +607,14 @@
       "path": ".stops[4].frames",
       "right": "13 items",
       "verdict": "expected"
+    },
+    "58e00a53eb62e5ca": {
+      "left": "'System.Threading.ExecutionContext.RunInternal()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "flaky"
     },
     "5a11000c36af52a5": {
       "left": "14 items",
@@ -608,12 +704,28 @@
       "right": "'System.Threading.Thread.StartCallback()'",
       "verdict": "flaky"
     },
+    "63005ff23adeb176": {
+      "left": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].frames[4:System.Threading.Tasks.Task.RunContinuations()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "flaky"
+    },
     "6301be3dbf7da384": {
       "left": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task<int>.TrySetResult(int result)'",
       "note": "The async continuation race on the sharpdbg arm, win-x64 against linux-arm64: after 'await DelayedAsync' Main's continuation either runs inline on the pool thread that completed DelayedAsync (Windows this dump: 14 frames at call_async's step landings and before_loop -- TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool (Linux this dump: 7 frames, RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart). Both platforms have shown both branches (stepping's arm-vs-arm file records the flip as flaky on every pairing); which one a dump catches is timing. The user's frames -- Stepping.Program.* -- agree. flaky, value-keyed on the runtime frames' names and counts.",
       "pair": "stepping sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[5].steps[0].frames[6:System.Private.CoreLib.dll!System.Threading.Tasks.Task<int>.TrySetResult(int result)].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()'",
+      "verdict": "flaky"
+    },
+    "656d0cdfda74b324": {
+      "left": "'System.Threading.Tasks.Task<int>.TrySetResult()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[0].frames[6:System.Threading.Tasks.Task<int>.TrySetResult()].name",
+      "right": "'System.Threading.Thread.StartCallback()'",
       "verdict": "flaky"
     },
     "681e0662eac0fe3e": {
@@ -760,6 +872,14 @@
       "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "verdict": "flaky"
     },
+    "7eee00609aa1fe8c": {
+      "left": "'System.Threading.Tasks.Task<int>.TrySetResult()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[0].frames[5:System.Threading.Tasks.Task<int>.TrySetResult()].name",
+      "right": "'System.Threading.Thread.StartCallback()'",
+      "verdict": "flaky"
+    },
     "809309b5c80bbc16": {
       "left": "'System.Private.CoreLib.dll!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "note": "The async continuation race on the sharpdbg arm, win-x64 against linux-arm64: after 'await DelayedAsync' Main's continuation either runs inline on the pool thread that completed DelayedAsync (Windows this dump: 14 frames at call_async's step landings and before_loop -- TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool (Linux this dump: 7 frames, RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart). Both platforms have shown both branches (stepping's arm-vs-arm file records the flip as flaky on every pairing); which one a dump catches is timing. The user's frames -- Stepping.Program.* -- agree. flaky, value-keyed on the runtime frames' names and counts.",
@@ -790,6 +910,14 @@
       "pair": "stepping sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[5].steps[0].frames[2:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
+      "verdict": "flaky"
+    },
+    "8b3d8a1dbaa84f78": {
+      "left": "'System.Threading.Tasks.Task<int>.TrySetResult()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].frames[5:System.Threading.Tasks.Task<int>.TrySetResult()].name",
+      "right": "'System.Threading.Thread.StartCallback()'",
       "verdict": "flaky"
     },
     "8b531853e96ee934": {
@@ -896,6 +1024,14 @@
       "right": "'System.Threading.ExecutionContext.RunInternal()'",
       "verdict": "flaky"
     },
+    "97768e27af0daf54": {
+      "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
     "977eeda33a638caa": {
       "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "note": "The await-continuation race, now witnessed on both Unix boxes against themselves, and the mirror image of the 2026-09-19 entry on this pairing. After 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is dispatched to the pool (5 frames through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). On 2026-09-19 this pairing was recorded as macOS 13 against Linux 5 and attributed to the .NET 9 patch (9.0.19 against 9.0.20). Today it is macOS 5 against Linux 13: darwin-arm64 at 9.0.19 unchanged took the dispatched shape on 2026-09-22 after inline on 09-14 and 09-18, and linux-aarch64 at 9.0.20 unchanged took the inline shape on 2026-09-23 after dispatched on 09-15 and 09-18. Two boxes, each contradicting itself at a fixed patch, in opposite directions: the debuggee's scheduling, the race the arm-vs-arm stepping.json records as flaky. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens; the 2026-09-19 entries on this pairing (13 against 5, re-noted flaky on 2026-09-22) match nothing today and go to the stale report, as their re-note said they would.",
@@ -918,6 +1054,14 @@
       "pair": "stepping sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[5].frames[4:System.Private.CoreLib.dll!System.Threading.Tasks.Task.RunContinuations(object continuationObject)].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "flaky"
+    },
+    "9a0c11ee58a87753": {
+      "left": "'System.Threading.Tasks.Task<int>.TrySetResult()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[1].frames[5:System.Threading.Tasks.Task<int>.TrySetResult()].name",
+      "right": "'System.Threading.Thread.StartCallback()'",
       "verdict": "flaky"
     },
     "9b001dedd0e31d92": {
@@ -1024,6 +1168,14 @@
       "right": "'System.Threading.ExecutionContext.RunInternal()'",
       "verdict": "flaky"
     },
+    "a4e7ae532ad9bc9d": {
+      "left": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[0].frames[4:System.Threading.Tasks.Task.RunContinuations()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "flaky"
+    },
     "a55c4d8849556efa": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "note": "PLATFORM linux-aarch64 vs win32-AMD64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on Windows at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens.",
@@ -1072,6 +1224,14 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "ae5d02ea92c25812": {
+      "left": "13 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[0].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "ae9d3aab45c6a09f": {
       "left": "'System.Threading.Tasks.Task<int>.TrySetResult(int result)'",
       "note": "PLATFORM linux-aarch64 vs darwin-arm64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on the Mac at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens.",
@@ -1100,6 +1260,14 @@
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "A race, not a platform difference -- and not the .NET 9 patch axis this entry was first recorded under. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). RE-NOTED 2026-09-22 (Mac): the 2026-09-19 triage attributed the 13-vs-5 split to the runtime patch because Windows 9.0.19 and macOS 9.0.19 gave 13 and Linux 9.0.20 gave 5 across four archives, and said the mechanism was not established. It is now contradicted by the Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave 13 in its 2026-09-14 and 2026-09-18 archives and 5 on 2026-09-22, in a run where netcoredbg/net10.0 on the same box took the inline shape. Same build, same runtime, same patch, both shapes: the debuggee's scheduling, the race the arm-vs-arm stepping.json records as flaky on netcoredbg/net10.0 vs net9.0 and netcoredbg vs sharpdbg. The four archives agreed by coincidence. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. Only net9 diverged in the archives that produced this entry; nothing says net10 cannot. Verdict changed from expected to flaky: a recorded race, deliberately not blessed. Kept as entries so that a third shape re-opens; expected to go stale whenever both sides of a pairing happen to take the same shape, and to come back when they do not.",
       "pair": "stepping netcoredbg/net9.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[4].steps[0].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "flaky"
+    },
+    "b18e3354a0f8bd39": {
+      "left": "'System.Threading.ExecutionContext.RunInternal()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
       "path": ".stops[4].steps[0].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
       "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "verdict": "flaky"
@@ -1152,6 +1320,14 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "b6966ffda5894111": {
+      "left": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].frames[4:System.Threading.Tasks.Task.RunContinuations()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "flaky"
+    },
     "b71a05664995e4bb": {
       "left": "'System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
       "note": "PLATFORM linux-aarch64 vs darwin-arm64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on the Mac at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens.",
@@ -1190,6 +1366,14 @@
       "pair": "stepping sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[4].steps[0].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
+      "verdict": "flaky"
+    },
+    "bdd60d53bf057838": {
+      "left": "12 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].frames",
+      "right": "6 items",
       "verdict": "flaky"
     },
     "bec4683cd2c5cf83": {
@@ -1240,6 +1424,14 @@
       "right": "5 items",
       "verdict": "flaky"
     },
+    "c34a51da5a83d8c4": {
+      "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[1].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
     "c49e51399c9ac380": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "A race -- not a platform difference, and not the .NET 9 patch axis either -- and this entry is the witness that corrects the two entries beside it. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). The 2026-09-19 triage recorded the 13-vs-5 split on the win-vs-linux and darwin-vs-linux pairings as following the RUNTIME PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape on 2026-09-22 -- this entry, Windows 13 against macOS 5 at the same patch, in the same run where netcoredbg/net10.0 on the Mac took the inline shape. Same build, same runtime, same patch, both shapes: it is the debuggee's scheduling, the race the arm-vs-arm stepping.json already records as flaky on netcoredbg/net10.0 vs net9.0 and on netcoredbg vs sharpdbg. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens it. The 'four archives, four ways' reasoning was four archives agreeing by coincidence; what it did establish -- that this is not a platform difference -- still stands, for a different reason, and the two patch-axis entries are re-noted to say so.",
@@ -1269,6 +1461,14 @@
       "note": "A race -- not a platform difference, and not the .NET 9 patch axis either -- and this entry is the witness that corrects the two entries beside it. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). The 2026-09-19 triage recorded the 13-vs-5 split on the win-vs-linux and darwin-vs-linux pairings as following the RUNTIME PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape on 2026-09-22 -- this entry, Windows 13 against macOS 5 at the same patch, in the same run where netcoredbg/net10.0 on the Mac took the inline shape. Same build, same runtime, same patch, both shapes: it is the debuggee's scheduling, the race the arm-vs-arm stepping.json already records as flaky on netcoredbg/net10.0 vs net9.0 and on netcoredbg vs sharpdbg. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens it. The 'four archives, four ways' reasoning was four archives agreeing by coincidence; what it did establish -- that this is not a platform difference -- still stands, for a different reason, and the two patch-axis entries are re-noted to say so.",
       "pair": "stepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[5].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
+    "c84ea131843342da": {
+      "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[0].frames[4:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "flaky"
     },
@@ -1392,12 +1592,28 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "dbfd2567650941ea": {
+      "left": "12 items",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[0].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "dc68755f25481f97": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "A race -- not a platform difference, and not the .NET 9 patch axis either -- and this entry is the witness that corrects the two entries beside it. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). The 2026-09-19 triage recorded the 13-vs-5 split on the win-vs-linux and darwin-vs-linux pairings as following the RUNTIME PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape on 2026-09-22 -- this entry, Windows 13 against macOS 5 at the same patch, in the same run where netcoredbg/net10.0 on the Mac took the inline shape. Same build, same runtime, same patch, both shapes: it is the debuggee's scheduling, the race the arm-vs-arm stepping.json already records as flaky on netcoredbg/net10.0 vs net9.0 and on netcoredbg vs sharpdbg. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens it. The 'four archives, four ways' reasoning was four archives agreeing by coincidence; what it did establish -- that this is not a platform difference -- still stands, for a different reason, and the two patch-axis entries are re-noted to say so.",
       "pair": "stepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[4].steps[0].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
+    "de61e8fa0e42de3a": {
+      "left": "'System.Threading.ExecutionContext.RunInternal()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[0].frames[2:System.Threading.ExecutionContext.RunInternal()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "verdict": "flaky"
     },
     "df4dafc314916807": {
@@ -1456,6 +1672,14 @@
       "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
       "verdict": "flaky"
     },
+    "eb34206bbfa258f9": {
+      "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[1].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
     "ec5ae8df17b6bbee": {
       "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
       "note": "The await-continuation race, now witnessed on both Unix boxes against themselves, and the mirror image of the 2026-09-19 entry on this pairing. After 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is dispatched to the pool (5 frames through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). On 2026-09-19 this pairing was recorded as macOS 13 against Linux 5 and attributed to the .NET 9 patch (9.0.19 against 9.0.20). Today it is macOS 5 against Linux 13: darwin-arm64 at 9.0.19 unchanged took the dispatched shape on 2026-09-22 after inline on 09-14 and 09-18, and linux-aarch64 at 9.0.20 unchanged took the inline shape on 2026-09-23 after dispatched on 09-15 and 09-18. Two boxes, each contradicting itself at a fixed patch, in opposite directions: the debuggee's scheduling, the race the arm-vs-arm stepping.json records as flaky. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens; the 2026-09-19 entries on this pairing (13 against 5, re-noted flaky on 2026-09-22) match nothing today and go to the stale report, as their re-note said they would.",
@@ -1512,6 +1736,14 @@
       "right": "'[Native to Managed Transition]'",
       "verdict": "flaky"
     },
+    "ef7341fd88617d80": {
+      "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
     "ef85dce8061a1a91": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "A race -- not a platform difference, and not the .NET 9 patch axis either -- and this entry is the witness that corrects the two entries beside it. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). The 2026-09-19 triage recorded the 13-vs-5 split on the win-vs-linux and darwin-vs-linux pairings as following the RUNTIME PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape on 2026-09-22 -- this entry, Windows 13 against macOS 5 at the same patch, in the same run where netcoredbg/net10.0 on the Mac took the inline shape. Same build, same runtime, same patch, both shapes: it is the debuggee's scheduling, the race the arm-vs-arm stepping.json already records as flaky on netcoredbg/net10.0 vs net9.0 and on netcoredbg vs sharpdbg. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens it. The 'four archives, four ways' reasoning was four archives agreeing by coincidence; what it did establish -- that this is not a platform difference -- still stands, for a different reason, and the two patch-axis entries are re-noted to say so.",
@@ -1551,6 +1783,14 @@
       "path": ".stops[4].steps[1].frames",
       "right": "13 items",
       "verdict": "expected"
+    },
+    "f217bb65f4159f95": {
+      "left": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "note": "PLATFORM osx-arm64 vs linux-arm64 (2026-10-25), and the await-continuation race stepping.json records as flaky on every pairing: after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation inline under DelayedAsync's completion on the Mac (12 frames: TrySetResult, RunContinuations, AwaitTaskContinuation below Main) and dispatched from the pool in the container (6 frames: RunFromThreadPoolDispatchLoop, Dispatch, WorkerThreadStart, StartCallback). Which way a run goes is a race, not the platform; the user's frame on top is the same. flaky.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[0].frames[5:System.Threading.Tasks.Task.RunContinuations()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "flaky"
     },
     "f258c920fa3a0066": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
