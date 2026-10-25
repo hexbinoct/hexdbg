@@ -60,8 +60,15 @@ pub enum ExprKind {
     Cast { ty: TypeRef, operand: Box<Expr> },
     /// `x as T`
     As { operand: Box<Expr>, ty: TypeRef },
-    /// `x is T`. Pattern matching beyond a type test is not in this grammar.
+    /// `x is T`, and every pattern Roslyn reads as a bare type: `x is Color.Red` too, whose
+    /// name the binder resolves as a type first and as a constant after (C# §12.12.12).
     Is { operand: Box<Expr>, ty: TypeRef },
+    /// `x is <pattern>` for every pattern that is not a bare type: `x is null`, `x is not
+    /// null`, `x is > 5 and < 10`, `x is string s` (2026-10-25). Roslyn makes the same split
+    /// (`IsExpression` against `IsPatternExpression`), and the oracle corpus holds both.
+    IsPattern { operand: Box<Expr>, pattern: Box<Pattern> },
+    /// `x switch { 1 => "a", _ => "b" }` (C# §12.11).
+    Switch { governing: Box<Expr>, arms: Vec<SwitchArm> },
     /// `new T(a, b)`, `new T[n]`, `new[] { … }`.
     New { ty: Option<TypeRef>, args: Vec<Argument>, initializer: Vec<Expr>, array_sizes: Vec<Expr> },
     TypeOf(TypeRef),
@@ -133,6 +140,80 @@ pub enum InterpolationPart {
     Text(String),
     /// `{expr}`, `{expr,alignment:format}`
     Hole { expr: Box<Expr>, alignment: Option<Box<Expr>>, format: Option<String> },
+}
+
+/// A pattern (C# §11, "Patterns and pattern matching"), after `is` or in a `switch` arm.
+///
+/// Its shapes follow Roslyn's reading, which the oracle corpus checks: a name inside a
+/// combinator is a *constant* when it is dotted (`not Color.Red`) and a type when it is a
+/// predefined type, nullable, an array or generic (`not int?`); `(1)` is a parenthesised
+/// constant and `(> 1)` a parenthesised pattern. Which of a type and a constant a name
+/// denotes is the binder's question, as it is the compiler's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    pub kind: PatternKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PatternKind {
+    /// `null`, `5`, `'a'`, `"s"`, `-1`, `Color.Red`, `(1 + 2)`: an expression the binder
+    /// requires to be a constant (CS0150 otherwise).
+    Constant(Box<Expr>),
+    /// `string`, `int?`, `List<int>`: a type test.
+    Type(TypeRef),
+    /// `string s`, `int _`.
+    Declaration { ty: TypeRef, designation: Designation },
+    /// `var x`, `var _`, `var (a, b)`.
+    Var(Designation),
+    /// `_` in a `switch` arm or a subpattern. Directly after `is` it is a type named `_`, as
+    /// Roslyn reads it, and becomes an [`ExprKind::Is`].
+    Discard,
+    Not(Box<Pattern>),
+    And(Box<Pattern>, Box<Pattern>),
+    Or(Box<Pattern>, Box<Pattern>),
+    /// `(> 0 and < 10)`, `(string s)`.
+    Paren(Box<Pattern>),
+    /// `< 5`, `>= 'a'`: `op` is one of the four relational operators.
+    Relational { op: BinaryOp, value: Box<Expr> },
+    /// `{ Length: > 2 }`, `string { Length: 0 } s`, `Point(1, 2)`, `(1, 2)`.
+    Recursive {
+        ty: Option<TypeRef>,
+        positional: Option<Vec<Subpattern>>,
+        properties: Option<Vec<Subpattern>>,
+        designation: Option<Designation>,
+    },
+    /// `[1, .., 3]`
+    List { patterns: Vec<Pattern>, designation: Option<Designation> },
+    /// `..` and `.. var rest`, inside a list pattern.
+    Slice(Option<Box<Pattern>>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Designation {
+    /// `s` in `string s`
+    Single { name: String, span: Span },
+    /// `_` in `string _`
+    Discard(Span),
+    /// `(a, b)` in `var (a, b)`
+    Parenthesized(Vec<Designation>),
+}
+
+/// `Length: > 2` in a property pattern, or `1` and `a: 1` in a positional one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Subpattern {
+    /// `Length`, or the extended property pattern's `A.B` (C# 10): a name or a member chain.
+    pub name: Option<Expr>,
+    pub pattern: Pattern,
+}
+
+/// `pattern when guard => value` in a `switch` expression.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SwitchArm {
+    pub pattern: Pattern,
+    pub guard: Option<Box<Expr>>,
+    pub value: Box<Expr>,
+    pub span: Span,
 }
 
 /// A type as it appears *inside* an expression — a cast, `typeof`, `is`, a generic

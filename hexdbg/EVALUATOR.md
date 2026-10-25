@@ -74,7 +74,8 @@ crates/engine/src/eval/ binder + AST evaluator + the Memory impl over ICorDebug 
 **`csharp-expr`.** The C# *expression* grammar: literals, identifiers, member access,
 invocation, indexing, `new`, casts, unary/binary/conditional operators, `is`/`as`, `?.`,
 `??`, lambdas, string interpolation, tuples, `default`, `nameof`, `typeof`, generic
-arguments, the `$exception` / `$returnValue` pseudo-variables. Not statements, not
+arguments, patterns after `is` and `switch` expressions (2026-10-25), the `$exception` /
+`$returnValue` pseudo-variables. Not statements, not
 declarations, not queries in `from … select` form (the method-chain form is invocation).
 Produces an AST with spans; produces diagnostics Roslyn would recognise. **Oracle: Roslyn,
 offline** (§5).
@@ -3102,7 +3103,8 @@ netcoredbg#239.
    (`arg_test is IComparable`), and an interface is the interface walk's answer, which refuses
    rather than answer `false` from an incomplete walk (`is_assignable`'s rule). `System.Enum`
    is refused by name (the hierarchy walk does not list it). A bool operand like any
-   (`(arg_test is int) && this_i > 3`). Nothing runs. **Not built: patterns** -- `is null`, `is
+   (`(arg_test is int) && this_i > 3`). Nothing runs. **Not built: patterns** (built
+   2026-10-25, the "patterns" entry below) -- `is null`, `is
    not null`, `is not T`, and the declaration pattern `o is string s && s.Length > 3`, whose
    variable is in scope for the rest of the `&&`. The parser takes only a type after `is`
    (`ast::ExprKind::Is` says so), so these are refused as a parse with the Phase 1 sentence;
@@ -3163,6 +3165,117 @@ netcoredbg#239.
    `(this_i, 2).Item3` is the binder's member sentence without the extension clause. *Checked
    against the compiler*: 11 expressions at `BREAK4`. *Tests.* `tests/tuples.rs` +1, all three
    modes, failing with the literal switched off. No scenario asks one.
+
+   **Built 2026-10-25 (linux-x64): patterns after `is`, and `switch` expressions**
+   (`csharp-expr` `ast::Pattern`, `parser.rs` "patterns"; `eval/patterns.rs`; small hooks in
+   `eval/mod.rs` -- the fold's leaf, the scope around `evaluate_in`, `LambdaScope::visible` --
+   and `eval/binder.rs` `pattern_input`, `declared_type`). The staples' `x is T` entry left
+   patterns as a parse refusal; this is them.
+
+   *The grammar, as Roslyn reads it.* Constants, types, declarations and `var`, `not`/`and`/
+   `or` with parentheses, relational patterns, property patterns (extended `{ A.B: 1 }`
+   included), positional, list and slice patterns, and `x switch { p when g => v, ... }`
+   binding between unary and `*`. Every ambiguity is decided by Roslyn's own reading, probed
+   with the oracle rather than recalled: a bare type or name after `is` stays the old
+   `IsExpression` (`x is Color.Red` too) and everything else is a pattern; inside a combinator a
+   dotted name is a constant (`not Color.Red`) and `int?` a type; `(1)` is a parenthesised
+   *constant*, `(> 1)` a parenthesised pattern, `(Shade)1` a cast and `(A) or B` two patterns;
+   **a `?` after a pattern's type is `Nullable` unless the token after the identifier that
+   follows it would continue an expression** (`x is int? n` against `x is int ? a : b` and
+   `x is A? b && c`, which Roslyn reads as a conditional), `and`/`or` after the `?` being
+   combinators when an identifier follows them; `as` gets the same `?` rule. Found on the way
+   and fixed: `}}` inside an interpolation hole closed two braces in C# and was an escape in
+   the lexer (`$"{x switch { _ => 0 }}"`), and `int?[]` never parsed (`?[` is one token). The
+   oracle (`tools/roslyn-oracle/Canonical.cs`) renders patterns; it was first checked to
+   reproduce both committed readings byte for byte. Grammar corpus +145 lines: **1,536
+   expressions compared**; swapping `and` and `or` precedence fails 20.
+
+   *Bound, then matched -- the compiler's split.* A pattern is bound against the **static**
+   type of what it tests before anything is compared: its constants are read (a literal, an
+   enum member, a `const`, `nameof`, a cast to an enum, operators over those) and converted to
+   that type with the compiler's sentence where they do not convert (CS0029, CS0031, CS0266,
+   CS0664, CS0037; a value that is no constant is CS9135, `default` CS8505, a `null` operand
+   CS8117), its types resolved and checked for a value that could ever pass (CS8121; `T?` in a
+   pattern is CS8116), its members looked up (CS0117), relational patterns allowed on ordered
+   types only (CS8781; NaN CS8782). Binding first is what makes `x is 1 or "a"` a refusal on an
+   `int` even though the `1` matches, as it fails to compile. On `object`, an interface or an
+   unknown type a constant is a test of the runtime type and then of the value (`boxed is 42L`
+   is `false` for a boxed `int`). Matching reads and compares; a property pattern's getter is
+   interpreted as every getter is, so nothing runs in the program and every mode answers alike.
+   A `T?` is matched through `hasValue`/`value`, an enum by its `value__`.
+
+   **Measured, and it overturned the first version: the static type of a local is its
+   signature's, not `GetExactType`'s.** `ICorDebugValue2::GetExactType` on a reference answers
+   the type of the object it points at, so `object boxed = 42` read as an `int` (and `boxed is
+   string s` was refused CS8121) and a `test_parent` local holding a `test_child` as the child.
+   `patterns::declared_slot_type` reads the local's LocalVarSig slot (named by the PDB), a
+   captured local's field of the display class, a parameter's method signature; fields and
+   chains are typed from their declarations as the null-conditional walk types them. Where
+   nothing declares a type -- a lambda's parameter, a bare call, a display's scope, an awaiting
+   caller -- the value's own type stands in and **no static refusal is made from it**, so such an
+   operand is answered as an `object` would be (an approximation, recorded).
+
+   *A declared variable* (`o is string s && s.Length > 2`) is in scope for the rest of the
+   expression. Before evaluation `patterns::check` runs C#'s definite assignment (§9.4.4) over
+   the whole expression -- `&&`, `||`, `!`, `?:`, C# 10's `== true`/`!= false`, the literal
+   `true`/`false`, an irrefutable pattern's unreachable `false` state (`test_int is int i || i ==
+   1` compiles), `not` swapping the states -- and refuses what C# refuses: CS0165, CS0841 (a use
+   before its declaration), CS0128, CS0136 (a frame local or a lambda parameter of the same
+   name), CS0103 (a name declared only in another `switch` arm), and **CS8780 exactly where the
+   compiler puts it**, measured: a variable may be declared under `not` only while nothing but
+   `not` and parentheses enclose it (`x is not string s`, `x is not (string s and { })` are
+   legal, `x is (not string s) and { }` is not) and never under `or`. At evaluation the variable
+   is bound when its pattern matches, in a scope keyed by the expression's text like the lambda
+   scope, unbound before the pattern is tested again (a lambda body's second invocation, the
+   next `switch` arm) and after its arm, and read as a lambda's parameter is. The fold still
+   types the right side of a short-circuited `&&` and both branches of a `?:`; a variable that
+   path reaches unassigned answers `PrimError::Unassigned`, which the short circuit takes as the
+   value it was not going to use, and which a `?:` answers by its taken branch at that branch's
+   own type (an approximation where the two branch types differ, recorded).
+
+   *What never matches* is refused as the compiler refuses it -- CS8518 for `is`, CS8510 for a
+   `switch` arm the arms before it cover or that cannot match -- by a value-set analysis: every
+   integral type, `char`, `bool` and enum as integer ranges, `float` and `double` as ranges over
+   their ordered bit patterns (so `> 2.02` is `>= next_up(2.02)`, NaN its own key, `±0` one
+   value), `string` as finite or co-finite sets, and null. A type test is "every non-null value"
+   when the static type converts to it and unknown otherwise, so the analysis refuses only what
+   it proves. *Approximation, recorded:* a `decimal` is placed by its nearest double.
+
+   *`switch`.* The governing value is bound against every arm first (the errors are the
+   compiler's whichever arm is taken), the first arm whose pattern matches and whose guard holds
+   is chosen, and the answer is at the arms' **best common type** (§12.11), typed from
+   declarations and never by evaluating an arm not taken: `1 => 1, _ => 2.5` answers the double
+   `1`, `1 => null, _ => "x"` a null `string`, `1 => "a", 2 => 3` CS8506. A switch that is the
+   whole expression evaluates its chosen arm as any expression is, so an object stays live;
+   inside a larger expression it is the fold's operand. An arm whose type cannot be worked out
+   (a bare call) is refused by name when the answer is a primitive. No matching arm answers
+   `SwitchExpressionException`'s own sentence ("Non-exhaustive switch expression failed to
+   match its input."), carried as an `Error::Message` as a read through a null is -- **for the
+   presentation work** (d249c41, not in this branch's base when it was written), which owns how
+   a throw is answered.
+
+   *Not built, refused by name:* positional patterns (`(1, 2)`, `Point(1, 2)` -- `Deconstruct` or
+   `ITuple`), list and slice patterns, a parenthesised designation (`var (a, b)`). *Also
+   recorded:* where the compiler reports two errors (`A_string is > 1`: CS0029 and CS8781) the
+   first is answered; enum equality (`e == Shade.Dark`) is not built anywhere in the evaluator,
+   so an enum-typed pattern variable is bound without a primitive reading; a pattern variable
+   used outside its arm whose name is also a field of `this` is CS0103 here where C# reads the
+   field.
+
+   *Checked against the compiler.* 342 expressions compiled and run with the .NET 10 SDK at the
+   three stops the tests use (`nc-evaluate`'s `BREAK14`: 243; `memory`'s `look`: 66;
+   `generics`: 33), the refusals' sentences read off the build: every value, type and refusal
+   the tests hold agrees.
+
+   *Tests.* `tests/patterns.rs` +3: 280 rows (195, 57, 28), all three `funcEval` modes; each
+   fails with its part switched off -- pattern evaluation (447/138/78 rows), definite assignment
+   (the 15 scope rows, 45), `switch` (90/18/6), the never-match analysis (48). `csharp-expr`'s
+   `tests/parse.rs` +5 (the readings above, a hole's spans). The workspace: 510, warning-free,
+   on the tree merged with the working branch. *difftest*: `linq`, `gates`, `nc-evaluate`,
+   `collections`, `display`, `generics`, `members`, `views`, `shapes`, `usings`, `modern`,
+   `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` green live,
+   untriaged 0 in every pairing: no scenario asks a pattern or a `switch` expression, and the
+   lexer, `as` and fold changes moved no recorded row. No scenario was added, as for the staples.
 
 ## 9. Kick-off checklist, 2026-09-11
 

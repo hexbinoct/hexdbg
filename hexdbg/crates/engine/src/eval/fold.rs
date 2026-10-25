@@ -164,8 +164,19 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             // Both branches are folded even though one is discarded, because the *type* of
             // a `?:` comes from both: `true ? 1 : 2m` is a decimal, and answering with the
             // taken branch's own type would make it an int.
-            let yes = fold(when_true, leaves)?;
-            let no = fold(when_false, leaves)?;
+            //
+            // A branch that reads a pattern's variable it would not have assigned is only being
+            // typed, and is not taken: the other branch answers at its own type (2026-10-25,
+            // `PrimError::Unassigned`; an approximation where the two types differ).
+            let unassigned = |r: &FoldResult| matches!(r, Err(FoldError::Prim(PrimError::Unassigned(_))));
+            let (yes, no) = (fold(when_true, leaves), fold(when_false, leaves));
+            if !taken && unassigned(&yes) {
+                return no;
+            }
+            if taken && unassigned(&no) {
+                return yes;
+            }
+            let (yes, no) = (yes?, no?);
             let common = primitive::conditional_type(&yes, &no)?;
             let chosen = if taken { yes } else { no };
             let value = if chosen.value.ty() == common || common == CsType::Null {

@@ -66,10 +66,12 @@ internal static class Canonical
                 $"(?: {Render(conditional.Condition)} {Render(conditional.WhenTrue)} {Render(conditional.WhenFalse)})",
 
             CastExpressionSyntax cast => $"(cast {Compact(cast.Type)} {Render(cast.Expression)})",
-            IsPatternExpressionSyntax pattern when pattern.Pattern is TypePatternSyntax type =>
-                $"(is {Render(pattern.Expression)} {Compact(type.Type)})",
-            IsPatternExpressionSyntax pattern when pattern.Pattern is ConstantPatternSyntax constant =>
-                $"(is {Render(pattern.Expression)} {Compact(constant.Expression)})",
+            // A bare type after `is` stays the old IsExpression above; everything else is a
+            // pattern, rendered by `Pattern` (2026-10-25).
+            IsPatternExpressionSyntax isPattern =>
+                $"(is {Render(isPattern.Expression)} {Pattern(isPattern.Pattern)})",
+            SwitchExpressionSyntax switchExpression =>
+                $"(switch {Render(switchExpression.GoverningExpression)}{string.Concat(switchExpression.Arms.Select(a => " " + Arm(a)))})",
 
             ObjectCreationExpressionSyntax creation => New(creation),
             ImplicitObjectCreationExpressionSyntax implicitCreation =>
@@ -169,6 +171,75 @@ internal static class Canonical
         initializer is null
             ? ""
             : string.Concat(initializer.Expressions.Select(e => " init:" + Render(e)));
+
+    /// A pattern (C# 7-11), in the same s-expression language: a constant renders as its
+    /// expression, a type as its compact text, and every other kind as a form named for it.
+    private static string Pattern(PatternSyntax pattern) => pattern switch
+    {
+        ConstantPatternSyntax constant => Render(constant.Expression),
+        TypePatternSyntax type => Compact(type.Type),
+        DeclarationPatternSyntax declaration =>
+            $"(decl {Compact(declaration.Type)} {Designation(declaration.Designation)})",
+        VarPatternSyntax var => $"(var {Designation(var.Designation)})",
+        DiscardPatternSyntax => "discard",
+        UnaryPatternSyntax not => $"(not {Pattern(not.Pattern)})",
+        BinaryPatternSyntax binary => $"({binary.OperatorToken.Text} {Pattern(binary.Left)} {Pattern(binary.Right)})",
+        ParenthesizedPatternSyntax paren => $"(ppat {Pattern(paren.Pattern)})",
+        RelationalPatternSyntax relational => $"(rel {relational.OperatorToken.Text} {Render(relational.Expression)})",
+        RecursivePatternSyntax recursive => Recursive(recursive),
+        ListPatternSyntax list =>
+            $"(list{string.Concat(list.Patterns.Select(p => " " + Pattern(p)))}{(list.Designation is null ? "" : " " + Designation(list.Designation))})",
+        SlicePatternSyntax slice => slice.Pattern is null ? "(slice)" : $"(slice {Pattern(slice.Pattern)})",
+        _ => $"(unhandled:{pattern.Kind()})",
+    };
+
+    private static string Designation(VariableDesignationSyntax designation) => designation switch
+    {
+        SingleVariableDesignationSyntax single => single.Identifier.Text,
+        DiscardDesignationSyntax => "_",
+        ParenthesizedVariableDesignationSyntax parenthesized =>
+            "(" + string.Join(" ", parenthesized.Variables.Select(Designation)) + ")",
+        _ => $"(unhandled:{designation.Kind()})",
+    };
+
+    private static string Recursive(RecursivePatternSyntax recursive)
+    {
+        var parts = new StringBuilder("(rec");
+        if (recursive.Type is { } type)
+        {
+            parts.Append(' ').Append(Compact(type));
+        }
+        if (recursive.PositionalPatternClause is { } positional)
+        {
+            parts.Append(" (pos").Append(string.Concat(positional.Subpatterns.Select(s => " " + Subpattern(s)))).Append(')');
+        }
+        if (recursive.PropertyPatternClause is { } properties)
+        {
+            parts.Append(" (props").Append(string.Concat(properties.Subpatterns.Select(s => " " + Subpattern(s)))).Append(')');
+        }
+        if (recursive.Designation is { } designation)
+        {
+            parts.Append(' ').Append(Designation(designation));
+        }
+        return parts.Append(')').ToString();
+    }
+
+    private static string Subpattern(SubpatternSyntax subpattern)
+    {
+        var name = subpattern.ExpressionColon switch
+        {
+            NameColonSyntax nameColon => nameColon.Name.Identifier.Text + ":",
+            ExpressionColonSyntax expressionColon => Compact(expressionColon.Expression) + ":",
+            _ => "",
+        };
+        return name + Pattern(subpattern.Pattern);
+    }
+
+    private static string Arm(SwitchExpressionArmSyntax arm)
+    {
+        var when = arm.WhenClause is null ? "" : " when:" + Render(arm.WhenClause.Condition);
+        return $"(arm {Pattern(arm.Pattern)}{when} {Render(arm.Expression)})";
+    }
 
     private static string LambdaBody(CSharpSyntaxNode body) =>
         body is ExpressionSyntax expression ? Render(expression) : $"(unhandled:{body.Kind()})";

@@ -358,8 +358,10 @@ impl<'a> Lexer<'a> {
             }
             let c = self.current_char();
             match c {
-                '{' if self.peek_byte(1) == Some(b'{') => self.pos += 2,
-                '}' if self.peek_byte(1) == Some(b'}') => self.pos += 2,
+                // A doubled brace is an escape only in the text; inside a hole `}}` closes two
+                // braces (`$"{x switch { _ => 0 }}"`, 2026-10-25).
+                '{' if depth == 0 && self.peek_byte(1) == Some(b'{') => self.pos += 2,
+                '}' if depth == 0 && self.peek_byte(1) == Some(b'}') => self.pos += 2,
                 '{' => {
                     depth += 1;
                     self.pos += 1;
