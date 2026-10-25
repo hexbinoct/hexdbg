@@ -1667,8 +1667,8 @@ impl Controller {
                 // one acted on; stopping here too would report one exception twice.
                 // netcoredbg calls this one obsolete and continues it.
             }
-            EventKind::Exception2 { thread, frame, event_type, .. } => {
-                if let Some(reason) = self.on_exception(process, thread, frame.as_ref(), *event_type)? {
+            EventKind::Exception2 { thread, frame, event_type, offset, .. } => {
+                if let Some(reason) = self.on_exception(process, thread, frame.as_ref(), *offset, *event_type)? {
                     return Ok(Some((thread.clone(), reason)));
                 }
             }
@@ -2635,7 +2635,7 @@ impl Controller {
     /// the filters, because the process is about to die of it. User code is the runtime's
     /// own just-my-code status for the frame's method, which `apply_jmc` set from the
     /// symbols and the debugger attributes.
-    fn on_exception(&mut self, process: &mut Process, thread: &ComPtr<ICorDebugThread>, frame: Option<&ComPtr<ICorDebugFrame>>, event_type: CorDebugExceptionCallbackType) -> Result<Option<StopReason>> {
+    fn on_exception(&mut self, process: &mut Process, thread: &ComPtr<ICorDebugThread>, frame: Option<&ComPtr<ICorDebugFrame>>, offset: u32, event_type: CorDebugExceptionCallbackType) -> Result<Option<StopReason>> {
         let mut tid = 0u32;
         com_call!(thread, GetID, &mut tid)?;
         let exception = com_get!(thread, GetCurrentException => ICorDebugValue).ok();
@@ -2664,7 +2664,9 @@ impl Controller {
             }
             DEBUG_EXCEPTION_CATCH_HANDLER_FOUND => {
                 let state = process.exceptions.remove(&tid);
-                let handler_in_user_code = frame.map(is_user_code_frame).unwrap_or(false);
+                // The catch Roslyn writes around an `async void` body is in user code but hands
+                // the exception on to be rethrown where nothing catches it: not the user's.
+                let handler_in_user_code = frame.is_some_and(|f| is_user_code_frame(f) && !is_async_void_builder_catch(f, offset, &process.modules));
                 let reached_user = state.as_ref().map(|s| s.reached_user).unwrap_or(false);
                 let stop = process.cfg.just_my_code && !handler_in_user_code && reached_user && self.exception_filters.user_unhandled_matches(&full_type_name);
                 if stop {
@@ -5540,6 +5542,19 @@ fn is_user_code_frame(frame: &ComPtr<ICorDebugFrame>) -> bool {
     let Ok(f2) = function.cast::<ICorDebugFunction2>() else { return false };
     let mut jmc = 0i32;
     com_call!(f2, GetJMCStatus, &mut jmc).is_ok() && jmc != 0
+}
+
+/// Whether a catch handler found at IL `offset` of `frame` (`CATCH_HANDLER_FOUND`'s `nOffset`)
+/// is the one Roslyn wraps an `async void` method's `MoveNext` body in, which passes the
+/// exception to the builder's `SetException`; that rethrows it on the synchronization context
+/// or the thread pool, where nothing catches it (measured: the process dies, 134). The PDB
+/// records that handler's offset for async void methods only (`AsyncInfo::catch_handler`), so
+/// an `async Task` method's exception, which its task carries to whoever awaits it, stays
+/// handled, and a catch the method writes itself is at another offset.
+fn is_async_void_builder_catch(frame: &ComPtr<ICorDebugFrame>, offset: u32, modules: &Modules) -> bool {
+    let Ok(function) = com_get!(frame, GetFunction => ICorDebugFunction) else { return false };
+    let Ok((_, module, token)) = modules.for_function(&function) else { return false };
+    module.pdb.as_ref().and_then(|pdb| pdb.async_info(token)).and_then(|info| info.catch_handler) == Some(offset)
 }
 
 fn module_of_frame(frame: &ComPtr<ICorDebugFrame>, modules: &Modules) -> Option<String> {

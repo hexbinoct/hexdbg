@@ -1,0 +1,39 @@
+{
+  "name": "asyncvoid",
+  "project": "../corpus/AsyncVoid",
+  "source": "Program.cs",
+  "stops": "until_exit",
+  "breakpoints": [
+    {
+      "marker": "fire",
+      "evaluate": [],
+      "exception_breakpoints": [
+        {
+          "hit": 1,
+          "filters": [
+            "user-unhandled"
+          ]
+        }
+      ]
+    }
+  ],
+  "variables_depth": 1,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}
