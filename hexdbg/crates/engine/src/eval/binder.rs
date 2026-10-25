@@ -3804,6 +3804,47 @@ pub fn evaluate_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: 
 }
 
 // =========================================================================================
+// `x is T` (C# §12.12.12)
+// =========================================================================================
+
+/// `x is T`: whether `x`'s value is non-null and its **runtime** type converts to `T` by a
+/// reference, boxing or unboxing conversion -- `T?` tests `T`. The operand is evaluated as an
+/// argument is; the test reads its type and runs nothing. A type pattern beyond this (`is
+/// null`, `is not T`, `is T name`) is not in the grammar yet, and is refused as a parse.
+pub(super) fn is_type_test(operand: &Expr, ty: &TypeRef, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<bool> {
+    let mut bare = operand;
+    while let ExprKind::Paren(inner) = &bare.kind {
+        bare = inner;
+    }
+    if matches!(bare.kind, ExprKind::Lambda { .. }) {
+        return Err(Error::Message(
+            "The first operand of an 'is' or 'as' operator may not be a lambda expression, anonymous method, or method group.".into(),
+        ));
+    }
+    let mut target = ty.clone();
+    target.nullable = false;
+    let target = instantiate::type_from_ast(&target, frame, modules)?;
+    let arg = argument(operand, source, frame, modules)?;
+    let from = match &arg.value {
+        Carried::Computed(CsValue::Null) | Carried::Typed { value: None, .. } => return Ok(false),
+        Carried::Live(v) if values::is_null_reference(v) => return Ok(false),
+        Carried::Live(v) => values::peel(v)?.ty,
+        Carried::Computed(v) | Carried::Typed { value: Some(v), .. } => match named_type_of(v.ty().name(), modules) {
+            Some(t) => t,
+            None => return Err(Error::Unsupported(format!("'{}' is not tested: its type is not loaded", operand.span.slice(source).unwrap_or_default()))),
+        },
+        Carried::Copy(copy) => copy.ty.clone(),
+        Carried::Void => return Err(Error::Message("an expression that returns no value cannot be an operand".into())),
+        Carried::Lambda(_) => return Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.into())),
+        Carried::Built { lead, type_name, .. } => return Err(built_refusal(lead, type_name)),
+    };
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
+    memory.is_instance_of(&from, &target).map_err(|e| {
+        Error::Unsupported(format!("'{}' is not evaluated: {e}", operand.span.slice(source).unwrap_or_default()))
+    })
+}
+
+// =========================================================================================
 // Interpolated strings (C# §12.8.3)
 // =========================================================================================
 

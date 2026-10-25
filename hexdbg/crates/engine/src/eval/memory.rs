@@ -2861,6 +2861,34 @@ impl DebuggeeMemory<'_> {
         Some(!has.is_truthy())
     }
 
+    /// `x is T` on a value whose runtime type is `from` (C# §12.12.12): a reference, boxing or
+    /// unboxing conversion from `from` to `to` exists. Every non-null value is an `object`; a
+    /// primitive is tested as its framework struct, so `5 is IComparable` reaches `Int32`'s
+    /// interfaces. An interface walk that cannot complete refuses (`is_assignable`), never
+    /// answers `false` on a guess.
+    pub(super) fn is_instance_of(&mut self, from: &ComPtr<ICorDebugType>, to: &ComPtr<ICorDebugType>) -> R<bool> {
+        let target = types::type_name(to, self.modules)?;
+        if target == "object" {
+            return Ok(true);
+        }
+        // `System.ValueType` and `System.Enum` are bases `values::hierarchy` does not list (it
+        // walks what declares fields): every value type boxes to the first; the second is
+        // refused rather than answered from a walk that cannot see it.
+        let mut et = 0u32;
+        com_call!(from, GetType, &mut et)?;
+        let value_type = et == ELEMENT_TYPE_VALUETYPE || (types::is_primitive(et) && et != ELEMENT_TYPE_STRING);
+        if target == "System.ValueType" {
+            return Ok(value_type);
+        }
+        if target == "System.Enum" {
+            return err("a test against System.Enum is not answered here: the hierarchy walk does not list it");
+        }
+        let from = self.class_type_of(from)?;
+        let to = self.class_type_of(to)?;
+        let (f, t) = (self.intern_type(from), self.intern_type(to));
+        cil::Memory::is_assignable(self, f, t)
+    }
+
     /// `default(S)` for a struct `S`: its zero ([`DebuggeeMemory::zero_of`]) as a copy the
     /// evaluation holds -- shown read-only with its fields, as every struct copy is (the user's
     /// 2026-10-24 decision). `None` where the zero is not a struct this can show.

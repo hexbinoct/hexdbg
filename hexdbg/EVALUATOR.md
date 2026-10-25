@@ -3072,6 +3072,25 @@ netcoredbg#239.
    *Tests.* `cargo test` 450 -> **451**: `tests/interpolation.rs` +1 (the compiler's table in
    all three modes), failing with the interpolation switched off.
 
+   **Built 2026-10-24 (linux-x64): `x is T`** (`eval/binder.rs` `is_type_test`; `eval/memory.rs`
+   `is_instance_of`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s `Is`). The type test the grammar
+   already parsed (§12.12.12): the operand is evaluated as an argument is, and the answer is
+   whether its value is non-null and its **runtime** type converts to `T` by a reference,
+   boxing or unboxing conversion -- `T?` tests `T`, every non-null value is an `object`, every
+   value type a `System.ValueType`, a primitive is tested as its framework struct
+   (`arg_test is IComparable`), and an interface is the interface walk's answer, which refuses
+   rather than answer `false` from an incomplete walk (`is_assignable`'s rule). `System.Enum`
+   is refused by name (the hierarchy walk does not list it). A bool operand like any
+   (`(arg_test is int) && this_i > 3`). Nothing runs. **Not built: patterns** -- `is null`, `is
+   not null`, `is not T`, and the declaration pattern `o is string s && s.Length > 3`, whose
+   variable is in scope for the rest of the `&&`. The parser takes only a type after `is`
+   (`ast::ExprKind::Is` says so), so these are refused as a parse with the Phase 1 sentence;
+   they need the pattern grammar (with its Roslyn oracle corpus re-read) and a scope for the
+   declared variable, the lambda scope's mechanism. *Checked against the compiler*: 22
+   expressions at `BREAK4`, every one agreeing (`CS0837` for a lambda operand). *Tests.* `cargo
+   test` 451 -> **452**: `tests/is_type.rs` +1, all three modes, failing with the test switched
+   off. No scenario asks one.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
