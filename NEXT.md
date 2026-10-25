@@ -25,11 +25,15 @@ has none yet).
 3. The four binder defects queued below ("Found 2026-10-25"): boxing in argument conversion,
    casts to reference types, `System.Array` members on arrays, member lookup by the static type
    (corpus `Enumerators`). An agent was started on them and stopped before its first commit.
-4. The other platforms: Windows and the Mac pull this branch, `cargo build --release`,
+4. `Object.GetType()` on an object the interpretation built, as the user decided 2026-10-25
+   (question 14; EVALUATOR.md §8, the LINQ intermediates entry): unlocks `Sum`/`Max`/`Min`/
+   `Average` over an iterator. Each answer checked against the .NET 10 compiler and runtime,
+   tests failing with it off, `linq` re-triaged.
+5. The other platforms: Windows and the Mac pull this branch, `cargo build --release`,
    `cargo test`, vscode-smoke, and their own whole-suite runs -- tonight was linux-x64 only, and
    several features say "Linux" (exit codes, paused attach, child processes, `console:
    integratedTerminal`).
-5. The fifteen questions below, then `wip/spans-2026-10-24/` (question 1).
+6. The questions below (fourteen open; 14 decided), then `wip/spans-2026-10-24/` (question 1).
 
 ## Morning summary, 2026-10-25 (the overnight session; details in the wave paragraphs below)
 
@@ -248,10 +252,14 @@ Measured on corpus `Basics` (`probe`) and the new corpus `Enumerators` (`current
 13. The VS Code extension (`vscode-extension/`): the publisher name `hexdbg` is a placeholder
    until you claim an Open VSX namespace; the repo has no LICENSE file (the crates say MIT, and
    so does `package.json`; the copyright line is yours to write); nothing is published.
-14. `Object.GetType()` on an object the evaluation built (a LINQ iterator): answering it would
-   unlock `Sum`/`Max`/`Min`/`Average` over every iterator (today they stop at
-   `RuntimeHelpers.GetMethodTable`), but it sits against the 2026-09-24 decision and
-   `eval::intrinsic`'s "three families and nothing else". Not done; EVALUATOR.md §8 has the entry.
+14. ~~`Object.GetType()` on an object the evaluation built~~ **Decided by the user 2026-10-25:
+   answer it in the interpreter** (option (a): a type value comparable by identity, a fourth
+   intrinsic family and nothing wider; nothing run or made in the program). Not built; it is
+   item 4 of "Next, in order" above. Still open alongside it: **stage 2**, how a chain that
+   *ends* at a built object (`nums.Where(...)`) is shown -- the recommendation on record is a
+   read-only "Results View" enumerated by the interpreter. And recorded as a planned, opt-in
+   phase, not decided: "run it in my app" (compile the expression, load it into the program,
+   run it there) for an explicit request. EVALUATOR.md §8, the LINQ intermediates entry.
 15. `SortedSet<T>` / `HashSet<T>` elements are writable through their views (`setVariable`), though a
    write breaks the set's order or hashing; the immutable sets' and dictionaries' keys are refused for
    that reason. Refuse these too?

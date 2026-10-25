@@ -2993,7 +2993,28 @@ netcoredbg#239.
    about a value it holds in its own representation (the 2026-09-24 line), but answering it
    means handing back a type handle where the program would see a `RuntimeType`, and
    `eval::intrinsic`'s rule names three families "and nothing else"; admitting it would answer
-   `Sum`/`Max`/`Min`/`Average` over every iterator. `nums.Where(...).Where(...)` stops at
+   `Sum`/`Max`/`Min`/`Average` over every iterator. **Decided by the user 2026-10-25: answer it,
+   in the interpreter** -- `Object.GetType()` on an object the interpretation built is answered
+   from the type the interpretation already holds for it, as a type value comparable by
+   identity with `typeof(...)` and with a program `RuntimeType` (the existing `type_identity`,
+   "A program `Type` compared with a type handle", below). Nothing is made or run in the
+   program. This admits a fourth intrinsic family, *type identity of a value the interpretation
+   holds*, and nothing wider: not `GetType()` on a program object (that is the program's own
+   answer, made under `funcEval` as today), not reflection over the type value (members, names
+   beyond what `type_identity` already reads) unless asked for separately. The reasoning the user
+   accepted: the answer is the one the program's own code computes -- the interpreter runs
+   `Enumerable.Sum`'s real IL over the program's real data, checked against the compiler and
+   runtime as every built answer is -- and it changes nothing in the program, which is what a
+   watch re-read at every stop must not do. Not built yet; it is NEXT.md's next evaluator item
+   after the queued binder defects. *Considered and not chosen:* recreating the built iterator in
+   the program and calling `Sum` there (breaks "never made in the program", and the user's own
+   lambda has no code in the program to call), and Visual Studio's way, compiling the whole
+   expression and running it in the program. **Recorded as a planned phase, not decided:** an
+   opt-in "run it in my app" evaluation for an explicit request (the Debug Console under
+   `always`, or a per-expression suffix, the inverse of Visual Studio's `, nse`), which would
+   compile the expression -- lambdas included -- to IL from the binder's tree, load it into the
+   program and call it there, for a user who wants its side effects or the app's own execution
+   as the ground truth. The default stays interpreted. `nums.Where(...).Where(...)` stops at
    `ldftn` (predicate combining), `OrderBy(...).Select(...)` at a delegate comparison; both
    refused by name.
 

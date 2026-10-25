@@ -90,7 +90,8 @@ tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
 iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-over an iterator (they need `Object.GetType()` on an object only the debugger has); `Span<T>`
+over an iterator (they need `Object.GetType()` on an object only the debugger has -- decided
+2026-10-25 to answer it in the interpreter, not built yet); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
 list and slice patterns; `typeof`; casts to `object` or an interface (`(object)5`); passing an
 `int` where `object` is taken; `System.Array` methods on an array; members reached only through
