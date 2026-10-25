@@ -98,9 +98,10 @@ pub enum Layout {
     /// by descent and the count is the root's. `ImmutableList<T>` (`COUNTED_NODE`).
     Counted { root: &'static str },
     /// A hash trie: an AVL tree of buckets keyed by hash code, walked in order, each bucket
-    /// one pair and then a `Counted` list of the pairs that collided with it.
-    /// `ImmutableDictionary<K,V>` (`TRIE_NODE`, `BUCKET`).
-    Trie { root: &'static str, count: &'static str },
+    /// one element and then a `Counted` list of the ones that collided with it.
+    /// `ImmutableDictionary<K,V>`, whose elements are pairs (`pairs`), and
+    /// `ImmutableHashSet<T>` (2026-10-25), whose are single values (`TRIE_NODE`, `BUCKET`).
+    Trie { root: &'static str, count: &'static str, pairs: bool },
     /// An array of bucket heads under `tables`, each the start of a chain of nodes; the
     /// count is the sum of `tables`' per-lock counts. `ConcurrentDictionary<K,V>`
     /// (`TABLES`, `CONCURRENT_NODE`).
@@ -120,6 +121,23 @@ pub enum Layout {
     /// dictionary: each child named by its key and valued by its value.
     /// `SortedDictionary<K,V>`, whose `_set` is a `TreeSet<KeyValuePair<K,V>>`.
     Pairs { field: &'static str },
+    /// The work-stealing queues of a `ConcurrentBag<T>` (2026-10-25), from `head` along each
+    /// queue's next link (`BAG_QUEUE`): no count field, the count is the sum of each queue's
+    /// adds-and-takes less its steals, and each queue is read tail first, as `ToArray` --
+    /// which `GetEnumerator` is -- copies it.
+    Bag { head: &'static str },
+    /// `Delegated`, to a dictionary of which only one half is presented: a
+    /// `Dictionary<K,V>.KeyCollection` or `ValueCollection` (the `.Keys` / `.Values`
+    /// objects) and `SortedDictionary`'s two (2026-10-25). The children are `[0]`, `[1]`, …
+    /// in the dictionary's own order, each the entry's key or its value.
+    Projected { field: &'static str, part: Part },
+}
+
+/// Which half of a dictionary's pairs a `Projected` view presents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    Keys,
+    Values,
 }
 
 impl Layout {
@@ -131,12 +149,12 @@ impl Layout {
             Layout::Ring { array, head, count } => vec![array, head, count],
             Layout::Entries { entries, used, free, .. } => vec![entries, used, free],
             Layout::Parallel { keys, values, count } => vec![keys, values, count],
-            Layout::Delegated { field } | Layout::Pairs { field } => vec![field],
+            Layout::Delegated { field } | Layout::Pairs { field } | Layout::Projected { field, .. } => vec![field],
             Layout::Linked { head, count } => vec![head, count],
-            Layout::Tree { root, count } | Layout::Trie { root, count } => vec![root, count],
+            Layout::Tree { root, count } | Layout::Trie { root, count, .. } => vec![root, count],
             Layout::Counted { root } => vec![root],
             Layout::Buckets { tables } => vec![tables],
-            Layout::Segments { head } | Layout::Chain { head } => vec![head],
+            Layout::Segments { head } | Layout::Chain { head } | Layout::Bag { head } => vec![head],
             Layout::Window { array, offset, count } => vec![array, offset, count],
             Layout::Whole { array } => vec![array],
         }
@@ -146,13 +164,20 @@ impl Layout {
     pub fn is_walked(self) -> bool {
         matches!(
             self,
-            Layout::Linked { .. } | Layout::Tree { .. } | Layout::Counted { .. } | Layout::Trie { .. } | Layout::Buckets { .. } | Layout::Segments { .. } | Layout::Chain { .. }
+            Layout::Linked { .. }
+                | Layout::Tree { .. }
+                | Layout::Counted { .. }
+                | Layout::Trie { .. }
+                | Layout::Buckets { .. }
+                | Layout::Segments { .. }
+                | Layout::Chain { .. }
+                | Layout::Bag { .. }
         )
     }
 
     /// Whether a child is a key/value pair, named by its key and valued by its value.
     pub fn is_keyed(self) -> bool {
-        matches!(self, Layout::Entries { key: Some(_), .. } | Layout::Parallel { .. } | Layout::Pairs { .. } | Layout::Trie { .. } | Layout::Buckets { .. })
+        matches!(self, Layout::Entries { key: Some(_), .. } | Layout::Parallel { .. } | Layout::Pairs { .. } | Layout::Trie { pairs: true, .. } | Layout::Buckets { .. })
     }
 }
 
@@ -256,6 +281,47 @@ pub const SEGMENT: Segment = Segment {
     item: "Item",
     sequence: "SequenceNumber",
 };
+
+/// `ConcurrentBag<T>.WorkStealingQueue`: a ring of `array` slots under `mask` holding the
+/// elements between the head and tail positions; the two counters whose difference is its
+/// count; the operation in flight (`Operation.None` is 0); and the next queue.
+pub struct BagQueue {
+    pub head: &'static str,
+    pub tail: &'static str,
+    pub array: &'static str,
+    pub mask: &'static str,
+    pub added: &'static str,
+    pub stolen: &'static str,
+    pub operation: &'static str,
+    pub next: &'static str,
+}
+pub const BAG_QUEUE: BagQueue = BagQueue {
+    head: "_headIndex",
+    tail: "_tailIndex",
+    array: "_array",
+    mask: "_mask",
+    added: "_addTakeCount",
+    stolen: "_stealCount",
+    operation: "_currentOp",
+    next: "_nextQueue",
+};
+
+/// The slots of one work-stealing queue in the order `ToArray` copies them out, or `None`
+/// when the queue is not at rest. `DangerousCopyTo` walks the slots from the head and
+/// writes them into its output *backwards*, so the first element out is the one at the
+/// tail: the last added. A queue is at rest when no add or take is in flight (`operation`
+/// is `Operation.None`) and its count -- adds-and-takes less steals -- is the span between
+/// head and tail. A thread stopped inside a push, a pop or a steal leaves one of those out
+/// of step, and the program's own `ToArray` would wait for it (`FreezeBag`) rather than
+/// read it, so this does not read it either.
+pub fn bag_slots(head: i32, tail: i32, added: i32, stolen: i32, operation: i32, length: usize) -> Option<Vec<usize>> {
+    let count = added.checked_sub(stolen)?;
+    if operation != 0 || count < 0 || tail.wrapping_sub(head) != count || count as usize > length || !length.is_power_of_two() {
+        return None;
+    }
+    let mask = (length - 1) as i32;
+    Some((0..count).map(|j| (head.wrapping_add(count - 1 - j) & mask) as usize).collect())
+}
 
 /// `ConcurrentStack<T>.Node`.
 pub struct StackNode {
@@ -620,14 +686,33 @@ pub fn layout_for(full_name: &str) -> Option<Layout> {
         "System.Collections.Generic.SortedSet`1" => Layout::Tree { root: "root", count: "count" },
         "System.Collections.Generic.SortedDictionary`2" => Layout::Pairs { field: "_set" },
         "System.Collections.Immutable.ImmutableList`1" => Layout::Counted { root: "_root" },
-        "System.Collections.Immutable.ImmutableDictionary`2" => Layout::Trie { root: "_root", count: "_count" },
+        "System.Collections.Immutable.ImmutableDictionary`2" => Layout::Trie { root: "_root", count: "_count", pairs: true },
         "System.Collections.Concurrent.ConcurrentDictionary`2" => Layout::Buckets { tables: "_tables" },
         "System.Collections.Concurrent.ConcurrentQueue`1" => Layout::Segments { head: "_head" },
         "System.Collections.Concurrent.ConcurrentStack`1" => Layout::Chain { head: "_head" },
         "System.ArraySegment`1" => Layout::Window { array: "_array", offset: "_offset", count: "_count" },
         "System.Collections.Immutable.ImmutableArray`1" => Layout::Whole { array: "array" },
+        // 2026-10-25. `ImmutableSortedSet<T>.Node` spells its fields as `ImmutableList<T>`'s
+        // does, and counts its subtrees the same way, so element `i` is a descent too.
+        "System.Collections.Immutable.ImmutableSortedSet`1" => Layout::Counted { root: "_root" },
+        "System.Collections.Immutable.ImmutableHashSet`1" => Layout::Trie { root: "_root", count: "_count", pairs: false },
+        "System.Collections.Concurrent.ConcurrentBag`1" => Layout::Bag { head: "_workStealingQueues" },
+        "System.Collections.Generic.Dictionary`2.KeyCollection" | "System.Collections.Generic.SortedDictionary`2.KeyCollection" => {
+            Layout::Projected { field: "_dictionary", part: Part::Keys }
+        }
+        "System.Collections.Generic.Dictionary`2.ValueCollection" | "System.Collections.Generic.SortedDictionary`2.ValueCollection" => {
+            Layout::Projected { field: "_dictionary", part: Part::Values }
+        }
         _ => return None,
     })
+}
+
+/// Whether a view's elements are where their own values filed them, so that a write in
+/// place would leave one in the wrong bucket or out of order (2026-10-25): the two
+/// immutable sets, which the program cannot write at all. `SortedSet<T>` and `HashSet<T>`
+/// are the same shape and predate this; their children are still written as they were.
+pub fn elements_are_keys(full_name: &str) -> bool {
+    matches!(full_name, "System.Collections.Immutable.ImmutableSortedSet`1" | "System.Collections.Immutable.ImmutableHashSet`1")
 }
 
 /// A type that derives from one in the table but whose fields do not mean what the
@@ -660,9 +745,13 @@ pub fn is_live(next: i32) -> bool {
 /// whether the evaluator may answer an integer index out of the view instead of refusing it
 /// as a func-eval.
 ///
-/// **Only `List<T>` and the `Collection<T>` wrappers**, whose indexer is declared
-/// `this[int index]` and is positional. Everything else would be inventing a language
-/// semantic that does not exist:
+/// **`List<T>` and the `Collection<T>` wrappers**, whose indexer is declared
+/// `this[int index]` and is positional; and since 2026-10-25 the walked and windowed views
+/// whose indexer is the same shape -- `ArraySegment<T>` (`Window`), `ImmutableList<T>` and
+/// `ImmutableSortedSet<T>` (`Counted`, element `i` by descent, which is what their
+/// `ItemRef` does) and `ImmutableArray<T>` (`Whole`). Each answers past its end with its own
+/// exception (`out_of_range`). Everything else would be inventing a language semantic that
+/// does not exist:
 ///
 /// * `Dictionary<K,V>`'s indexer is `this[TKey]`, so `d[0]` on a `Dictionary<int, string>`
 ///   is a **lookup of the key 0**, not the first entry. Answering it positionally would be
@@ -677,7 +766,190 @@ pub fn is_live(next: i32) -> bool {
 /// of position, and `setVariable` addresses those children by name through
 /// `values::view_child_source`. Presentation and expression syntax are different questions.
 pub fn indexes_by_position(layout: Layout) -> bool {
-    matches!(layout, Layout::Prefix { .. })
+    matches!(layout, Layout::Prefix { .. } | Layout::Window { .. } | Layout::Counted { .. } | Layout::Whole { .. })
+}
+
+/// What the program's own indexer throws for a position outside a walked or windowed view
+/// (negative, or not below the count): the exception's type and its message, read off each
+/// indexer at v10.0.13 and the resource strings it formats. `None` for a layout this does
+/// not index (and for `List<T>`, whose read predates this and is answered where it was).
+///
+/// * `ArraySegment<T>[i]`: `ThrowHelper.ThrowArgumentOutOfRange_IndexMustBeLessException`.
+/// * `ImmutableList<T>[i]`, `ImmutableSortedSet<T>[i]`: `Node.ItemRef`'s
+///   `Requires.Range(index >= 0 && index < this.Count, nameof(index))`, which throws
+///   `new ArgumentOutOfRangeException("index")` and so the default message.
+/// * `ImmutableArray<T>[i]`: `array![index]`, the array's own `IndexOutOfRangeException`.
+pub fn out_of_range(layout: Layout) -> Option<(&'static str, &'static str)> {
+    Some(match layout {
+        Layout::Window { .. } => (
+            "System.ArgumentOutOfRangeException",
+            "Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')",
+        ),
+        Layout::Counted { .. } => ("System.ArgumentOutOfRangeException", "Specified argument was out of the range of valid values. (Parameter 'index')"),
+        Layout::Whole { .. } => ("System.IndexOutOfRangeException", "Index was outside the bounds of the array."),
+        _ => return None,
+    })
+}
+
+/// Whether `c[key]` may be answered out of the view by finding the child the view names by
+/// that key (2026-10-25): `ConcurrentDictionary<K,V>` (`Buckets`) and `SortedDictionary<K,V>`
+/// (`Pairs`). It is decided per collection by `lookup_rule`, from the key type and the
+/// comparer actually in the object, because the view's names are the keys *rendered*, and a
+/// match on the rendering is the program's lookup only where the comparer's equality is the
+/// rendering's: never for a comparer the program supplied (difftest/README.md, "Evaluating
+/// through a view": under `OrdinalIgnoreCase` C# finds `d["C"]` and a text match does not).
+pub fn looks_up_by_key(layout: Layout) -> bool {
+    matches!(layout, Layout::Buckets { .. } | Layout::Pairs { .. })
+}
+
+/// The C# integral types a key or a key argument can be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Integral {
+    SByte,
+    Byte,
+    Short,
+    UShort,
+    Int,
+    UInt,
+    Long,
+    ULong,
+}
+
+impl Integral {
+    fn range(self) -> (i128, i128) {
+        match self {
+            Integral::SByte => (i8::MIN.into(), i8::MAX.into()),
+            Integral::Byte => (0, u8::MAX.into()),
+            Integral::Short => (i16::MIN.into(), i16::MAX.into()),
+            Integral::UShort => (0, u16::MAX.into()),
+            Integral::Int => (i32::MIN.into(), i32::MAX.into()),
+            Integral::UInt => (0, u32::MAX.into()),
+            Integral::Long => (i64::MIN.into(), i64::MAX.into()),
+            Integral::ULong => (0, u64::MAX.into()),
+        }
+    }
+
+    /// C#'s implicit numeric conversions between integral types (§10.2.3).
+    fn widens_to(self, to: Integral) -> bool {
+        use Integral::*;
+        self == to
+            || matches!(
+                (self, to),
+                (SByte, Short | Int | Long)
+                    | (Byte, Short | UShort | Int | UInt | Long | ULong)
+                    | (Short, Int | Long)
+                    | (UShort, Int | UInt | Long | ULong)
+                    | (Int, Long)
+                    | (UInt, Long | ULong)
+            )
+    }
+}
+
+/// The key types a lookup by rendering can be exact for: integral, `char`, `bool` and
+/// `string`, each of which `describe` renders injectively (a number in decimal, a `char`
+/// by its code first, a string quoted and escaped). Not `float`/`double` (`-0.0` equals
+/// `0.0` and renders differently, `NaN` equals nothing), not `decimal` (`1.0m` equals `1m`),
+/// not an enum (two names can share a value), not `object` (a boxed `1` and `1L` render
+/// alike and are not equal).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyType {
+    Integral(Integral),
+    Char,
+    Bool,
+    String,
+}
+
+/// A key as the user wrote it, already evaluated: its value and, for a number, the C# type
+/// it has and whether it is a constant (which widens the conversions, §10.2.11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyArg {
+    Integral { value: i128, ty: Integral, constant: bool },
+    Char(u16),
+    Bool(bool),
+    String(String),
+}
+
+/// The key a lookup is for, converted to the dictionary's key type the way C# converts the
+/// argument to the indexer's `TKey` parameter; `None` where there is no implicit conversion
+/// (C# would not compile it, so the view does not answer it either and the indexer is asked
+/// as before). The integral value is kept as the number it is, which is also its rendering.
+pub fn convert_key(arg: &KeyArg, to: KeyType) -> Option<KeyArg> {
+    match (arg, to) {
+        (KeyArg::Integral { value, ty, constant }, KeyType::Integral(target)) => {
+            let (lo, hi) = target.range();
+            // A constant `int` converts to any integral type its value fits, and a constant
+            // `long` to `ulong` when it is not negative (§10.2.11); otherwise the widenings.
+            let constant_fits = *constant && matches!((ty, target), (Integral::Int, _) | (Integral::Long, Integral::ULong)) && (lo..=hi).contains(value);
+            (ty.widens_to(target) || constant_fits).then(|| KeyArg::Integral { value: *value, ty: target, constant: *constant })
+        }
+        // `char` widens to the integral types wide enough for its code (§10.2.3).
+        (KeyArg::Char(c), KeyType::Integral(target)) => matches!(target, Integral::UShort | Integral::Int | Integral::UInt | Integral::Long | Integral::ULong)
+            .then(|| KeyArg::Integral { value: i128::from(*c), ty: target, constant: false }),
+        (KeyArg::Char(c), KeyType::Char) => Some(KeyArg::Char(*c)),
+        (KeyArg::Bool(b), KeyType::Bool) => Some(KeyArg::Bool(*b)),
+        (KeyArg::String(s), KeyType::String) => Some(KeyArg::String(s.clone())),
+        _ => None,
+    }
+}
+
+/// How far a lookup by rendered key is the program's lookup, given the comparer in the
+/// collection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LookupRule {
+    /// The comparer's equality is the rendering's: a key found is the program's answer, and
+    /// a key not found is its `KeyNotFoundException`.
+    Exact,
+    /// A key found is the program's answer, a key not found proves nothing: the comparer
+    /// may call a differently spelt key equal. `SortedDictionary<string, V>` under
+    /// `Comparer<string>.Default`, which compares by the current culture -- and keys that
+    /// compare equal cannot both be in the tree, so an ordinal match is the one it finds.
+    FoundOnly,
+}
+
+/// The lookup rule for a collection, from its key type and its comparer's runtime type
+/// (`None` for a null comparer), or `None` when the view must not answer at all. Every
+/// comparer named is sealed or internal, so a program cannot subclass one into another
+/// meaning.
+///
+/// * `ConcurrentDictionary<K,V>` (`Buckets`), `_tables._comparer`: for a value-type key,
+///   null is the default (`EqualityComparer<TKey>.Default` is nulled in the constructor);
+///   for a string key, the non-randomized ordinal wrapper it substitutes for the default
+///   and for `StringComparer.Ordinal`, or the randomized ordinal one a rehash upgrades it to.
+///   `OrdinalIgnoreCaseComparer` is neither (measured on `corpus/NodeViews`).
+/// * `SortedDictionary<K,V>` (`Pairs`), `_set.comparer.keyComparer`: `Comparer<TKey>.Default`
+///   is a `GenericComparer<TKey>`, which for the integral types, `char` and `bool` is their
+///   own `CompareTo`, and for `string` is the culture's (`FoundOnly`); `StringComparer.Ordinal`
+///   is `OrdinalCaseSensitiveComparer`.
+pub fn lookup_rule(layout: Layout, key: KeyType, comparer: Option<&str>) -> Option<LookupRule> {
+    const NON_RANDOMIZED_ORDINAL: &str = "System.Collections.Generic.NonRandomizedStringEqualityComparer.OrdinalComparer";
+    const RANDOMIZED_ORDINAL: &str = "System.Collections.Generic.RandomizedStringEqualityComparer.OrdinalComparer";
+    const GENERIC_COMPARER: &str = "System.Collections.Generic.GenericComparer`1";
+    const ORDINAL: &str = "System.OrdinalCaseSensitiveComparer";
+    match (layout, key, comparer) {
+        (Layout::Buckets { .. }, KeyType::String, Some(NON_RANDOMIZED_ORDINAL | RANDOMIZED_ORDINAL)) => Some(LookupRule::Exact),
+        (Layout::Buckets { .. }, KeyType::String, _) => None,
+        (Layout::Buckets { .. }, _, None) => Some(LookupRule::Exact),
+        (Layout::Pairs { .. }, KeyType::String, Some(ORDINAL)) => Some(LookupRule::Exact),
+        (Layout::Pairs { .. }, KeyType::String, Some(GENERIC_COMPARER)) => Some(LookupRule::FoundOnly),
+        (Layout::Pairs { .. }, KeyType::Integral(_) | KeyType::Char | KeyType::Bool, Some(GENERIC_COMPARER)) => Some(LookupRule::Exact),
+        _ => None,
+    }
+}
+
+/// `key.ToString()` for the `KeyNotFoundException` message both indexers format
+/// (`SR.Arg_KeyNotFoundWithKey`): the number, the character, `True`/`False`, the text.
+pub fn key_text(key: &KeyArg) -> String {
+    match key {
+        KeyArg::Integral { value, .. } => value.to_string(),
+        KeyArg::Char(c) => char::from_u32(u32::from(*c)).map(String::from).unwrap_or_else(|| "\u{FFFD}".into()),
+        KeyArg::Bool(b) => if *b { "True".into() } else { "False".into() },
+        KeyArg::String(s) => s.clone(),
+    }
+}
+
+/// The `KeyNotFoundException` the two indexers throw for a key that is not there.
+pub fn key_not_found(key: &KeyArg) -> (&'static str, String) {
+    ("System.Collections.Generic.KeyNotFoundException", format!("The given key '{}' was not present in the dictionary.", key_text(key)))
 }
 
 /// How many of the used slots hold an element: the count a summary line reports, without
@@ -881,6 +1153,11 @@ mod tests {
             "System.Collections.Concurrent.ConcurrentDictionary`2",
             "System.Collections.Concurrent.ConcurrentQueue`1",
             "System.Collections.Concurrent.ConcurrentStack`1",
+            "System.Collections.Immutable.ImmutableSortedSet`1",
+            "System.Collections.Immutable.ImmutableHashSet`1",
+            "System.Collections.Concurrent.ConcurrentBag`1",
+            "System.Collections.Generic.Dictionary`2.KeyCollection",
+            "System.Collections.Generic.SortedDictionary`2.ValueCollection",
         ] {
             let layout = layout_for(name).unwrap();
             assert!(!layout.needs().is_empty(), "{name}");
@@ -1031,5 +1308,138 @@ mod tests {
         // `immArray.Count` is not C#; every other layout's `Count` is the view's count.
         assert!(!has_count_property(layout_for(array).unwrap()));
         assert!(has_count_property(layout_for("System.Collections.Generic.LinkedList`1").unwrap()));
+    }
+
+    #[test]
+    fn the_second_batch_is_recognised_by_name() {
+        // ImmutableSortedSet<T>.Node is ImmutableList<T>.Node's shape; ImmutableHashSet<T> is
+        // ImmutableDictionary's trie of single values, so its children are not keyed.
+        assert_eq!(layout_for("System.Collections.Immutable.ImmutableSortedSet`1"), Some(Layout::Counted { root: "_root" }));
+        let hash = layout_for("System.Collections.Immutable.ImmutableHashSet`1").unwrap();
+        assert_eq!(hash, Layout::Trie { root: "_root", count: "_count", pairs: false });
+        assert!(!hash.is_keyed());
+        assert!(layout_for("System.Collections.Immutable.ImmutableDictionary`2").unwrap().is_keyed());
+        let bag = layout_for("System.Collections.Concurrent.ConcurrentBag`1").unwrap();
+        assert!(bag.is_walked() && !bag.is_keyed());
+        // The `.Keys` / `.Values` objects, nested types named as metadata names them.
+        for (name, part) in [
+            ("System.Collections.Generic.Dictionary`2.KeyCollection", Part::Keys),
+            ("System.Collections.Generic.Dictionary`2.ValueCollection", Part::Values),
+            ("System.Collections.Generic.SortedDictionary`2.KeyCollection", Part::Keys),
+            ("System.Collections.Generic.SortedDictionary`2.ValueCollection", Part::Values),
+        ] {
+            assert_eq!(layout_for(name), Some(Layout::Projected { field: "_dictionary", part }), "{name}");
+        }
+        // SortedList's key list is another layout, and not this one.
+        assert_eq!(layout_for("System.Collections.Generic.SortedList`2.KeyList"), None);
+        assert!(elements_are_keys("System.Collections.Immutable.ImmutableHashSet`1"));
+        assert!(!elements_are_keys("System.Collections.Immutable.ImmutableList`1"));
+    }
+
+    #[test]
+    fn a_bag_queue_is_read_from_its_tail_and_only_at_rest() {
+        // corpus/NodeViews `bag`: the adder thread's queue holds 10, 20 in slots 0, 1 (head 0,
+        // tail 2), and ToArray copies it backwards: 20 first. (This thread's reads the same:
+        // 1, 2, 3 added and 3 popped back leaves tail 2 and adds-and-takes 2.)
+        assert_eq!(bag_slots(0, 2, 2, 0, 0, 32), Some(vec![1, 0]));
+        // Stolen from: the head has moved past what was stolen, and the count with it.
+        assert_eq!(bag_slots(1, 3, 3, 1, 0, 32), Some(vec![2, 1]));
+        // Wrapped round the ring.
+        assert_eq!(bag_slots(31, 33, 2, 0, 0, 32), Some(vec![0, 31]));
+        assert_eq!(bag_slots(5, 5, 0, 0, 0, 32), Some(vec![]));
+        // A thread stopped inside an add or a take (`_currentOp` not None), or a steal that
+        // has moved the head but not yet counted itself: not at rest, not read.
+        assert_eq!(bag_slots(0, 2, 2, 0, 1, 32), None);
+        assert_eq!(bag_slots(0, 2, 2, 0, 2, 32), None);
+        assert_eq!(bag_slots(1, 2, 2, 0, 0, 32), None);
+        // Counters that cannot be true, or a ring that is not one.
+        assert_eq!(bag_slots(0, 40, 40, 0, 0, 32), None);
+        assert_eq!(bag_slots(0, 1, 0, 1, 0, 32), None);
+        assert_eq!(bag_slots(0, 1, 1, 0, 0, 3), None);
+        assert_eq!(bag_slots(0, 0, 0, 0, 0, 0), None);
+    }
+
+    #[test]
+    fn positional_indexing_reaches_the_windows_and_the_avl_lists() {
+        for (name, exception) in [
+            ("System.ArraySegment`1", "System.ArgumentOutOfRangeException"),
+            ("System.Collections.Immutable.ImmutableList`1", "System.ArgumentOutOfRangeException"),
+            ("System.Collections.Immutable.ImmutableSortedSet`1", "System.ArgumentOutOfRangeException"),
+            ("System.Collections.Immutable.ImmutableArray`1", "System.IndexOutOfRangeException"),
+        ] {
+            let layout = layout_for(name).unwrap();
+            assert!(indexes_by_position(layout), "{name}");
+            assert_eq!(out_of_range(layout).map(|(e, _)| e), Some(exception), "{name}");
+        }
+        // The two messages differ: ThrowHelper's resource string, and Requires.Range's
+        // parameterless ArgumentOutOfRangeException.
+        assert!(out_of_range(layout_for("System.ArraySegment`1").unwrap()).unwrap().1.starts_with("Index was out of range."));
+        assert!(out_of_range(layout_for("System.Collections.Immutable.ImmutableList`1").unwrap()).unwrap().1.starts_with("Specified argument"));
+        // No indexer at all, or one by key: never positional.
+        for name in [
+            "System.Collections.Generic.LinkedList`1",
+            "System.Collections.Generic.SortedSet`1",
+            "System.Collections.Immutable.ImmutableHashSet`1",
+            "System.Collections.Concurrent.ConcurrentBag`1",
+            "System.Collections.Concurrent.ConcurrentDictionary`2",
+            "System.Collections.Generic.SortedDictionary`2",
+            "System.Collections.Immutable.ImmutableDictionary`2",
+            "System.Collections.Generic.Dictionary`2.KeyCollection",
+        ] {
+            assert!(!indexes_by_position(layout_for(name).unwrap()), "{name}");
+        }
+        // List<T>'s past-the-end read predates this and stays where it is.
+        assert_eq!(out_of_range(layout_for("System.Collections.Generic.List`1").unwrap()), None);
+    }
+
+    #[test]
+    fn a_key_converts_as_csharp_converts_an_indexer_argument() {
+        let int = |value: i128, constant: bool| KeyArg::Integral { value, ty: Integral::Int, constant };
+        let long = KeyType::Integral(Integral::Long);
+        // int widens to long; a constant int fits a byte key, a variable one does not.
+        assert_eq!(convert_key(&int(20, false), long), Some(KeyArg::Integral { value: 20, ty: Integral::Long, constant: false }));
+        assert!(convert_key(&int(7, true), KeyType::Integral(Integral::Byte)).is_some());
+        assert!(convert_key(&int(7, false), KeyType::Integral(Integral::Byte)).is_none());
+        assert!(convert_key(&int(300, true), KeyType::Integral(Integral::Byte)).is_none());
+        // `concurrentInt[2L]`: long does not convert to int (CS1503), so the view declines.
+        assert!(convert_key(&KeyArg::Integral { value: 2, ty: Integral::Long, constant: true }, KeyType::Integral(Integral::Int)).is_none());
+        // A constant long converts to ulong when it is not negative.
+        assert!(convert_key(&KeyArg::Integral { value: 2, ty: Integral::Long, constant: true }, KeyType::Integral(Integral::ULong)).is_some());
+        assert!(convert_key(&KeyArg::Integral { value: -2, ty: Integral::Long, constant: true }, KeyType::Integral(Integral::ULong)).is_none());
+        // char widens to int; an int does not become a char; a string is only a string.
+        assert_eq!(convert_key(&KeyArg::Char(97), KeyType::Integral(Integral::Int)), Some(KeyArg::Integral { value: 97, ty: Integral::Int, constant: false }));
+        assert!(convert_key(&int(97, true), KeyType::Char).is_none());
+        assert!(convert_key(&KeyArg::String("a".into()), KeyType::Char).is_none());
+        assert_eq!(convert_key(&KeyArg::String("a".into()), KeyType::String), Some(KeyArg::String("a".into())));
+        assert!(convert_key(&KeyArg::Bool(true), KeyType::Integral(Integral::Int)).is_none());
+    }
+
+    #[test]
+    fn a_lookup_by_rendering_is_answered_only_under_a_comparer_that_agrees_with_it() {
+        let concurrent = layout_for("System.Collections.Concurrent.ConcurrentDictionary`2").unwrap();
+        let sorted = layout_for("System.Collections.Generic.SortedDictionary`2").unwrap();
+        let int = KeyType::Integral(Integral::Int);
+        assert!(looks_up_by_key(concurrent) && looks_up_by_key(sorted));
+        assert!(!looks_up_by_key(layout_for("System.Collections.Generic.Dictionary`2").unwrap()));
+        // Measured on corpus/NodeViews: `concurrent` (no comparer given) holds the
+        // non-randomized ordinal wrapper, `concurrentInt` a null comparer.
+        assert_eq!(lookup_rule(concurrent, KeyType::String, Some("System.Collections.Generic.NonRandomizedStringEqualityComparer.OrdinalComparer")), Some(LookupRule::Exact));
+        assert_eq!(lookup_rule(concurrent, KeyType::String, Some("System.Collections.Generic.RandomizedStringEqualityComparer.OrdinalComparer")), Some(LookupRule::Exact));
+        assert_eq!(lookup_rule(concurrent, int, None), Some(LookupRule::Exact));
+        // `concurrentIgnoreCase`: "a" finds "A" in the program, so the view must not answer.
+        assert_eq!(lookup_rule(concurrent, KeyType::String, Some("System.Collections.Generic.NonRandomizedStringEqualityComparer.OrdinalIgnoreCaseComparer")), None);
+        assert_eq!(lookup_rule(concurrent, int, Some("NodeViews.FirstLetter")), None);
+        // `sortedInt`, `sortedOrdinal`, and `sortedDict`'s culture comparer: a key found is
+        // the answer, a key not found is not a KeyNotFoundException.
+        assert_eq!(lookup_rule(sorted, KeyType::Integral(Integral::Long), Some("System.Collections.Generic.GenericComparer`1")), Some(LookupRule::Exact));
+        assert_eq!(lookup_rule(sorted, KeyType::String, Some("System.OrdinalCaseSensitiveComparer")), Some(LookupRule::Exact));
+        assert_eq!(lookup_rule(sorted, KeyType::String, Some("System.Collections.Generic.GenericComparer`1")), Some(LookupRule::FoundOnly));
+        assert_eq!(lookup_rule(sorted, int, Some("NodeViews.Descending")), None);
+        assert_eq!(lookup_rule(sorted, int, None), None);
+        // KeyNotFoundException's message is the key's ToString().
+        assert_eq!(key_not_found(&KeyArg::String("b".into())).1, "The given key 'b' was not present in the dictionary.");
+        assert_eq!(key_text(&KeyArg::Bool(true)), "True");
+        assert_eq!(key_text(&KeyArg::Char(97)), "a");
+        assert_eq!(key_text(&KeyArg::Integral { value: -25, ty: Integral::Long, constant: true }), "-25");
     }
 }

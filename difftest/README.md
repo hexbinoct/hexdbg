@@ -4619,6 +4619,68 @@ were left for a prune over every platform's archive, as `difftest.stale` asks. `
 re-ran green. The engine test that walked `sorted._set.Min` (`funceval_copies`) now goes
 through two `Raw View`s, the same object's path.
 
+### Walked views, second batch, and indexing through them (2026-10-25, linux-x64)
+
+The previous section's "not done" list (ROADMAP §4C, "Walked views, second batch"). New in
+`corpus/NodeViews`: an `ImmutableSortedSet` filled out of order and one under a descending
+comparer, an `ImmutableHashSet` whose comparer forces a collision, a `ConcurrentBag` filled
+from two threads and taken from once, a `Dictionary`'s `.Keys`/`.Values` across a removed
+entry and a `SortedDictionary`'s, and four dictionaries for the key lookups -- an `int`-keyed
+`ConcurrentDictionary`, an `OrdinalIgnoreCase` one, a `long`-keyed `SortedDictionary` and an
+`Ordinal` one. **The program prints its own enumeration of each new view before the stop**
+(`[nodeviews] orders ...`), and every view equals it and sharpdbg's proxy-made one:
+`1,3,5,7`; `9,6,2`; `x,xx,y`; `20,10,2,1` (the newer queue first, each queue tail first, as
+`ToArray` copies it); `c,a,d`; `3,1,4`; `a,b,d`; `1,2,4`. `nodeviews` now also evaluates every
+indexer the views answer, in range and past the end, and every lookup, including the two the
+view declines.
+
+**Measured before building:** in range, every positional indexer was already answered in
+every mode -- by the interpreter running the getter. Past the end, `never` refused and
+`onRequest` offered, because the indexer's message is formatted from `System.SR`, whose
+initializer the program had not run; only `always` threw. String-keyed lookups were offers
+or refusals outside `always` (the interpreter cannot hash a string it built). Now each is the
+same answer under every mode, from the fields.
+
+**A netcoredbg defect the corpus tripped, and why the bag's thread is not a local.** The
+first live run lost the `netcoredbg/net9.0` arm twice ("adapter exited before responding to
+variables"): `DIFFTEST_DAP_LOG` showed it func-evaluating the finished `Thread` local's
+`IsBackground` during the locals expansion, which throws `ThreadStateException`, and on .NET 9
+that exception escaped as the *debuggee's* unhandled exception and killed it (exit 1,
+`Program.cs` line of `Main`). The .NET 10 arm survived the same evaluation. The thread now
+lives in a helper, which the scenario does not need to see. Unfiled.
+
+**Triage, 99 new divergences per hexdbg pairing, one note per class and pairing:**
+
+- netcoredbg .NET 10 against .NET 9 (26, `expected`): the recorded member-list class --
+  `ImmutableSortedSet`/`ImmutableHashSet` lost `Root` and their nodes the explicit
+  `IBinaryTree` members in .NET 10, `ConcurrentDictionary` gained `_initialCapacity`. The
+  fields the walks read are in both.
+- netcoredbg against sharpdbg (69): the views (13), `namedVariables` (13) and display (18)
+  classes, `gap` on netcoredbg / sharpdbg as recorded; **the throw class** (16, `gap` on
+  netcoredbg, comparer's `dict[7]` note): both name the program's exception, netcoredbg as a
+  success with the exception as the value; **`defaultArray[0]`** (2, `gap` on netcoredbg,
+  new): the program throws `NullReferenceException` (`array![index]`), sharpdbg agrees, and
+  netcoredbg answers `InvalidOperationException` -- which only the *explicit interface*
+  indexers throw (`ThrowInvalidOperationIfNotInitialized`): it bound a member C# cannot reach
+  by `defaultArray[0]`; **`sortedInt[20]`/`[25]`** (7, `gap` on netcoredbg): `error: 0xADDR`,
+  it does not convert the `int` literal to the `long` key.
+- netcoredbg against hexdbg (99) and hexdbg-always (99): the views class extended with the
+  new types (57 each, `gap` on netcoredbg); **the throw presented as a refusal** (28 and 32,
+  `gap` on hexdbg, basics' `FiveAsLong` class): the same exception and the indexer's own
+  message, in hexdbg's refusal shape until the typed throw reaches the surface
+  (`walked::threw` is where that changes; value-keyed, so it re-opens); under `always` it
+  includes `sortedDict["c"]`, where the view declines and the indexer's call is made and
+  throws; `defaultArray[0]` (4 each, `gap` on netcoredbg for the exception, on hexdbg for the
+  shape); `sortedInt` (5 each, `gap` on netcoredbg); **the two declined lookups**
+  (`concurrentIgnoreCase["a"]`, `sortedDict["c"]`, 4 under onRequest, `expected`): offered by
+  name, the mode's contract -- under `OrdinalIgnoreCase` a text match would wrongly say "not
+  found", and under the culture comparer not found by text is not proved absent; the
+  breakpoint line, moved by the corpus (1 each, `expected`, the recorded class; the old
+  130/137 entry is stale on this platform).
+
+`nodeviews`, `views`, `collections`, `comparer` and `nc-evalarraysindexers` green live on the
+release build; `tests/test_diffing.py` passes.
+
 ### Modern C#: a bug hunt over the non-evaluator surface (2026-10-25, linux-x64)
 
 An agent drove hexdbg and netcoredbg side by side over DAP (a scratch client on
