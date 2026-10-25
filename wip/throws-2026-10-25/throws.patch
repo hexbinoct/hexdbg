@@ -1,0 +1,1900 @@
+diff --git a/difftest/README.md b/difftest/README.md
+index 29313c2..d43895d 100644
+--- a/difftest/README.md
++++ b/difftest/README.md
+@@ -2947,7 +2947,8 @@ it without the func-eval it refuses. Left unbuilt.
+ one-row curiosity: `simpleInt[11]` runs the real getter, `ints[11]` throws, and hexdbg reports
+ `success: false` with a reason. §8 question 4's settled rule follows vsdbg — `success: true`,
+ the exception, `presentationHint.attributes ["failedEvaluation"]`. Twelve rows now sit on it.
+-It is a session change, not evaluator work.
++It is a session change, not evaluator work. (Built 2026-10-25: "A throw answered as a throw",
++below.)
+ 
+ ### A string's length is not a field ICorDebug will read (2026-09-18, Windows)
+ 
+@@ -4878,6 +4879,55 @@ compiler on copies of the corpus types, and there is nothing to triage. No scena
+ for them in this sitting; one that asks them is how both oracles would be put beside the
+ compiler. `linq`, `collections`, `display`, `gates` and `nc-evaluate` ran live on the final tree
+ (all six entries in): green.
++### A throw answered as a throw (2026-10-25, linux-x64)
++
++`EVALUATOR.md` §8 question 4's response shape, built: an expression that ran and threw is
++answered `success: true`, result `'<expr>' threw an exception of type '<T>'`, type `<T>`,
++`presentationHint.attributes ["failedEvaluation"]` (vsdbg's, measured for netcoredbg#239),
++and only a refusal stays `success: false`. The engine carries a throw typed
++(`Error::Thrown`) from the interpreter, a call made in the program, and its own reads (a
++null, an index past an array's end or a `List<T>`'s count, a division by zero), and the DAP
++layer picks the shape from it. The whole suite on the change (00:52Z-01:15Z): 35 of 41 green,
++five re-opening the throw rows and `nc-nojmcasyncstepping` two oracle-only rows that are not
++this change's (below). Triaged by class, fingerprinted:
++
++- **A throw answered as a throw, against netcoredbg's exception-as-value** (44 rows: `basics`
++  2, `comparer` 2, `nc-evaluate` 4, `nc-evalarraysindexers` 36; both hexdbg arms). `success`
++  and `type` now agree with netcoredbg -- every arm says it raised, and which exception --
++  so only `.result` diverges: `'{System.IndexOutOfRangeException}'` against the throw's
++  sentence. netcoredbg carries no `presentationHint` (the recorded "AN EXPRESSION THAT
++  THROWS" class: an agent reads the exception as the value). **gap on netcoredbg.** The rows
++  that said "gap on hexdbg until then" now pair differently: in shape, no longer in kind.
++- **A throw through a doubted static is offered** (12 rows, `nc-evaluate`, onRequest):
++  `MethodCallTest2.member1` reads null because its type's initializer has not run, and a
++  call through it threw in the interpretation -- the default's null, not the program's
++  (which would run the initializer and answer 6). A throw is now an answer, so it is doubted
++  as a value is (§8 question 3): offered, the expansion runs the initializer. Against
++  netcoredbg's `6` for `Calc2()` **expected** (each arm right for its mode, the grown-refusal
++  offers' precedent); against its `error: 0xADDR` for `Calc1()` (a static named through an
++  instance, CS0176 once the initializer has run) **gap on netcoredbg**, the no-diagnostic
++  class.
++- **`uninitialized.uninitialized?.test3<string>(...)`** (4 rows, `nc-generic`): the NRE in
++  the throw shape, against netcoredbg's "the name does not exist". **gap on netcoredbg**, as
++  before.
++
++**Pruned: 187 entries this change superseded** -- stale against the new captures, matched by
++the archive taken just before it (`captures-run5`), under a hexdbg pairing, on an evaluate
++row that received a new entry above: the refusal-shaped `success`/`message`/`type` rows of
++"A THROW PRESENTED AS A REFUSAL", "An indexer whose getter genuinely throws", "Calling a
++method on a null receiver throws", the engine's-own-read and escalation throws, and their
++always-arm copies. Every other stale entry was left alone. The 52-entry netcoredbg-vs-sharpdbg
++class keeps its verdict; its last sentence, which still said our engine "must answer
++success:false", is reworded to the settled rule (52 notes, no verdict changed).
++**`presentationHint` is not in the capture**, so the harness sees `success`, `result` and
++`type`; `hexdbg/crates/hexdbg/tests/throws.rs` drives the binary over DAP and asserts the hint
++(fails against the previous build), and vscode-smoke gains one check (105/105).
++
++**Not this change's:** `nc-nojmcasyncstepping` re-opens two netcoredbg-vs-sharpdbg rows,
++sharpdbg's line 470 for a runtime frame (`Thread.StartCallback`) at an index where netcoredbg
++has 0. The captures are byte-identical to `captures-run5`'s, taken before this change, so
++they are untriaged on this branch's base too; left for the stepping work that is triaging
++that class.
+ 
+ ## Reported upstream
+ 
+diff --git a/difftest/corpus/Basics/Program.cs b/difftest/corpus/Basics/Program.cs
+index 368e6d7..bdcbf1a 100644
+--- a/difftest/corpus/Basics/Program.cs
++++ b/difftest/corpus/Basics/Program.cs
+@@ -120,3 +120,20 @@ public static class Probes
+ 
+     private static T Id<T>(T value) => value;
+ }
++
++/// <summary>
++/// Throws the interpreter raises itself, for the response shape of a throw (`EVALUATOR.md`
++/// section 8 question 4, built 2026-10-25): a null dereference and a division by zero inside
++/// a getter. <c>hexdbg/crates/hexdbg/tests/throws.rs</c> reads them over DAP. Appended, like
++/// <c>Probes</c>, and never touched by <c>Main</c>.
++/// </summary>
++public static class Raises
++{
++    /// <summary>`callvirt` on a null `this`: the program's NullReferenceException.</summary>
++    public static int NullLength => Id<string>(null!).Length;
++
++    /// <summary>`div` by a zero the compiler cannot see: the program's DivideByZeroException.</summary>
++    public static int Quotient => 7 / Id(0);
++
++    private static T Id<T>(T value) => value;
++}
+diff --git a/hexdbg/EVALUATOR.md b/hexdbg/EVALUATOR.md
+index 7c2ccb5..15697e1 100644
+--- a/hexdbg/EVALUATOR.md
++++ b/hexdbg/EVALUATOR.md
+@@ -1171,7 +1171,8 @@ netcoredbg#239.
+    | vsdbg | `success: true`, result `'Bcd(5,6)' threw an exception of type 'System.Exception'`, type `int {System.Exception}`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` so it expands |
+    | sharpdbg | `success: true`, result `error: Evaluation threw System.IndexOutOfRangeException`, `presentationHint.attributes: ["failedEvaluation"]` |
+    | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, `variablesReference` set — and **no `presentationHint` field at all** |
+-   | hexdbg today | `success: false` with a message |
++   | hexdbg until 2026-10-25 | `success: false` with a message |
++   | hexdbg since 2026-10-25 | `success: true`, result `'Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'`, type `System.InvalidCastException`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` where the program holds the exception (built; see below) |
+ 
+    The netcoredbg and sharpdbg rows are read off the raw DAP wire
+    (`DIFFTEST_DAP_LOG`, `nc-evalarraysindexers`, 2026-09-12), not off a difftest capture,
+@@ -1207,7 +1208,7 @@ netcoredbg#239.
+    nothing was executed; there is no such path today, and `Interpreter::null_reference`
+    carries that note so adding one is a decision rather than a default.
+ 
+-   **What this does not change yet is the response shape.** A throw still reaches the client
++   **What this does not change yet is the response shape** (built 2026-10-25, below). A throw still reaches the client
+    as `success: false` with a message — now "the getter threw System.NullReferenceException"
+    rather than "reading a field of a null reference", which is the truer sentence but the
+    same DAP shape. The vsdbg-shaped answer this question settles on (`success: true`, the
+@@ -1228,6 +1229,84 @@ netcoredbg#239.
+    there is now a fingerprinted `gap` entry in `scenarios/adjudications/basics.json` that
+    re-opens the moment the surface changes. Nothing else in the corpus reaches a throw
+    through the interpreter, which is why this row had to be written to see it at all.
++
++   **Built 2026-10-25 (linux-x64): the surface answers a throw as a throw.** A throw is now a
++   typed outcome, `engine::Error::Thrown { type_name, sentence, exception }`, from every
++   place one is born, and the DAP layer chooses the shape from it (`Variable::thrown`),
++   never from a message's text. The places: the interpreter's `ExecError::Thrown` at its two
++   entry points (`getter::interpret` -- getters, `ToString`, display members -- and
++   `binder::run_call` -- calls and indexers), which includes a call made in the program that
++   threw and was thrown on at the call; the engine's own reads that the program's code would
++   have raised on -- a member, an element or a call's receiver through a null, an element
++   past an array's end (`IndexOutOfRangeException`) or past a `List<T>`'s count
++   (`ArgumentOutOfRangeException`, both oracles' answer for `lists[5]`); and a division by
++   zero or a decimal overflow in the fold. `Display` is the sentence the refusal shape
++   carried, so every surface that renders an error inline reads as it did. What each
++   surface answers:
++
++   - **`evaluate`** (watch, hover, repl): `success: true`, result `'<expr>' threw an exception
++     of type '<T>'` with the expression as the user wrote it, type `<T>`,
++     `presentationHint.attributes: ["failedEvaluation"]`. `variablesReference` opens the
++     exception where the program holds one (a call made in the program threw it): a new
++     path, `Source::Exception`, read again by evaluating the expression again through the
++     request's replay, as every other path is read again. An exception the interpreter or
++     the engine raised itself was never allocated in the program, so it has no object and
++     the reference is 0; making one would be an allocation and a constructor call nobody
++     asked for.
++   - **An offer stays an offer.** Under `onRequest` an implicit read a call or an
++     initializer away is still the lazy node, whatever the call would do: the throw arm
++     comes after the offer arms. **Taking the offer** (its `variables` request) is the
++     request, and what it ran threw is that request's answer, in the same shape, as the
++     one child.
++   - **`setExpression` / `setVariable` read-back**: the write was made; a read-back that
++     throws is answered as a throw (with the hint on `setExpression`, whose DAP response has
++     one; `setVariable`'s has no hint field). A setter that throws still refuses the set with
++     what it threw (step 5's decision: the write did not happen as asked).
++   - **A logpoint hole** that throws renders the watch window's result in its braces,
++     `{'Raises.Quotient' threw an exception of type 'System.DivideByZeroException'}`. The
++     braces are what says a hole is not a value; the logpoint's own rule (`logpoint.rs`:
++     the hole says what the watch window would have said) is the reason the text follows
++     the watch window now that the watch window tells the two apart. A refusal keeps its
++     sentence.
++   - **A breakpoint condition** that throws is unchanged: it stops, and the breakpoint says
++     "The condition for a breakpoint failed to execute ... The error returned was
++     '<sentence>'", the answer recorded for a condition that cannot be evaluated
++     (difftest/README.md, `nc-funcbreak`). The record does not say whether a condition that
++     *throws* should differ from one that cannot be read, so the behaviour is kept and the
++     question left open.
++   - **A null through a static that may show an unrun initializer** (section 8 question 3's
++     doubt grown into the sentence): under `never` it stays a refusal, because the doubt is
++     the answer and hexdbg will not resolve it; in a mode that runs initializers the
++     sentence says the default is the program's own, so the dereference is the program's
++     `NullReferenceException` and is a throw.
++   - **A throw is doubted as a value is.** Under `onRequest`, an implicit read that threw
++     after reading a static as its default, where that type's initializer may not have run
++     (question 3's doubts, at any depth), is offered rather than answered:
++     `MethodCallTest2.member1.Calc2()` calls through a `member1` the initializer would have
++     set, the program answers 6, and presenting `NullReferenceException` would be a
++     confident wrong answer. Found by the first whole-suite run on the change, which showed
++     exactly that row as a throw. Under `never` there are no doubts to consult (nothing is
++     watched), and the binder's `Type.field.Call()` path drops the root's note, so there the
++     throw is presented -- the same claim the old refusal sentence made; left open.
++
++   The harness (difftest/README.md, "A throw answered as a throw"): the throw rows now agree
++   with netcoredbg on `success` and `type` and differ only in `.result` (44 rows, gap on
++   netcoredbg, whose result is the exception as the value with no hint); 12 doubted-static
++   rows offered; 187 superseded refusal-shape entries pruned.
++
++   **Decided here, and open to the user:** `type` is the exception's type alone. vsdbg's is
++   `int {System.Exception}`, the expression's static type and then the exception's; hexdbg's
++   binder has no static type for an expression the throw interrupted (it binds by the values
++   it reaches), so it names the one type it knows rather than guess the other. **Not
++   built:** a lambda the expression wrote whose body throws (`p => 1 / p.Zero` reached from
++   `List<T>.FindIndex`) is still a refusal in shape, because the delegate boundary
++   (`cil::Memory::invoke_delegate`) carries an untyped error; a type initializer that throws
++   (`running the type initializer of 'T' threw ...`) is still a refusal, remembered per
++   session as text; a property *row* in a `variables` listing whose getter throws still reads
++   `<unavailable: ...>`, a listing not being an evaluation the user asked for; and the
++   difftest capture does not record `presentationHint`, so the harness sees `success`,
++   `result` and `type` and the engine's tests (`hexdbg/tests/throws.rs`, over the wire) see
++   the hint.
+ 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
+    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
+    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —
+diff --git a/hexdbg/crates/engine/src/display.rs b/hexdbg/crates/engine/src/display.rs
+index 9ce44a5..17cdd67 100644
+--- a/hexdbg/crates/engine/src/display.rs
++++ b/hexdbg/crates/engine/src/display.rs
+@@ -270,9 +270,9 @@ fn fragment_value(
+                 }
+                 // A property or a method of that name exists, so this needs its code run
+                 // rather than being a name the program does not have.
+-                Err(Error::Message(m)) if values::has_accessor_named(&current, name, modules) => {
++                Err(e @ (Error::Message(_) | Error::Thrown(_))) if values::has_accessor_named(&current, name, modules) => {
+                     if !crate::funceval::rendering() {
+-                        return Err(Error::Unsupported(m));
++                        return Err(Error::Unsupported(e.to_string()));
+                     }
+                 }
+                 Err(e) => return Err(e),
+@@ -289,14 +289,10 @@ fn fragment_value(
+             // is an expression, and the evaluator reads on from a computed value
+             // (`after_computed`); until 2026-10-24 the display was abandoned here.
+             Some(Ok(Got::Computed { .. })) => return expression_value(root, expr, modules, frame),
+-            Some(Err(e)) => {
+-                let sentence = e.to_string();
+-                // The program's own answer: the member threw.
+-                if sentence.starts_with("the getter threw") || sentence.starts_with("the method threw") || sentence == values::NULL_REFERENCE {
+-                    return Err(Error::Message(sentence));
+-                }
+-                return Err(Error::Unsupported(sentence));
+-            }
++            // The program's own answer: the member threw. Told by the error's kind, not by
++            // its sentence.
++            Some(Err(e @ Error::Thrown(_))) => return Err(e),
++            Some(Err(e)) => return Err(Error::Unsupported(e.to_string())),
+             // No parameterless member of that name: as before, not this evaluator's to
+             // render (a property that takes arguments, an overload set).
+             None => return Err(unsupported(expr)),
+@@ -344,6 +340,8 @@ fn expression_value(
+             let text = if type_name == "string" { crate::eval::string_literal(&value) } else { None };
+             Ok(Fragmented::Computed { value, text })
+         }
++        // A throw is typed (`Error::Thrown`, section 8 question 4): the program's answer.
++        Err(e @ Error::Thrown(_)) => Err(e),
+         Err(Error::Message(sentence)) if programs_answer(&sentence) => Err(Error::Message(sentence)),
+         Err(e) => Err(Error::Unsupported(e.to_string())),
+     }
+diff --git a/hexdbg/crates/engine/src/error.rs b/hexdbg/crates/engine/src/error.rs
+index f921420..4345ab5 100644
+--- a/hexdbg/crates/engine/src/error.rs
++++ b/hexdbg/crates/engine/src/error.rs
+@@ -1,6 +1,6 @@
+ use std::fmt;
+ 
+-use icordebug::ComError;
++use icordebug::{ComError, ComPtr, ICorDebugValue};
+ 
+ #[derive(Debug)]
+ pub enum Error {
+@@ -15,6 +15,15 @@ pub enum Error {
+     /// A user-facing failure: the expression did not resolve, the value cannot be read.
+     Message(String),
+     Timeout(&'static str),
++    /// Not a refusal: the expression ran -- interpreted, or by a call made in the program --
++    /// and the program's semantics raised. `EVALUATOR.md` section 8 question 4: a refusal says
++    /// why this evaluator will not or cannot answer; a throw *is* the answer, and a surface
++    /// that shows values shows it as one (vsdbg's shape: `success: true`, the expression and
++    /// the exception's type named, `presentationHint.attributes: ["failedEvaluation"]`).
++    /// `Display` is the sentence the refusal shape carried, so every surface that renders
++    /// an error inline -- a breakpoint condition's message, a `DebuggerDisplay` fragment, a
++    /// row that cannot be read -- reads exactly as it did.
++    Thrown(Box<Thrown>),
+     /// Not an error: a computed result (`array.Length`) that has no live value handle.
+     /// The session turns it into a plain variable.
+     Synthetic { value: String, type_name: String },
+@@ -32,6 +41,7 @@ impl fmt::Display for Error {
+             Error::State(s) | Error::Unsupported(s) | Error::Message(s) => f.write_str(s),
+             Error::Timeout(what) => write!(f, "timed out waiting for {what}"),
+             Error::Synthetic { value, .. } => f.write_str(value),
++            Error::Thrown(t) => f.write_str(&t.sentence),
+             Error::Copy(copy) => f.write_str(&copy.text()),
+         }
+     }
+@@ -39,6 +49,50 @@ impl fmt::Display for Error {
+ 
+ impl std::error::Error for Error {}
+ 
++/// What an evaluation that threw carries to the surface that presents it.
++#[derive(Debug, Clone)]
++pub struct Thrown {
++    /// The exception's full type name: `System.InvalidCastException`.
++    pub type_name: String,
++    /// The sentence this throw read as while it was presented as a refusal ("'P' is not
++    /// evaluated: the getter threw System.InvalidCastException"). [`Error`]'s `Display`.
++    pub sentence: String,
++    /// The exception object, where the program holds one: what a call made in the program
++    /// threw, rethrown through the interpreter. `None` for an exception the interpreter or
++    /// the engine raised itself -- a null dereference, a division by zero, an inexact
++    /// unbox -- which was never allocated in the program, so there is nothing to open.
++    pub exception: Option<ComPtr<ICorDebugValue>>,
++}
++
++/// Two throws are the same answer when they name the same exception and read the same; the
++/// object is the program's and is not compared.
++impl PartialEq for Thrown {
++    fn eq(&self, other: &Thrown) -> bool {
++        self.type_name == other.type_name && self.sentence == other.sentence
++    }
++}
++
++impl Thrown {
++    /// vsdbg's result text for a throw (measured for netcoredbg#239, `EVALUATOR.md`
++    /// section 8 question 4): the expression as the user wrote it, and the exception's type.
++    pub fn result_text(&self, expression: &str) -> String {
++        format!("'{expression}' threw an exception of type '{}'", self.type_name)
++    }
++}
++
++impl Error {
++    /// A throw (see [`Error::Thrown`]).
++    pub fn thrown(type_name: impl Into<String>, sentence: impl Into<String>, exception: Option<ComPtr<ICorDebugValue>>) -> Error {
++        Error::Thrown(Box::new(Thrown { type_name: type_name.into(), sentence: sentence.into(), exception }))
++    }
++
++    /// The program's own `NullReferenceException`, raised by a read through a null that
++    /// the program's code would have made too (a member, an element, a call's receiver).
++    pub fn null_reference() -> Error {
++        Error::thrown("System.NullReferenceException", crate::values::NULL_REFERENCE, None)
++    }
++}
++
+ impl From<ComError> for Error {
+     fn from(e: ComError) -> Self {
+         Error::Com(e)
+diff --git a/hexdbg/crates/engine/src/eval/binder.rs b/hexdbg/crates/engine/src/eval/binder.rs
+index 81a10a1..0458f2d 100644
+--- a/hexdbg/crates/engine/src/eval/binder.rs
++++ b/hexdbg/crates/engine/src/eval/binder.rs
+@@ -784,7 +784,7 @@ fn continue_chain_kept<'a>(
+         // does not walk into.
+         if let Carried::Typed { value, type_name } = &current {
+             return Err(match (value, type_name.ends_with('?')) {
+-                (None, false) => Error::Message(values::NULL_REFERENCE.to_string()),
++                (None, false) => Error::null_reference(),
+                 _ => Error::Unsupported(format!(
+                     "'{source}' is not evaluated: a member of the computed '{type_name}' a null-conditional access answered is not read"
+                 )),
+@@ -969,9 +969,7 @@ fn continue_chain_kept<'a>(
+                     Carried::Lambda(_) => return Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+                     Carried::Live(value) => {
+                         if values::is_null_reference(value) {
+-                            return Err(Error::Message(
+-                                values::NULL_REFERENCE.to_string(),
+-                            ));
++                            return Err(Error::null_reference());
+                         }
+                         let peeled = values::peel(value)?;
+                         call_on_type(
+@@ -992,9 +990,7 @@ fn continue_chain_kept<'a>(
+                     // an intrinsic can answer, and it answers from the value we hold.
+                     Carried::Computed(value) => {
+                         if matches!(value, CsValue::Null) {
+-                            return Err(Error::Message(
+-                                values::NULL_REFERENCE.to_string(),
+-                            ));
++                            return Err(Error::null_reference());
+                         }
+                         match (name.as_str(), args.is_empty() && type_args.is_empty()) {
+                             ("ToString", true) => match super::intrinsic::primitive_to_string(value) {
+@@ -1668,7 +1664,7 @@ fn indexer_call<'a>(
+     let ty = match &receiver {
+         CallThis::Live(value) => {
+             if values::is_null_reference(value) {
+-                return Err(Error::Message(values::NULL_REFERENCE.to_string()));
++                return Err(Error::null_reference());
+             }
+             values::peel(value)?.ty
+         }
+@@ -2845,8 +2841,9 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) ->
+     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
+     match fold::fold(expr, &mut leaves) {
+         Ok(operand) => Ok(computed_argument(operand.value, operand.constant, modules)),
+-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
++        Err(fold::FoldError::Prim(e)) => Err(e.into()),
+         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
++        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
+         // An operator over a program type is a call, and its result an argument like any.
+         Err(fold::FoldError::NotPrimitive) => match user_operator(expr, source, frame, modules) {
+             Some(result) => argument_of_carried(result?, frame, modules),
+@@ -3492,9 +3489,10 @@ fn convert_in(
+     match interpreter.invoke(memory, method, instantiation, vec![value], false) {
+         Ok(Some(value)) => Ok(value),
+         Ok(None) => Err(Error::Unsupported(format!("{lead}the conversion '{}' returned nothing", operator.call.name))),
+-        Err(cil::ExecError::Thrown { type_name, .. }) => {
+-            let what = type_name.unwrap_or_else(|| "an exception".into());
+-            Err(Error::Message(format!("{lead}the conversion '{}' threw {what}", operator.call.name)))
++        Err(cil::ExecError::Thrown { exception, type_name }) => {
++            let what = type_name.clone().unwrap_or_else(|| "an exception".into());
++            let sentence = format!("{lead}the conversion '{}' threw {what}", operator.call.name);
++            Err(super::interpreter_threw(memory, exception, type_name, sentence, memory.modules()))
+         }
+         Err(cil::ExecError::Budget(what)) => Err(Error::Message(format!("{lead}the conversion '{}' ran out of {what}", operator.call.name))),
+         Err(other) => Err(Error::Unsupported(format!("{lead}{other}"))),
+@@ -4350,9 +4348,9 @@ fn returned(
+     let value = match outcome {
+         Ok(Some(value)) => value,
+         Ok(None) => return Ok(Carried::Void),
+-        Err(cil::ExecError::Thrown { type_name, .. }) => {
+-            let what = type_name.unwrap_or_else(|| "an exception".into());
+-            return Err(Error::Message(format!("{lead}the call threw {what}")));
++        Err(cil::ExecError::Thrown { exception, type_name }) => {
++            let what = type_name.clone().unwrap_or_else(|| "an exception".into());
++            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the call threw {what}"), modules));
+         }
+         Err(cil::ExecError::Budget(what)) => {
+             return Err(Error::Message(format!("{lead}the call ran out of {what}")));
+diff --git a/hexdbg/crates/engine/src/eval/fold.rs b/hexdbg/crates/engine/src/eval/fold.rs
+index 361b878..75b7171 100644
+--- a/hexdbg/crates/engine/src/eval/fold.rs
++++ b/hexdbg/crates/engine/src/eval/fold.rs
+@@ -28,6 +28,9 @@ pub enum FoldError {
+     Leaf(String),
+     /// Outside the primitive subset. Not a failure — a handoff.
+     NotPrimitive,
++    /// A leaf ran and the program's semantics raised (`EVALUATOR.md` section 8 question 4):
++    /// the whole expression's answer is that throw, not a refusal.
++    Thrown(Box<crate::Thrown>),
+ }
+ 
+ impl From<PrimError> for FoldError {
+diff --git a/hexdbg/crates/engine/src/eval/getter.rs b/hexdbg/crates/engine/src/eval/getter.rs
+index 8b1a760..dec3560 100644
+--- a/hexdbg/crates/engine/src/eval/getter.rs
++++ b/hexdbg/crates/engine/src/eval/getter.rs
+@@ -155,7 +155,7 @@ pub fn read_instance(
+         return None;
+     }
+     if peeled.is_null {
+-        return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
++        return Some(Err(Error::null_reference()));
+     }
+     Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName))
+ }
+@@ -180,7 +180,7 @@ pub fn read_row(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, f
+             return None;
+         }
+         if peeled.is_null {
+-            return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
++            return Some(Err(Error::null_reference()));
+         }
+         return Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName));
+     }
+@@ -365,9 +365,11 @@ pub(crate) fn interpret_on(
+         // different from "the evaluator has not been built that far". Each keeps its own
+         // sentence, qualified with what was being read, because a message that says only
+         // that something failed is the failure difftest/README.md records as the worst one.
+-        Err(ExecError::Thrown { type_name, .. }) => {
+-            let thrown = type_name.unwrap_or_else(|| "an exception".into());
+-            return Err(Error::Message(format!("{lead}the {what} threw {thrown}")));
++        // A throw is typed (`Error::Thrown`) so the surface, not this sentence, decides how
++        // it is presented; the sentence is what it reads as inline.
++        Err(ExecError::Thrown { exception, type_name }) => {
++            let thrown = type_name.clone().unwrap_or_else(|| "an exception".into());
++            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the {what} threw {thrown}"), modules));
+         }
+         Err(ExecError::Budget(budget)) => {
+             return Err(Error::Message(format!("{lead}the {what} ran out of {budget}")));
+@@ -641,7 +643,7 @@ pub(crate) fn display_member(
+         };
+         let Some(token) = token else { continue };
+         if peeled.is_null {
+-            return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
++            return Some(Err(Error::null_reference()));
+         }
+         let what = if call { "method" } else { "getter" };
+         return Some(interpret(module_idx, token, &inst, Some(value.clone()), modules, frame, "", what));
+@@ -766,7 +768,7 @@ pub fn setter_of(parent: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules,
+         let Some((mut setter, is_static)) = setter_on_type_def(module, td, name, &inst, modules)? else { continue };
+         if !is_static {
+             if peeled.is_null {
+-                return Err(Error::Message(values::NULL_REFERENCE.into()));
++                return Err(Error::null_reference());
+             }
+             setter.receiver = Some(peeled.value.clone());
+         }
+diff --git a/hexdbg/crates/engine/src/eval/memory.rs b/hexdbg/crates/engine/src/eval/memory.rs
+index b60ef84..bd303b6 100644
+--- a/hexdbg/crates/engine/src/eval/memory.rs
++++ b/hexdbg/crates/engine/src/eval/memory.rs
+@@ -158,6 +158,11 @@ pub(super) struct LambdaBinding {
+ }
+ 
+ impl<'a> DebuggeeMemory<'a> {
++    /// The modules this memory reads through.
++    pub(super) fn modules(&self) -> &'a Modules {
++        self.modules
++    }
++
+     pub fn new(modules: &'a Modules, frame: Option<&'a ComPtr<ICorDebugFrame>>) -> Self {
+         DebuggeeMemory {
+             modules,
+diff --git a/hexdbg/crates/engine/src/eval/mod.rs b/hexdbg/crates/engine/src/eval/mod.rs
+index f376302..d92b465 100644
+--- a/hexdbg/crates/engine/src/eval/mod.rs
++++ b/hexdbg/crates/engine/src/eval/mod.rs
+@@ -122,6 +122,28 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
+ /// It names the type, which is the one thing the reader can use: that the expression would
+ /// have produced a `List<int>` is true and useful, and showing that `List<int>`'s fields
+ /// would be showing state the program never wrote.
++/// An interpretation that threw (`cil::ExecError::Thrown`), as the engine carries a throw:
++/// typed, so the surface chooses the shape (`EVALUATOR.md` section 8 question 4), with
++/// `sentence` as its text wherever an error is rendered inline. The exception object is the
++/// program's where the program raised it -- a call made in the program threw, and the
++/// interpreter threw it on at the call -- and absent where the interpreter raised it itself.
++/// A throw whose type cannot be named at all stays a refusal: "threw an exception of type
++/// ''" would answer nothing.
++pub(super) fn interpreter_threw(
++    memory: &memory::DebuggeeMemory<'_>,
++    exception: cil::Ref,
++    type_name: Option<String>,
++    sentence: String,
++    modules: &Modules,
++) -> Error {
++    let live = memory.value_of(exception).cloned();
++    let type_name = type_name.or_else(|| live.as_ref().and_then(|v| values::describe(v, modules, None).ok()).map(|d| d.type_name));
++    match type_name {
++        Some(type_name) => Error::thrown(type_name, sentence, live),
++        None => Error::Message(sentence),
++    }
++}
++
+ pub(super) fn built_result(memory: &mut memory::DebuggeeMemory<'_>, ty: cil::memory::TypeId) -> String {
+     use cil::Memory;
+     built_sentence(&memory.describe_type(ty))
+@@ -351,8 +373,9 @@ fn evaluate_in(
+     let mut leaves = DebuggeeLeaves { text: source, frame, modules };
+     match fold::fold(tree, &mut leaves) {
+         Ok(operand) => Err(folded(&operand)),
+-        Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
++        Err(FoldError::Prim(error)) => Err(error.into()),
+         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
++        Err(FoldError::Thrown(thrown)) => Err(Error::Thrown(thrown)),
+         // `(a, b) == (c, d)`: tuple equality (C# §12.12.11) compares element by element, which
+         // is not built; refused by name rather than as a missing operator (2026-10-24).
+         Err(FoldError::NotPrimitive) if is_tuple_equality(tree) => Err(Error::Unsupported(format!(
+@@ -363,7 +386,7 @@ fn evaluate_in(
+         Err(FoldError::NotPrimitive) if default_rooted(tree).is_some() => {
+             let (ty, steps) = default_rooted(tree).expect("checked just above");
+             match names::default_of_type(ty, quoted, frame, modules) {
+-                Error::Synthetic { value, .. } if value == "null" => Err(Error::Message(values::NULL_REFERENCE.to_string())),
++                Error::Synthetic { value, .. } if value == "null" => Err(Error::null_reference()),
+                 computed => after_computed(computed, steps, quoted, frame, modules),
+             }
+         }
+@@ -678,6 +701,17 @@ pub(super) fn explained<T>(r: Result<T>, note: &Option<UninitialisedStatic>) ->
+ /// The same, for a caller that is already holding the error.
+ pub(super) fn grown(e: Error, note: &Option<UninitialisedStatic>) -> Error {
+     match (&e, note) {
++        // The null read through is a static that may be showing an unrun initializer. Under
++        // `never` that doubt is the answer, and a doubt is a refusal: hexdbg will not run the
++        // initializer to find out. In a mode that runs it, the sentence says the default is
++        // the program's own, so the dereference is the program's `NullReferenceException`.
++        (Error::Thrown(t), Some(u)) if t.sentence == values::NULL_REFERENCE => {
++            if crate::funceval::mode() == crate::settings::FuncEvalMode::Never {
++                Error::Message(u.sentence())
++            } else {
++                Error::thrown(t.type_name.clone(), u.sentence(), None)
++            }
++        }
+         (Error::Message(m), Some(u)) if m == values::NULL_REFERENCE => Error::Message(u.sentence()),
+         _ => e,
+     }
+@@ -774,7 +808,7 @@ impl Leaves for LambdaLeaves<'_> {
+             let (live, computed) = (arg.live.as_ref(), arg.value.as_ref());
+             return match binder::evaluate_as_value_from(live, computed, root, expr, self.inner.text, frame, modules) {
+                 Some(Ok(value)) => Ok(Operand::live(value)),
+-                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
++                Some(Err(e)) => Err(leaf_failed(e)),
+                 None => Err(FoldError::Leaf(format!(
+                     "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
+                 ))),
+@@ -795,7 +829,7 @@ impl Leaves for LambdaLeaves<'_> {
+             Err(Error::Synthetic { value, type_name }) => {
+                 parse_primitive(&value, &type_name).map(Operand::live).ok_or(FoldError::NotPrimitive)
+             }
+-            Err(other) => Err(FoldError::Leaf(other.to_string())),
++            Err(other) => Err(leaf_failed(other)),
+         }
+     }
+ }
+@@ -940,8 +974,9 @@ pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], f
+     let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: visible };
+     match fold::fold(expr, &mut leaves) {
+         Ok(operand) => Ok(operand),
+-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
++        Err(fold::FoldError::Prim(e)) => Err(e.into()),
+         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
++        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
+         Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
+     }
+ }
+@@ -959,8 +994,9 @@ pub(super) fn evaluate_lambda_body(
+     let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &visible };
+     match fold::fold(body, &mut leaves) {
+         Ok(operand) => Ok(operand.value),
+-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
++        Err(fold::FoldError::Prim(e)) => Err(e.into()),
+         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
++        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
+         Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(
+             "the body of this lambda is not an expression this evaluator folds".into(),
+         )),
+@@ -1030,7 +1066,7 @@ impl Leaves for DebuggeeLeaves<'_> {
+                 .map(|name| Operand::constant(CsValue::String(name)))
+                 .map_err(|e| match e {
+                     Error::Message(m) => FoldError::Leaf(m),
+-                    other => FoldError::Leaf(other.to_string()),
++                    other => leaf_failed(other),
+                 });
+         }
+         // `$"x{local}"`: each hole's text, as the hole's own `ToString()` gives it (2026-10-24).
+@@ -1039,7 +1075,7 @@ impl Leaves for DebuggeeLeaves<'_> {
+                 .map(|text| Operand::live(CsValue::String(text)))
+                 .map_err(|e| match e {
+                     Error::Message(m) | Error::Unsupported(m) => FoldError::Leaf(m),
+-                    other => FoldError::Leaf(other.to_string()),
++                    other => leaf_failed(other),
+                 });
+         }
+         // `x is T`: a type test on the value's runtime type (2026-10-24).
+@@ -1049,7 +1085,7 @@ impl Leaves for DebuggeeLeaves<'_> {
+                 .map_err(|e| match e {
+                     Error::Message(m) | Error::Unsupported(m) if !m.is_empty() => FoldError::Leaf(m),
+                     Error::Unsupported(_) => FoldError::NotPrimitive,
+-                    other => FoldError::Leaf(other.to_string()),
++                    other => leaf_failed(other),
+                 });
+         }
+         // `default` with no type and nothing to take one from (C#'s CS8716); a target-typed
+@@ -1068,7 +1104,7 @@ impl Leaves for DebuggeeLeaves<'_> {
+             return match binder::evaluate_as_value(expr, self.text, self.frame, self.modules) {
+                 Some(Ok(value)) => Ok(Operand::live(value)),
+                 Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
+-                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
++                Some(Err(e)) => Err(leaf_failed(e)),
+                 None => Err(FoldError::NotPrimitive),
+             };
+         }
+@@ -1079,12 +1115,22 @@ impl Leaves for DebuggeeLeaves<'_> {
+             // The leaf is a chain and failed on its own terms. That message names the
+             // actual blocker — "it is a property or method, and those are Phase 3" — and
+             // is more use than a sentence about operators, so it is carried out.
+-            Err(other) => return Err(FoldError::Leaf(other.to_string())),
++            Err(other) => return Err(leaf_failed(other)),
+         };
+         described.map(read_operand).ok_or(FoldError::NotPrimitive)
+     }
+ }
+ 
++/// A leaf that failed, as the fold carries it: a throw stays a throw (`EVALUATOR.md` section 8
++/// question 4) -- `Probes.FiveAsLong + 1` threw what its operand threw -- and anything else is
++/// the leaf's own sentence.
++fn leaf_failed(e: Error) -> FoldError {
++    match e {
++        Error::Thrown(thrown) => FoldError::Thrown(thrown),
++        other => FoldError::Leaf(other.to_string()),
++    }
++}
++
+ /// A primitive read out of the debuggee as an operand. `primitive_of` answers `Null` only
+ /// for a `string` that holds null, so that null is a `string` to the operators.
+ fn read_operand(value: CsValue) -> Operand {
+diff --git a/hexdbg/crates/engine/src/eval/primitive.rs b/hexdbg/crates/engine/src/eval/primitive.rs
+index f9fa468..9af3492 100644
+--- a/hexdbg/crates/engine/src/eval/primitive.rs
++++ b/hexdbg/crates/engine/src/eval/primitive.rs
+@@ -351,9 +351,26 @@ impl PrimError {
+     }
+ }
+ 
++impl PrimError {
++    /// The exception the program would raise, for the two that are not compile errors.
++    pub fn thrown_type(&self) -> Option<&'static str> {
++        match self {
++            PrimError::DivideByZero => Some("System.DivideByZeroException"),
++            PrimError::Overflow => Some("System.OverflowException"),
++            _ => None,
++        }
++    }
++}
++
++/// A compile error is a refusal; a division by zero or a decimal overflow is the expression
++/// running and the program's semantics raising (`EVALUATOR.md` section 8 question 4), so it
++/// is a throw, with the sentence it has always read as.
+ impl From<PrimError> for Error {
+     fn from(e: PrimError) -> Error {
+-        Error::Message(e.message())
++        match e.thrown_type() {
++            Some(type_name) => Error::thrown(type_name, e.message(), None),
++            None => Error::Message(e.message()),
++        }
+     }
+ }
+ 
+diff --git a/hexdbg/crates/engine/src/lib.rs b/hexdbg/crates/engine/src/lib.rs
+index 19f3c08..ef137b5 100644
+--- a/hexdbg/crates/engine/src/lib.rs
++++ b/hexdbg/crates/engine/src/lib.rs
+@@ -44,7 +44,7 @@ pub use agent::{Cell, TraceEnd, TraceRow, TraceSpec, TraceTable};
+ pub use children::{alive as process_alive, ChildProcess, HOLD as CHILD_HOLD};
+ pub use completions::CompletionItem;
+ pub use hitcount::HitCondition;
+-pub use error::{msg, Error, Result};
++pub use error::{msg, Error, Result, Thrown};
+ pub use launch::{paused_at_startup, program_argv, HeldLaunch, LaunchConfig, OutputChunk};
+ pub use procs::find_process_by_name;
+ pub use locations::SourceLocation;
+diff --git a/hexdbg/crates/engine/src/logpoint.rs b/hexdbg/crates/engine/src/logpoint.rs
+index 8f73bf1..9690abb 100644
+--- a/hexdbg/crates/engine/src/logpoint.rs
++++ b/hexdbg/crates/engine/src/logpoint.rs
+@@ -6,6 +6,13 @@
+ //! refusal text is what the user would have seen in the watch window for the same
+ //! expression. A `{` that is never closed is text.
+ //!
++//! **A hole that throws renders what the watch window shows for a throw** (`EVALUATOR.md`
++//! section 8 question 4, built 2026-10-25): `{'d[7]' threw an exception of type
++//! 'System.Collections.Generic.KeyNotFoundException'}`, still in braces -- the braces are
++//! what says a hole is not a value. The rule above is the reason: the hole says what the
++//! watch window would have said, and the watch window now tells a throw from a refusal, so
++//! the hole does too, and a refusal keeps its own sentence.
++//!
+ //! This is the primitive `ROADMAP.md` §5's trace-collect is built on, which is why the
+ //! splitting is separate from the evaluating and tested on its own.
+ 
+@@ -61,6 +68,15 @@ pub fn pieces(message: &str) -> Vec<Piece> {
+     out
+ }
+ 
++/// What a hole that failed renders, inside its braces: a throw as the watch window's result
++/// for it, anything else as the refusal's own sentence.
++pub fn hole_failed(expression: &str, error: &crate::Error) -> String {
++    match error {
++        crate::Error::Thrown(thrown) => thrown.result_text(expression),
++        other => other.to_string(),
++    }
++}
++
+ /// Render a message, `evaluate` answering each expression with its rendering or the
+ /// refusal to put in its place.
+ pub fn render(message: &str, mut evaluate: impl FnMut(&str) -> std::result::Result<String, String>) -> String {
+@@ -94,6 +110,17 @@ mod tests {
+         })
+     }
+ 
++    /// A throw renders as the watch window's answer for it, a refusal as its sentence.
++    #[test]
++    fn a_hole_that_throws_says_so_and_a_refusal_keeps_its_sentence() {
++        let thrown = crate::Error::thrown("System.DivideByZeroException", "Attempted to divide by zero", None);
++        assert_eq!(hole_failed("i / zero", &thrown), "'i / zero' threw an exception of type 'System.DivideByZeroException'");
++        let refused = crate::Error::Message("The name 'x' does not exist in the current context".into());
++        assert_eq!(hole_failed("x", &refused), "The name 'x' does not exist in the current context");
++        let line = render("q = {i / zero}", |e| Err(hole_failed(e, &thrown)));
++        assert_eq!(line, "q = {'i / zero' threw an exception of type 'System.DivideByZeroException'}");
++    }
++
+     #[test]
+     fn expressions_are_split_from_text_and_braces_escape() {
+         assert_eq!(pieces("plain"), vec![Piece::Text("plain".into())]);
+diff --git a/hexdbg/crates/engine/src/session.rs b/hexdbg/crates/engine/src/session.rs
+index 350ab97..4c72fdd 100644
+--- a/hexdbg/crates/engine/src/session.rs
++++ b/hexdbg/crates/engine/src/session.rs
+@@ -895,6 +895,13 @@ impl Stopped {
+                 let value = self.resolve(parent)?;
+                 render::proxy_value(&value, &self.process.modules)
+             }
++            // The exception a throw's answer opens to: the parent evaluated again, through
++            // the request's replay like any other read, and what it throws kept.
++            Source::Exception { parent } => match self.resolve(parent) {
++                Err(Error::Thrown(t)) => t.exception.ok_or_else(|| Error::Message("the exception was raised by the evaluator, not allocated in the program, so it has no object to read".into())),
++                Err(e) => Err(e),
++                Ok(_) => Err(Error::Message("evaluated again, the expression no longer throws".into())),
++            },
+             // A walked collection view's hops (`values::Source::Walk`), as a loop.
+             Source::Walk { parent, field, steps } => {
+                 let mut value = self.resolve(parent)?;
+@@ -906,6 +913,22 @@ impl Stopped {
+         }
+     }
+ 
++    /// The answer to an evaluation that threw (`EVALUATOR.md` section 8 question 4): not a
++    /// refusal but the evaluation's own result, which names the expression and the
++    /// exception's type, and opens to the exception where the program holds one. The
++    /// surface presents it as a failed evaluation (`Variable::thrown`).
++    fn thrown_answer(&mut self, name: String, source: Source, thrown: crate::Thrown) -> Variable {
++        let reference = match &thrown.exception {
++            Some(_) => {
++                let frame = self.frames.get(source.frame()).map(|(_, info)| info.frame.clone());
++                self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame })
++            }
++            None => 0,
++        };
++        let value = thrown.result_text(&name);
++        Variable { name, value, type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
++    }
++
+     /// A source as the *target of a write*. The same as `resolve` for everything but a
+     /// member, which is resolved as a field only: a property row is built by running its
+     /// getter, and the live value a getter returns is whatever field it read, so writing
+@@ -952,7 +975,7 @@ impl Stopped {
+                 };
+                 return values::assign(target, &literal, &self.process.modules);
+             }
+-            Err(Error::Unsupported(_)) | Err(Error::Message(_)) => {
++            Err(Error::Unsupported(_)) | Err(Error::Message(_)) | Err(Error::Thrown(_)) => {
+                 return Err(Error::Message(format!("'{text}' is neither a literal nor an expression the Phase 1 evaluator resolves (identifiers, fields, array elements)")));
+             }
+             Err(e) => return Err(e),
+@@ -1865,7 +1888,8 @@ impl Controller {
+                 Ok(read) => Ok(read),
+                 Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
+                 Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
+-                Err(e) => Err(e.to_string()),
++                // A throw renders as the watch window's answer for it (section 8 question 4).
++                Err(e) => Err(logpoint::hole_failed(expr, &e)),
+             }
+         })
+     }
+@@ -2174,7 +2198,12 @@ impl Controller {
+                 s.assign(&source, &target, &value)?;
+                 // Re-fetched, so the response is what a fresh read shows, not the handle
+                 // the write went through.
+-                let fresh = s.resolve(&source)?;
++                let fresh = match s.resolve(&source) {
++                    Ok(v) => v,
++                    // Written, and the read-back threw: that throw is the answer (section 8 question 4).
++                    Err(Error::Thrown(thrown)) => return Ok(Reply::Evaluate(s.thrown_answer(name, source, *thrown))),
++                    Err(e) => return Err(e),
++                };
+                 let raw_frame = s.frames[source.frame()].1.frame.clone();
+                 Ok(Reply::Evaluate(values::variable(name, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
+             }
+@@ -2194,7 +2223,12 @@ impl Controller {
+                     Err(e) => return Err(e),
+                 };
+                 s.assign(&source, &target, &value)?;
+-                let fresh = s.resolve(&source)?;
++                let fresh = match s.resolve(&source) {
++                    Ok(v) => v,
++                    // Written, and the read-back threw: that throw is the answer (section 8 question 4).
++                    Err(Error::Thrown(thrown)) => return Ok(Reply::Evaluate(s.thrown_answer(expression, source, *thrown))),
++                    Err(e) => return Err(e),
++                };
+                 let raw_frame = s.frames[idx].1.frame.clone();
+                 Ok(Reply::Evaluate(values::variable(expression, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
+             }
+@@ -3335,7 +3369,7 @@ impl Controller {
+         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
+             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
+             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
+-            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
++            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None }
+         };
+         match result {
+             // Offered for its presentation (step 4): the value is in hand, its rendering is
+@@ -3351,7 +3385,7 @@ impl Controller {
+                 Ok(v)
+             }
+             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
+-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
++            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
+             // `onRequest`, implicitly: the answer is one type initializer away, so it is
+             // offered instead of refused, and expanding the offer runs it. A refusal grown
+             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
+@@ -3359,11 +3393,20 @@ impl Controller {
+             // true in this mode. A refusal for any other reason stays one, whatever else
+             // the evaluation read on the way (a JIT placeholder is not one initializer
+             // away just because a globalization switch read `false` before it).
++            // **A throw is an answer, so it is doubted as a value is** (section 8 question 4,
++            // 2026-10-25): a throw from an evaluation that read a static as its default,
++            // where that type's initializer may not have run, may be the default's throw and
++            // not the program's -- `MethodCallTest2.member1.Calc2()` calls through a `member1`
++            // the initializer would have set, and the program answers 6. Offered, as the
++            // value would have been; expanding runs the initializer and answers the truth.
++            // Since the working branch: a null-reference throw through a doubted null static
++            // (`threw_null_reference`) is offered the same way, by its own rule.
+             Err(e)
+                 if allow == Allow::Offer
+                     && (noted.iter().any(|p| p.why == Why::Missing)
+                         || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))
+-                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))) =>
++                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))
++                        || (!doubts.is_empty() && matches!(e, Error::Thrown(_)))) =>
+             {
+                 let mut owners = funceval::missing_owner_names(&noted, &s.process.modules);
+                 for (name, declared) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
+@@ -3372,7 +3415,7 @@ impl Controller {
+                     }
+                 }
+                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
+-                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
++                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
+             }
+             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
+             // placeholder, a method with no IL body), so it is offered; expanding the offer
+@@ -3381,8 +3424,12 @@ impl Controller {
+             // shown with the wall the last call left it at.
+             Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
+                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
+-                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
++                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
+             }
++            // It ran and the program's semantics raised: the throw is the answer (section 8
++            // question 4). After the offers above, so a read that is a call or an
++            // initializer away stays an offer and is not answered with what it threw.
++            Err(Error::Thrown(thrown)) => Ok(s.thrown_answer(expression, source, *thrown)),
+             Err(e) => Err(e),
+         }
+     }
+@@ -3454,8 +3501,11 @@ impl Controller {
+             s.values.offer_calls = false;
+             return Ok(vec![match read {
+                 Ok(v) => v,
+-                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
+-                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
++                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
++                // The offer taken, and what it ran threw: answered as the evaluation that
++                // made the offer would answer a throw under `always`.
++                Err(Error::Thrown(thrown)) => s.thrown_answer(name, source, *thrown),
++                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
+             }]);
+         }
+         // Listing a tree is never the user asking for program code to run -- unless it
+@@ -4097,7 +4147,10 @@ impl Controller {
+         }
+         match read {
+             // A property whose getter computes its value answers with no live value behind it.
+-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
++            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
++            // The write was made; reading it back threw (a getter that throws on what was
++            // set): the read-back's answer is that throw, not a refusal of the set.
++            Err(Error::Thrown(thrown)) => Ok(s.thrown_answer(name, source, *thrown)),
+             other => other,
+         }
+     }
+@@ -5468,7 +5521,8 @@ fn hole(expr: &str, top: Option<&FrameInfo>, modules: &Modules) -> std::result::
+         Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| (d.value, d.type_name)).map_err(|e| e.to_string()),
+         Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
+         Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
+-        Err(e) => Err(e.to_string()),
++        // A throw renders as the watch window's answer for it (section 8 question 4).
++        Err(e) => Err(logpoint::hole_failed(expr, &e)),
+     })
+ }
+ 
+@@ -5690,7 +5744,7 @@ fn source_text(source: &Source) -> String {
+             let indices: Vec<String> = indices.iter().map(u32::to_string).collect();
+             format!("{}[{}]", source_text(parent), indices.join(", "))
+         }
+-        Source::Proxy { parent } => source_text(parent),
++        Source::Proxy { parent } | Source::Exception { parent } => source_text(parent),
+         Source::Walk { parent, field, steps } => {
+             let mut text = source_text(parent);
+             if *steps <= 4 {
+diff --git a/hexdbg/crates/engine/src/values.rs b/hexdbg/crates/engine/src/values.rs
+index ff10db1..5ec5610 100644
+--- a/hexdbg/crates/engine/src/values.rs
++++ b/hexdbg/crates/engine/src/values.rs
+@@ -19,7 +19,7 @@ use crate::funceval;
+ use crate::metadata::string_value;
+ use crate::module::{Module, Modules};
+ use crate::types::{is_primitive, type_name};
+-use crate::{msg, Result};
++use crate::{msg, Error, Result};
+ 
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct Variable {
+@@ -42,6 +42,11 @@ pub struct Variable {
+     /// initializer) and the func-eval setting is `onRequest`: the client's expansion is the
+     /// user's request (`EVALUATOR.md` section 8 question 3, 2026-10-19).
+     pub lazy: bool,
++    /// The evaluation threw (`EVALUATOR.md` section 8 question 4): `value` names the
++    /// expression and the exception, and this is the exception's type. A surface that
++    /// presents values marks it as a failed evaluation (DAP's
++    /// `presentationHint.attributes: ["failedEvaluation"]`); it is never an offer.
++    pub thrown: Option<String>,
+     /// Where the value's bytes are in the debuggee, as of this stop (DAP's
+     /// `memoryReference`, `memory.rs`): a reference's target -- an object's start, an
+     /// array's first element, a string's first character --, a value type's home, a
+@@ -126,6 +131,10 @@ pub enum Source {
+     /// (`render::make_proxy`): a proxy is made again, through the request's replay, each
+     /// time a path through it is read.
+     Proxy { parent: Box<Source> },
++    /// The exception evaluating `parent` threw (`EVALUATOR.md` section 8 question 4): the
++    /// object behind a throw's `variablesReference`. Read again by evaluating `parent`
++    /// again and keeping what it throws, as every other path is read again.
++    Exception { parent: Box<Source> },
+     /// The field `field` followed `steps` times from `parent`: a walked collection view's way
+     /// to its element (`collections::Step::Walk`). A linked list's element 900 is `head` then
+     /// `next` 900 times, and as nested `Member`s that path would be 900 deep -- resolved,
+@@ -138,7 +147,7 @@ impl Source {
+     pub fn frame(&self) -> usize {
+         match self {
+             Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
+-            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => parent.frame(),
++            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } | Source::Exception { parent } => parent.frame(),
+         }
+     }
+ }
+@@ -297,12 +306,12 @@ pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &
+         let pending: Vec<funceval::Pending> = noted.into_iter().filter(|p| p.why == funceval::Why::Missing).collect();
+         let text = if calls.is_empty() { lazy_row_text(&funceval::missing_owner_names(&pending, modules)) } else { lazy_call_text(&calls) };
+         let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
+-        return Variable { name, value: text, type_name: copy.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None };
++        return Variable { name, value: text, type_name: copy.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None };
+     }
+     let count = copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
+     let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
+     let named = (count > 0).then_some(count as u32);
+-    Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
++    Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
+ }
+ 
+ /// A copy's presentation: its `[DebuggerDisplay]` where its type has one (rendered from its
+@@ -340,7 +349,7 @@ pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, tabl
+             match field {
+                 CopyField::Live(v) => variable(name.clone(), v, child, modules, table, frame),
+                 CopyField::Computed { value, type_name } => {
+-                    Variable { name: name.clone(), value: value.clone(), type_name: type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
++                    Variable { name: name.clone(), value: value.clone(), type_name: type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
+                 }
+                 CopyField::Copy(inner) => copy_variable(name.clone(), inner, child, modules, table, frame),
+                 CopyField::Unavailable(why) => unavailable_row(name.clone(), why),
+@@ -358,7 +367,7 @@ pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, tabl
+     let statics = static_field_count(&copy.ty, modules);
+     if statics > 0 {
+         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
+-        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
++        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
+     }
+     out
+ }
+@@ -384,7 +393,7 @@ pub fn copy_statics(copy: &StructCopy, source: &Source, modules: &Modules, table
+ }
+ 
+ fn unavailable_row(name: String, why: &str) -> Variable {
+-    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
++    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
+ }
+ 
+ pub struct ValueTable {
+@@ -491,7 +500,7 @@ impl ValueTable {
+                 return true;
+             }
+             current = match s {
+-                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => Some(parent),
++                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } | Source::Exception { parent } => Some(parent),
+                 Source::Local { .. } | Source::Expression { .. } => None,
+             };
+         }
+@@ -864,7 +873,7 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
+         };
+         let type_name = described.as_ref().map(|d| d.type_name.clone()).unwrap_or_default();
+         let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
+-        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None };
++        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None };
+     }
+     match described {
+         Ok(d) => {
+@@ -878,9 +887,9 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
+                 Expand::Object => crate::locations::delegate_target(v, modules).map(|l| table.add_location(l)),
+                 _ => None,
+             };
+-            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false, lazy: false, memory_reference, value_location }
++            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false, lazy: false, memory_reference, value_location, thrown: None }
+         }
+-        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
++        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
+     }
+ }
+ 
+@@ -943,7 +952,7 @@ fn raw_children(peeled: &Peeled, source: &Source, modules: &Modules, table: &mut
+     let statics = static_field_count(&peeled.ty, modules);
+     if statics > 0 {
+         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
+-        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
++        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
+     }
+     Ok(out)
+ }
+@@ -967,7 +976,7 @@ fn proxied_children(
+     use crate::render::{Proxy, PROXY_ROW};
+     let proxy_source = Source::Proxy { parent: Box::new(source.clone()) };
+     let made = crate::render::make_proxy(spec, resolved);
+-    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy, memory_reference: None, value_location: None };
++    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy, memory_reference: None, value_location: None, thrown: None };
+     let mut out;
+     match made {
+         Proxy::Made(proxy) => {
+@@ -976,7 +985,7 @@ fn proxied_children(
+             out = object_children(&object, &proxied.ty, &proxy_source, modules, table, frame, 0, true)?;
+             let raw = instance_child_count(peeled.value.cast::<ICorDebugObjectValue>().ok().as_ref(), &peeled.ty, modules, 0).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
+             let reference = table.add(Node::Raw { source: source.clone(), frame: frame.cloned() });
+-            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
++            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
+             return Ok(out);
+         }
+         Proxy::Closed => return raw_children(peeled, source, modules, table, frame),
+@@ -1187,6 +1196,7 @@ fn collection_children(
+         lazy: false,
+         memory_reference: None,
+         value_location: None,
++        thrown: None,
+     });
+     Ok(out)
+ }
+@@ -1608,7 +1618,7 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
+ /// A child that exists but could not be read. It is listed rather than dropped so that the
+ /// count a client was given still matches what it gets back.
+ fn unreadable(name: String, why: &str) -> Variable {
+-    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
++    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
+ }
+ 
+ /// How many static, non-constant fields the type (bases included) declares.
+@@ -1885,7 +1895,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
+                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
+                     let row = variable(name.clone(), &v, child.clone(), modules, table, frame);
+                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
+-                    out.push(Variable { name, value: lazy_default_text(&row.value, &[owner]), type_name: row.type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None });
++                    out.push(Variable { name, value: lazy_default_text(&row.value, &[owner]), type_name: row.type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None });
+                 }
+                 Ok(v) => {
+                     let mut row = variable(name.clone(), &v, child, modules, table, frame);
+@@ -1897,9 +1907,9 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
+                 Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
+                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
+                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
+-                    out.push(Variable { name, value: lazy_static_text(&owner, has_cctor), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None });
++                    out.push(Variable { name, value: lazy_static_text(&owner, has_cctor), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None });
+                 }
+-                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
++                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
+             }
+         }
+         // A static property has no receiver, so its getter is run with none. The unrun
+@@ -2297,7 +2307,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
+             let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
+                 Ok(v) => v,
+                 Err(e) => {
+-                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
++                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
+                     continue;
+                 }
+             };
+@@ -2364,7 +2374,7 @@ fn property_row(
+     let doubted = |table: &mut ValueTable, reads: &str, type_name: String, doubts: Vec<funceval::Pending>| {
+         let owners = doubts.iter().filter_map(|p| funceval::owner_identity(&p.owner, modules)).map(|(n, _)| n).collect::<Vec<_>>();
+         let reference = table.add(Node::Lazy { source: child.clone(), name: name.clone(), pending: doubts });
+-        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
++        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None }
+     };
+     match read {
+         Ok(value) if !doubts.is_empty() => {
+@@ -2378,20 +2388,20 @@ fn property_row(
+         Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
+             let owners = funceval::missing_owner_names(&noted, modules);
+             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
+-            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None }
++            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None }
+         }
+         // `onRequest`: the getter, interpreted, reached a call it cannot make (a JIT
+         // placeholder, a method with no IL body). Offered; expanding it reads the getter
+         // again as a replay with the calls made (section 8 question 10).
+         Err(_) if (table.lazy_statics || table.offer_calls) && !calls.is_empty() => {
+             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: Vec::new() });
+-            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None }
++            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None }
+         }
+         Err(crate::Error::Synthetic { value, type_name }) if !doubts.is_empty() => doubted(table, &value, type_name, doubts),
+         // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`
+         // uses, and carries its own rendering and type.
+         Err(crate::Error::Synthetic { value, type_name }) => {
+-            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
++            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
+         }
+         // A struct copy a getter computed: shown with its fields, read-only.
+         Err(crate::Error::Copy(copy)) => copy_variable(name, &copy, child, modules, table, frame),
+@@ -2406,6 +2416,7 @@ fn property_row(
+             lazy: false,
+             memory_reference: None,
+             value_location: None,
++            thrown: None,
+         },
+     }
+ }
+@@ -2459,7 +2470,7 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules:
+         let child = Source::Element { parent: Box::new(source.clone()), indices };
+         match com_get!(array, GetElementAtPosition => ICorDebugValue, position as u32) {
+             Ok(v) => out.push(variable(name, &v, child, modules, table, None)),
+-            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
++            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
+         }
+     }
+     Ok(out)
+@@ -2477,6 +2488,13 @@ pub fn string_text(v: &ComPtr<ICorDebugValue>) -> Result<Option<String>> {
+     Ok(Some(string_value(&s)?))
+ }
+ 
++/// The program's `IndexOutOfRangeException`: an element outside an array's bounds is a
++/// throw the program's own `ldelem` would have raised (`EVALUATOR.md` section 8 question 4),
++/// not a refusal.
++fn index_out_of_range<T>() -> Result<T> {
++    Err(Error::thrown("System.IndexOutOfRangeException", "Index was outside the bounds of the array.", None))
++}
++
+ /// Whether a reference value is null (a non-reference value is not).
+ pub fn is_null_reference(v: &ComPtr<ICorDebugValue>) -> bool {
+     peel(v).map(|p| p.is_null).unwrap_or(false)
+@@ -2485,7 +2503,7 @@ pub fn is_null_reference(v: &ComPtr<ICorDebugValue>) -> bool {
+ pub fn array_length(v: &ComPtr<ICorDebugValue>) -> Result<Option<u32>> {
+     let peeled = peel(v)?;
+     if peeled.is_null {
+-        return msg(NULL_REFERENCE);
++        return Err(Error::null_reference());
+     }
+     let Ok(a) = peeled.value.cast::<ICorDebugArrayValue>() else { return Ok(None) };
+     let mut n = 0u32;
+@@ -2554,8 +2572,11 @@ pub fn view_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -
+         };
+     }
+     let Layout::Prefix { array, .. } = view.layout else { return Ok(None) };
++    // `List<T>`'s indexer, the one `Prefix` layout, throws `ArgumentOutOfRangeException`
++    // past `Count` -- both oracles' answer for `lists[5]` in `nc-evalarraysindexers`. The
++    // sentence is the one this read has always given.
+     if index as usize >= view.count {
+-        return msg("Index was outside the bounds of the array.");
++        return Err(Error::thrown("System.ArgumentOutOfRangeException", "Index was outside the bounds of the array.", None));
+     }
+     let Some(module) = modules.get(view.module_idx) else { return Ok(None) };
+     let peeled_array = peel(&field_of(&view.object, &view.class, module, view.token, array)?)?;
+@@ -2589,7 +2610,7 @@ pub fn element_by_position(
+     // A default `ImmutableArray<T>` has no array and so no view, and its indexer is
+     // `array![index]`: a NullReferenceException whatever the index (2026-10-25).
+     if !peeled.is_null && is_default_immutable_array(&peeled, modules) {
+-        return msg(NULL_REFERENCE);
++        return Err(Error::null_reference());
+     }
+     let view = if peeled.is_null { None } else { backing(&peeled, modules).filter(|view| collections::indexes_by_position(view.layout)) };
+     // A view's indexer takes one index; any other count is the indexer's overload question.
+@@ -2601,11 +2622,11 @@ pub fn element_by_position(
+     for i in indices {
+         match u32::try_from(*i) {
+             Ok(u) => flat.push(u),
+-            Err(_) if peeled.is_null => return msg(NULL_REFERENCE),
++            Err(_) if peeled.is_null => return Err(Error::null_reference()),
+             // A negative position: the walked and windowed views' indexers throw their own.
+             Err(_) => match view.as_ref().and_then(|view| collections::out_of_range(view.layout)) {
+                 Some((exception, message)) => return Err(crate::walked::threw(exception, message)),
+-                None => return msg("Index was outside the bounds of the array."),
++                None => return index_out_of_range(),
+             },
+         }
+     }
+@@ -2752,13 +2773,13 @@ pub fn view_lookup(v: &ComPtr<ICorDebugValue>, key: &collections::KeyArg, module
+ pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+     let peeled = peel(v)?;
+     if peeled.is_null {
+-        return msg(NULL_REFERENCE);
++        return Err(Error::null_reference());
+     }
+     let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
+     let mut n = 0u32;
+     com_call!(a, GetCount, &mut n)?;
+     if index >= n {
+-        return msg("Index was outside the bounds of the array.");
++        return index_out_of_range();
+     }
+     Ok(com_get!(a, GetElementAtPosition => ICorDebugValue, index)?)
+ }
+@@ -2803,7 +2824,7 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame:
+                 return static_field_value(&t, fd, frame);
+             }
+             let Some(object) = &object else {
+-                return msg(NULL_REFERENCE);
++                return Err(Error::null_reference());
+             };
+             return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
+         }
+@@ -2949,7 +2970,7 @@ pub fn display_field_name(name: &str) -> String {
+ pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+     let peeled = peel(v)?;
+     if peeled.is_null {
+-        return msg(NULL_REFERENCE);
++        return Err(Error::null_reference());
+     }
+     let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
+     let mut rank = 0u32;
+@@ -2967,7 +2988,7 @@ pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &M
+     }
+     for ((i, d), b) in indices.iter().zip(&dims).zip(&bases) {
+         if *i < *b || *i - *b >= *d {
+-            return msg("Index was outside the bounds of the array.");
++            return index_out_of_range();
+         }
+     }
+     Ok(com_get!(a, GetElement => ICorDebugValue, rank, indices.as_ptr())?)
+diff --git a/hexdbg/crates/engine/src/walked.rs b/hexdbg/crates/engine/src/walked.rs
+index 1191ce7..90db726 100644
+--- a/hexdbg/crates/engine/src/walked.rs
++++ b/hexdbg/crates/engine/src/walked.rs
+@@ -28,12 +28,11 @@ type V = ComPtr<ICorDebugValue>;
+ 
+ /// What a view's indexer throws, answered out of the view without running it (2026-10-25):
+ /// past the end of a windowed or walked view, or a key not in a keyed one. The program's own
+-/// exception, by type and message. Today an engine-raised throw is carried as the message
+-/// the surface renders, as `values::view_element`'s own past-the-end read for `List<T>` is;
+-/// when the evaluator's typed throw lands (`Error::Thrown`, EVALUATOR.md section 8 question
+-/// 4) this is the one place that becomes `Error::thrown(type_name, sentence, None)`.
++/// exception, by type and message: a typed throw (`Error::Thrown`, EVALUATOR.md section 8
++/// question 4, built 2026-10-25), answered as one by every surface that presents values, and
++/// read inline as the sentence it always was. Engine-raised, so there is no object to open.
+ pub(crate) fn threw(type_name: &str, message: &str) -> crate::Error {
+-    crate::Error::Message(format!("{type_name}: {message}"))
++    crate::Error::thrown(type_name, format!("{type_name}: {message}"), None)
+ }
+ 
+ /// One element a walk reached: its value, its key where the collection is a dictionary,
+diff --git a/hexdbg/crates/engine/tests/basics.rs b/hexdbg/crates/engine/tests/basics.rs
+index 34cd2f1..e9ae590 100644
+--- a/hexdbg/crates/engine/tests/basics.rs
++++ b/hexdbg/crates/engine/tests/basics.rs
+@@ -148,9 +148,11 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
+     assert_eq!(v.value, "\"beta\"");
+     let Reply::Evaluate(v) = eval("lookup.Count").unwrap() else { panic!() };
+     assert_eq!(v.value, "2");
+-    // Past the end is an out-of-range answer, not a refusal: the view knows the count.
+-    let err = eval("names[9]").unwrap_err().to_string();
+-    assert!(err.contains("outside the bounds"), "{err}");
++    // Past the end is an out-of-range answer, not a refusal: the view knows the count, and
++    // `List<T>`'s indexer would throw, so the answer is that throw (section 8 question 4).
++    let Reply::Evaluate(v) = eval("names[9]").unwrap() else { panic!() };
++    assert_eq!(v.thrown.as_deref(), Some("System.ArgumentOutOfRangeException"), "{v:?}");
++    assert_eq!(v.value, "'names[9]' threw an exception of type 'System.ArgumentOutOfRangeException'");
+     // But a dictionary is NOT indexed by position -- `lookup[0]` is C# for "the value
+     // under the key 0", so it must never hand back the first entry. M4 runs the real
+     // indexer, and the refusal is now the one C# gives (CS1503): the key is a `string` and
+@@ -192,9 +194,11 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
+ 
+     // `(long)(object)5`: unboxing is exact (III.4.32), and the box's type was never
+     // compared with the token, so this answered 5. A throw is what the program does, and a
+-    // throw reads differently from a refusal -- section 8 question 4.
+-    let err = eval("Basics.Probes.FiveAsLong").unwrap_err().to_string();
+-    assert!(err.contains("InvalidCastException"), "unboxing to the wrong type raises: {err}");
++    // throw reads differently from a refusal -- section 8 question 4: it is the answer.
++    let Reply::Evaluate(v) = eval("Basics.Probes.FiveAsLong").unwrap() else { panic!() };
++    assert_eq!(v.thrown.as_deref(), Some("System.InvalidCastException"), "unboxing to the wrong type raises: {v:?}");
++    assert_eq!(v.value, "'Basics.Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'");
++    assert_eq!((v.type_name.as_str(), v.reference, v.lazy), ("System.InvalidCastException", 0, false));
+ 
+     // 4. run to the end.
+     engine.request(Request::Continue).unwrap();
+diff --git a/hexdbg/crates/engine/tests/built_chains.rs b/hexdbg/crates/engine/tests/built_chains.rs
+index 12fb1a8..96ced6d 100644
+--- a/hexdbg/crates/engine/tests/built_chains.rs
++++ b/hexdbg/crates/engine/tests/built_chains.rs
+@@ -121,7 +121,15 @@ fn a_list_the_interpretation_built_is_read_by_the_next_link() {
+         let err = stop.answer("list.FindAll(v => v > 995)._size").unwrap_err();
+         assert!(err.contains("'_size' is not a property of the 'System.Collections.Generic.List<int>' this evaluation built"), "{mode}: {err}");
+         // Past the end is the program's ArgumentOutOfRangeException, never an element.
+-        assert!(stop.answer("list.FindAll(v => v > 995)[9]").is_err(), "{mode}");
++        // Answered as that throw (section 8 question 4), not as a refusal -- where the mode
++        // lets the throw be reached: under `never` building its message stops at `System.SR`'s
++        // static, which is not loaded, and that is a refusal.
++        let past = stop.answer("list.FindAll(v => v > 995)[9]");
++        if mode == "never" {
++            assert!(past.is_err(), "{mode}: {past:?}");
++        } else {
++            assert!(matches!(&past, Ok((_, t)) if t == "System.ArgumentOutOfRangeException"), "{mode}: {past:?}");
++        }
+         if mode != "never" {
+             // `GetRange` copies with `Array.Copy`, which is made in the program where a mode
+             // allows it; its list is then read in the interpretation that built it.
+diff --git a/hexdbg/crates/engine/tests/funceval_calls.rs b/hexdbg/crates/engine/tests/funceval_calls.rs
+index db7c3df..de8de81 100644
+--- a/hexdbg/crates/engine/tests/funceval_calls.rs
++++ b/hexdbg/crates/engine/tests/funceval_calls.rs
+@@ -99,6 +99,16 @@ impl Stop {
+         }
+     }
+ 
++    /// A throw is an answer (section 8 question 4): the result names the expression and the
++    /// exception's type, and `thrown` says it is a throw. Answers the exception's type.
++    fn throw(&self, expression: &str, context: EvalContext) -> String {
++        let v = self.eval(expression, context).unwrap_or_else(|e| panic!("{expression} refused, not thrown: {e}"));
++        let thrown = v.thrown.clone().unwrap_or_else(|| panic!("{expression} answered {:?}, not a throw", v.value));
++        assert_eq!(v.value, format!("'{expression}' threw an exception of type '{thrown}'"));
++        assert!(!v.lazy, "{expression}: a throw is not an offer");
++        thrown
++    }
++
+     fn offer(&self, expression: &str) -> Variable {
+         let v = self.eval(expression, EvalContext::Watch).unwrap_or_else(|e| panic!("{expression}: {e}"));
+         assert!(v.lazy && v.reference != 0, "{expression} was not offered: {v:?}");
+@@ -181,7 +191,7 @@ fn a_native_call_with_pointers_into_the_programs_strings_is_made_with_them_pinne
+     // enclosing call that takes only program values is made instead -- the generated
+     // `SR` property behind the lock, which builds `KeyNotFoundException`'s message -- so
+     // the lookup of a missing key throws what the program would throw.
+-    assert_eq!(s.refusal("dictis[5]", EvalContext::Repl), "'dictis[5]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException");
++    assert_eq!(s.throw("dictis[5]", EvalContext::Repl), "System.Collections.Generic.KeyNotFoundException");
+     drop(s);
+ 
+     // `onRequest`: at this stop `str` is a static of `Program`, whose initializer may not
+@@ -229,7 +239,7 @@ fn a_method_with_no_il_body_is_made_and_replayed_under_the_setting() {
+ #[test]
+ fn a_call_that_throws_in_the_program_throws_in_the_interpretation() {
+     let s = Stop::at("FuncEval", "funceval", "always");
+-    assert_eq!(s.refusal("Calls.Throws()", EvalContext::Watch), "'Calls.Throws()' is not evaluated: the call threw System.DllNotFoundException");
++    assert_eq!(s.throw("Calls.Throws()", EvalContext::Watch), "System.DllNotFoundException");
+     // Under a `catch` the interpreter refuses (the catch rule), and since step 3 the
+     // catching call is made in the program instead, where the program's own handler runs.
+     assert_eq!(s.answer("Calls.Caught()", EvalContext::Watch), "-1");
+diff --git a/hexdbg/crates/engine/tests/names.rs b/hexdbg/crates/engine/tests/names.rs
+index 2b29b3b..550825b 100644
+--- a/hexdbg/crates/engine/tests/names.rs
++++ b/hexdbg/crates/engine/tests/names.rs
+@@ -132,7 +132,7 @@ fn table() -> Vec<Row> {
+         ("default(test_this_t)", ok("null", "VSCodeTestEvaluate.test_this_t")),
+         ("default(test_struct1_t)", ok("{VSCodeTestEvaluate.test_struct1_t}", "VSCodeTestEvaluate.test_struct1_t")),
+         ("default(test_struct1_t).field_i1", ok("0", "int")),
+-        ("default(test_this_t).this_i", refused("Object reference not set to an instance of an object.")),
++        ("default(test_this_t).this_i", threw("default(test_this_t).this_i", "System.NullReferenceException")),
+         // The literal takes its type from a cast, or from the other operand of `==`/`!=`.
+         ("(int)default", ok("0", "int")),
+         ("(long)default", ok("0", "long")),
+@@ -153,6 +153,12 @@ fn table() -> Vec<Row> {
+     ]
+ }
+ 
++
++/// A throw is an answer (`EVALUATOR.md` section 8 question 4): the expression and the
++/// exception named, the exception's type as the type.
++fn threw(expression: &str, exception: &str) -> std::result::Result<(String, String), String> {
++    Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
++}
+ #[test]
+ fn nameof_and_default_are_csharps_in_every_mode() {
+     for mode in ["never", "onRequest", "always"] {
+diff --git a/hexdbg/crates/engine/tests/null_conditional.rs b/hexdbg/crates/engine/tests/null_conditional.rs
+index b4cc6dc..8564d81 100644
+--- a/hexdbg/crates/engine/tests/null_conditional.rs
++++ b/hexdbg/crates/engine/tests/null_conditional.rs
+@@ -95,7 +95,11 @@ const ACCESS2: &str = "VSCodeTestEvaluate.conditional_access2";
+ const A: &str = "VSCodeTestEvaluate.coalesce_test_A";
+ const B: &str = "VSCodeTestEvaluate.coalesce_test_B";
+ const STRUCT: &str = "VSCodeTestEvaluate.test_struct1_t";
+-const NRE: &str = "Object reference not set to an instance of an object.";
++/// A throw is an answer (`EVALUATOR.md` section 8 question 4): the expression and the
++/// exception named, the exception's type as the type.
++fn threw(expression: &str, exception: &str) -> std::result::Result<(String, String), String> {
++    Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
++}
+ 
+ /// `?.` and `?[`, as the compiler types and evaluates them: every expression `nc-evaluate`
+ /// asks at `BREAK10` and `BREAK11` that has one, and a few more of the same shapes.
+@@ -156,7 +160,7 @@ fn null_conditional() -> Vec<(&'static str, std::result::Result<(String, String)
+             Err("'VSCodeTestEvaluate.MethodCallTest2' does not contain a definition for 'member' and no accessible extension method 'member' accepting a first argument of type 'VSCodeTestEvaluate.MethodCallTest2' could be found".into()),
+         ),
+         // Parentheses end what `?.` short-circuits: `.i` is then read from a null.
+-        ("(conditional_access_null?.member).i", Err(NRE.into())),
++        ("(conditional_access_null?.member).i", threw("(conditional_access_null?.member).i", "System.NullReferenceException")),
+     ]
+ }
+ 
+@@ -233,7 +237,7 @@ fn coalesce_evaluates_the_right_operand_only_when_it_is_needed() {
+     assert_eq!(s.answer("A_class ?? conditional_access_null.member.i"), Err(format!("Operator '??' cannot be applied to operands of type '{A}' and 'int'")));
+     assert_eq!(s.answer("A_class ?? test_null"), a);
+     // When the left is null the right is evaluated, and its failure is the answer.
+-    assert_eq!(s.answer("test_null ?? conditional_array_null[0]"), Err(NRE.to_string()));
++    assert_eq!(s.answer("test_null ?? conditional_array_null[0]"), threw("test_null ?? conditional_array_null[0]", "System.NullReferenceException"));
+ }
+ 
+ /// Two `string` locals that hold null are `string`s to `+`: concatenation, "" -- the row the
+@@ -264,7 +268,7 @@ fn a_short_circuit_is_typed_through_an_indexer_and_a_generic_method() {
+     let s = Stop::in_project("ported/VSCodeTestGeneric", "BREAK1", "never");
+     assert_eq!(s.answer("uninitialized?.uninitialized?.test3<string>('c',456,\"cde\")"), ok("null", "string"));
+     assert_eq!(s.answer("testnested.uninitialized?.test3<string>('c',456,\"cde\")"), ok("null", "string"));
+-    assert_eq!(s.answer("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")"), Err(NRE.to_string()));
++    assert_eq!(s.answer("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")"), threw("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")", "System.NullReferenceException"));
+ }
+ 
+ /// An operator over a program type inside a primitive expression: the operand is the call
+diff --git a/hexdbg/crates/engine/tests/primitives.rs b/hexdbg/crates/engine/tests/primitives.rs
+index 423c3b9..dfe04ab 100644
+--- a/hexdbg/crates/engine/tests/primitives.rs
++++ b/hexdbg/crates/engine/tests/primitives.rs
+@@ -295,6 +295,7 @@ fn compare(case: &Expected, ours: &FoldResult) -> Verdict {
+         // The corpus's leaves are a table of declared locals, so a leaf never fails with a
+         // message of its own; the engine's do.
+         Err(FoldError::Leaf(message)) => Verdict::Wrong(format!("a leaf failed: {message}")),
++        Err(FoldError::Thrown(thrown)) => Verdict::Wrong(format!("a leaf threw: {}", thrown.sentence)),
+ 
+         Err(FoldError::NotPrimitive) => {
+             if case.expression.starts_with("checked(") {
+diff --git a/hexdbg/crates/hexdbg/src/dap.rs b/hexdbg/crates/hexdbg/src/dap.rs
+index a19e812..e15cad1 100644
+--- a/hexdbg/crates/hexdbg/src/dap.rs
++++ b/hexdbg/crates/hexdbg/src/dap.rs
+@@ -1128,8 +1128,8 @@ impl Adapter {
+                             "namedVariables": v.named,
+                             "indexedVariables": v.indexed,
+                         });
+-                        if v.lazy {
+-                            body["presentationHint"] = json!({ "lazy": true });
++                        if let Some(hint) = presentation_hint(v) {
++                            body["presentationHint"] = hint;
+                         }
+                         self.memory_reference(&mut body, v);
+                         Some(body)
+@@ -1193,6 +1193,11 @@ impl Adapter {
+                     Reply::Evaluate(v) => {
+                         let mut body = json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference });
+                         self.memory_reference(&mut body, v);
++                        // DAP's `SetExpressionResponse` carries a presentation hint (its
++                        // `SetVariableResponse` does not): a read-back that threw says so.
++                        if let Some(hint) = presentation_hint(v) {
++                            body["presentationHint"] = hint;
++                        }
+                         Some(body)
+                     }
+                     _ => None,
+@@ -1678,14 +1683,29 @@ fn variable_json(v: &engine::Variable) -> Value {
+     if let Some(n) = v.indexed {
+         out["indexedVariables"] = json!(n);
+     }
+-    // The value needs program code run to be read and the setting is `onRequest`: a client
+-    // shows an affordance, and its `variables` request on the reference is the request.
+-    if v.lazy {
+-        out["presentationHint"] = json!({ "lazy": true });
++    if let Some(hint) = presentation_hint(v) {
++        out["presentationHint"] = hint;
+     }
+     out
+ }
+ 
++/// DAP's `VariablePresentationHint` for a value, where it needs one.
++///
++/// `lazy`: the value needs program code run to be read and the setting is `onRequest`; a
++/// client shows an affordance, and its `variables` request on the reference is the request.
++///
++/// `attributes: ["failedEvaluation"]`: the evaluation ran and threw (`EVALUATOR.md` section 8
++/// question 4) -- vsdbg's answer for a throw, measured for netcoredbg#239, and sharpdbg's.
++/// The response is `success: true`, because the throw is the answer; a refusal is
++/// `success: false` and never reaches here. Chosen by the engine's typed outcome
++/// (`Variable::thrown`), never by reading the result's text.
++fn presentation_hint(v: &engine::Variable) -> Option<Value> {
++    if v.thrown.is_some() {
++        return Some(json!({ "attributes": ["failedEvaluation"] }));
++    }
++    v.lazy.then(|| json!({ "lazy": true }))
++}
++
+ /// A request wrapped in the client's `format` (DAP `ValueFormat`), where it asked for hex.
+ fn formatted(args: &Value, request: Request) -> Request {
+     if args["format"]["hex"].as_bool() == Some(true) {
+diff --git a/hexdbg/crates/hexdbg/tests/throws.rs b/hexdbg/crates/hexdbg/tests/throws.rs
+new file mode 100644
+index 0000000..0f2091b
+--- /dev/null
++++ b/hexdbg/crates/hexdbg/tests/throws.rs
+@@ -0,0 +1,304 @@
++//! An expression that throws, read off the DAP wire (`EVALUATOR.md` section 8 question 4,
++//! built 2026-10-25). A *refusal* -- the evaluator will not or cannot answer -- is
++//! `success: false` with a reason. A *throw* -- the expression ran, by interpretation or by a
++//! call made in the program, and the program's semantics raised -- follows vsdbg's answer as
++//! measured for netcoredbg#239: `success: true`, the result naming the expression and the
++//! exception's type, and `presentationHint.attributes: ["failedEvaluation"]`; the exception
++//! object behind a `variablesReference` where the program holds one.
++//!
++//! These drive the real binary over stdio, because the shape is the protocol layer's: the
++//! engine says *that* an evaluation threw, and only the wire says how. `HEXDBG_BIN` points
++//! them at another build (an older one, to see them fail).
++//!
++//! Needs `dotnet` and dbgshim, as the engine's live tests do; fails rather than skips.
++
++use std::io::{BufRead, BufReader, Read, Write};
++use std::path::{Path, PathBuf};
++use std::process::{Child, ChildStdin, Command, Stdio};
++use std::sync::mpsc::{channel, Receiver};
++use std::sync::{Mutex, MutexGuard};
++use std::time::{Duration, Instant};
++
++use serde_json::{json, Value};
++
++/// One debuggee at a time, as the engine's live tests run them.
++static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
++
++fn repo_root() -> PathBuf {
++    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
++}
++
++fn built(project: &str) -> PathBuf {
++    let dir = repo_root().join("difftest").join("corpus").join(project);
++    let name = dir.file_name().unwrap().to_string_lossy().into_owned();
++    let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{name}.dll"));
++    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
++    let stale = match (modified(&dll), modified(&dir.join("Program.cs"))) {
++        (Some(built), Some(edited)) => edited > built,
++        _ => true,
++    };
++    if !dll.is_file() || stale {
++        let status = Command::new("dotnet")
++            .args(["build", "-f", "net10.0", "-c", "Debug", "-v", "q", "--nologo"])
++            .arg(&dir)
++            .status()
++            .expect("dotnet must be installed to build the corpus");
++        assert!(status.success(), "dotnet build failed for {project}");
++    }
++    dll
++}
++
++fn marker_line(source: &Path, name: &str) -> u32 {
++    let text = std::fs::read_to_string(source).unwrap();
++    text.lines().position(|l| l.contains(&format!("// BREAK: {name}"))).map(|i| i as u32 + 1).unwrap_or_else(|| panic!("no marker {name}"))
++}
++
++fn line_containing(source: &Path, text: &str) -> u32 {
++    let file = std::fs::read_to_string(source).unwrap();
++    file.lines().position(|l| l.contains(text)).map(|i| i as u32 + 1).unwrap_or_else(|| panic!("no line containing {text:?}"))
++}
++
++/// A DAP client over the binary's stdio: requests answered in order, events kept.
++struct Dap {
++    child: Child,
++    stdin: ChildStdin,
++    incoming: Receiver<Value>,
++    events: Vec<Value>,
++    seq: u64,
++    _one: MutexGuard<'static, ()>,
++}
++
++impl Dap {
++    fn start() -> Dap {
++        let one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
++        let bin = std::env::var("HEXDBG_BIN").unwrap_or_else(|_| env!("CARGO_BIN_EXE_hexdbg").to_string());
++        let mut child = Command::new(bin).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("hexdbg");
++        let stdin = child.stdin.take().unwrap();
++        let mut stdout = BufReader::new(child.stdout.take().unwrap());
++        let (tx, incoming) = channel();
++        std::thread::spawn(move || loop {
++            let mut length = None;
++            loop {
++                let mut header = String::new();
++                if stdout.read_line(&mut header).unwrap_or(0) == 0 {
++                    return;
++                }
++                let header = header.trim();
++                if header.is_empty() {
++                    break;
++                }
++                if let Some(n) = header.strip_prefix("Content-Length:") {
++                    length = n.trim().parse::<usize>().ok();
++                }
++            }
++            let mut body = vec![0u8; length.expect("Content-Length")];
++            if stdout.read_exact(&mut body).is_err() {
++                return;
++            }
++            if tx.send(serde_json::from_slice::<Value>(&body).expect("json")).is_err() {
++                return;
++            }
++        });
++        Dap { child, stdin, incoming, events: Vec::new(), seq: 0, _one: one }
++    }
++
++    fn next(&mut self, deadline: Instant) -> Value {
++        let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting on the adapter");
++        self.incoming.recv_timeout(left).expect("the adapter answered")
++    }
++
++    /// The whole response, `success` and all.
++    fn request(&mut self, command: &str, arguments: Value) -> Value {
++        self.seq += 1;
++        let seq = self.seq;
++        let text = json!({ "seq": seq, "type": "request", "command": command, "arguments": arguments }).to_string();
++        write!(self.stdin, "Content-Length: {}\r\n\r\n{text}", text.len()).unwrap();
++        self.stdin.flush().unwrap();
++        let deadline = Instant::now() + Duration::from_secs(90);
++        loop {
++            let msg = self.next(deadline);
++            if msg["type"] == "response" && msg["request_seq"] == seq {
++                return msg;
++            }
++            if msg["type"] == "event" {
++                self.events.push(msg);
++            }
++        }
++    }
++
++    /// The first event named `name` not taken yet.
++    fn event(&mut self, name: &str) -> Value {
++        let deadline = Instant::now() + Duration::from_secs(90);
++        loop {
++            if let Some(i) = self.events.iter().position(|e| e["event"] == name) {
++                return self.events.remove(i);
++            }
++            let msg = self.next(deadline);
++            if msg["type"] == "event" {
++                self.events.push(msg);
++            }
++        }
++    }
++
++    /// Launch `project`, set `lines` (DAP `SourceBreakpoint`s), and run to the first stop:
++    /// the top frame's id.
++    fn launch(project: &str, mode: &str, lines: Vec<Value>) -> (Dap, u32) {
++        let dll = built(project);
++        let source = repo_root().join("difftest/corpus").join(project).join("Program.cs");
++        let mut dap = Dap::start();
++        assert_eq!(dap.request("initialize", json!({ "adapterID": "hexdbg", "linesStartAt1": true, "columnsStartAt1": true }))["success"], true);
++        let launched = dap.request("launch", json!({ "program": dll, "cwd": dll.parent().unwrap(), "stopAtEntry": false, "funcEval": mode }));
++        assert_eq!(launched["success"], true, "{launched}");
++        let set = dap.request("setBreakpoints", json!({ "source": { "path": source }, "breakpoints": lines }));
++        assert!(set["body"]["breakpoints"].as_array().unwrap().iter().all(|b| b["verified"] == true), "{set}");
++        assert_eq!(dap.request("configurationDone", json!({}))["success"], true);
++        let frame = dap.stopped();
++        (dap, frame)
++    }
++
++    /// Wait for the next stop: its top frame's id.
++    fn stopped(&mut self) -> u32 {
++        let stopped = self.event("stopped");
++        let trace = self.request("stackTrace", json!({ "threadId": stopped["body"]["threadId"], "startFrame": 0, "levels": 1 }));
++        trace["body"]["stackFrames"][0]["id"].as_u64().unwrap() as u32
++    }
++
++    fn evaluate(&mut self, frame: u32, expression: &str, context: &str) -> Value {
++        self.request("evaluate", json!({ "expression": expression, "frameId": frame, "context": context }))
++    }
++}
++
++impl Drop for Dap {
++    fn drop(&mut self) {
++        let _ = self.request("disconnect", json!({ "terminateDebuggee": true }));
++        let _ = self.child.wait();
++    }
++}
++
++/// What a throw looks like: answered, naming the expression and the type, marked failed.
++#[track_caller]
++fn assert_throw(response: &Value, expression: &str, exception: &str) {
++    assert_eq!(response["success"], true, "a throw is an answer, not a refusal: {response}");
++    let body = &response["body"];
++    assert_eq!(body["result"], format!("'{expression}' threw an exception of type '{exception}'"), "{response}");
++    assert_eq!(body["type"], exception, "{response}");
++    assert_eq!(body["presentationHint"]["attributes"], json!(["failedEvaluation"]), "{response}");
++    assert!(body["presentationHint"].get("lazy").is_none(), "a throw is not an offer: {response}");
++}
++
++#[track_caller]
++fn assert_refusal(response: &Value, contains: &str) {
++    assert_eq!(response["success"], false, "a refusal stays a refusal: {response}");
++    assert!(response["message"].as_str().unwrap_or("").contains(contains), "{response}");
++}
++
++/// The interpreter's throws (item 8a: an inexact unbox, a null dereference, a division by
++/// zero) and the engine's own (a member of a null, an element past the end, an integer
++/// division by a zero local), under the default `onRequest`; none needs a call, so each is
++/// answered at once and is not an offer. A refusal next to them keeps its shape. A
++/// breakpoint condition that throws keeps its recorded answer (it stops, and the breakpoint
++/// says why), and a logpoint hole that throws renders the watch window's result in braces.
++#[test]
++fn an_expression_that_throws_is_answered_as_a_throw_and_a_refusal_as_a_refusal() {
++    let source = repo_root().join("difftest/corpus/Basics/Program.cs");
++    let call = line_containing(&source, "Probe(numbers, names, lookup, chain, text, flag, ratio, missing);");
++    let probe = marker_line(&source, "probe");
++    let breakpoints = vec![
++        json!({ "line": call, "condition": "Raises.Quotient == 1" }),
++        json!({ "line": probe }),
++        json!({ "line": probe + 1, "logMessage": "q={Raises.Quotient} n={numbers.Length}" }),
++    ];
++    let (mut dap, _) = Dap::launch("Basics", "onRequest", breakpoints);
++
++    // The condition threw: the stop is taken, and the breakpoint says what the condition
++    // returned -- the behaviour recorded for a condition that cannot be evaluated, kept.
++    let (said, message) = loop {
++        let said = dap.event("breakpoint");
++        let message = said["body"]["breakpoint"]["message"].as_str().unwrap_or("").to_string();
++        if message.contains("condition") {
++            break (said, message);
++        }
++    };
++    assert!(message.starts_with("The condition for a breakpoint failed to execute. The condition was 'Raises.Quotient == 1'."), "{said}");
++    assert!(message.contains("System.DivideByZeroException"), "{said}");
++    assert_eq!(dap.request("continue", json!({ "threadId": 0 }))["success"], true);
++    let frame = dap.stopped();
++
++    // Interpreted: a getter's body raised.
++    let r = dap.evaluate(frame, "Probes.FiveAsLong", "watch");
++    assert_throw(&r, "Probes.FiveAsLong", "System.InvalidCastException");
++    // Raised by the interpreter itself, so the program holds no exception object.
++    assert_eq!(r["body"]["variablesReference"], 0, "{r}");
++    assert_throw(&dap.evaluate(frame, "Raises.NullLength", "hover"), "Raises.NullLength", "System.NullReferenceException");
++    assert_throw(&dap.evaluate(frame, "Raises.Quotient", "repl"), "Raises.Quotient", "System.DivideByZeroException");
++    // The engine's own reads: what the program's `ldfld`, `ldelem` and `div` would raise.
++    assert_throw(&dap.evaluate(frame, "chain.Next.Next.Name", "watch"), "chain.Next.Next.Name", "System.NullReferenceException");
++    assert_throw(&dap.evaluate(frame, "numbers[9]", "watch"), "numbers[9]", "System.IndexOutOfRangeException");
++    assert_throw(&dap.evaluate(frame, "names[9]", "watch"), "names[9]", "System.ArgumentOutOfRangeException");
++    assert_throw(&dap.evaluate(frame, "numbers[0] / total", "watch"), "numbers[0] / total", "System.DivideByZeroException");
++
++    // Refusals: a name the frame does not have, a compile error.
++    assert_refusal(&dap.evaluate(frame, "nope", "watch"), "does not exist");
++    assert_refusal(&dap.evaluate(frame, "lookup[0]", "watch"), "cannot convert from 'int' to 'string'");
++
++    // The logpoint on the next line: the throwing hole in braces as the watch window shows
++    // it, the other hole as its value.
++    assert_eq!(dap.request("continue", json!({ "threadId": 0 }))["success"], true);
++    let output = loop {
++        let e = dap.event("output");
++        if e["body"]["category"] != "stdout" && e["body"]["category"] != "stderr" {
++            break e;
++        }
++    };
++    assert_eq!(output["body"]["output"], "q={'Raises.Quotient' threw an exception of type 'System.DivideByZeroException'} n=5\n", "{output}");
++}
++
++/// A call made in the program that throws, under `always`: the throw is the answer, and the
++/// exception the program raised is behind its `variablesReference`, to be opened and read.
++#[test]
++fn a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open() {
++    let source = repo_root().join("difftest/corpus/FuncEval/Program.cs");
++    let (mut dap, frame) = Dap::launch("FuncEval", "always", vec![json!({ "line": marker_line(&source, "funceval") })]);
++    let r = dap.evaluate(frame, "Calls.Throws()", "watch");
++    assert_throw(&r, "Calls.Throws()", "System.DllNotFoundException");
++    let reference = r["body"]["variablesReference"].as_u64().unwrap();
++    assert!(reference > 0, "the program's exception object is offered: {r}");
++    let children = dap.request("variables", json!({ "variablesReference": reference }));
++    assert_eq!(children["success"], true, "{children}");
++    let rows = children["body"]["variables"].as_array().unwrap();
++    let message = rows.iter().find(|v| v["name"] == "_message").unwrap_or_else(|| panic!("no _message in {children}"));
++    assert!(message["value"].as_str().unwrap().contains("Unable to load shared library"), "{message}");
++    // The session is whole, and a refusal is still one.
++    let local = dap.evaluate(frame, "local", "watch");
++    assert_eq!((local["success"].clone(), local["body"]["result"].clone()), (json!(true), json!("1")), "{local}");
++    assert!(local["body"].get("presentationHint").is_none(), "{local}");
++}
++
++/// Under `onRequest` an implicit read of a value a call away is an *offer* -- a lazy node
++/// for a call not yet made -- and stays one, whatever the call would do. Taking the offer
++/// makes the call, and what it threw is that request's answer; the Debug Console's own
++/// request makes it at once.
++#[test]
++fn an_offer_stays_an_offer_and_taking_it_answers_the_throw() {
++    let source = repo_root().join("difftest/corpus/FuncEval/Program.cs");
++    let (mut dap, frame) = Dap::launch("FuncEval", "onRequest", vec![json!({ "line": marker_line(&source, "funceval") })]);
++    // A throw is doubted as a value is: `Holder.Label` reads null because its initializer
++    // may not have run, so the null the call goes through may not be the program's. Offered,
++    // not answered as a NullReferenceException; the expansion runs the initializer.
++    let doubted = dap.evaluate(frame, "Holder.Label.ToString()", "watch");
++    assert_eq!(doubted["success"], true, "{doubted}");
++    assert_eq!(doubted["body"]["presentationHint"], json!({ "lazy": true }), "{doubted}");
++    let truth = dap.request("variables", json!({ "variablesReference": doubted["body"]["variablesReference"] }));
++    assert_eq!(truth["body"]["variables"][0]["value"], "\"holder\"", "{truth}");
++
++    let offered = dap.evaluate(frame, "Calls.Throws()", "watch");
++    assert_eq!(offered["success"], true, "{offered}");
++    assert_eq!(offered["body"]["presentationHint"], json!({ "lazy": true }), "{offered}");
++    assert!(offered["body"]["result"].as_str().unwrap().starts_with("<not evaluated: this needs a call"), "{offered}");
++    let taken = dap.request("variables", json!({ "variablesReference": offered["body"]["variablesReference"] }));
++    let row = &taken["body"]["variables"][0];
++    assert_eq!(row["value"], "'Calls.Throws()' threw an exception of type 'System.DllNotFoundException'", "{taken}");
++    assert_eq!(row["type"], "System.DllNotFoundException", "{taken}");
++    assert_eq!(row["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{taken}");
++    assert_throw(&dap.evaluate(frame, "Calls.Throws()", "repl"), "Calls.Throws()", "System.DllNotFoundException");
++}
+diff --git a/vscode-smoke/test/suite.js b/vscode-smoke/test/suite.js
+index a0e90b3..504f7dc 100644
+--- a/vscode-smoke/test/suite.js
++++ b/vscode-smoke/test/suite.js
+@@ -697,6 +697,19 @@ async function funcEvalSession(check) {
+   const answered = await session.customRequest("variables", { variablesReference: escalated.variablesReference });
+   check("expanding it makes that call and answers", answered.variables.length === 1 && answered.variables[0].value === "40", answered.variables);
+ 
++  // Section 8 question 4 (built 2026-10-25): an expression that throws is answered, not
++  // refused -- success, the expression and the exception named, the `failedEvaluation`
++  // hint, and the program's exception behind the reference. The Debug Console is a
++  // request, so the call is made; the client must take the response as a value.
++  const threw = await session.customRequest("evaluate", { expression: "Calls.Throws()", frameId: top.id, context: "repl" });
++  check(
++    "a Debug Console evaluation that throws answers the throw, marked failed",
++    threw.result === "'Calls.Throws()' threw an exception of type 'System.DllNotFoundException'" &&
++      ((threw.presentationHint || {}).attributes || []).includes("failedEvaluation") &&
++      threw.variablesReference > 0,
++    threw
++  );
++
+   const scopes = await session.customRequest("scopes", { frameId: top.id });
+   const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
+   const holder = locals.variables.find((v) => v.name === "holder");

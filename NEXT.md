@@ -1,5 +1,32 @@
 # Resume here
 
+## Session end, 2026-10-25 (cloud, linux-x64) -- start here
+
+Branch `ccr-5f45fa7f-cxdpzh`, everything merged is pushed. The session was stopped by the user
+after the overnight run (the summary below is everything it built). **State:** `cargo test`
+**510** green on `f0d8456` (`--no-fail-fast`; `funceval_conversions::a_set_runs_the_operator_csharp_picks`
+timed out once under three agents' load and passed twice alone); vscode-smoke **237/237**
+(sixteen sessions); the extension's VS Code test **22/22**; every scenario touched since the last
+whole-suite run is green live (listed below). **The last whole-suite run is run7** (42 of 42 on
+`75be068`); run8 was started on `ceaed39` and stopped after 3 of 46 at the session's end, all
+green -- **do run8 first** on whichever machine resumes (`cargo build --release` first; four
+scenarios are new since run7: `nodeviews`, `modern`, `asyncvoid`, and the Enumerators corpus
+has none yet).
+
+**Next, in order:**
+1. Run the whole suite (run8) and triage what moved, per class.
+2. Take or leave `wip/throws-2026-10-25/` (the throw shape, §8 q4 -- the rule is the user's own,
+   recorded; the work is unverified after its merge; its README says how). Then its follow-ups:
+   `walked::threw` as a typed throw, `SwitchExpressionException` as a throw.
+3. The four binder defects queued below ("Found 2026-10-25"): boxing in argument conversion,
+   casts to reference types, `System.Array` members on arrays, member lookup by the static type
+   (corpus `Enumerators`). An agent was started on them and stopped before its first commit.
+4. The other platforms: Windows and the Mac pull this branch, `cargo build --release`,
+   `cargo test`, vscode-smoke, and their own whole-suite runs -- tonight was linux-x64 only, and
+   several features say "Linux" (exit codes, paused attach, child processes, `console:
+   integratedTerminal`).
+5. The fifteen questions below, then `wip/spans-2026-10-24/` (question 1).
+
 ## Morning summary, 2026-10-25 (the overnight session; details in the wave paragraphs below)
 
 Branch `ccr-5f45fa7f-cxdpzh`, everything merged and pushed. **Built overnight**, each with
@@ -79,9 +106,9 @@ against the .NET 10 compiler; positional, list and slice patterns refused by nam
 exception escaping `async void` is now user-unhandled** (the PDB's async catch offset; new
 scenario `asyncvoid`, where both oracles miss the stop). `cargo test` **510** green on `f0d8456`;
 vscode-smoke **237/237** (sixteen sessions); the extension's test **22/22**.
-Two agents were stopped by an API session limit at 02:0x UTC and resumed at 03:31: the throw
-presentation (EVALUATOR.md §8 q4; its worktree had started from the default branch and is being
-brought up to date before merging) and pattern matching (parser done, binder in progress).
+The throw presentation (EVALUATOR.md §8 q4) was stopped by the user at the session's end, before
+its merge was re-verified: held as `wip/throws-2026-10-25/` (a patch on `0de19df`, a README on
+what was and was not verified, how to take it).
 
 **Waiting for you:** the questions in "Questions waiting for the user" below -- none
 blocks anything merged; each default is recorded where it was chosen.
