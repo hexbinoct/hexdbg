@@ -61,6 +61,21 @@ extension's own VS Code test **20/20**; live and green on the merged binaries: `
 `nc-unhandledexception`, and `nc-asyncstepping` on a re-run (the first run's netcoredbg net9 arm
 timed out at its third step, oracle against oracle, under three agents' builds).
 
+**Later still (merged, pushed):** **walked views, second batch** (agent): indexing through the
+views from fields (`seg[0]`, `immList[3]`, `immArray[2]`, past either end the indexer's own
+exception), key lookups on `ConcurrentDictionary`/`SortedDictionary` under the recorded comparer
+rule, `ImmutableSortedSet`, `ImmutableHashSet`, `ConcurrentBag`, `Dictionary.Keys`/`Values`;
+**a delegate's value links to its lambda** (DAP `valueLocationReference`/`locations`: VS Code
+renders `twice` as a link that opens `v => v * 2`); an offer that named **"the type initializer
+of 'nint'"**, which does not exist, now says what is missing (18 rows re-triaged, same verdict);
+the extension's **`debugServer`** (a live `hexdbg --server` through `ssh -L`) and a
+**`hexdbg: build`** task; **`tools/package_release.py`** (the adapter's own archive, checked
+unpacked with no NuGet cache); a **conditional breakpoint's per-hit cost measured** (~1 ms, of
+which `GetActiveFrame` is 0.6 ms -- the runtime's, every ICorDebug debugger pays it; ROADMAP §4A).
+Two agents were stopped by an API session limit at 02:0x UTC and resumed at 03:31: the throw
+presentation (EVALUATOR.md §8 q4; its worktree had started from the default branch and is being
+brought up to date before merging) and pattern matching (parser done, binder in progress).
+
 **Waiting for you:** the questions in "Questions waiting for the user" below -- none
 blocks anything merged; each default is recorded where it was chosen.
 
@@ -199,6 +214,9 @@ Measured on corpus `Basics` (`probe`) and the new corpus `Enumerators` (`current
    unlock `Sum`/`Max`/`Min`/`Average` over every iterator (today they stop at
    `RuntimeHelpers.GetMethodTable`), but it sits against the 2026-09-24 decision and
    `eval::intrinsic`'s "three families and nothing else". Not done; EVALUATOR.md §8 has the entry.
+15. `SortedSet<T>` / `HashSet<T>` elements are writable through their views (`setVariable`), though a
+   write breaks the set's order or hashing; the immutable sets' and dictionaries' keys are refused for
+   that reason. Refuse these too?
 
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
