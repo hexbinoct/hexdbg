@@ -41,16 +41,18 @@ separate test fixture that drives the adapter through VS Code and is not shipped
 cd hexdbg && cargo build --release
 cd ../vscode-extension
 npm install
-npm run package            # bundles, then packages hexdbg-<version>.vsix
-code --install-extension hexdbg-0.1.0.vsix
+npm run package            # bundles, then packages hexdbg-<target>.vsix for this host
+code --install-extension hexdbg-linux-x64.vsix
 ```
 
 `npm run bundle` (part of `package`) copies this host's release build, stripped of its debug
 info, and dbgshim into `bin/<platform>-<arch>/`. dbgshim comes from `$HEXDBG_DBGSHIM`, or the
 NuGet cache's `Microsoft.Diagnostics.DbgShim.<rid>` package, as the adapter itself finds it;
-its MIT notice goes beside it. One `.vsix` holds one platform. Open VSX and the Marketplace
-take one per target (`vsce package --target linux-x64`, ...), which a release would build on
-each platform; nothing is published from here.
+its MIT notice goes beside it. One `.vsix` holds one platform, so `tools/package.js` packages
+it for this host's VS Code target (`--target linux-x64`, `darwin-arm64`, `win32-x64`, ...;
+measured: the manifest says `TargetPlatform="linux-x64"`, 3.4 MB). Open VSX and the Marketplace
+serve each editor its own target's package, so a release builds one on each platform; nothing is
+published from here.
 
 ## Testing it
 
