@@ -15,7 +15,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"
 const attrs = pkg.contributes.debuggers[0].configurationAttributes;
 let failed = 0;
 for (const [request, own] of [["launch", "LAUNCH"], ["attach", "ATTACH"]]) {
-  const want = new Set([...list(own), ...list("SHARED")]);
+  const want = new Set([...list(own), ...list("SHARED"), ...list("EDITOR")]);
   const have = new Set(Object.keys(attrs[request].properties));
   for (const k of want) if (!have.has(k)) { console.log(`schema: ${request} lacks '${k}', which the adapter reads`); failed++; }
   for (const k of have) if (!want.has(k)) { console.log(`schema: ${request} offers '${k}', which the adapter does not read`); failed++; }

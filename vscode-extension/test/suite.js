@@ -56,6 +56,7 @@ async function run() {
     check("no setting the extension sends is ignored", !/this version reads/.test(console_), console_);
     await vscode.debug.stopDebugging(session);
     await until("the session to end", () => !vscode.debug.activeDebugSession, 30000);
+    await pipeSession(api, check, traffic, folder, line);
   } catch (e) {
     check("the run completed", false, e && e.stack ? e.stack : String(e));
   }
@@ -66,6 +67,38 @@ async function run() {
   console.log(`[hexdbg extension] ${checks.length - failed.length}/${checks.length} checks passed`);
   for (const c of failed) console.log(`[hexdbg extension] FAIL ${c.name}: ${JSON.stringify(c.detail).slice(0, 400)}`);
   if (failed.length) throw new Error(`${failed.length} checks failed`);
+}
+
+/**
+ * pipeTransport through test/fake-ssh.sh, which runs its command line the way ssh's far side
+ * does (one string, a shell), with the debugger at a path that has a space in it: the session
+ * starts only if the extension quoted it. Same breakpoint, explicit program.
+ */
+async function pipeSession(api, check, traffic, folder, line) {
+  const os = require("os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hexdbg pipe "));
+  const adapter = vscode.workspace.getConfiguration("hexdbg").get("adapterPath") || api.findAdapter(vscode.extensions.getExtension("hexdbg.hexdbg").extensionPath, "").path;
+  const far = path.join(dir, "far side", "hexdbg");
+  fs.mkdirSync(path.dirname(far), { recursive: true });
+  fs.symlinkSync(adapter, far);
+  const log = path.join(dir, "pipe.log");
+  const pipe = { pipeProgram: path.join(__dirname, "fake-ssh.sh"), pipeArgs: ["far-host"], debuggerPath: far, pipeEnv: { HEXDBG_PIPE_LOG: log } };
+  const remote = api.listRemoteProcesses(pipe);
+  check("pickRemoteProcess's list comes through the pipe", remote.length > 0 && fs.readFileSync(log, "utf8").includes("cmd=ps -A"), { count: remote.length });
+  const from = traffic.length;
+  const program = path.join(folder.uri.fsPath, "bin", "Debug", "net10.0", "Linq.dll");
+  const started = await vscode.debug.startDebugging(folder, { type: "hexdbg", request: "launch", name: "pipe", program, cwd: folder.uri.fsPath, pipeTransport: pipe });
+  check("a pipeTransport session starts", started);
+  const stop = await until("the breakpoint over the pipe", () => traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "stopped"), 120000);
+  check("it stops at the breakpoint over the pipe", stop.m.body.reason === "breakpoint", stop.m.body);
+  const calls = fs.readFileSync(log, "utf8");
+  check("the adapter ran through the pipe program, its path quoted", calls.includes(`host=far-host cmd="${far}" --interpreter=vscode`), calls);
+  const console_ = traffic.slice(from).filter((t) => t.m.event === "output" && t.m.body.category === "console").map((t) => t.m.body.output).join("");
+  check("pipeTransport is not named as a setting the adapter ignores", !/pipeTransport/.test(console_), console_);
+  const session = vscode.debug.activeDebugSession;
+  await vscode.debug.stopDebugging(session);
+  await until("the pipe session to end", () => !vscode.debug.activeDebugSession, 30000);
+  fs.rmSync(dir, { recursive: true, force: true });
 }
 
 module.exports = { run };

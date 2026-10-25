@@ -23,13 +23,19 @@
   "activationEvents": [
     "onDebugResolve:hexdbg",
     "onDebugDynamicConfigurations:hexdbg",
-    "onCommand:hexdbg.pickProcess"
+    "onCommand:hexdbg.pickProcess",
+    "onCommand:hexdbg.pickRemoteProcess"
   ],
   "contributes": {
     "commands": [
       {
         "command": "hexdbg.pickProcess",
         "title": "Pick a process to attach to",
+        "category": "hexdbg"
+      },
+      {
+        "command": "hexdbg.pickRemoteProcess",
+        "title": "Pick a process on the pipeTransport's side to attach to",
         "category": "hexdbg"
       }
     ],
@@ -65,7 +71,8 @@
           "vb"
         ],
         "variables": {
-          "pickProcess": "hexdbg.pickProcess"
+          "pickProcess": "hexdbg.pickProcess",
+          "pickRemoteProcess": "hexdbg.pickRemoteProcess"
         },
         "configurationAttributes": {
           "launch": {
@@ -228,6 +235,49 @@
                 "type": "boolean",
                 "default": false,
                 "description": "Debug the .NET processes the program starts, each in a child session (Linux)."
+              },
+              "pipeTransport": {
+                "type": "object",
+                "description": "Start the debugger on another machine or in a container, through a program whose stdin and stdout reach it (ssh, docker exec, kubectl exec): pipeProgram pipeArgs debuggerPath --interpreter=vscode. Paths in the configuration are the far side's; sourceFileMap maps its source paths to yours.",
+                "required": [
+                  "pipeProgram"
+                ],
+                "properties": {
+                  "pipeProgram": {
+                    "type": "string",
+                    "description": "The program to run here: ssh, docker, kubectl, ..."
+                  },
+                  "pipeArgs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Its arguments, before the debugger's command line: [\"user@host\"], [\"exec\", \"-i\", \"container\"]."
+                  },
+                  "debuggerPath": {
+                    "type": "string",
+                    "default": "hexdbg",
+                    "description": "hexdbg on the far side."
+                  },
+                  "pipeCwd": {
+                    "type": "string",
+                    "description": "The working directory for pipeProgram here."
+                  },
+                  "pipeEnv": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Environment variables for pipeProgram here."
+                  },
+                  "quoteArgs": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Quote the debugger's arguments that contain spaces, for a pipe program that hands them to a shell on the far side (ssh does)."
+                  }
+                },
+                "additionalProperties": false
               }
             }
           },
@@ -355,6 +405,49 @@
                 "type": "boolean",
                 "default": false,
                 "description": "Debug the .NET processes the program starts, each in a child session (Linux)."
+              },
+              "pipeTransport": {
+                "type": "object",
+                "description": "Start the debugger on another machine or in a container, through a program whose stdin and stdout reach it (ssh, docker exec, kubectl exec): pipeProgram pipeArgs debuggerPath --interpreter=vscode. Paths in the configuration are the far side's; sourceFileMap maps its source paths to yours.",
+                "required": [
+                  "pipeProgram"
+                ],
+                "properties": {
+                  "pipeProgram": {
+                    "type": "string",
+                    "description": "The program to run here: ssh, docker, kubectl, ..."
+                  },
+                  "pipeArgs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Its arguments, before the debugger's command line: [\"user@host\"], [\"exec\", \"-i\", \"container\"]."
+                  },
+                  "debuggerPath": {
+                    "type": "string",
+                    "default": "hexdbg",
+                    "description": "hexdbg on the far side."
+                  },
+                  "pipeCwd": {
+                    "type": "string",
+                    "description": "The working directory for pipeProgram here."
+                  },
+                  "pipeEnv": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Environment variables for pipeProgram here."
+                  },
+                  "quoteArgs": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Quote the debugger's arguments that contain spaces, for a pipe program that hands them to a shell on the far side (ssh does)."
+                  }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -398,6 +491,26 @@
               "type": "hexdbg",
               "request": "attach",
               "processId": "^\"\\${command:pickProcess}\""
+            }
+          },
+          {
+            "label": "hexdbg: attach over ssh (pipeTransport)",
+            "description": "Debug a .NET process on another machine",
+            "body": {
+              "name": "hexdbg: attach over ssh",
+              "type": "hexdbg",
+              "request": "attach",
+              "processId": "^\"\\${command:pickRemoteProcess}\"",
+              "pipeTransport": {
+                "pipeProgram": "ssh",
+                "pipeArgs": [
+                  "${1:user@host}"
+                ],
+                "debuggerPath": "${2:~/hexdbg/hexdbg}"
+              },
+              "sourceFileMap": {
+                "${3:/remote/src/}": "^\"\\${workspaceFolder}/\""
+              }
             }
           }
         ]

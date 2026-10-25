@@ -19,6 +19,14 @@ separate test fixture that drives the adapter through VS Code and is not shipped
   is named on the Debug Console when the session starts.
 - **Attach**: `"processId": "${command:pickProcess}"` opens a pick list of processes, .NET
   ones first; or `processName`.
+- **Another machine or a container** (`pipeTransport`, the C# extension's setting): the
+  extension starts `pipeProgram pipeArgs... debuggerPath --interpreter=vscode` and speaks DAP over
+  its stdin/stdout, so the debugger runs where the program does, e.g. `"pipeProgram": "ssh",
+  "pipeArgs": ["me@host"], "debuggerPath": "~/hexdbg/hexdbg"`, or `docker` with `["exec",
+  "-i", "container"]` and `"quoteArgs": false`. Paths in the configuration are the far side's;
+  `sourceFileMap` maps its source paths to yours. `"processId": "${command:pickRemoteProcess}"`
+  lists the far side's processes through the same pipe (`ps`, so a Linux or macOS far side). The
+  far side needs hexdbg, dbgshim beside it, and .NET.
 - The `hexdbg.adapterPath` setting runs a hexdbg of your own (a local build) instead of the
   bundled one; without it and without a bundle, `hexdbg` on `PATH`.
 
@@ -52,12 +60,14 @@ portable VS Code (as vscode-smoke does: never the installed one, a throwaway pro
 Linq corpus, which has a project and no launch.json, and checks that the extension activates,
 that its picker is a command, that it lists processes, and that a missing adapter says where it
 looked. It then sends F5's configuration, which builds the project and stops at its `BREAK`
-marker. `HEXDBG_ADAPTER=` (empty) runs the same against the bundled build instead of
+marker; and it runs a `pipeTransport` session through `test/fake-ssh.sh`, which runs its
+command line as ssh's far side does (one string, given to a shell), against a debugger whose
+path has a space in it, so the session stops at the breakpoint only if the path was quoted. `HEXDBG_ADAPTER=` (empty) runs the same against the bundled build instead of
 `target/release`. On Linux without a display, run it under `xvfb-run -a`. The portable
 VS Code is shared with vscode-smoke through a `.vscode-test` link when one is there.
 
 ## Not yet
 
 Per-platform packages and publishing (the publisher name `hexdbg` is a placeholder until an
-Open VSX namespace is claimed); `pipeTransport` (a debugger on another machine over ssh or
-docker); a launch.json generator that writes a build task.
+Open VSX namespace is claimed); copying hexdbg to the far side for a `pipeTransport` (vsdbg's
+`getvsdbg.sh` does this for vsdbg); a launch.json generator that writes a build task.

@@ -33,6 +33,31 @@ function findAdapter(extensionPath, setting) {
   return { path: null, tried };
 }
 
+/**
+ * `pipeTransport`: the adapter's command line on the far side, run through `pipeProgram`.
+ * With `quoteArgs` (the default) an argument with a space or a quote is double-quoted, for a
+ * pipe program that hands the far side one command string to its shell (ssh does);
+ * `docker exec` and `kubectl exec` pass an argv through and want `quoteArgs: false`.
+ */
+function pipeCommand(pipe, tail) {
+  const quote = (a) => (pipe.quoteArgs === false || !/[\s"']/.test(a) ? a : `"${a.replace(/(["\\$`])/g, "\\$1")}"`);
+  return { command: pipe.pipeProgram, args: [...(pipe.pipeArgs || []), ...tail.map(quote)], options: { cwd: pipe.pipeCwd || undefined, env: pipe.pipeEnv ? { ...process.env, ...pipe.pipeEnv } : undefined } };
+}
+
+/** `ps` through the pipe: the far side's processes, `{ pid, name, command }`. */
+function listRemoteProcesses(pipe) {
+  const { command, args, options } = pipeCommand({ ...pipe, quoteArgs: false }, ["ps", "-A", "-ww", "-o", "pid=", "-o", "args="]);
+  return parsePs(cp.execFileSync(command, args, { ...options, encoding: "utf8", maxBuffer: 64 << 20, timeout: 30000 }));
+}
+
+function parsePs(out) {
+  return out
+    .split("\n")
+    .map((line) => line.match(/^\s*(\d+)\s+(.*)$/))
+    .filter(Boolean)
+    .map(([, pid, command]) => ({ pid: Number(pid), name: path.basename(command.split(" ")[0] || ""), command }));
+}
+
 /** Every process this user can see: `{ pid, name, command }`. */
 function listProcesses() {
   if (process.platform === "win32") {
@@ -43,12 +68,7 @@ function listProcesses() {
   // `comm=` is cut at 15 characters on Linux; the name is taken from the command line's first
   // word instead, which is the whole path.
   const out = cp.execFileSync("ps", ["-A", "-ww", "-o", "pid=", "-o", "args="], { encoding: "utf8", maxBuffer: 64 << 20 });
-  return out
-    .split("\n")
-    .map((line) => line.match(/^\s*(\d+)\s+(.*)$/))
-    .filter(Boolean)
-    .map(([, pid, command]) => ({ pid: Number(pid), name: path.basename(command.split(" ")[0] || ""), command }))
-    .filter((p) => p.pid !== process.pid);
+  return parsePs(out).filter((p) => p.pid !== process.pid);
 }
 
 /** Whether a process looks like .NET: `dotnet` itself, or a command naming a .dll. */
@@ -58,9 +78,27 @@ function looksDotnet(p) {
 
 /** `${command:pickProcess}`: a quick pick, .NET-looking processes first; the pid as a string. */
 async function pickProcess() {
+  return pickFrom(listProcesses);
+}
+
+/**
+ * `${command:pickRemoteProcess}`: the same, of the processes on the far side of the
+ * configuration's `pipeTransport` (VS Code passes a command in a configuration the
+ * configuration).
+ */
+async function pickRemoteProcess(config) {
+  const pipe = config && config.pipeTransport;
+  if (!pipe || !pipe.pipeProgram) {
+    vscode.window.showErrorMessage("hexdbg: ${command:pickRemoteProcess} needs a pipeTransport in the configuration; ${command:pickProcess} picks a local one.");
+    return undefined;
+  }
+  return pickFrom(() => listRemoteProcesses(pipe));
+}
+
+async function pickFrom(list) {
   let processes;
   try {
-    processes = listProcesses();
+    processes = list();
   } catch (e) {
     vscode.window.showErrorMessage(`hexdbg: could not list processes: ${e.message}`);
     return undefined;
@@ -129,8 +167,15 @@ async function build(project, folder) {
 function activate(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("hexdbg.pickProcess", pickProcess),
+    vscode.commands.registerCommand("hexdbg.pickRemoteProcess", pickRemoteProcess),
     vscode.debug.registerDebugAdapterDescriptorFactory("hexdbg", {
       createDebugAdapterDescriptor(session) {
+        const pipe = session.configuration.pipeTransport;
+        if (pipe) {
+          if (!pipe.pipeProgram) throw new Error("hexdbg: pipeTransport needs a pipeProgram (ssh, docker, ...).");
+          const { command, args, options } = pipeCommand(pipe, [pipe.debuggerPath || "hexdbg", "--interpreter=vscode"]);
+          return new vscode.DebugAdapterExecutable(command, args, options);
+        }
         const setting = vscode.workspace.getConfiguration("hexdbg").get("adapterPath");
         const found = findAdapter(context.extensionPath, setting);
         if (!found.path) {
@@ -173,7 +218,7 @@ function activate(context) {
     })
   );
   // The extension's API (`ext.activate()`'s answer), for its test.
-  return { findAdapter, findProject, listProcesses, looksDotnet, platformDir };
+  return { findAdapter, findProject, listProcesses, listRemoteProcesses, pipeCommand, looksDotnet, platformDir };
 }
 
-module.exports = { activate, deactivate() {}, findAdapter, findProject, listProcesses, looksDotnet, platformDir };
+module.exports = { activate, deactivate() {}, findAdapter, findProject, listProcesses, listRemoteProcesses, pipeCommand, looksDotnet, platformDir };

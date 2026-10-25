@@ -29,6 +29,11 @@ pub const SHARED: &[&str] = &[
     "autoAttachChildProcesses",
 ];
 
+/// Read by the editor extension, not by this adapter (`vscode-extension/extension.js`):
+/// `pipeTransport` says how to start the adapter on another machine, and has done its work by
+/// the time the configuration arrives here.
+pub const EDITOR: &[&str] = &["pipeTransport"];
+
 /// The client's own keys, which it leaves in the configuration it sends: VS Code's
 /// (`launch.json`'s common attributes, its resolved platform blocks) and DAP's. A key that
 /// starts with `__` is a client's or this adapter's private one (`__sessionId`,
@@ -55,7 +60,7 @@ pub fn ignored(args: &Value, launch: bool) -> Vec<String> {
     let own = if launch { LAUNCH } else { ATTACH };
     let Some(map) = args.as_object() else { return Vec::new() };
     map.keys()
-        .filter(|k| !k.starts_with("__") && !own.contains(&k.as_str()) && !SHARED.contains(&k.as_str()) && !CLIENT.contains(&k.as_str()))
+        .filter(|k| !k.starts_with("__") && !own.contains(&k.as_str()) && !SHARED.contains(&k.as_str()) && !EDITOR.contains(&k.as_str()) && !CLIENT.contains(&k.as_str()))
         .cloned()
         .collect()
 }
@@ -84,7 +89,7 @@ mod tests {
     fn a_typo_and_a_csharp_setting_are_named_the_clients_keys_are_not() {
         let args = json!({
             "type": "hexdbg", "request": "launch", "name": "x", "__sessionId": "s", "__configurationTarget": 6,
-            "program": "/p.dll", "stopAtEntyr": true, "justMyCode": false, "requireExactSource": false, "preLaunchTask": "build",
+            "program": "/p.dll", "stopAtEntyr": true, "pipeTransport": { "pipeProgram": "ssh" }, "justMyCode": false, "requireExactSource": false, "preLaunchTask": "build",
         });
         assert_eq!(ignored(&args, true), ["requireExactSource", "stopAtEntyr"]);
         assert_eq!(

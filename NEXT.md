@@ -33,7 +33,22 @@ fourteen sessions on `be8efa6`; whole difftest suite **42 of 42 green twice** (r
 `nc-stepping`, `nc-asyncstepping`, `nc-break` green (`stepping` on a re-run: the first hit the
 recorded netcoredbg net10-vs-net9 continuation race).
 
-**Waiting for you:** the eleven questions in "Questions waiting for the user" below -- none
+**Later the same night (merged, pushed):** **`noDebug`** -- VS Code's Ctrl+F5 used to debug the
+program and stop at its breakpoints; it now runs it plainly (`crates/hexdbg/src/nodebug.rs`).
+Settings the adapter does not read are now **named on the console** instead of silently
+dropped (CONFIGURATION.md said they refused the launch, which was false). **The VS Code
+extension, first cut** (ROADMAP Phase 8, `vscode-extension/`): the schema checked against the
+adapter's settings list, a process picker, F5 with no launch.json building the project, a
+3.3 MB `.vsix` bundling the adapter and dbgshim, and `pipeTransport` (ssh / docker exec) with
+`pickRemoteProcess`. **Walked collection views** (agent): `LinkedList`, `SortedSet`,
+`SortedDictionary`, `ImmutableList`/`Dictionary`/`Array`, `ConcurrentDictionary`/`Queue`/`Stack`
+and `ArraySegment`, read field by field, so they show the same under every `funcEval` mode; new
+scenario `nodeviews`. **A modern-C# bug hunt** (agent): a switch-expression breakpoint that never
+stopped, local functions missing from step-in targets, a step out of a resumed async method that
+landed in the awaited method, async-iterator steps, and a rethrown exception's throw site; new
+scenario `modern`. Logpoint holes take `, h` / `, nq`; four stale ROADMAP §4A rows corrected.
+
+**Waiting for you:** the questions in "Questions waiting for the user" below -- none
 blocks anything merged; each default is recorded where it was chosen.
 
 
@@ -146,6 +161,15 @@ on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first 
 9. Assignment in the Debug Console (`x = 5`): EVALUATOR.md says "no assignment inside expressions
    beyond what `setExpression` already routes to `set`" -- routing a top-level assignment typed in
    the REPL to that same `set` is the user's call.
+12. A rethrown exception's throw site (the bug hunt's fifth fix, `614d3a5`): under `onRequest`
+   and `never`, `exceptionInfo` now gives the stack trace from the exception's own recorded frames
+   (`ICorDebugExceptionObjectValue::EnumerateExceptionCallStack` -- read, nothing runs), where
+   `render.rs` used to document that nothing is put in its place. The agent read the rule as
+   "never rebuild from the stop's frames", which this does not do. Keep it? Reverting `614d3a5`
+   alone undoes it.
+13. The VS Code extension (`vscode-extension/`): the publisher name `hexdbg` is a placeholder
+   until you claim an Open VSX namespace; the repo has no LICENSE file (the crates say MIT, and
+   so does `package.json`; the copyright line is yours to write); nothing is published.
 
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
