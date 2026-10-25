@@ -141,13 +141,7 @@ public static class Program
         bag.Add(1);
         bag.Add(2);
         bag.Add(3);
-        var adder = new Thread(() =>
-        {
-            bag.Add(10);
-            bag.Add(20);
-        });
-        adder.Start();
-        adder.Join();
+        AddFromAnotherThread(bag, 10, 20);
         bag.TryTake(out _);
 
         // The `.Keys` and `.Values` objects: a dictionary with a hole in its entries (b
@@ -185,6 +179,23 @@ public static class Program
                           $"observable={observable.Count} pq={pq.Count} points={points.Count} " +
                           $"concurrentInt={concurrentInt.Count} ignoreCase={concurrentIgnoreCase.Count} " +
                           $"sortedInt={sortedInt.Count} sortedOrdinal={sortedOrdinal.Count}"); // BREAK: nodeviews
+    }
+
+    /// <summary>
+    /// Adds to the bag from a thread of its own, which gives the bag a second work-stealing
+    /// queue. The thread is not a local of <c>Main</c> on purpose: netcoredbg func-evals a
+    /// finished <c>Thread</c>'s <c>IsBackground</c>, which throws ThreadStateException, and on
+    /// .NET 9 that exception kills the debuggee (difftest/README.md, 2026-10-25).
+    /// </summary>
+    private static void AddFromAnotherThread(ConcurrentBag<int> bag, int first, int second)
+    {
+        var adder = new Thread(() =>
+        {
+            bag.Add(first);
+            bag.Add(second);
+        });
+        adder.Start();
+        adder.Join();
     }
 }
 
