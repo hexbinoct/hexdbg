@@ -150,10 +150,20 @@ function findProject(folder) {
   return { file, dir: path.dirname(file), program, framework };
 }
 
-/** `dotnet build` of `project` as a task, so its output is in the terminal; true on success. */
+/**
+ * The `hexdbg: build` task for a project: `dotnet build` of its first target framework, in
+ * Debug, the program `findProject` names. Also what F5 with no launch.json runs.
+ */
+function buildTask(project, folder) {
+  const definition = { type: "hexdbg", task: "build", project: path.relative(folder.uri.fsPath, project.file) };
+  const task = new vscode.Task(definition, folder, "build", "hexdbg", new vscode.ProcessExecution("dotnet", ["build", project.file, "-f", project.framework, "-c", "Debug"]), "$msCompile");
+  task.group = vscode.TaskGroup.Build;
+  return task;
+}
+
+/** Run `project`'s build task and wait for it; true on success. */
 async function build(project, folder) {
-  const task = new vscode.Task({ type: "process", hexdbg: "build" }, folder, "build", "hexdbg", new vscode.ProcessExecution("dotnet", ["build", project.file, "-f", project.framework, "-c", "Debug"]), "$msCompile");
-  const execution = await vscode.tasks.executeTask(task);
+  const execution = await vscode.tasks.executeTask(buildTask(project, folder));
   return new Promise((resolve) => {
     const done = vscode.tasks.onDidEndTaskProcess((e) => {
       if (e.execution === execution) {
@@ -164,9 +174,46 @@ async function build(project, folder) {
   });
 }
 
+/**
+ * Tasks of type `hexdbg`: a `build` per workspace folder whose project `findProject` finds, so
+ * a configuration's `"preLaunchTask": "hexdbg: build"` resolves with no tasks.json; and a
+ * tasks.json entry `{ "type": "hexdbg", "task": "build", "project": "src/App.csproj" }` names
+ * another project.
+ */
+const taskProvider = {
+  provideTasks() {
+    return (vscode.workspace.workspaceFolders || []).flatMap((folder) => {
+      const project = findProject(folder.uri.fsPath);
+      return project.error ? [] : [buildTask(project, folder)];
+    });
+  },
+  resolveTask(task) {
+    const folder = task.scope && task.scope.uri ? task.scope : (vscode.workspace.workspaceFolders || [])[0];
+    if (!folder || task.definition.type !== "hexdbg") return undefined;
+    const dir = task.definition.project ? path.dirname(path.resolve(folder.uri.fsPath, task.definition.project)) : folder.uri.fsPath;
+    const project = findProject(dir);
+    if (project.error) return undefined;
+    const resolved = buildTask(project, folder);
+    resolved.definition = task.definition;
+    return resolved;
+  },
+};
+
+/** What "create a launch.json file" writes: the folder's project, built first by `hexdbg: build`. */
+function initialConfigurations(folder) {
+  const project = folder && findProject(folder.uri.fsPath);
+  if (!project || project.error) return [];
+  const rel = (p) => ("${workspaceFolder}/" + path.relative(folder.uri.fsPath, p).split(path.sep).join("/")).replace(/\/$/, "");
+  return [
+    { name: `hexdbg: ${path.basename(project.program, ".dll")}`, type: "hexdbg", request: "launch", preLaunchTask: "hexdbg: build", program: rel(project.program), args: [], cwd: rel(project.dir), stopAtEntry: false },
+    { name: "hexdbg: attach", type: "hexdbg", request: "attach", processId: "${command:pickProcess}" },
+  ];
+}
+
 function activate(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("hexdbg.pickProcess", pickProcess),
+    vscode.tasks.registerTaskProvider("hexdbg", taskProvider),
     vscode.commands.registerCommand("hexdbg.pickRemoteProcess", pickRemoteProcess),
     vscode.debug.registerDebugAdapterDescriptorFactory("hexdbg", {
       createDebugAdapterDescriptor(session) {
@@ -192,6 +239,10 @@ function activate(context) {
         return [{ name: `hexdbg: ${path.basename(project.program, ".dll")}`, type: "hexdbg", request: "launch", program: project.program, args: [], cwd: project.dir, stopAtEntry: false }];
       }
     }, vscode.DebugConfigurationProviderTriggerKind.Dynamic),
+    // "create a launch.json file": the folder's project, built first by the provided task.
+    vscode.debug.registerDebugConfigurationProvider("hexdbg", {
+      provideDebugConfigurations: initialConfigurations,
+    }, vscode.DebugConfigurationProviderTriggerKind.Initial),
     // Every start: an empty configuration (F5 with no launch.json) becomes the project's.
     // launch.json itself starts from package.json's initialConfigurations.
     vscode.debug.registerDebugConfigurationProvider("hexdbg", {
@@ -218,7 +269,7 @@ function activate(context) {
     })
   );
   // The extension's API (`ext.activate()`'s answer), for its test.
-  return { findAdapter, findProject, listProcesses, listRemoteProcesses, pipeCommand, looksDotnet, platformDir };
+  return { findAdapter, findProject, listProcesses, listRemoteProcesses, pipeCommand, looksDotnet, platformDir, taskProvider, initialConfigurations };
 }
 
 module.exports = { activate, deactivate() {}, findAdapter, findProject, listProcesses, listRemoteProcesses, pipeCommand, looksDotnet, platformDir };

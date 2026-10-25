@@ -16,6 +16,11 @@ async function until(what, predicate, timeoutMs) {
   throw new Error(`timed out after ${timeoutMs} ms waiting for ${what}`);
 }
 
+/** The session called `name`, once VS Code has made it the active one. */
+async function sessionNamed(name) {
+  return until(`the session '${name}' to be active`, () => vscode.debug.activeDebugSession && vscode.debug.activeDebugSession.name === name && vscode.debug.activeDebugSession, 30000);
+}
+
 async function run() {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
@@ -49,13 +54,14 @@ async function run() {
     check("it stops at the breakpoint", stop.m.body.reason === "breakpoint", stop.m.body);
     const launch = traffic.find((t) => t.dir === "->" && t.m.command === "launch");
     check("the program is the project's build, from MSBuild", launch && launch.m.arguments.program === path.join(folder.uri.fsPath, "bin", "Debug", "net10.0", "Linq.dll"), launch && launch.m.arguments);
-    const session = vscode.debug.activeDebugSession;
+    const session = await sessionNamed("F5");
     const trace = await session.customRequest("stackTrace", { threadId: stop.m.body.threadId, levels: 1 });
     check("the stop is on the marked line", trace.stackFrames[0].line - 1 <= line && trace.stackFrames[0].source.path === source, trace.stackFrames[0]);
     const console_ = traffic.filter((t) => t.m.event === "output" && t.m.body.category === "console").map((t) => t.m.body.output).join("");
     check("no setting the extension sends is ignored", !/this version reads/.test(console_), console_);
     await vscode.debug.stopDebugging(session);
     await until("the session to end", () => !vscode.debug.activeDebugSession, 30000);
+    await taskSession(api, check, traffic, folder);
     await pipeSession(api, check, traffic, folder, line);
   } catch (e) {
     check("the run completed", false, e && e.stack ? e.stack : String(e));
@@ -67,6 +73,29 @@ async function run() {
   console.log(`[hexdbg extension] ${checks.length - failed.length}/${checks.length} checks passed`);
   for (const c of failed) console.log(`[hexdbg extension] FAIL ${c.name}: ${JSON.stringify(c.detail).slice(0, 400)}`);
   if (failed.length) throw new Error(`${failed.length} checks failed`);
+}
+
+/**
+ * The `hexdbg: build` task: provided with no tasks.json, named by the launch.json "create"
+ * writes, and run before the program by `preLaunchTask` -- the build's end comes before the stop.
+ */
+async function taskSession(api, check, traffic, folder) {
+  const tasks = await vscode.tasks.fetchTasks({ type: "hexdbg" });
+  check("a hexdbg: build task is provided with no tasks.json", tasks.length === 1 && tasks[0].name === "build" && tasks[0].source === "hexdbg" && tasks[0].definition.project === "Linq.csproj", tasks.map((t) => ({ name: t.name, source: t.source, definition: t.definition })));
+  const initial = api.initialConfigurations(folder);
+  check("create launch.json writes the project's program, built first", initial[0].preLaunchTask === "hexdbg: build" && initial[0].program === "${workspaceFolder}/bin/Debug/net10.0/Linq.dll" && initial[0].cwd === "${workspaceFolder}" && initial[1].request === "attach", initial);
+  const ended = [];
+  const listener = vscode.tasks.onDidEndTaskProcess((e) => ended.push({ name: e.execution.task.name, source: e.execution.task.source, code: e.exitCode, at: traffic.length }));
+  const from = traffic.length;
+  const config = { ...initial[0], program: initial[0].program.replace("${workspaceFolder}", folder.uri.fsPath), cwd: folder.uri.fsPath, name: "preLaunchTask" };
+  const started = await vscode.debug.startDebugging(folder, config);
+  check("a launch with preLaunchTask hexdbg: build starts", started);
+  const stop = await until("the breakpoint after the build", () => traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "stopped"), 180000);
+  const built = ended.find((e) => e.name === "build" && e.source === "hexdbg");
+  check("the build ran, and succeeded, before the program stopped", built && built.code === 0 && built.at <= traffic.indexOf(stop), { ended, stopAt: traffic.indexOf(stop) });
+  listener.dispose();
+  await vscode.debug.stopDebugging(await sessionNamed("preLaunchTask"));
+  await until("the task session to end", () => !vscode.debug.activeDebugSession, 30000);
 }
 
 /**
@@ -95,8 +124,7 @@ async function pipeSession(api, check, traffic, folder, line) {
   check("the adapter ran through the pipe program, its path quoted", calls.includes(`host=far-host cmd="${far}" --interpreter=vscode`), calls);
   const console_ = traffic.slice(from).filter((t) => t.m.event === "output" && t.m.body.category === "console").map((t) => t.m.body.output).join("");
   check("pipeTransport is not named as a setting the adapter ignores", !/pipeTransport/.test(console_), console_);
-  const session = vscode.debug.activeDebugSession;
-  await vscode.debug.stopDebugging(session);
+  await vscode.debug.stopDebugging(await sessionNamed("pipe"));
   await until("the pipe session to end", () => !vscode.debug.activeDebugSession, 30000);
   fs.rmSync(dir, { recursive: true, force: true });
 }

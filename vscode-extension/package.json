@@ -24,7 +24,9 @@
     "onDebugResolve:hexdbg",
     "onDebugDynamicConfigurations:hexdbg",
     "onCommand:hexdbg.pickProcess",
-    "onCommand:hexdbg.pickRemoteProcess"
+    "onCommand:hexdbg.pickRemoteProcess",
+    "workspaceContains:*.{csproj,fsproj,vbproj}",
+    "workspaceContains:*/*.{csproj,fsproj,vbproj}"
   ],
   "contributes": {
     "commands": [
@@ -514,6 +516,27 @@
             }
           }
         ]
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "hexdbg",
+        "required": [
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "build"
+            ],
+            "description": "build: dotnet build of the project, Debug, its first target framework."
+          },
+          "project": {
+            "type": "string",
+            "description": "The project file, relative to the workspace folder. Default: the folder's one project."
+          }
+        }
       }
     ]
   },
