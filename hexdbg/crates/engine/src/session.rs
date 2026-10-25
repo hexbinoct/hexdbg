@@ -225,6 +225,8 @@ pub enum Request {
     /// The text of a source a loaded module's symbols embed or link (SourceLink): by
     /// `reference` when it is not 0, else by `path`.
     Source { reference: u32, path: Option<String> },
+    /// The source a value's `valueLocationReference` names (DAP `locations`, `locations.rs`).
+    Location { reference: u32 },
     /// `count` bytes from `address + offset` (DAP `readMemory`, `memory.rs`): what is
     /// readable from the start, and how many after it are not.
     ReadMemory { address: u64, offset: i64, count: u64 },
@@ -427,6 +429,7 @@ pub enum Reply {
     Sources(Vec<SourceSummary>),
     /// A source's text.
     Source(String),
+    Location(crate::locations::SourceLocation),
     GotoTargets(Vec<GotoTarget>),
     Memory(MemoryRead),
     /// A write made: where it started and how many bytes it wrote.
@@ -2041,6 +2044,10 @@ impl Controller {
                 Ok(Reply::Modules { modules, total })
             }
             Request::LoadedSources => Ok(Reply::Sources(self.modules().map(Modules::loaded_sources).unwrap_or_default())),
+            Request::Location { reference } => {
+                let s = self.stopped_mut()?;
+                s.values.location(reference).cloned().map(Reply::Location).ok_or_else(|| Error::Message(format!("no location has reference {reference} at this stop")))
+            }
             Request::Source { reference, path } => {
                 let empty = Modules::default();
                 Ok(Reply::Source(self.modules().unwrap_or(&empty).source_text(reference, path.as_deref())?))
@@ -3328,7 +3335,7 @@ impl Controller {
         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
-            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None }
+            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
         };
         match result {
             // Offered for its presentation (step 4): the value is in hand, its rendering is
@@ -3344,7 +3351,7 @@ impl Controller {
                 Ok(v)
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
@@ -3365,7 +3372,7 @@ impl Controller {
                     }
                 }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
-                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None })
+                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
             }
             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
             // placeholder, a method with no IL body), so it is offered; expanding the offer
@@ -3374,7 +3381,7 @@ impl Controller {
             // shown with the wall the last call left it at.
             Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
-                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None })
+                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
             }
             Err(e) => Err(e),
         }
@@ -3447,8 +3454,8 @@ impl Controller {
             s.values.offer_calls = false;
             return Ok(vec![match read {
                 Ok(v) => v,
-                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None },
-                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None },
+                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
+                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
             }]);
         }
         // Listing a tree is never the user asking for program code to run -- unless it
@@ -4090,7 +4097,7 @@ impl Controller {
         }
         match read {
             // A property whose getter computes its value answers with no live value behind it.
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
             other => other,
         }
     }

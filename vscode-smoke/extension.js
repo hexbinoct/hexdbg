@@ -6,7 +6,9 @@ const path = require("path");
 const fs = require("fs");
 
 const REPO = path.resolve(__dirname, "..");
-const ADAPTER = path.join(REPO, "hexdbg", "target", "release", process.platform === "win32" ? "hexdbg.exe" : "hexdbg");
+// HEXDBG_SMOKE_ADAPTER runs another build (one in its own target directory, while a difftest
+// run holds the release binary).
+const ADAPTER = process.env.HEXDBG_SMOKE_ADAPTER || path.join(REPO, "hexdbg", "target", "release", process.platform === "win32" ? "hexdbg.exe" : "hexdbg");
 const OUT = path.join(__dirname, "out");
 
 /** Every message, in order, with a direction and a timestamp. Read by the test. */

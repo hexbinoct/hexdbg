@@ -25,7 +25,7 @@ time and opens its window for about a minute. **It never starts the installed VS
 matters: on 2026-09-24 the installed copy refused to launch with "Code is currently being
 updated" because its updater held a mutex, and a portable build has no updater.
 `HEXDBG_SMOKE_CODE=path/to/Code.exe` runs a specific build instead;
-`HEXDBG_SMOKE_VERSION` picks another download. `HEXDBG_SMOKE_ONLY=children,terminal` runs
+`HEXDBG_SMOKE_VERSION` picks another download. `HEXDBG_SMOKE_ADAPTER=path/to/hexdbg` runs another build than `target/release` -- one in a target directory of its own, while a difftest run holds the release binary. `HEXDBG_SMOKE_ONLY=children,terminal` runs
 only the named sessions (the names `run()` in `test/suite.js` gives them), for working on one;
 a merge runs them all.
 
@@ -234,6 +234,11 @@ breakpoint (no `stopped`), its output arrives as `stdout` output events, its exi
 reported, and the session ends. The configuration also carries `stopAtEntyr`, which the console
 names as a setting the adapter does not read; VS Code's own keys (`__sessionId`, `name`,
 `type`) are not named. Before the fix the launch was debugged and stopped at the breakpoint.
+
+**Session 16, `difftest/corpus/Stepping` at `call_lambda`** (2026-10-25, value locations): the
+local `twice` (a `Func<int, int>` holding `v => v * 2`) carries `valueLocationReference`, `total`
+(an `int`) none, and the `locations` request VS Code sends when the link is clicked answers the
+lambda's line at its body's column, with the source path.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
