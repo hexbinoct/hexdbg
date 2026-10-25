@@ -36,6 +36,7 @@ pub mod settings;
 pub mod symbols;
 mod types;
 mod values;
+mod walked;
 
 pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, InstructionBreakpoint, LineBreakpoint};
 pub use agent::{Cell, TraceEnd, TraceRow, TraceSpec, TraceTable};

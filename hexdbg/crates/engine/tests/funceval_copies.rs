@@ -197,13 +197,17 @@ fn a_copys_rows_follow_the_mode() {
 /// struct the program holds is. The offer's expansion makes it with the copy boxed (`{[a, 1]}`)
 /// and the copy expands to its fields and its properties, netcoredbg's four rows. The row is
 /// read again by its name through `SortedSet<T>`, a generic base of the `TreeSet<T>` it was
-/// listed on (`getter::read_row`): until then "does not contain a field named 'Min'".
+/// listed on (`getter::read_row`): until then "does not contain a field named 'Min'". Since
+/// 2026-10-24 both the dictionary and its tree are walked views, so the row is two `Raw View`s
+/// down; the path through them is the same object's, which is what the row is read again by.
 #[test]
 fn a_copy_listed_under_a_generic_base_expands() {
     let s = Stop::at("Views", "views", "onRequest");
     let sorted = s.eval("sorted").unwrap();
-    let set = row(&s.expand(sorted.reference), "_set").clone();
-    let min = row(&s.expand(set.reference), "Min").clone();
+    let raw = row(&s.expand(sorted.reference), "Raw View").clone();
+    let set = row(&s.expand(raw.reference), "_set").clone();
+    let raw = row(&s.expand(set.reference), "Raw View").clone();
+    let min = row(&s.expand(raw.reference), "Min").clone();
     assert!(min.lazy && min.value.contains("KeyValuePair`2.ToString"), "{}", min.value);
     let made = s.expand(min.reference).remove(0);
     assert_eq!((made.value.as_str(), made.type_name.as_str()), ("{[a, 1]}", "System.Collections.Generic.KeyValuePair<string, int>"));
