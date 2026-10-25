@@ -13,6 +13,10 @@ green -- **do run8 first** on whichever machine resumes (`cargo build --release`
 scenarios are new since run7: `nodeviews`, `modern`, `asyncvoid`, and the Enumerators corpus
 has none yet).
 
+**For a reader new to the project:** `hexdbg/FEATURES.md` (what works, with its limits) and
+`hexdbg/COMPARISON.md` (measured against netcoredbg and sharpdbg, 2026-10-25,
+`difftest/tools/bench_adapters.py`).
+
 **Next, in order:**
 1. Run the whole suite (run8) and triage what moved, per class.
 2. Take or leave `wip/throws-2026-10-25/` (the throw shape, §8 q4 -- the rule is the user's own,
