@@ -151,6 +151,18 @@ stops at `GetArrayDataReference`, the held placeholder (question 1 below). Perfo
 on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first page in under
 1 ms, a 50,000-entry dictionary's in 2 ms.
 
+**Found 2026-10-25, queued for the next evaluator agent (binder; after the patterns work
+merges):** (1) a false CS1503 -- `Basics.Probes.Id<object>(7)` refused "cannot convert from
+'int' to 'object'", where C# boxes (§10.2.9); (2) a cast to a reference type, `(object)5`,
+`((System.Collections.IEnumerable)numbers).GetEnumerator()`, falls to the old "Phase 1
+supports identifiers..." catch-all; (3) `System.Array`'s members are not bound on an array
+(`numbers.GetEnumerator()`: "'int[]' does not contain a definition"); (4) member lookup ignores
+the static type: `iterator.Current` on an `IEnumerator` local holding a compiler-generated
+iterator is refused "does not contain a field named 'Current'", where C# binds the interface
+property and dispatches to the explicit implementation `System.Collections.IEnumerator.Current`.
+Measured on corpus `Basics` (`probe`) and the new corpus `Enumerators` (`current`), where
+`boxed.Current` already answers 4.
+
 **Questions waiting for the user (none blocks anything merged):**
 1. `wip/spans-2026-10-24/` -- two more JIT placeholders, which cross "the rest stay refused".
 2. writeMemory: offered, but only inside a primitive value the stop has shown. Keep, or drop the capability?
