@@ -231,3 +231,144 @@ fn a_subset_and_a_heap_are_not_views_and_never_shows_the_same_views() {
     assert_eq!(s.view("immDict"), ("Count = 3".into(), Some(3), keyed(&[("x", "1"), ("xx", "3"), ("y", "2")])));
     assert_eq!(s.view("linked"), ("Count = 3".into(), Some(3), indexed(&["0", "1", "3"])));
 }
+
+// ---------------------------------------------------------------- 2026-10-25
+
+/// The exception an evaluation threw, by type, or `None` for an answer or a refusal. A throw
+/// the view raises is carried as `walked::threw` carries it -- the sentence
+/// `"System.X: message"` -- and, once the evaluator's typed throw lands, as a thrown result
+/// (`"'expr' threw an exception of type 'System.X'"`); both read the same here.
+fn thrown(r: &Result<Variable, Error>) -> Option<String> {
+    match r {
+        Err(e) => {
+            let sentence = e.to_string();
+            if sentence == "Object reference not set to an instance of an object." {
+                return Some("System.NullReferenceException".into());
+            }
+            sentence.split_once(": ").map(|(t, _)| t.to_string()).filter(|t| t.starts_with("System.") && !t.contains(' '))
+        }
+        Ok(v) => v.value.split_once("threw an exception of type '").map(|(_, rest)| rest.trim_end_matches('\'').to_string()),
+    }
+}
+
+fn value(r: &Result<Variable, Error>) -> String {
+    match r {
+        Ok(v) => v.value.clone(),
+        Err(e) => format!("<error: {e}>"),
+    }
+}
+
+fn values_of(s: &Stop, local: &str) -> Vec<String> {
+    let v = s.eval(local).unwrap();
+    let rows = s.page(v.reference, 0, None);
+    rows[..rows.len() - 1].iter().map(|r| r.value.clone()).collect()
+}
+
+/// `seg[i]`, `immList[i]`, `immSorted[i]`, `immArray[i]` answered out of the view, and past
+/// either end the exception the indexer itself throws -- under `never`, where before the
+/// interpreter could not build the message (`System.SR`'s initializer) and refused, and under
+/// `onRequest`, where it offered to run that initializer. A default `ImmutableArray`'s
+/// indexer is a NullReferenceException whatever the index. And `.Count` on each new view.
+#[test]
+fn positional_indexers_answer_from_the_view_and_throw_what_the_indexer_throws() {
+    for mode in ["never", "onRequest"] {
+        let s = Stop::at(mode);
+        for (expr, expected) in [("segment[0]", "2"), ("segment[2]", "4"), ("immList[3]", "3"), ("immList[4]", "5"), ("immArray[2]", "30"), ("immSorted[1]", "3"), ("immSortedDesc[0]", "9")] {
+            assert_eq!(value(&s.eval(expr)), expected, "{mode}: {expr}");
+        }
+        for (expr, exception) in [
+            ("segment[3]", "System.ArgumentOutOfRangeException"),
+            ("segment[-1]", "System.ArgumentOutOfRangeException"),
+            ("defaultSegment[0]", "System.ArgumentOutOfRangeException"),
+            ("immList[9]", "System.ArgumentOutOfRangeException"),
+            ("immList[-1]", "System.ArgumentOutOfRangeException"),
+            ("immSorted[4]", "System.ArgumentOutOfRangeException"),
+            ("immArray[3]", "System.IndexOutOfRangeException"),
+            ("immArray[-1]", "System.IndexOutOfRangeException"),
+            ("defaultArray[0]", "System.NullReferenceException"),
+        ] {
+            let r = s.eval(expr);
+            assert_eq!(thrown(&r).as_deref(), Some(exception), "{mode}: {expr} -> {r:?}");
+        }
+        for (expr, expected) in [("immSorted.Count", "4"), ("immHash.Count", "3"), ("bag.Count", "4"), ("plainKeys.Count", "3"), ("sortedValues.Count", "3")] {
+            assert_eq!(value(&s.eval(expr)), expected, "{mode}: {expr}");
+        }
+    }
+}
+
+/// `concurrent["a"]`, `concurrentInt[2]`, `sortedDict["a"]`, `sortedInt[20]`,
+/// `sortedOrdinal["b"]` answered by finding the child the view names by that key, and a key
+/// not there the indexer's KeyNotFoundException -- under `never`, where the interpreter could
+/// not hash or compare a string it built. Not answered where a rendered-text match is not the
+/// program's lookup: `OrdinalIgnoreCase` finds "A" for "a", and `sortedDict`'s default string
+/// comparer is the culture's, so a key it does not find by text is not proved absent.
+#[test]
+fn key_lookups_answer_from_the_view_only_where_the_comparer_agrees() {
+    let s = Stop::at("never");
+    for (expr, expected) in [
+        ("concurrent[\"a\"]", "1"),
+        ("concurrent[\"c\"]", "3"),
+        ("concurrentInt[2]", "\"two\""),
+        ("sortedDict[\"a\"]", "1"),
+        ("sortedDict[\"d\"]", "4"),
+        ("sortedInt[20]", "\"twenty\""),
+        ("sortedOrdinal[\"b\"]", "2"),
+    ] {
+        assert_eq!(value(&s.eval(expr)), expected, "{expr}");
+    }
+    for expr in ["concurrent[\"b\"]", "concurrentInt[4]", "sortedInt[25]", "sortedOrdinal[\"c\"]"] {
+        let r = s.eval(expr);
+        assert_eq!(thrown(&r).as_deref(), Some("System.Collections.Generic.KeyNotFoundException"), "{expr} -> {r:?}");
+    }
+    // Declined to the indexer, which under `never` cannot run: neither the value a text
+    // match would give nor a KeyNotFoundException it would wrongly claim.
+    for expr in ["concurrentIgnoreCase[\"a\"]", "concurrentIgnoreCase[\"A\"]", "sortedDict[\"c\"]"] {
+        let r = s.eval(expr);
+        assert_eq!(thrown(&r), None, "{expr} -> {r:?}");
+        assert!(r.is_err(), "{expr} -> {r:?}");
+    }
+}
+
+/// The second batch of walked views, element by element and in the order the program
+/// enumerates them (its own `string.Join`s, printed before the stop): an AVL set out of order
+/// and one under a descending comparer; a hash trie of single values with a collision; a bag
+/// across two threads' queues, each read from its tail; a dictionary's `.Keys` and `.Values`
+/// across a removed entry, and a sorted dictionary's.
+#[test]
+fn the_second_batch_reads_in_the_programs_own_order() {
+    let s = Stop::at("onRequest");
+    assert_eq!(s.view("immSorted"), ("Count = 4".into(), Some(4), indexed(&["1", "3", "5", "7"])));
+    assert_eq!(s.view("immSortedDesc"), ("Count = 3".into(), Some(3), indexed(&["9", "6", "2"])));
+    assert_eq!(s.view("immHash"), ("Count = 3".into(), Some(3), indexed(&["\"x\"", "\"xx\"", "\"y\""])));
+    assert_eq!(s.view("bag"), ("Count = 4".into(), Some(4), indexed(&["20", "10", "2", "1"])));
+    assert_eq!(s.view("plainKeys"), ("Count = 3".into(), Some(3), indexed(&["\"c\"", "\"a\"", "\"d\""])));
+    assert_eq!(s.view("plainValues"), ("Count = 3".into(), Some(3), indexed(&["3", "1", "4"])));
+    assert_eq!(s.view("sortedKeys"), ("Count = 3".into(), Some(3), indexed(&["\"a\"", "\"b\"", "\"d\""])));
+    assert_eq!(s.view("sortedValues"), ("Count = 3".into(), Some(3), indexed(&["1", "2", "4"])));
+}
+
+/// A write through a `.Values` object and into a bag lands on the element the read showed,
+/// and the dictionary reads it back under its key; a key, and an element of an immutable
+/// set, are refused, since each is where its own value filed it.
+#[test]
+fn writes_through_the_second_batch_and_the_keys_that_refuse_them() {
+    let s = Stop::at("onRequest");
+    let values = s.eval("plainValues").unwrap();
+    s.set(values.reference, "[1]", "10");
+    let plain = s.eval("plain").unwrap();
+    let rows = s.page(plain.reference, 0, None);
+    assert_eq!(rows.iter().find(|r| r.name == "[\"a\"]").map(|r| r.value.as_str()), Some("10"), "{rows:?}");
+    let sorted = s.eval("sortedValues").unwrap();
+    s.set(sorted.reference, "[2]", "40");
+    assert_eq!(value(&s.eval("sortedDict[\"d\"]")), "40");
+    let bag = s.eval("bag").unwrap();
+    s.set(bag.reference, "[1]", "100");
+    assert_eq!(values_of(&s, "bag"), vec!["20", "100", "2", "1"]);
+    for (local, name, written) in [("plainKeys", "[0]", "\"z\""), ("sortedKeys", "[0]", "\"z\""), ("immSorted", "[0]", "0"), ("immHash", "[0]", "\"q\"")] {
+        let v = s.eval(local).unwrap();
+        let r = s.engine.request(Request::SetVariable { reference: v.reference, name: name.into(), value: written.into() });
+        assert!(r.is_err(), "{local}{name}: {r:?}");
+    }
+    assert_eq!(values_of(&s, "plainKeys"), vec!["\"c\"", "\"a\"", "\"d\""]);
+    assert_eq!(values_of(&s, "immSorted"), vec!["1", "3", "5", "7"]);
+}

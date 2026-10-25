@@ -1437,12 +1437,47 @@ async function noDebugSession(check) {
   clearBreakpoints();
 }
 
+// ---- session 16: a delegate links to its lambda (valueLocationReference) -------------------
+
+/**
+ * In the Stepping corpus at `call_lambda`, the local `twice` holds `v => v * 2`: its variable
+ * carries `valueLocationReference`, which VS Code renders as a link, and the `locations`
+ * request VS Code sends on a click answers the lambda's line at its body's column
+ * (crates/engine/src/locations.rs). An `int` local carries none.
+ */
+async function locationsSession(check) {
+  const dir = path.join(REPO, "difftest", "corpus", "Stepping");
+  const source = path.join(dir, "Program.cs");
+  const program = path.join(dir, "bin", "Debug", "net10.0", "Stepping.dll");
+  check("program is built", fs.existsSync(program), program);
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "BREAK: call_lambda"))]);
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: locations", program));
+  const stop = (await until("the call_lambda stop", () => eventAfter("stopped", from), 60000)).body;
+  const session = vscode.debug.activeDebugSession;
+  const frame = (await topFrame(session, stop.threadId))[0];
+  const scopes = await session.customRequest("scopes", { frameId: frame.id });
+  const locals = (await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference })).variables;
+  const twice = locals.find((v) => v.name === "twice");
+  check("the delegate carries a valueLocationReference", twice && twice.valueLocationReference > 0, twice);
+  const total = locals.find((v) => v.name === "total");
+  check("an int carries none", total && total.valueLocationReference === undefined, total);
+  const at = await session.customRequest("locations", { locationReference: twice.valueLocationReference });
+  const lambdaLine0 = lineOf(source, "BREAK: lambda_body");
+  const column = fs.readFileSync(source, "utf8").split(/\r?\n/)[lambdaLine0].indexOf("v * 2") + 1;
+  check("locations answers the lambda's body", at.line === lambdaLine0 + 1 && at.column === column && at.source.path === source, at);
+  await session.customRequest("continue", { threadId: stop.threadId });
+  await waitForEnd(from);
+  clearBreakpoints();
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession], ["nodebug", noDebugSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession], ["nodebug", noDebugSession], ["locations", locationsSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
     prefix = `${name}: `;
     try {
       await session(check);

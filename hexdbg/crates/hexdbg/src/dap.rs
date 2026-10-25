@@ -1275,6 +1275,22 @@ impl Adapter {
                 });
                 false
             }
+            "locations" => {
+                // A `valueLocationReference` from this stop: where its code is.
+                let reference = args["locationReference"].as_u64().unwrap_or(0) as u32;
+                self.reply(request, self.engine.request(Request::Location { reference }), |r| match r {
+                    Reply::Location(l) => {
+                        let mut body = json!({ "source": self.source_json(&l.path, l.source_reference), "line": l.line, "column": self.client_column(l.column) });
+                        if l.end_line > 0 {
+                            body["endLine"] = json!(l.end_line);
+                            body["endColumn"] = json!(self.client_column(l.end_column));
+                        }
+                        Some(body)
+                    }
+                    _ => None,
+                });
+                false
+            }
             "restartFrame" => {
                 // As `goto`: the response before the `stopped` (reason `restart`).
                 let frame_id = args["frameId"].as_u64().unwrap_or(0) as u32;
@@ -1575,6 +1591,10 @@ impl Adapter {
     fn memory_reference(&self, body: &mut Value, v: &engine::Variable) {
         if let Some(address) = v.memory_reference.filter(|_| self.memory_references.load(Ordering::Relaxed)) {
             body["memoryReference"] = json!(memory_reference_text(address));
+        }
+        // A delegate's target method (`locations.rs`): VS Code links the value to it.
+        if let Some(location) = v.value_location {
+            body["valueLocationReference"] = json!(location);
         }
     }
 }

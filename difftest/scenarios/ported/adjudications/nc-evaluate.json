@@ -4256,6 +4256,14 @@
       "right": "\"<reads null, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
       "verdict": "expected"
     },
+    "3b11829765541c86": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "3b3cd2319f09f5c4": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -4703,6 +4711,14 @@
       "path": ".stops[1].evaluate.1 - testClass.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "40da861391f52577": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
     },
     "40e55b62dce294a0": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'VSCodeTestEvaluate.test_struct1_t'\"",
@@ -5824,6 +5840,14 @@
       "right": "\"Operator '??' cannot be applied to operands of type 'decimal' and 'string'\"",
       "verdict": "gap"
     },
+    "525b0363e02290fd": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "5265a45bc7523242": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6215,6 +6239,14 @@
       "path": ".stops[9].evaluate.conditional_access?.member.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "58130488a4a5c6d7": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
     },
     "58313b035df3c4ca": {
       "left": "'VSCodeTestEvaluate.Program.Main()'",
@@ -6608,6 +6640,14 @@
       "right": "\"'!testClass' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "5d8087da9d9cbf8b": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "5da1ada7ca544cca": {
       "left": "\"error CS0019: Operator '&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -6934,6 +6974,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[9].scopes[0:Locals].variables[35:object_with_array].children[0:array].indexedVariables",
       "right": "3",
+      "verdict": "expected"
+    },
+    "6212f7b587fe44b9": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
       "verdict": "expected"
     },
     "6258f3926e482763": {
@@ -9872,6 +9920,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "8ba6e859432c1d02": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "8bd3c342740e607f": {
       "left": "'{VSCodeTestEvaluate.Program.<>c}'",
       "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
@@ -10535,6 +10591,14 @@
       "path": ".stops[1].evaluate.1u + testClass.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "958bcada4ab7e4d0": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
     },
     "95acbd718cc4a0d1": {
       "left": "False",
@@ -16696,6 +16760,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "f210ba439b71841f": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "f27836dff2978d4e": {
       "left": "'int'",
       "note": "`array1?[conditional_access?.member.index]`: the index is itself a null-conditional access, so its type is `int?`, and an array index converts from `int?` only explicitly -- C# rejects the expression with CS0266, 'Cannot implicitly convert type 'int?' to 'int'. An explicit conversion exists (are you missing a cast?)', as the .NET 10 compiler does on a copy of the corpus types (2026-10-24). hexdbg refuses with that sentence, as sharpdbg does; netcoredbg answers 20, a value for an expression that does not compile. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, null-conditional access and ?? over a class): hexdbg used to refuse these with its Phase 1 sentence. The result/success/type entries the Phase 1 refusal carried were re-opened (dropped) because their note no longer said why the row diverges.",
@@ -17134,6 +17206,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[6:_methodPtrAux].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "f856472366243d68": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
       "verdict": "expected"
     },
     "f87463cac4c02438": {

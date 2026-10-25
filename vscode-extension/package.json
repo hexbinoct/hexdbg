@@ -24,7 +24,9 @@
     "onDebugResolve:hexdbg",
     "onDebugDynamicConfigurations:hexdbg",
     "onCommand:hexdbg.pickProcess",
-    "onCommand:hexdbg.pickRemoteProcess"
+    "onCommand:hexdbg.pickRemoteProcess",
+    "workspaceContains:*.{csproj,fsproj,vbproj}",
+    "workspaceContains:*/*.{csproj,fsproj,vbproj}"
   ],
   "contributes": {
     "commands": [
@@ -278,6 +280,10 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "debugServer": {
+                "type": "integer",
+                "description": "Connect to a hexdbg already serving DAP on this port (hexdbg --server=PORT, on 127.0.0.1) instead of starting one: for a debugger on another machine reached through ssh -L PORT:127.0.0.1:PORT."
               }
             }
           },
@@ -448,6 +454,10 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "debugServer": {
+                "type": "integer",
+                "description": "Connect to a hexdbg already serving DAP on this port (hexdbg --server=PORT, on 127.0.0.1) instead of starting one: for a debugger on another machine reached through ssh -L PORT:127.0.0.1:PORT."
               }
             }
           }
@@ -515,12 +525,33 @@
           }
         ]
       }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "hexdbg",
+        "required": [
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "build"
+            ],
+            "description": "build: dotnet build of the project, Debug, its first target framework."
+          },
+          "project": {
+            "type": "string",
+            "description": "The project file, relative to the workspace folder. Default: the folder's one project."
+          }
+        }
+      }
     ]
   },
   "scripts": {
     "test": "node test/schema.js && node test/runTest.js",
     "bundle": "node tools/bundle.js",
-    "package": "node tools/bundle.js && npx --yes @vscode/vsce@3.2.1 package --no-dependencies --skip-license"
+    "package": "node tools/package.js"
   },
   "devDependencies": {
     "@vscode/test-electron": "^3.1.0"

@@ -656,6 +656,14 @@
       "right": "1 members; only here: Raw View",
       "verdict": "gap"
     },
+    "1dd50af1826494d6": {
+      "left": "'{System.RuntimeType}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[15:ReflectedTypeInternal].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "1edac8105f6dcdbc": {
       "left": "'System.Reflection.MemberTypes'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -863,6 +871,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[21:ReflectedType].value",
       "right": "'{Graphs.Program}'",
       "verdict": "gap"
+    },
+    "2778b40599bd0152": {
+      "left": "'{System.Reflection.MethodBaseInvoker}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[13:Invoker].value",
+      "right": "\"<not read: this may need 'System.LocalAppContextSwitches' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
     },
     "27e12ea0951899c5": {
       "left": "'System.Reflection.MethodAttributes'",
@@ -1424,6 +1440,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "42830428782f1fdb": {
+      "left": "'Initialized'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[12:InvocationFlags].value",
+      "right": "\"<not read: this may need 'System.LocalAppContextSwitches' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "428660030e8c2fc0": {
       "left": "2",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. An enum field read as it is (m_bindingFlags, m_methodAttributes): netcoredbg advertises named children on the enum value, hexdbg renders an enum by name as a leaf with no children. Same value; whether it is expandable is the adapter's choice, the recorded class.",
@@ -1974,6 +1998,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[31:ArgumentTypes].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "5ee76f32e2a70ace": {
+      "left": "'{System.RuntimeType}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[15:ReflectedTypeInternal].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
       "verdict": "expected"
     },
     "5eee542f8c450c56": {
@@ -2800,6 +2832,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8a8cde2d33c26851": {
+      "left": "'{System.RuntimeType}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[9:m_declaringType].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "8ad73f8ae9366b0a": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Under always, RuntimeHelpers.GetMethodTable (a placeholder: its body calls itself) is made in the program and answers the object's MethodTable*; the interpreted caller (Object.GetType, the span fast path of the LINQ operators, List<T>.Sort's) then reads a field of the MethodTable struct through that unmanaged pointer, which the interpreter does not do yet ('reading a field through an unmanaged pointer is not implemented'). The call was made; the wall moved to unfinished interpreter work, where CoreLib's own IL reads the runtime's structures. Both oracles' answers differ (sharpdbg answers the values, netcoredbg cannot bind the lambda or calls Sum's wrong overload). gap on hexdbg.",
@@ -3520,6 +3560,14 @@
       "right": "'<unavailable: or on an object reference and a 32-bit integer>'",
       "verdict": "gap"
     },
+    "af0e86711c727eeb": {
+      "left": "'{System.RuntimeType}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[9:m_declaringType].value",
+      "right": "\"<not read: this may need 'nint' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "af438d44985bccc6": {
       "left": "'System.Reflection.CallingConventions'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4040,6 +4088,14 @@
       "right": "'{Void}'",
       "verdict": "gap"
     },
+    "c940d9f836b75d3f": {
+      "left": "'{System.Reflection.MethodBaseInvoker}'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[13:Invoker].value",
+      "right": "\"<not read: this may need 'System.LocalAppContextSwitches' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "c9c16736d495c088": {
       "left": "'Private | Static | HideBySig'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4495,6 +4551,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
       "right": "'Count = 0'",
       "verdict": "gap"
+    },
+    "ddcf316d8e5e07a6": {
+      "left": "'Initialized'",
+      "note": "funcEval onRequest offer, reworded 2026-10-25 (funceval::missing_phrase): the static this row's getter reads belongs to a type that declares no type initializer ('nint', whose IntPtr.Zero the JIT folds so its statics are never allocated; 'System.LocalAppContextSwitches'), and the offer used to say 'the type initializer of T', which does not exist; it now says the type is to be initialised, which is when the runtime allocates its statics. Same class and verdict as the entries it replaces: under onRequest an implicit read that needs the program to run is offered, not made (EVALUATOR.md section 8 question 3); netcoredbg func-evaluates and answers. Expanding the row answers (engine/tests/locations.rs: Target -> the closure object). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[12:InvocationFlags].value",
+      "right": "\"<not read: this may need 'System.LocalAppContextSwitches' to be initialised (it declares no type initializer; the runtime allocates its statics then) first; expand to run it>\"",
+      "verdict": "expected"
     },
     "ddf129c0e2eed6a1": {
       "left": "'{System.Reflection.RuntimeParameterInfo}'",

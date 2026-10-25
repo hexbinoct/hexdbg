@@ -131,7 +131,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Gap | DAP surface | Notes |
 |---|---|---|
 | Logpoints | `logMessage` on `SourceBreakpoint` | **Format specifiers in a hole, 2026-10-24** (`{n, h}`, `{s, nq}`, as a watch takes them; `session::with_specifier`, test `logpoint_format.rs` -- before, `{n, h}` was evaluated as the expression `n, h` and refused). **Done 2026-09-25** (`engine::logpoint`; `{expr}` through the evaluator, a refusal rendered in place). Absent in netcoredbg. **Also the primitive trace-collect (§5) is built on.** |
-| Hit-count breakpoints | `hitCondition` | **Done 2026-09-25** (`engine::hitcount`; `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a condition-passing hit is what counts; on function breakpoints too). Absent in netcoredbg. Matters far more for agents than humans — they cannot watch. |
+| Hit-count breakpoints | `hitCondition` | **Per-hit cost measured 2026-10-25 (linux-x64, a 10,000-iteration loop; do not re-derive):** an unconditional breakpoint's first hit 30 ms from `configurationDone`; a hit count `== 10000` 1.8 s (0.18 ms a hit: the event and its `Continue`); a condition `i == 9999` or a logpoint ~10 s (~1 ms a hit), of which the condition itself is 61-82 us and the top frame ~600 us -- `ICorDebugThread::GetActiveFrame` alone is 597 us, the runtime unwinding to hand over any frame, which every ICorDebug debugger pays for a condition that reads a local. Under `never` the gates now take that frame alone (`frames::top`, not the whole walk and its `[Async]` heap reads); under `onRequest`/`always` they keep the walk, because a func-eval neuters frames and only walked threads are refreshed (a top-only frame read after a call found no `i`, measured). **Done 2026-09-25** (`engine::hitcount`; `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a condition-passing hit is what counts; on function breakpoints too). Absent in netcoredbg. Matters far more for agents than humans — they cannot watch. |
 | Exception options | `supportsExceptionOptions` | **Per-type break-on-throw is done, as a filter condition** (`ExceptionFilter`'s `condition`, `session.rs`): both filters take `supportsCondition`, full type names separated by spaces or commas, a leading `!` for every type but those -- VS Code's "Edit Condition" on an exception filter, where its UI puts per-type control. `supportsExceptionOptions` itself (Visual Studio's exception-settings tree, `exceptionOptions` paths) is not offered: VS Code sends it only to an adapter that asks, and shows no tree for it. Recorded 2026-10-25. |
 | Source request | `source` | **Embedded half done 2026-10-24**: a document whose text the PDB embeds (`EmbeddedSource`, inflated in `ppdb`) and whose path is no file here carries a `sourceReference` on its frames, breakpoints and loaded-source entries, and `source` serves it; VS Code opens it as a `debug:` document by itself. **SourceLink half done 2026-10-24** (§4D): a document neither on disk nor embedded whose PDB's SourceLink map names a URL `sourceLinkOptions` allows gets the same reference, and `source` fetches it. Decompiled source (§4D) not started |
 | Module list | `modules`, `loadedSources` | **Done 2026-10-24**: `modules` lists the loaded modules (id, name, path, symbol status and PDB path, `isOptimized` from the runtime's JIT flags at load, `isUserCode`, address range), paged; `loadedSources` one entry per document of their PDBs, also announced as `loadedSource` events. Neither oracle answers either request (measured), so no harness knob; engine tests and vscode-smoke |
@@ -150,6 +150,7 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 | Environment file | launch `envFile` | **Done 2026-10-24** (`crates/hexdbg/src/envfile.rs`): the C# extension's setting, read by the adapter so any client has it -- dotenv lines (`#` comments, `export `, double quotes with `\n` `\"` `\\` escapes, single quotes literal), relative to `cwd`; `env` wins where both name a variable, and a later line over an earlier one. A missing file or a line that sets nothing refuses the launch, naming the line. Unit tests and a DAP check (the program reads both variables through `Environment.GetEnvironmentVariable`). |
 | Console messages | launch `logging.exceptions` / `logging.moduleLoad` | **Done 2026-10-24** (`DebugEvent::ExceptionThrown`; `dap.rs`): vsdbg's settings. Every first-chance exception, stopped for or not, is a console line in vsdbg's words, `Exception thrown: 'System.InvalidOperationException' in Smoke.dll` (on by default, as in vsdbg); every module load `Loaded '<path>'. Symbols loaded.` / `Symbols not found.` (**off** by default here, unlike vsdbg: the modules view carries the same, and a line per framework assembly buries the program's output). difftest records the console only in logpoint scenarios (`gates`, whose program throws nothing: green). Engine test `console.rs`, a DAP check. |
 | Run in terminal | `console: integratedTerminal` / `externalTerminal`, `runInTerminal` | **Done 2026-10-24 (Unix)** (`crates/hexdbg/src/terminal.rs`, `Request::LaunchHeld`): the client runs this binary as a launcher (`--launch-held ADDR TOKEN -- dotnet app.dll ...`) in its terminal; the launcher calls back on a loopback socket with a token and its pid and waits; the engine registers for that pid's runtime startup and releases it, and the launcher `exec`s the program, keeping the pid and start time dbgshim's startup handshake is keyed by -- the same catch as a process the engine creates suspended. So a program that reads its console can be debugged (under `internalConsole` its stdin is a pipe nobody writes). A client without `supportsRunInTerminalRequest`, and Windows (no `exec`), fall back to the internal console and say so in the console. Engine test (`tests/terminal.rs`, a shell as the holder, the program reading the next line of the same stdin), a DAP check, and vscode-smoke session 9 (VS Code's integrated terminal; the test types into it and the breakpoint after the read shows it). Neither oracle supports it. Not done: Windows (a launcher that creates the program suspended), and the exit code, which is not read on Unix for any launch (`session::exit_code`). |
+| Value locations | `valueLocationReference`, `locations` | **Done 2026-10-25** (`engine/src/locations.rs`): a delegate's variable links to its target method's source -- `ICorDebugDelegateObjectValue::GetFunction`, then the method's first visible sequence point -- so VS Code renders `twice` (`Func<int, int>` holding `v => v * 2`) as a link that opens the lambda's body, not the statement that declared it. Nothing runs in the program. No link for a multicast delegate with several targets, a target without symbols, or a value from an earlier stop (the reference carries the stop's generation). Neither oracle sends one; difftest captures name, value and type, so no row moves. Test `engine/tests/locations.rs` (fails with the lookup off) and vscode-smoke session 16. |
 | Run without debugging | launch `noDebug` | **Done 2026-10-25** (`crates/hexdbg/src/nodebug.rs`): was not read, so VS Code's Ctrl+F5 debugged the program and stopped at its breakpoints. Now the program runs as a plain child of the adapter -- no runtime registration, nothing of the debugger in it -- starting at `configurationDone`, its stdout/stderr relayed as they come, its exit code reported (128 + signal on Unix), `restart` re-running it and `terminate` killing it (the kill is unit-tested in `nodebug.rs`; the restart path is not tested -- every corpus program ends before a restart could be sent); under `console: integratedTerminal` the client runs it directly and the session lasts while the pid it reports lives (Linux and macOS; on Windows it ends at once). vsdbg's behaviour. Tests `crates/hexdbg/tests/nodebug.rs` (a control launch without the flag stops at the same breakpoint) and vscode-smoke session 15. Found while checking a claim in CONFIGURATION.md that turned out false: settings the adapter does not read were silently dropped; they are now named on the console (`settings.rs`). |
 | Clipboard context | `supportsClipboardContext` | **Not needed, measured 2026-10-25**: no value is truncated for display here (a string, a `ToString`, a `DebuggerDisplay` are shown whole), so VS Code's "Copy Value" of `variable.value` already copies all of it. Offering the capability would add nothing but a `clipboard` evaluate that is an implicit read under `onRequest`. Revisit if display truncation is ever added. |
 
@@ -280,10 +281,65 @@ moving.
   and on the layout table's refusal, each failing with its part switched off. **Measured:**
   `cargo test` 470, the new `nodeviews` scenario (five arms) and `views` triaged
   (`difftest/README.md` "Walked collection views"); every walked view's elements agree with
-  sharpdbg's proxy-made ones, in order. **Not done:** positional indexing through the new
-  views (`seg[0]`, `immList[3]` still go to the indexer), `ImmutableSortedSet`/`SortedList`
-  of immutable, `ImmutableHashSet`, `ConcurrentBag` (per-thread lists), the
-  `KeyCollection`/`ValueCollection` wrappers.
+  sharpdbg's proxy-made ones, in order. (The "not done" list this entry ended with is the
+  next entry.)
+- **Walked views, second batch, and indexing through them — Done 2026-10-25**
+  (`collections.rs`, `walked.rs`, `values::view_element` / `view_lookup`). **Positional
+  indexing** answered out of the view, as `List<T>`'s already was: `ArraySegment<T>`,
+  `ImmutableList<T>`, `ImmutableSortedSet<T>` (element `i` by descent, what their `ItemRef`
+  does) and `ImmutableArray<T>` (`collections::indexes_by_position`). Past either end the
+  indexer's own exception and message, read off each indexer at v10.0.13
+  (`collections::out_of_range`: `ArgumentOutOfRangeException` with ThrowHelper's
+  `IndexMustBeLess` for a segment and `Requires.Range`'s default message for the AVL lists,
+  `IndexOutOfRangeException` for `ImmutableArray`), and a default `ImmutableArray`'s
+  `NullReferenceException` whatever the index -- in every mode, where `never` used to refuse
+  (the interpreter needed `System.SR`'s initializer for the message) and `onRequest` offered
+  to run it. **Key lookups** for `ConcurrentDictionary<K,V>` and `SortedDictionary<K,V>`,
+  by finding the child the view names by that key, under the rule the 2026-09-10 record set
+  for `dict["c"]` ("a comparer check written on purpose", `collections::lookup_rule`): the
+  value's own type (no subclass, which could declare its own indexer); an integral, `char`,
+  `bool` or `string` `TKey`, whose rendering is injective (`collections::KeyType` says why
+  not `double`, `decimal`, enums or `object`); the argument converted to `TKey` as C#
+  converts it (`convert_key`: `sortedInt[20]` reaches a `long` key; `concurrentInt[2L]` is
+  CS1503 and the view declines it -- the interpreter's indexer call then answers `"two"`,
+  a pre-existing overload-resolution leniency in the binder, not this); and a comparer whose equality is the rendering's -- measured live:
+  `ConcurrentDictionary`'s null comparer for a value key and its non-randomized (or
+  randomized) ordinal wrapper for a string one, `SortedDictionary`'s `GenericComparer<TKey>`
+  for value keys and `OrdinalCaseSensitiveComparer` (`StringComparer.Ordinal`) for strings.
+  `SortedDictionary<string,V>`'s *default* comparer is the culture's: a key found by its text
+  is the program's answer (keys comparing equal cannot both be in the tree), a key not found
+  is not proved absent, so it goes to the indexer as before (`LookupRule::FoundOnly`).
+  `OrdinalIgnoreCase` and any comparer the program supplied are never answered. A key not
+  there is `KeyNotFoundException` with `SR.Arg_KeyNotFoundWithKey`'s text; a walk that ends
+  early is said, never taken for "not there". `Dictionary<K,V>` itself (`dict["c"]`) and
+  `ImmutableDictionary` are not given the lookup -- still the interpreter's. **New views:**
+  `ImmutableSortedSet<T>` (`Counted`, the same node fields as `ImmutableList<T>`),
+  `ImmutableHashSet<T>` (the `Trie` of single values, `pairs: false`), `ConcurrentBag<T>`
+  (`Layout::Bag`: the work-stealing queues along `_nextQueue`, each read *tail first* because
+  `DangerousCopyTo` copies backwards -- `ToArray` is `GetEnumerator`; the count is each
+  queue's adds-and-takes less its steals; a queue whose `_currentOp` is not `None` or whose
+  counters disagree with head and tail -- a thread stopped inside a push, pop or steal -- is
+  said in place of its elements, `collections::bag_slots`), and the `.Keys`/`.Values`
+  objects of `Dictionary` and `SortedDictionary` (`Layout::Projected`, the dictionary's own
+  view with one half of each pair, named `[i]`). `.Count` on each is the view's count. Every
+  order measured against the program's own enumeration (corpus `NodeViews` prints its
+  `string.Join`s before the stop) and sharpdbg's proxy: `1,3,5,7`; `9,6,2`; `x,xx,y`;
+  `20,10,2,1`; `c,a,d` across a removed entry. A key, and an element of an immutable set, are
+  refused by `setVariable` (each is filed by its own value; the program cannot write one
+  either); `SortedSet<T>`/`HashSet<T>` elements are the same shape and are still writable, as
+  before -- **the user's call**. A throw the view raises goes through `walked::threw`, today
+  the refusal shape (`"System.X: message"`), the one line that becomes `Error::thrown` when
+  the typed throw reaches the surface. **Tests:** `engine/tests/walked_views.rs` (four new,
+  each failing with its part off: positional and throws under `never` and `onRequest`, key
+  lookups and the two declined comparers under `never`, the batch's order, the writes and
+  refusals) and unit tests on `bag_slots`, `convert_key`, `lookup_rule`, `out_of_range`.
+  `cargo test` 501 green, vscode-smoke 232/232, `nodeviews` (five arms), `views`,
+  `collections`, `comparer`, `nc-evalarraysindexers` green live (`difftest/README.md`
+  "Walked views, second batch"). **Not done:** `SortedList`'s `KeyList`/`ValueList`, the
+  `Dictionary`/`ImmutableDictionary` key lookup by the same rule; a `long` index on a
+  positional view is read as a position (`binder::positions` flattens every integral to
+  `i64`), which C# rejects for `List<T>`, `ArraySegment<T>` and the immutable lists --
+  pre-existing for `List<T>`, now reaching the new positional views too.
 - Static members node **done**; non-public members node
 - Hex / decimal formatting
 - **Return value on step-out** — **Done 2026-10-04** (`session::return_value_after_step_out`):
@@ -1128,7 +1184,12 @@ launch/attach schema (checked both ways against `crates/hexdbg/src/settings.rs` 
 the program MSBuild names. `npm run package` makes a one-platform `.vsix` (3.3 MB on linux-x64:
 the stripped adapter, dbgshim with its MIT notice). Its VS Code test, 11 checks, stops at a
 breakpoint through F5 with both the release build and the bundled one. Not published: the
-publisher namespace, the per-platform builds and the licence file are the user's.)*
+publisher namespace, the per-platform builds and the licence file are the user's.)* *(Also 2026-10-25: `tools/package_release.py`
+makes the adapter's own archive for clients other than VS Code -- `hexdbg-<version>-<rid>.tar.gz`
+(3.5 MB on linux-x64): the stripped adapter, dbgshim beside it, `CONFIGURATION.md`, a notice.
+`--check` unpacks it and launches `corpus/Basics` to its entry with `HOME` and `NUGET_PACKAGES`
+pointed at an empty folder and `HEXDBG_DBGSHIM` unset; with the archive's dbgshim removed the
+same check fails with the adapter's "dbgshim not found".)*
 
 Rationale for the order: Phases 1–2 are what a user notices in the first ten minutes.
 Phase 3 is what actually closes the gap with vsdbg. Phase 4 is the differentiator, and

@@ -252,16 +252,40 @@ pub(crate) fn doubts(noted: &[Pending], modules: &crate::module::Modules, initia
 }
 
 /// The types a refused read was waiting on, each once, in the order they were met.
-pub(crate) fn missing_owner_names(noted: &[Pending], modules: &crate::module::Modules) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
+pub(crate) fn missing_owner_names(noted: &[Pending], modules: &crate::module::Modules) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = Vec::new();
     for p in noted.iter().filter(|p| p.why == Why::Missing) {
-        if let Some((name, _)) = owner_identity(&p.owner, modules) {
-            if !out.contains(&name) {
-                out.push(name);
+        if let Some((name, declared)) = owner_identity(&p.owner, modules) {
+            if !out.iter().any(|(n, _)| *n == name) {
+                out.push((name, declared));
             }
         }
     }
     out
+}
+
+/// What a static read the runtime could not answer is waiting on, for "this may need {} first":
+/// a type's initializer to run -- or, for a type that declares none (`System.IntPtr`, whose
+/// `Zero` the JIT folds so the program never touches it), the type to be initialised, which is
+/// when the runtime allocates its statics. Measured 2026-10-25: `Delegate.Target`'s getter
+/// reads `IntPtr.Zero`, and the row said "the type initializer of 'nint'", which does not exist.
+pub(crate) fn missing_phrase(owners: &[(String, bool)]) -> String {
+    let undeclared: Vec<&str> = owners.iter().filter(|(_, d)| !d).map(|(n, _)| n.as_str()).collect();
+    if undeclared.is_empty() {
+        return format!("{} to run", initializers_phrase(&owners.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>()));
+    }
+    let quoted = |names: &[&str]| names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ");
+    let declared: Vec<&str> = owners.iter().filter(|(_, d)| *d).map(|(n, _)| n.as_str()).collect();
+    let none = if undeclared.len() == 1 {
+        format!("{} to be initialised (it declares no type initializer; the runtime allocates its statics then)", quoted(&undeclared))
+    } else {
+        format!("{} to be initialised (they declare no type initializer; the runtime allocates their statics then)", quoted(&undeclared))
+    };
+    if declared.is_empty() {
+        none
+    } else {
+        format!("{} to run and {none}", initializers_phrase(&declared.iter().map(|n| n.to_string()).collect::<Vec<_>>()))
+    }
 }
 
 /// "the type initializer of 'T'", for one or several types.

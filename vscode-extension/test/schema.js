@@ -7,7 +7,7 @@ const path = require("path");
 
 const rs = fs.readFileSync(path.join(__dirname, "..", "..", "hexdbg", "crates", "hexdbg", "src", "settings.rs"), "utf8");
 function list(name) {
-  const m = rs.match(new RegExp(`pub const ${name}: &\\[&str\\] = &\\[([^\\]]*)\\]`, "s"));
+  const m = rs.match(new RegExp(`(?:pub )?const ${name}: &\\[&str\\] = &\\[([^\\]]*)\\]`, "s"));
   if (!m) throw new Error(`settings.rs has no ${name}`);
   return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
 }
@@ -15,10 +15,13 @@ const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"
 const attrs = pkg.contributes.debuggers[0].configurationAttributes;
 let failed = 0;
 for (const [request, own] of [["launch", "LAUNCH"], ["attach", "ATTACH"]]) {
+  // CLIENT: the client's own keys the adapter leaves alone; the schema offers the one a user
+  // writes for hexdbg (debugServer), which VS Code itself acts on.
   const want = new Set([...list(own), ...list("SHARED"), ...list("EDITOR")]);
+  const client = new Set(list("CLIENT"));
   const have = new Set(Object.keys(attrs[request].properties));
   for (const k of want) if (!have.has(k)) { console.log(`schema: ${request} lacks '${k}', which the adapter reads`); failed++; }
-  for (const k of have) if (!want.has(k)) { console.log(`schema: ${request} offers '${k}', which the adapter does not read`); failed++; }
+  for (const k of have) if (!want.has(k) && !client.has(k)) { console.log(`schema: ${request} offers '${k}', which the adapter does not read`); failed++; }
   for (const [k, v] of Object.entries(attrs[request].properties)) if (!v.description) { console.log(`schema: ${request}.${k} has no description`); failed++; }
 }
 for (const c of pkg.contributes.debuggers[0].initialConfigurations) {

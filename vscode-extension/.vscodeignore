@@ -6,3 +6,4 @@ test/**
 tools/bundle.js
 .gitignore
 **/*.map
+tools/package.js

@@ -46,7 +46,35 @@ and `ArraySegment`, read field by field, so they show the same under every `func
 scenario `nodeviews`. **A modern-C# bug hunt** (agent): a switch-expression breakpoint that never
 stopped, local functions missing from step-in targets, a step out of a resumed async method that
 landed in the awaited method, async-iterator steps, and a rethrown exception's throw site; new
-scenario `modern`. Logpoint holes take `, h` / `, nq`; four stale ROADMAP §4A rows corrected.
+scenario `modern`. **Evaluator staples** (agent): **LINQ chains through their intermediates**
+(EVALUATOR.md §8 q8 stage 1 as written: `people.OrderBy(p => p.Age).First().Name`,
+`people.Where(..).Select(p => p.Name).First()`, `list.FindAll(..).Count`; a chain that *ends* at
+a built object is still refused), lambda return-type inference over classes, `nameof`,
+`default`, interpolated strings, `x is T`, array creation inside a chain, tuple literals.
+Logpoint holes take `, h` / `, nq`; four stale ROADMAP §4A rows corrected. Numbers after these
+merges (`4898f4d`): `cargo test` **490** green; vscode-smoke **232/232** (fifteen sessions); the
+extension's own VS Code test **20/20**; live and green on the merged binaries: `modern`,
+`stepping`, `asynciter`, `asyncchain`, `basics`, `gates`, `graphs`, `linq`, `collections`,
+`display`, `views`, `generics`, `members`, `shapes`, `comparer`, `nodeviews`, `nc-evaluate`,
+`nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic`, `nc-nojmcasyncstepping`,
+`nc-stepping`, `nc-breakpoint`, `nc-srcbreakpointresolve`, `nc-exceptionbreakpoint`,
+`nc-unhandledexception`, and `nc-asyncstepping` on a re-run (the first run's netcoredbg net9 arm
+timed out at its third step, oracle against oracle, under three agents' builds).
+
+**Later still (merged, pushed):** **walked views, second batch** (agent): indexing through the
+views from fields (`seg[0]`, `immList[3]`, `immArray[2]`, past either end the indexer's own
+exception), key lookups on `ConcurrentDictionary`/`SortedDictionary` under the recorded comparer
+rule, `ImmutableSortedSet`, `ImmutableHashSet`, `ConcurrentBag`, `Dictionary.Keys`/`Values`;
+**a delegate's value links to its lambda** (DAP `valueLocationReference`/`locations`: VS Code
+renders `twice` as a link that opens `v => v * 2`); an offer that named **"the type initializer
+of 'nint'"**, which does not exist, now says what is missing (18 rows re-triaged, same verdict);
+the extension's **`debugServer`** (a live `hexdbg --server` through `ssh -L`) and a
+**`hexdbg: build`** task; **`tools/package_release.py`** (the adapter's own archive, checked
+unpacked with no NuGet cache); a **conditional breakpoint's per-hit cost measured** (~1 ms, of
+which `GetActiveFrame` is 0.6 ms -- the runtime's, every ICorDebug debugger pays it; ROADMAP §4A).
+Two agents were stopped by an API session limit at 02:0x UTC and resumed at 03:31: the throw
+presentation (EVALUATOR.md §8 q4; its worktree had started from the default branch and is being
+brought up to date before merging) and pattern matching (parser done, binder in progress).
 
 **Waiting for you:** the questions in "Questions waiting for the user" below -- none
 blocks anything merged; each default is recorded where it was chosen.
@@ -138,6 +166,18 @@ stops at `GetArrayDataReference`, the held placeholder (question 1 below). Perfo
 on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first page in under
 1 ms, a 50,000-entry dictionary's in 2 ms.
 
+**Found 2026-10-25, queued for the next evaluator agent (binder; after the patterns work
+merges):** (1) a false CS1503 -- `Basics.Probes.Id<object>(7)` refused "cannot convert from
+'int' to 'object'", where C# boxes (§10.2.9); (2) a cast to a reference type, `(object)5`,
+`((System.Collections.IEnumerable)numbers).GetEnumerator()`, falls to the old "Phase 1
+supports identifiers..." catch-all; (3) `System.Array`'s members are not bound on an array
+(`numbers.GetEnumerator()`: "'int[]' does not contain a definition"); (4) member lookup ignores
+the static type: `iterator.Current` on an `IEnumerator` local holding a compiler-generated
+iterator is refused "does not contain a field named 'Current'", where C# binds the interface
+property and dispatches to the explicit implementation `System.Collections.IEnumerator.Current`.
+Measured on corpus `Basics` (`probe`) and the new corpus `Enumerators` (`current`), where
+`boxed.Current` already answers 4.
+
 **Questions waiting for the user (none blocks anything merged):**
 1. `wip/spans-2026-10-24/` -- two more JIT placeholders, which cross "the rest stay refused".
 2. writeMemory: offered, but only inside a primitive value the stop has shown. Keep, or drop the capability?
@@ -170,6 +210,13 @@ on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first 
 13. The VS Code extension (`vscode-extension/`): the publisher name `hexdbg` is a placeholder
    until you claim an Open VSX namespace; the repo has no LICENSE file (the crates say MIT, and
    so does `package.json`; the copyright line is yours to write); nothing is published.
+14. `Object.GetType()` on an object the evaluation built (a LINQ iterator): answering it would
+   unlock `Sum`/`Max`/`Min`/`Average` over every iterator (today they stop at
+   `RuntimeHelpers.GetMethodTable`), but it sits against the 2026-09-24 decision and
+   `eval::intrinsic`'s "three families and nothing else". Not done; EVALUATOR.md §8 has the entry.
+15. `SortedSet<T>` / `HashSet<T>` elements are writable through their views (`setVariable`), though a
+   write breaks the set's order or hashing; the immutable sets' and dictionaries' keys are refused for
+   that reason. Refuse these too?
 
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
