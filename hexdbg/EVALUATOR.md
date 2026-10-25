@@ -3038,6 +3038,40 @@ netcoredbg#239.
    modes; the namespace refusal; the zeroed copy expands), failing with `nameof` switched off
    and again with `default(T)` of a primitive switched off. No scenario moves.
 
+   **Built 2026-10-24 (linux-x64): interpolated strings** (`eval/binder.rs`, the "Interpolated
+   strings" section: `interpolate`, `alignment_width`, `hole_text`, `carried_text`;
+   `eval/mod.rs` `DebuggeeLeaves::leaf`'s `Interpolation`). No scenario asks one.
+
+   *The design question, decided by what the compiler emits.* `$"x{local}"` lowers to
+   `String.Concat` when every hole is a string and to a `DefaultInterpolatedStringHandler`
+   otherwise (M3a's distinction, above); neither is run. The handler rents its buffer from
+   `ArrayPool<char>.Shared` -- program state, which the interpreter refuses to write -- and
+   its `AppendFormatted<T>(value)` writes nothing for a null, the string for a string, and for
+   anything else the value's own formatting. So each hole is evaluated as a call's argument is
+   and turned into the text **this evaluator answers for `hole.ToString()`**: a primitive by
+   `eval::intrinsic`, an object or a struct by its `ToString`, interpreted, with what that needs
+   offered or made by the mode's rules. **The culture question is inherited, not re-decided**:
+   `eval::intrinsic` formats a number invariantly and records that as a named divergence under
+   a culture that overrides the number format; a hole's number is the same text. **An
+   alignment** (`{x,5}`, `{x,-5}`) is padding to the width -- no culture in it -- and C#
+   requires a constant (CS0150 otherwise). **A format string** (`{x:F2}`) is the value's
+   `IFormattable.ToString(format, provider)` under the program's current culture, CoreLib's
+   number formatting: **refused by name** rather than reimplemented (the compiler answers
+   `"004"` for `{this_i:D3}`); on a string, which is not `IFormattable`, the handler ignores it
+   and so does this. The result is a string operand (`$"{arg_test}" + "!"`).
+
+   *Checked against the compiler.* 25 expressions at `BREAK4`, compiled and run on a copy of
+   the corpus types: every value and refusal agrees, `{this_i:D3}` refused where the compiler
+   answers. *Not done, found on the way*: a verbatim interpolated string (`$@"..."`, `@$"..."`)
+   is refused with the Phase 1 sentence, not looked into; a hole that is a call returning `void` (`$"{TestVoidReturn()}"`)
+   is C#'s compile-time CS1503, but here the call is evaluated first -- under `always` it is
+   made in the program before the refusal -- which is the argument path's existing behaviour
+   for any `void` argument, not this entry's; a hole that is `default(S)` of a struct is refused
+   ("the hole ... is not evaluated").
+
+   *Tests.* `cargo test` 450 -> **451**: `tests/interpolation.rs` +1 (the compiler's table in
+   all three modes), failing with the interpolation switched off.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

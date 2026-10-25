@@ -36,7 +36,7 @@
 
 use std::cmp::Ordering;
 
-use csharp_expr::ast::{Expr, ExprKind, Literal, TypeRef};
+use csharp_expr::ast::{Expr, ExprKind, InterpolationPart, Literal, TypeRef};
 use csharp_expr::span::Span;
 use icordebug::*;
 
@@ -3801,6 +3801,155 @@ fn coalesce(tree: &Expr, left: &Expr, right: &Expr, source: &str, frame: &FrameI
 /// An operator expression the fold handed back, for `eval::evaluate_in`.
 pub fn evaluate_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<ComPtr<ICorDebugValue>>> {
     Some(user_operator(tree, source, frame, modules)?.and_then(carried_result))
+}
+
+// =========================================================================================
+// Interpolated strings (C# §12.8.3)
+// =========================================================================================
+
+/// `$"text{hole,alignment:format}..."`: the literal text and each hole's text, in order.
+///
+/// **What a hole's text is.** The compiler lowers an interpolation to `String.Concat` when
+/// every hole is a string and to a `DefaultInterpolatedStringHandler` otherwise, whose
+/// `AppendFormatted<T>(value)` writes nothing for a null, the string for a string, and
+/// otherwise the value's own formatting -- `ToString()` for an object, and for a number the
+/// same text its `ToString()` gives. Neither lowering is run: the handler rents its buffer
+/// from `ArrayPool<char>.Shared`, which is program state, and writing to it is a store the
+/// interpreter refuses. So each hole is evaluated as an argument is and turned into text the
+/// way this evaluator answers `hole.ToString()`: a primitive by `eval::intrinsic` (whose
+/// recorded culture rule -- invariant, a named divergence under a culture that overrides the
+/// number format -- carries over unchanged), an object or a struct by its `ToString`,
+/// interpreted, with what that needs offered or made by the mode's rules.
+///
+/// **An alignment** (`{x,5}`, `{x,-5}`) is padding with spaces to that width, right-aligned
+/// for a positive one -- no culture in it -- and C# requires a constant. **A format string**
+/// (`{x:F2}`) is the value's `IFormattable.ToString(format, provider)` under the program's
+/// current culture: refused by name, since CoreLib's number formatting is not interpreted
+/// here; on a string, which is not `IFormattable`, the handler ignores it, and so does this.
+pub(super) fn interpolate(parts: &[InterpolationPart], source: &str, frame: &FrameInfo, modules: &Modules) -> Result<String> {
+    let mut out = String::new();
+    for part in parts {
+        let (expr, alignment, format) = match part {
+            InterpolationPart::Text(text) => {
+                out.push_str(text);
+                continue;
+            }
+            InterpolationPart::Hole { expr, alignment, format } => (expr, alignment, format),
+        };
+        let quoted = expr.span.slice(source).unwrap_or_default();
+        let arg = argument(expr, source, frame, modules).map_err(|e| match e {
+            Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!("the hole '{quoted}' is not evaluated")),
+            other => other,
+        })?;
+        let width = match alignment {
+            Some(alignment) => Some(alignment_width(alignment, source)?),
+            None => None,
+        };
+        let text = hole_text(arg, format.as_deref(), quoted, source, frame, modules)?;
+        match width {
+            Some(w) if w > 0 && text.chars().count() < w as usize => {
+                out.push_str(&" ".repeat(w as usize - text.chars().count()));
+                out.push_str(&text);
+            }
+            Some(w) if w < 0 && text.chars().count() < w.unsigned_abs() as usize => {
+                out.push_str(&text);
+                out.push_str(&" ".repeat(w.unsigned_abs() as usize - text.chars().count()));
+            }
+            _ => out.push_str(&text),
+        }
+    }
+    Ok(out)
+}
+
+/// An alignment, which C# requires to be a constant `int` (CS0150 otherwise).
+fn alignment_width(alignment: &Expr, source: &str) -> Result<i32> {
+    match fold::fold(alignment, &mut fold::ConstantsOnly) {
+        Ok(operand) => match primitive::convert(&operand.value, CsType::Int) {
+            Ok(CsValue::Int(w)) if operand.constant => Ok(w),
+            _ => Err(Error::Message("A constant value is expected".to_string())),
+        },
+        Err(_) => {
+            let _ = source;
+            Err(Error::Message("A constant value is expected".to_string()))
+        }
+    }
+}
+
+/// One hole's text: nothing for a null, a string as itself, a primitive as its `ToString()`,
+/// anything else by its `ToString()` interpreted.
+fn hole_text(arg: Arg, format: Option<&str>, quoted: &str, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<String> {
+    let refuse_format = |what: &str| {
+        Error::Unsupported(format!(
+            "the hole '{quoted}' is not evaluated: its format string ':{}' is applied by the {what}'s IFormattable.ToString under the program's current culture, and CoreLib's formatting is not interpreted here",
+            format.unwrap_or_default()
+        ))
+    };
+    let lead = format!("the hole '{quoted}' is not evaluated: ");
+    match arg.value {
+        Carried::Computed(CsValue::Null) => Ok(String::new()),
+        Carried::Computed(CsValue::String(text)) => Ok(text),
+        Carried::Computed(value) => {
+            if format.is_some() {
+                return Err(refuse_format(value.ty().name()));
+            }
+            super::intrinsic::primitive_to_string(&value).ok_or_else(|| Error::Unsupported(format!("{lead}its value has no text")))
+        }
+        Carried::Typed { value: None, .. } => Ok(String::new()),
+        Carried::Typed { value: Some(value), .. } => {
+            if format.is_some() {
+                return Err(refuse_format(value.ty().name()));
+            }
+            super::intrinsic::primitive_to_string(&value).ok_or_else(|| Error::Unsupported(format!("{lead}its value has no text")))
+        }
+        Carried::Live(value) => {
+            if values::is_null_reference(&value) {
+                return Ok(String::new());
+            }
+            match super::primitive_of(&value, modules, frame) {
+                Some(CsValue::String(text)) => return Ok(text),
+                Some(CsValue::Null) => return Ok(String::new()),
+                Some(cs) => {
+                    if format.is_some() {
+                        return Err(refuse_format(cs.ty().name()));
+                    }
+                    return super::intrinsic::primitive_to_string(&cs).ok_or_else(|| Error::Unsupported(format!("{lead}its value has no text")));
+                }
+                None => {}
+            }
+            if format.is_some() {
+                return Err(refuse_format(&arg.type_name));
+            }
+            let peeled = values::peel(&value)?;
+            let carried = call_on_type(&peeled.ty, Receiver::Instance(value.clone()), "ToString", &[], &[], quoted, source, frame, modules, None)?;
+            carried_text(carried, &lead)
+        }
+        Carried::Copy(copy) => {
+            if format.is_some() {
+                return Err(refuse_format(&copy.type_name));
+            }
+            let ty = copy.ty.clone();
+            let carried = call_on_type(&ty, Receiver::Copy(copy), "ToString", &[], &[], quoted, source, frame, modules, None)?;
+            carried_text(carried, &lead)
+        }
+        Carried::Void => Err(Error::Message(format!("{lead}it returns no value, and a hole needs one"))),
+        Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+        Carried::Built { lead, type_name, .. } => Err(built_refusal(&lead, &type_name)),
+    }
+}
+
+/// What a `ToString()` call handed back, as text.
+fn carried_text(carried: Carried, lead: &str) -> Result<String> {
+    match carried {
+        Carried::Computed(CsValue::String(text)) => Ok(text),
+        Carried::Computed(CsValue::Null) => Ok(String::new()),
+        Carried::Live(v) if values::is_null_reference(&v) => Ok(String::new()),
+        Carried::Live(v) => match values::string_text(&v) {
+            Ok(Some(text)) => Ok(text),
+            Ok(None) => Ok(String::new()),
+            Err(e) => Err(Error::Unsupported(format!("{lead}its ToString() answered something that is not a string: {e}"))),
+        },
+        _ => Err(Error::Unsupported(format!("{lead}its ToString() answered something that is not a string"))),
+    }
 }
 
 // =========================================================================================

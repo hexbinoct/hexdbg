@@ -1009,6 +1009,15 @@ impl Leaves for DebuggeeLeaves<'_> {
                     other => FoldError::Leaf(other.to_string()),
                 });
         }
+        // `$"x{local}"`: each hole's text, as the hole's own `ToString()` gives it (2026-10-24).
+        if let ExprKind::Interpolation(parts) = &expr.kind {
+            return binder::interpolate(parts, self.text, self.frame, self.modules)
+                .map(|text| Operand::live(CsValue::String(text)))
+                .map_err(|e| match e {
+                    Error::Message(m) | Error::Unsupported(m) => FoldError::Leaf(m),
+                    other => FoldError::Leaf(other.to_string()),
+                });
+        }
         // `default` with no type and nothing to take one from (C#'s CS8716); a target-typed
         // one is the fold's (a cast, an operator's other operand).
         if let ExprKind::Default(None) = &expr.kind {
