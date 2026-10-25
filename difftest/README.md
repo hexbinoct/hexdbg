@@ -4548,6 +4548,76 @@ there, as the 10-19 rows record. `stepping`, `nc-stepping`, `nc-asyncstepping`,
 all green with nothing to triage; the hexdbg `stepping` landings still read 5 (`10`), 8, 8,
 12 at the step outs.
 
+### Walked collection views (2026-10-24, linux-x64)
+
+The second half of "Collection views, and the `Raw View` node": the node-backed BCL
+collections that section left raw on purpose are now walked (`engine/src/walked.rs`,
+ROADMAP §4C "Walked collection views"), still a hardcoded reading with nothing run, so the
+`onRequest` and `always` arms show the same view. New corpus `NodeViews` and scenario
+`nodeviews` (five arms), twenty-two locals each built so a naive reading is plausibly wrong:
+a linked list whose head is not the first node added and with a middle node unlinked;
+trees filled out of order with removals, one with a descending comparer (a debugger that
+sorted would be caught), one `GetViewBetween` subset; a `ConcurrentQueue` across two
+segments, dequeued from; an `ImmutableDictionary` whose comparer forces a hash collision;
+an `ArraySegment` from slot 2; the default `ImmutableArray` and `ArraySegment`; a
+`PriorityQueue`.
+
+**The harness cannot pair hexdbg with sharpdbg**, the one arm that also views these (it runs
+each type's `[DebuggerTypeProxy]` in its interpreter) -- every pairing is against
+netcoredbg, which views nothing. So the element-by-element check was made from the dumps
+directly: **every walked view's elements equal sharpdbg's, in order**, for all nineteen
+viewed locals where sharpdbg's proxy works, the thousand-element ones over their first fifty
+(the harness's truncation) and with sharpdbg's `[a] = 1` folding (its recorded `Name =`
+defect) taken off the dictionaries. The orders that could have gone wrong did not:
+`0, 1, 3` from the moved head, `9, 6, 2` from the comparer, `x, xx, y` with the collision
+after its bucket's first pair, `c, a` in bucket order.
+
+**Two decisions, measured rather than argued.** `GetViewBetween`'s `TreeSubSet` is a
+`SortedSet<T>` subclass, so the hierarchy walk would have found the `SortedSet` layout --
+and with the refusal switched off it read **`Count = 0`** with no elements, a plausible
+empty set: its `count` is a cache only a call brings up to date, and its `root` is the
+whole set's tree. It is refused by name (`collections::refuses_derived`) and presented as
+before (offered under `onRequest`, its proxy made under `always`: 4, 5, 6, sharpdbg's).
+`PriorityQueue` is **not viewed**: its array is a heap, and its proxy sorts by the queue's
+comparer, which is program code -- the `always` arm shows the proxy's `(a, 1), (b, 2), (c,
+3), (d, 4)` where the 4-ary heap the four enqueues (c, a, d, b) sift into holds `a, c, d, b`
+-- worked from `PriorityQueue.cs`, the scenario's depth stops above the tuples' fields.
+Array order under `[0]`, `[1]`, … would
+have been the wrong sequence with the right first element.
+
+**Triage, `nodeviews`, 329 divergences, one note per class and pairing:**
+
+- netcoredbg against hexdbg (112) and hexdbg-always (102): **the collection-views class**
+  (87 each, `gap` on netcoredbg; the recorded note extended with the walked types); the
+  pending-breakpoint class (3 each, `expected`); **the display class** for the three values
+  that are not views -- `TreeSubSet`, `PriorityQueue`, the default `ImmutableArray`
+  (`'Uninitialized'`) -- (5 and 6, `gap` on netcoredbg); `TreeSubSet`'s offer under
+  `onRequest` (3, `expected`, the writing-call offer's contract) and the proxies made under
+  `always` (4, `gap` on netcoredbg); `PriorityQueue`'s `Proxy View` offer (2), its tuples'
+  `ToString` offers (8) and its array's paging field (2), all `expected`, recorded classes;
+  the default `ImmutableArray`'s indexer rows (2 each, `gap` on hexdbg, the recorded
+  indexer class).
+- netcoredbg against sharpdbg (80): its views (33, `gap` on netcoredbg), its displays (18,
+  `gap` on netcoredbg), no `namedVariables` (22, the recorded class), the breakpoint wording
+  and frame name (1 each, `expected`), and **a tenth sharpdbg defect** (5, `gap` on
+  sharpdbg, unfiled): for a value-type collection it constructs the proxy with null --
+  `ArraySegment<int>`'s `ICollectionDebugView` ("Value cannot be null. (Parameter
+  'collection')") and `ImmutableArray<int>`'s results node ("... 'enumerable'") -- and lists
+  the thrown `ArgumentNullException`'s members as the value's children, real values and
+  default ones alike; `PriorityQueue`'s proxy fails the same way with a
+  NullReferenceException. The elements are not shown at all.
+- netcoredbg on .NET 10 against .NET 9 (35, `expected`): the BCL's own members differ
+  between the runtimes (`ConcurrentDictionary._initialCapacity` is new in 10, the immutable
+  nodes' explicit `IBinaryTree` members are gone, `PriorityQueue._unorderedItems` became
+  `Capacity`). The fields the walks read are in both.
+
+**`views`**: its `linked`, `sorted` and `sortedSet`, there to measure the fallback, are views
+now -- 9 divergences per hexdbg pairing, the same collection-views class. About 95 entries in
+`views.json` (mostly the old raw expansions of those three) are stale on this platform and
+were left for a prune over every platform's archive, as `difftest.stale` asks. `collections`
+re-ran green. The engine test that walked `sorted._set.Min` (`funceval_copies`) now goes
+through two `Raw View`s, the same object's path.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

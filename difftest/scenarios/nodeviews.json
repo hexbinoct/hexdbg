@@ -1,0 +1,50 @@
+{
+  "name": "nodeviews",
+  "project": "../corpus/NodeViews",
+  "source": "Program.cs",
+  "variables_depth": 3,
+  "breakpoints": [
+    {
+      "marker": "nodeviews"
+    }
+  ],
+  "evaluate": [
+    "linked",
+    "sortedSet",
+    "between",
+    "sortedDict",
+    "queue",
+    "stack",
+    "concurrent",
+    "immArray",
+    "defaultArray",
+    "immList",
+    "immDict",
+    "segment",
+    "pq",
+    "points"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0",
+      "func_eval": "always"
+    }
+  ]
+}

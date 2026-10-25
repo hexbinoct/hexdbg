@@ -64,6 +64,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "08ac8ab7648a5cca": {
+      "left": "14",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
     "08be807208afcc1e": {
       "left": "28",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -144,6 +152,14 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "129175c629a5c0bd": {
+      "left": "14 members; only here: Comparer, Count, Max, MaxInternal, Min, MinInternal, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, comparer (+4 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children",
+      "right": "4 members; only here: Raw View, [0], [1], [2]",
+      "verdict": "gap"
+    },
     "12c0f5501d7e4489": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -182,6 +198,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:few].children",
       "right": "4 members; only here: Raw View, [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "15a1765d57dffd52": {
+      "left": "14",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "16d222c0aa2e2911": {
@@ -262,6 +286,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:points].indexedVariables",
       "right": "2",
+      "verdict": "gap"
+    },
+    "1beabda652824e81": {
+      "left": "20",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "1c7701b9326da89e": {
@@ -624,6 +656,14 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "3e3049e4810f25a8": {
+      "left": "20 members; only here: Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values, System.Collections.ICollection.IsSynchronized (+10 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children",
+      "right": "3 members; only here: Raw View, [\"a\"], [\"b\"]",
+      "verdict": "gap"
+    },
     "3f10aaedb4f0779f": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -646,6 +686,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.empty.result",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "41f23a3004e3d74b": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].indexedVariables",
+      "right": "2",
       "verdict": "gap"
     },
     "4261363406fedd0a": {
@@ -702,6 +750,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:dict].value",
       "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "49096e71fa09f8fd": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].indexedVariables",
+      "right": "2",
       "verdict": "gap"
     },
     "49c0cf49b8577409": {
@@ -936,6 +992,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5e7d53f5d796b1b8": {
+      "left": "10",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
     "5ebcbc19be98640a": {
       "left": "'{System.Collections.Generic.Dictionary<string, int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -982,6 +1046,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.dict[\"c\"].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "63811d3df4e751d1": {
+      "left": "10",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "63ca6cde841993ea": {
@@ -1096,6 +1168,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "715660fc80aa2901": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].indexedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
     "717ff89110bb63b9": {
       "left": "14",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -1192,6 +1272,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "7b605fdd183c5610": {
+      "left": "10 members; only here: Count, First, Last, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, _siInfo, count, head, version",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
     "7b67f2e587fde854": {
       "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
       "note": "views, hexdbg/net10.0: SortedSet<KeyValuePair<string,int>>.Min and its three siblings, now shown as the struct copy the interpreted getter returned (2026-10-24, the user's decision; EVALUATOR.md section 8 question 10) -- expandable, typed, where they were 'not rendered yet'. The value and type differ only in the type's spelling: hexdbg names the instantiation, KeyValuePair<string, int>; netcoredbg's func-eval says KeyValuePair<System.__Canon, int>, the runtime's shared canonical form (recorded for these rows before). Gap on netcoredbg. KeyValuePair's ToString ('[one, 1]', which Visual Studio would show) is not run on a copy.",
@@ -1256,6 +1344,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "833de27b3421f621": {
+      "left": "20",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
     "84fa572ee53cbc1f": {
       "left": "14 members; only here: CollectionChanged, Count, Item, Items, PropertyChanged, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly (+4 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -1302,6 +1398,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].value",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "8d82d1a3c90c1040": {
+      "left": "14 members; only here: Comparer, Count, Max, MaxInternal, Min, MinInternal, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, comparer (+4 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children",
+      "right": "4 members; only here: Raw View, [0], [1], [2]",
       "verdict": "gap"
     },
     "8e97fd64aafb1763": {
@@ -1494,6 +1598,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:few].children",
       "right": "4 members; only here: Raw View, [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "9f02d9dbf500a2c6": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].indexedVariables",
+      "right": "2",
       "verdict": "gap"
     },
     "a052341f1d05ad32": {
@@ -1776,6 +1888,14 @@
       "right": "2",
       "verdict": "gap"
     },
+    "b849f45e2107394d": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
     "b88fe938b5f01109": {
       "left": "'{System.Collections.Generic.SortedDictionary<string, int>}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4 (rendering): a [DebuggerDisplay] fragment naming a member with a body is interpreted, and where the interpretation refuses the nearest enclosing call that takes only program values is MADE in the program (escalation, in the listing's own replay): Display.Summed '{Sum}' 42 and CoreLib's 'Count = {Count}' (LinkedList, SortedDictionary, SortedSet) and Lazy<int>'s display answer with no call; Display.Called's '{Describe()}' is made ('\"called 5\"', quoted: a string fragment without ',nq' keeps its quotes, display.rs). sharpdbg answers the same members; netcoredbg honours no display. Gap on netcoredbg.",
@@ -1966,6 +2086,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[12:byName].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "c86977cddc1f754f": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].indexedVariables",
+      "right": "3",
       "verdict": "gap"
     },
     "c8be41cbf3d79988": {
@@ -2344,6 +2472,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "ee3232afbd5c582b": {
+      "left": "10 members; only here: Count, First, Last, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, _siInfo, count, head, version",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
     "ee970e417c667575": {
       "left": "'{System.Collections.Generic.Stack<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -2382,6 +2518,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[6:Last].children[8:ValueRef].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "f19c2a57bd5beab8": {
+      "left": "20 members; only here: Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values, System.Collections.ICollection.IsSynchronized (+10 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children",
+      "right": "3 members; only here: Raw View, [\"a\"], [\"b\"]",
       "verdict": "gap"
     },
     "f1a91e87e3ab2527": {

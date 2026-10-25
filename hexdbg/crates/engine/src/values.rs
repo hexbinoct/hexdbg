@@ -123,6 +123,11 @@ pub enum Source {
     /// (`render::make_proxy`): a proxy is made again, through the request's replay, each
     /// time a path through it is read.
     Proxy { parent: Box<Source> },
+    /// The field `field` followed `steps` times from `parent`: a walked collection view's way
+    /// to its element (`collections::Step::Walk`). A linked list's element 900 is `head` then
+    /// `next` 900 times, and as nested `Member`s that path would be 900 deep -- resolved,
+    /// cloned and dropped by recursion. One node, resolved by a loop.
+    Walk { parent: Box<Source>, field: String, steps: u32 },
 }
 
 impl Source {
@@ -130,7 +135,7 @@ impl Source {
     pub fn frame(&self) -> usize {
         match self {
             Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
-            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => parent.frame(),
+            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => parent.frame(),
         }
     }
 }
@@ -466,7 +471,7 @@ impl ValueTable {
                 return true;
             }
             current = match s {
-                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => Some(parent),
+                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => Some(parent),
                 Source::Local { .. } | Source::Expression { .. } => None,
             };
         }
@@ -713,9 +718,18 @@ pub(crate) fn describe_nested(
             // the fields, where the attribute's own `{Count}` is a property and would need
             // the Phase 3 func-eval. Elements are indexed children and `Raw View` a named
             // one, which is exactly DAP's own split.
+            //
+            // The summary is the type's `[DebuggerDisplay]`, reproduced from the count only
+            // where the attribute is one `collections::summary` knows the meaning of; any
+            // other (a subclass's own) is rendered as it is for every other type.
             if let Some(view) = backing(&peeled, modules) {
+                let attribute = display::lookup(&peeled.ty, modules).and_then(|(_, spec)| spec);
+                let (value, tname) = match collections::summary(&full, attribute.as_ref().map(|s| s.display.as_str()), view.count) {
+                    Some(text) => (text, tname),
+                    None => displayed(&peeled, tname, modules, frame, stack),
+                };
                 return Ok(Described {
-                    value: format!("Count = {}", view.count),
+                    value,
                     type_name: tname,
                     expand: Expand::Object,
                     named: Some(1),
@@ -965,15 +979,18 @@ fn proxied_children(
 /// its `items` field. Children rebuild their paths through the same chain, so a child of a
 /// view is reached by the route the value was actually reached by and a re-read after a
 /// `setVariable` still resolves (the invariant `Source` exists for).
-struct Backing {
-    layout: Layout,
-    object: ComPtr<ICorDebugObjectValue>,
+pub(crate) struct Backing {
+    pub(crate) layout: Layout,
+    pub(crate) object: ComPtr<ICorDebugObjectValue>,
     ty: ComPtr<ICorDebugType>,
     class: ComPtr<ICorDebugClass>,
     module_idx: usize,
     token: u32,
     hops: Vec<&'static str>,
-    count: usize,
+    pub(crate) count: usize,
+    /// The elements are `KeyValuePair<K,V>`s presented as a dictionary's are, named by key
+    /// (`Layout::Pairs`: a `SortedDictionary`'s tree).
+    pub(crate) pairs: bool,
 }
 
 impl Backing {
@@ -990,12 +1007,17 @@ fn backing(peeled: &Peeled, modules: &Modules) -> Option<Backing> {
     let mut object = peeled.value.cast::<ICorDebugObjectValue>().ok()?;
     let mut ty = peeled.ty.clone();
     let mut hops: Vec<&'static str> = Vec::new();
+    let mut pairs = false;
     // `Collection<T>` wraps a `List<T>` and nothing in the table nests deeper; the cap is
     // so that a future entry pointing at itself cannot spin here.
     for _ in 0..3 {
         let (layout, class, module_idx, token) = layout_of(&ty, modules)?;
         let module = modules.get(module_idx)?;
-        if let Layout::Delegated { field } = layout {
+        // Every field the layout reads is where it expects, or there is no view.
+        if collections::refusal(layout, |f| declares_field(module, token, f)).is_some() {
+            return None;
+        }
+        if let Layout::Delegated { field } | Layout::Pairs { field } = layout {
             let inner = peel(&field_of(&object, &class, module, token, field).ok()?).ok()?;
             if inner.is_null {
                 return None;
@@ -1003,20 +1025,36 @@ fn backing(peeled: &Peeled, modules: &Modules) -> Option<Backing> {
             object = inner.value.cast::<ICorDebugObjectValue>().ok()?;
             ty = inner.ty.clone();
             hops.push(field);
+            pairs |= matches!(layout, Layout::Pairs { .. });
             continue;
         }
-        let count = element_count(&object, &class, module, token, layout)?;
-        return Some(Backing { layout, object, ty, class, module_idx, token, hops, count });
+        let count = if layout.is_walked() || matches!(layout, Layout::Window { .. } | Layout::Whole { .. }) {
+            crate::walked::count(&object, layout, modules)?
+        } else {
+            element_count(&object, &class, module, token, layout)?
+        };
+        return Some(Backing { layout, object, ty, class, module_idx, token, hops, count, pairs });
     }
     None
 }
 
+/// Whether the type at `token` declares an instance field of this name.
+fn declares_field(module: &Module, token: u32, name: &str) -> bool {
+    module.metadata.enum_fields(token).is_ok_and(|fields| {
+        fields.into_iter().any(|fd| module.metadata.field_props(fd).is_ok_and(|f| f.name == name && f.attrs & fdStatic == 0))
+    })
+}
+
 /// The first layout in the type's own hierarchy, with the level that declares its fields.
-/// The walk is what makes `ObservableCollection<T>` find `Collection<T>`'s.
+/// The walk is what makes `ObservableCollection<T>` find `Collection<T>`'s. A type on the
+/// way up that `collections::refuses_derived` names stops it: no view.
 fn layout_of(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Option<(Layout, ComPtr<ICorDebugClass>, usize, u32)> {
     for (_, class, module_idx, token) in hierarchy(ty, modules).ok()? {
         let module = modules.get(module_idx)?;
         let full = module.metadata.type_def_full_name(token).ok()?;
+        if collections::refuses_derived(&full) {
+            return None;
+        }
         if let Some(layout) = collections::layout_for(&full) {
             return Some((layout, class, module_idx, token));
         }
@@ -1055,7 +1093,9 @@ fn element_count(object: &ComPtr<ICorDebugObjectValue>, class: &ComPtr<ICorDebug
             int_field(object, class, module, token, free)?,
         ),
         // Resolved before this is reached; a chain that never bottoms out has no view.
-        Layout::Delegated { .. } => None,
+        Layout::Delegated { .. } | Layout::Pairs { .. } => None,
+        // Counted by `walked::count`.
+        _ => None,
     }
 }
 
@@ -1076,7 +1116,8 @@ fn collection_children(
     let mut out = match view.layout {
         Layout::Entries { .. } => entry_children(view, &backing_source, module, modules, table, frame, start, end)?,
         Layout::Parallel { .. } => parallel_children(view, &backing_source, module, modules, table, frame, start, end)?,
-        _ => sequence_children(view, &backing_source, module, modules, table, frame, start, end)?,
+        Layout::Prefix { .. } | Layout::Reversed { .. } | Layout::Ring { .. } => sequence_children(view, &backing_source, module, modules, table, frame, start, end)?,
+        _ => walked_children(view, &backing_source, modules, table, frame, start, end),
     };
     // The raw expansion, still reachable. Its own path is the value's, because a view and
     // its `Raw View` are one object presented two ways.
@@ -1094,6 +1135,71 @@ fn collection_children(
         memory_reference: None,
     });
     Ok(out)
+}
+
+/// The children of a walked view and of the two windowed array ones (`walked.rs`): the
+/// elements of the window, each listed under the path it was actually reached along, and
+/// a position the walk could not reach said in that element's place.
+fn walked_children(
+    view: &Backing,
+    backing_source: &Source,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    start: usize,
+    end: usize,
+) -> Vec<Variable> {
+    let keyed = view.pairs || view.layout.is_keyed();
+    crate::walked::elements(view, modules, start, end)
+        .into_iter()
+        .enumerate()
+        .map(|(k, found)| {
+            let i = start + k;
+            match found {
+                Ok(e) => {
+                    let name = element_name(i, if keyed { e.key.as_ref() } else { None }, modules, frame);
+                    variable(name, &e.value, path_source(backing_source, &e.path), modules, table, frame)
+                }
+                Err(why) => unreadable(format!("[{i}]"), &why),
+            }
+        })
+        .collect()
+}
+
+/// A walked view's child name: `["a"]` by its key where the key renders as a scalar, `[i]`
+/// otherwise -- the rule `entry_slots` applies, for the reason it gives.
+fn element_name(i: usize, key: Option<&ComPtr<ICorDebugValue>>, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> String {
+    key.and_then(|k| describe(k, modules, frame).ok())
+        .filter(|d| matches!(d.expand, Expand::No))
+        .map(|d| collections::entry_name(&d.value))
+        .unwrap_or_else(|| format!("[{i}]"))
+}
+
+/// A walk's path to an element, as a `Source` from the object the elements are read out of.
+fn path_source(base: &Source, path: &[collections::Step]) -> Source {
+    use collections::Step;
+    path.iter().fold(base.clone(), |acc, step| match step {
+        Step::Field(f) => Source::Member { parent: Box::new(acc), name: (*f).to_string() },
+        Step::Index(i) => Source::Element { parent: Box::new(acc), indices: vec![*i] },
+        Step::Walk(_, 0) => acc,
+        Step::Walk(f, n) => Source::Walk { parent: Box::new(acc), field: (*f).to_string(), steps: *n },
+    })
+}
+
+/// The path to a walked view's child by name: `[i]` found by position, a keyed child by
+/// matching the names the expansion gives, so a write follows a route a read produced.
+fn walked_child_source(view: &Backing, backing_source: &Source, name: &str, modules: &Modules) -> Option<Source> {
+    let keyed = view.pairs || view.layout.is_keyed();
+    if !keyed {
+        let i = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).and_then(|s| s.trim().parse::<usize>().ok())?;
+        let found = crate::walked::elements(view, modules, i, i + 1).into_iter().next()?.ok()?;
+        return Some(path_source(backing_source, &found.path));
+    }
+    crate::walked::elements(view, modules, 0, view.count)
+        .into_iter()
+        .enumerate()
+        .find_map(|(i, found)| found.ok().filter(|e| element_name(i, e.key.as_ref(), modules, None) == name))
+        .map(|e| path_source(backing_source, &e.path))
 }
 
 /// Elements held directly in a backing array: `List<T>`, `Stack<T>`, `Queue<T>`. The three
@@ -1410,7 +1516,8 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
             let array = Source::Member { parent: Box::new(backing_source), name: values.to_string() };
             Ok(Some(Source::Element { parent: Box::new(array), indices: vec![i as u32] }))
         }
-        Layout::Delegated { .. } => Ok(None),
+        Layout::Delegated { .. } | Layout::Pairs { .. } => Ok(None),
+        _ => Ok(walked_child_source(&view, &backing_source, name, modules)),
     }
 }
 
@@ -2332,7 +2439,7 @@ pub fn view_count(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<usize
     if peeled.is_null {
         return None;
     }
-    backing(&peeled, modules).map(|view| view.count)
+    backing(&peeled, modules).filter(|view| collections::has_count_property(view.layout)).map(|view| view.count)
 }
 
 /// Element `index` of a viewed collection whose indexer is positional, or `None` when the

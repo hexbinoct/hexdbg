@@ -887,6 +887,14 @@ impl Stopped {
                 let value = self.resolve(parent)?;
                 render::proxy_value(&value, &self.process.modules)
             }
+            // A walked collection view's hops (`values::Source::Walk`), as a loop.
+            Source::Walk { parent, field, steps } => {
+                let mut value = self.resolve(parent)?;
+                for _ in 0..*steps {
+                    value = values::member(&value, field, &self.process.modules, None)?;
+                }
+                Ok(value)
+            }
         }
     }
 
@@ -5510,6 +5518,15 @@ fn source_text(source: &Source) -> String {
             format!("{}[{}]", source_text(parent), indices.join(", "))
         }
         Source::Proxy { parent } => source_text(parent),
+        Source::Walk { parent, field, steps } => {
+            let mut text = source_text(parent);
+            if *steps <= 4 {
+                (0..*steps).for_each(|_| text.push_str(&format!(".{field}")));
+            } else {
+                text.push_str(&format!(".{field}(x{steps})"));
+            }
+            text
+        }
     }
 }
 
