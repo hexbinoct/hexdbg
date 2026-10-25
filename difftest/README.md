@@ -180,6 +180,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
 | `Embedded` | built as a CI package is: every source embedded in the PDB (`EmbedAllSources`) and the build directory mapped to `/_/Embedded` (`PathMap`), so the text exists only in the PDB. No scenario (below, "Modules, loaded sources and embedded source"); the engine's `modules.rs`, `ppdb`'s corpus test and vscode-smoke use it |
 | `SourceLinked` | built as a package whose sources are linked, not embedded: the build directory mapped to `/_/SourceLinked`, the SDK's own SourceLink generation off and `sourcelink.json` given to the compiler instead, sending `/_/SourceLinked/*` to `http://127.0.0.1:28461/hexdbg/SourceLinked/*` -- a server the tests run, so nothing needs the internet. Three documents: one the server has, one it answers with another revision, one it does not have. No scenario (below, "SourceLink"); the engine's `sourcelink.rs` and vscode-smoke's eighth session use it |
+| `Modern` | added 2026-10-25 (below, "Modern C#: a bug hunt"): a multi-line switch expression with a `when` arm, a static and a capturing local function in one statement, an async chain whose continuations run inline inside the completion of the method each awaited (`Task.Delay` underneath, so every await suspends), and an async iterator consumed by `await foreach`; the synchronous shapes run last. Scenario `modern.json`; the engine's `modern.rs` and `ppdb`'s corpus test use it too |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
@@ -4529,6 +4530,141 @@ carries the SDK's generated SourceLink map to this repository's GitHub remote, w
 consulted for a document that is a file), and nothing is allowed by default. `basics` and
 `stepping` run live on the change, green with nothing new. `corpus/SourceLinked` is new and
 has no scenario.
+
+### Modern C#: a bug hunt over the non-evaluator surface (2026-10-25, linux-x64)
+
+An agent drove hexdbg and netcoredbg side by side over DAP (a scratch client on
+`dapclient.py`, transcripts diffed as text) through scratch programs using records and
+`with`, `init`/`required` members, primary constructors, multi-line switch expressions with
+`when`, static and capturing local functions, static lambdas, lambdas capturing loop
+variables, iterators, `IAsyncEnumerable`/`await foreach`, `using` and `await using`
+declarations, `catch when`, `try`/`finally` with a return, constrained generics, `ref
+struct`/`Span<T>`/`stackalloc`, tuples and deconstruction, interpolation, `checked`, LINQ
+query syntax, collection expressions, top-level statements and file-scoped namespaces --
+comparing which lines bind, where each step (in, over, out, step-in targets, set next
+statement, just-my-code and step filtering off) lands, the stack, the locals and the
+exception stops. A difference was a lead, decided from the C# semantics, the PDB
+(`tools/pdbdump`, and the IL) and the runtime, not from netcoredbg. Four were hexdbg's and
+are fixed, with engine tests that fail with the fix switched off
+(`hexdbg/crates/engine/tests/modern.rs`, and two in `ppdb/tests/corpus.rs`) on a new corpus
+program, `corpus/Modern`, and a standing scenario, `modern.json`:
+
+- **A breakpoint on the first line of a multi-line switch expression's statement never
+  stopped** (`var result = o switch { ... };`). `resolve_line` took the point ending soonest
+  at or after the line -- netcoredbg's rule (`SymbolReader.ResolveBreakPoints`,
+  `Position.First`) -- and every arm's point ends before the statement's, so the line bound
+  to the first arm and stopped only when that arm was taken. Now a soonest point that starts
+  *below* the line, inside a statement starting on (or spanning) it, gives way to that
+  statement: the outermost point starting on the line, else the innermost spanning it. An
+  arm's own line still binds to the arm. netcoredbg has the same hole (recorded `gap` on it
+  in `modern.json`); sharpdbg binds the statement, as hexdbg now does. The binding-sensitive
+  scenarios (`nc-srcbreakpointresolve`, `nc-breakpoint`, `collections`, `gates`, `basics`,
+  `shapes`) re-ran live, green, nothing moved.
+- **`stepInTargets` left out local functions** -- any callee with a generated name was
+  dropped, and a local function is the user's own method under one
+  (`<Compute>g__Twice|4_0`). Listed now by the name it was written with (`Program.Twice`);
+  a lambda's body and a record's `<Clone>$` still are not. Neither oracle has the request.
+- **A step out of an async method that had been resumed landed in the method it awaited**,
+  at that method's `}`: `Middle` resumes after `await Inner()` inside `Inner`'s `SetResult`,
+  so the frame below `Middle`'s `MoveNext` is `Inner`'s, already finished, and the completion
+  breakpoint's rule ("a user frame waiting below is a step out away") took it for the
+  caller. The same for a step over the resumed method's `}` (a step out), and for `async
+  Main`'s continuation run inline under another method. The rule now holds only when the
+  `MoveNext` is in its first, synchronous segment (`AsyncMethodBuilderCore.Start` below it);
+  a resumed method's caller is the one awaiting its task, read off the heap by
+  `frames::async_callers` (the `[Async]` frames' walk), and the step waits for that caller's
+  continuation at its await's resume offset, on whichever thread it runs, filtered on the
+  instance; resumed with nobody awaiting (a blocking wait on `async Main`'s task) there is
+  nothing to step out to and the program runs on, as netcoredbg's does. netcoredbg landed in
+  the awaiting caller all along (`SetNotificationForWaitCompletion`); the arms now agree.
+  `nc-asyncstepping`, `nc-nojmcasyncstepping`, `asyncchain`, `stepping`, `asynciter`,
+  `nc-stepping` and `nc-nojmcnofilterstepping` re-ran live, green, nothing moved -- the
+  awaiting-caller landing is the same resume label the old step-in-through-the-runtime route
+  reached when the continuation ran inline.
+- **An async iterator's step out ran past every `yield return`** -- to the next iteration's
+  breakpoint, or the end -- and a step over a `yield return` went on into `Produce`'s next
+  iteration: an async iterator hands each value over at `<>v__promiseOfValueOrEnd
+  .SetResult(true)`, which the PDB does not mark (it records the awaits, not the yields), so
+  only the method's end was a completion point. The hand-overs are read off the IL now
+  (`ldarg.0; ldflda <>v__promiseOfValueOrEnd; ldc.i4.1; call SetResult`, Roslyn's lowering)
+  and are completion points; a step over a statement that leaves to one is a step out; and
+  the consumer awaiting the iterator is found through the promise's `_continuationState`
+  (the consumer's state-machine box), so the step lands in the `await foreach` -- and the
+  `[Async]` frames now continue below an async iterator to its consumer. netcoredbg's step
+  out of `Produce` did not come back within 30 s in the scratch runs, and its step over the
+  `yield return` landed in the next iteration as hexdbg's did; not in `modern.json`, whose
+  scripts stay where both oracles answer.
+
+`modern.json` runs netcoredbg, sharpdbg and hexdbg on .NET 10 only: under a timer-woken
+continuation the stack is twenty frames of runtime plumbing whose composition is the runtime
+axis's recorded difference, and the scenario is about where the user's frames are. Its
+classes: the two recorded naming rules and the pending wording (reused verbatim);
+verified-before-launch (`expected`, reused); netcoredbg's switch-statement binding (`gap`
+on netcoredbg, both pairings); and at `middle_after` the frame count, hexdbg's and
+sharpdbg's pool-thread bottom and awaiting-caller frames against netcoredbg's physical
+stack (`expected`, value-keyed). The program runs its synchronous shapes last so that the
+stop netcoredbg never makes does not shift the stops both make out of comparison (stops are
+compared where their markers line up).
+
+Left, each with why:
+
+- **A breakpoint on a query clause** (`where d > 1`, `orderby d`, `select d * 10` on lines
+  below `from`) binds to the query statement's first line in hexdbg and netcoredbg alike;
+  the clause's lambda wholly inside the statement's span is the "lambda passed as an
+  argument" case `resolve_line` binds to the call. Roslyn's breakpoint spans (what Visual
+  Studio uses) put such a breakpoint in the clause's lambda, but they decide by the token
+  at the position: for `.Where(x => x > 1)` on a continuation line the same rule picks the
+  statement. Telling the two apart needs the source text, which binding does not read
+  today. Shared, so no divergence; a deliberate change, not a fix.
+- **An exception rethrown through `ExceptionDispatchInfo` stops with no user frame** -- every
+  unhandled exception out of `async Main`, or any awaited fault: the stop is `EDI.Throw`
+  under `TaskAwaiter` under the `<Main>` stub, and under `onRequest` and `never`
+  `exceptionInfo` has no `stackTrace` (the `StackTrace` getter is a call, render.rs).
+  netcoredbg replaces the stack with frames parsed from a func-eval'd `$exception.StackTrace`
+  whenever the top frame has no line (`GetManagedStackTrace`), which is how its stop shows the
+  throw site. Not changed in this pass.
+- **"User-unhandled" for an exception escaping an `async Task` method**: neither arm stops,
+  and that is right -- the handler is `MoveNext`'s own catch, user code, and Roslyn records
+  the async catch-handler offset (the debugger's marker for "this catch is the builder's")
+  only for `async void`: measured, absent on every `Task`-returning `MoveNext` of the scratch
+  programs and present (IL_0079) on the one `async void`. An `async void`'s throw then ends
+  unhandled on a pool thread with no user frame on both arms (netcoredbg shows the throw line
+  through the stack-trace substitution above). Stopping user-unhandled at the throw from that
+  offset is possible and not built.
+- **A step out of an `async void` that throws** lands on the `throw` line (the stepper stops in
+  `MoveNext`'s generated catch, hidden code shown as the line before it); netcoredbg stops on
+  the unhandled exception. Minor; not changed.
+- **netcoredbg defects, no hexdbg change**: in a `catch` block (and the `finally` and filter
+  cases alike) netcoredbg's stack lists the frames the exception already unwound --
+  `Thrower.Sync` at its `throw` and the parent again at its call -- above the parent, where the
+  logical stack (hexdbg's) has the catching frame and its callers only; a step over a `throw`
+  inside a `try` with a `catch when` visits the `throw` and the `when` twice each (hexdbg:
+  `throw`, `when`, `{`, the catch body); and a step out of a record's copy constructor
+  (`point with { Y = 5 }`, through `<Clone>$`) lands on the next statement rather than back in
+  the unfinished `with` expression.
+- **Rendering under `onRequest`, the recorded design rather than defects**: a `ValueTuple`,
+  a record and a `Span<T>` local read "not evaluated: this needs a call to ... ToString", and
+  a span's expansion is that `ToString` (`System.Span<Int32>[4]`), not its elements -- a
+  span's elements need the held JIT placeholders (`wip/spans-2026-10-24`, NEXT.md question
+  1); netcoredbg shows `_reference`/`_length` and no elements either.
+- **Evaluator-side, left to that work** (`eval/`): a delegate's `Target` row reads "may need the
+  type initializer of 'nint' to run first" (`System.IntPtr` has no type initializer; the
+  getter's read of `IntPtr.Zero` answers with no storage), and `IEnumerator.Current` of a LINQ
+  iterator, an `object` holding a boxed `int`, reads "its value is of type 'object', which is
+  not rendered yet" (`eval/getter.rs`).
+
+Agreed on, and so not leads: records' generated members (the copy constructor through
+`<Clone>$`, `Deconstruct` not entered), `init` and `required` setters stepped through under
+step filtering and entered without it, primary-constructor captures and field initialisers,
+local functions and lambdas entered and left alike, a closure's captured loop variable (the
+shared `i` and the per-iteration `copy`) in its locals, iterators, `using` disposal entered
+from the `}` (twice, inner first), `await using`, `try`/`finally` with a `return`, `checked`
+overflow caught, collection expressions, tuples and deconstruction, filters' frames during the
+filter (the filter's frame and the throw's frame, both live), every other line of the
+binding probe (40 lines across the shapes), and just-my-code off stepping from `ToList()`
+into the query's lambdas. Set next statement (hexdbg only) moved within a switch, an
+iterator, an async method and around a `stackalloc`, and refused out of a `catch` and a
+`finally` with the runtime's own HRESULT.
 
 ## Reported upstream
 

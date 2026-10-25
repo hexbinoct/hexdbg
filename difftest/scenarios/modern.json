@@ -1,0 +1,41 @@
+{
+  "name": "modern",
+  "project": "../corpus/Modern",
+  "source": "Program.cs",
+  "variables_depth": 1,
+  "breakpoints": [
+    {
+      "marker": "switch_statement",
+      "steps": [
+        "over"
+      ]
+    },
+    {
+      "marker": "middle_after",
+      "steps": [
+        "out",
+        "over"
+      ]
+    },
+    {
+      "marker": "outer_end",
+      "steps": [
+        "over"
+      ]
+    }
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}
