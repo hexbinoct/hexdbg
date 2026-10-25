@@ -614,7 +614,15 @@ fn walk_steps(
                 // lives, so this needs no func-eval: `element_by_position` answers an
                 // array of any rank and that view, and nothing else.
                 let positions: Vec<i64> = indices.iter().map(|i| i64::from(*i)).collect();
-                current = match explained(values::element_by_position(&current, &positions, modules), &note)? {
+                let by_position = match explained(values::element_by_position(&current, &positions, modules), &note)? {
+                    // An integer key of a keyed collection view: `values::view_lookup`.
+                    None if indices.len() == 1 => match view_key(i32::try_from(indices[0]).map_or(CsValue::UInt(indices[0]), CsValue::Int), true) {
+                        Some(key) => explained(values::view_lookup(&current, &key, modules), &note)?,
+                        None => None,
+                    },
+                    other => other,
+                };
+                current = match by_position {
                     Some(element) => element,
                     // Anything else is C#'s *indexer* -- `simpleInt[0]`, `dictis[4]` -- a
                     // property that takes arguments, which M4 runs the way M2 runs a plain
@@ -1119,6 +1127,29 @@ pub(super) fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, fr
         return None;
     }
     parse_primitive(&described.value, &described.type_name)
+}
+
+/// A key a collection view can look up (`values::view_lookup`, 2026-10-25), from an
+/// evaluated indexer argument and whether it was written as a constant. `None` for a value
+/// that is not an integral, `char`, `bool` or non-null `string`, which the view does not
+/// answer.
+pub(super) fn view_key(value: CsValue, constant: bool) -> Option<crate::collections::KeyArg> {
+    use crate::collections::{Integral, KeyArg};
+    let integral = |value: i128, ty: Integral| Some(KeyArg::Integral { value, ty, constant });
+    match value {
+        CsValue::SByte(v) => integral(v.into(), Integral::SByte),
+        CsValue::Byte(v) => integral(v.into(), Integral::Byte),
+        CsValue::Short(v) => integral(v.into(), Integral::Short),
+        CsValue::UShort(v) => integral(v.into(), Integral::UShort),
+        CsValue::Int(v) => integral(v.into(), Integral::Int),
+        CsValue::UInt(v) => integral(v.into(), Integral::UInt),
+        CsValue::Long(v) => integral(v.into(), Integral::Long),
+        CsValue::ULong(v) => integral(v.into(), Integral::ULong),
+        CsValue::Char(c) => Some(KeyArg::Char(c)),
+        CsValue::Bool(b) => Some(KeyArg::Bool(b)),
+        CsValue::String(s) => Some(KeyArg::String(s)),
+        _ => None,
+    }
 }
 
 pub(super) fn parse_primitive(text: &str, type_name: &str) -> Option<CsValue> {

@@ -991,12 +991,20 @@ pub(crate) struct Backing {
     /// The elements are `KeyValuePair<K,V>`s presented as a dictionary's are, named by key
     /// (`Layout::Pairs`: a `SortedDictionary`'s tree).
     pub(crate) pairs: bool,
+    /// Only one half of each pair is presented, as `[0]`, `[1]`, …: the value read through a
+    /// dictionary's `KeyCollection` or `ValueCollection` (`Layout::Projected`).
+    pub(crate) project: Option<collections::Part>,
 }
 
 impl Backing {
     /// The path to the object the elements come out of.
     fn source(&self, of_value: &Source) -> Source {
         self.hops.iter().fold(of_value.clone(), |acc, f| Source::Member { parent: Box::new(acc), name: (*f).to_string() })
+    }
+
+    /// Whether a child is named by its key: a dictionary's, not one half of it.
+    pub(crate) fn keyed(&self) -> bool {
+        (self.pairs || self.layout.is_keyed()) && self.project.is_none()
     }
 }
 
@@ -1008,14 +1016,35 @@ fn backing(peeled: &Peeled, modules: &Modules) -> Option<Backing> {
     let mut ty = peeled.ty.clone();
     let mut hops: Vec<&'static str> = Vec::new();
     let mut pairs = false;
-    // `Collection<T>` wraps a `List<T>` and nothing in the table nests deeper; the cap is
-    // so that a future entry pointing at itself cannot spin here.
+    let mut project = None;
+    // `Collection<T>` wraps a `List<T>`, and the deepest chain is a `SortedDictionary`'s
+    // `KeyCollection` -> the dictionary -> its tree; the cap is so that a future entry
+    // pointing at itself cannot spin here.
     for _ in 0..3 {
         let (layout, class, module_idx, token) = layout_of(&ty, modules)?;
         let module = modules.get(module_idx)?;
         // Every field the layout reads is where it expects, or there is no view.
         if collections::refusal(layout, |f| declares_field(module, token, f)).is_some() {
             return None;
+        }
+        // A projection is only ever of a dictionary's pairs, read as the dictionary's view
+        // reads them; anything else under `_dictionary` is not what this expects.
+        if project.is_some() && hops.len() == 1 && !matches!(layout, Layout::Entries { key: Some(_), .. } | Layout::Pairs { .. }) {
+            return None;
+        }
+        if let Layout::Projected { field, part } = layout {
+            if !hops.is_empty() {
+                return None;
+            }
+            let inner = peel(&field_of(&object, &class, module, token, field).ok()?).ok()?;
+            if inner.is_null {
+                return None;
+            }
+            object = inner.value.cast::<ICorDebugObjectValue>().ok()?;
+            ty = inner.ty.clone();
+            hops.push(field);
+            project = Some(part);
+            continue;
         }
         if let Layout::Delegated { field } | Layout::Pairs { field } = layout {
             let inner = peel(&field_of(&object, &class, module, token, field).ok()?).ok()?;
@@ -1033,7 +1062,7 @@ fn backing(peeled: &Peeled, modules: &Modules) -> Option<Backing> {
         } else {
             element_count(&object, &class, module, token, layout)?
         };
-        return Some(Backing { layout, object, ty, class, module_idx, token, hops, count, pairs });
+        return Some(Backing { layout, object, ty, class, module_idx, token, hops, count, pairs, project });
     }
     None
 }
@@ -1149,7 +1178,7 @@ fn walked_children(
     start: usize,
     end: usize,
 ) -> Vec<Variable> {
-    let keyed = view.pairs || view.layout.is_keyed();
+    let keyed = view.keyed();
     crate::walked::elements(view, modules, start, end)
         .into_iter()
         .enumerate()
@@ -1189,7 +1218,7 @@ fn path_source(base: &Source, path: &[collections::Step]) -> Source {
 /// The path to a walked view's child by name: `[i]` found by position, a keyed child by
 /// matching the names the expansion gives, so a write follows a route a read produced.
 fn walked_child_source(view: &Backing, backing_source: &Source, name: &str, modules: &Modules) -> Option<Source> {
-    let keyed = view.pairs || view.layout.is_keyed();
+    let keyed = view.keyed();
     if !keyed {
         let i = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).and_then(|s| s.trim().parse::<usize>().ok())?;
         let found = crate::walked::elements(view, modules, i, i + 1).into_iter().next()?.ok()?;
@@ -1267,8 +1296,14 @@ fn entry_children(
     start: usize,
     end: usize,
 ) -> Result<Vec<Variable>> {
-    let Layout::Entries { entries, value, .. } = view.layout else {
+    let Layout::Entries { entries, value, key, .. } = view.layout else {
         return Ok(Vec::new());
+    };
+    // A `KeyCollection` or `ValueCollection` reads one half of each entry, named by position.
+    let value = match (view.project, key) {
+        (Some(collections::Part::Keys), Some(key)) => key,
+        (Some(collections::Part::Keys), None) => return Ok(Vec::new()),
+        _ => value,
     };
     let array_value = field_of(&view.object, &view.class, module, view.token, entries)?;
     let peeled = peel(&array_value)?;
@@ -1278,7 +1313,8 @@ fn entry_children(
     let raw = peeled.value.cast::<ICorDebugArrayValue>()?;
     let array_source = Source::Member { parent: Box::new(backing_source.clone()), name: entries.to_string() };
     let mut out = Vec::new();
-    for (slot, name) in entry_slots(view, module, modules, frame, Some(end))?.into_iter().skip(start).take(end.saturating_sub(start)) {
+    for (i, (slot, name)) in entry_slots(view, module, modules, frame, Some(end))?.into_iter().enumerate().skip(start).take(end.saturating_sub(start)) {
+        let name = if view.project.is_some() { format!("[{i}]") } else { name };
         let entry = com_get!(raw, GetElementAtPosition => ICorDebugValue, slot as u32)?;
         let peeled_entry = peel(&entry)?;
         let class = com_get!(peeled_entry.ty, GetClass => ICorDebugClass)?;
@@ -1469,7 +1505,30 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
     }
     let Some(module) = modules.get(view.module_idx) else { return Ok(None) };
     let backing_source = view.source(source);
+    // A key is where its entry was filed: written in place it would sit in the wrong hash
+    // bucket, or out of order in the tree, and the program could no longer find it. The
+    // program cannot write one through a `KeyCollection` either (`IsReadOnly`).
+    if view.project == Some(collections::Part::Keys) {
+        return msg(format!("'{name}' is a dictionary's key, which cannot be set: the entry would stay where its old key put it"));
+    }
+    // The same for an element of the two immutable sets, which is its own key.
+    if module.metadata.type_def_full_name(view.token).is_ok_and(|full| collections::elements_are_keys(&full)) {
+        return msg(format!("'{name}' is an element of a set, which is filed by its value and cannot be set in place"));
+    }
     match view.layout {
+        Layout::Entries { entries, value, .. } if view.project.is_some() => {
+            let Some(i) = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).and_then(|s| s.trim().parse::<usize>().ok()) else {
+                return Ok(None);
+            };
+            let Some((slot, _)) = entry_slots(&view, module, modules, None, Some(i + 1))?.into_iter().nth(i) else {
+                return Ok(None);
+            };
+            let array = Source::Member { parent: Box::new(backing_source), name: entries.to_string() };
+            Ok(Some(Source::Member {
+                parent: Box::new(Source::Element { parent: Box::new(array), indices: vec![slot as u32] }),
+                name: value.to_string(),
+            }))
+        }
         Layout::Entries { entries, value, .. } => {
             let Some((slot, _)) = entry_slots(&view, module, modules, None, None)?.into_iter().find(|(_, n)| n == name) else {
                 return Ok(None);
@@ -2454,6 +2513,20 @@ pub fn view_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -
     if !collections::indexes_by_position(view.layout) {
         return Ok(None);
     }
+    // The walked and windowed views (2026-10-25): element `i` is the view's own element `i`
+    // -- read the way the expansion reads it, so `seg[0]` and the `[0]` row are one read --
+    // and past the end the indexer's own exception. Every type here is sealed or a struct,
+    // so no subclass can have declared an indexer of its own over it.
+    if let Some((exception, message)) = collections::out_of_range(view.layout) {
+        if index as usize >= view.count {
+            return Err(crate::walked::threw(exception, message));
+        }
+        return match crate::walked::elements(&view, modules, index as usize, index as usize + 1).into_iter().next() {
+            Some(Ok(element)) => Ok(Some(element.value)),
+            Some(Err(why)) => msg(format!("element {index} could not be read: {why}")),
+            None => msg(format!("element {index} could not be read")),
+        };
+    }
     let Layout::Prefix { array, .. } = view.layout else { return Ok(None) };
     if index as usize >= view.count {
         return msg("Index was outside the bounds of the array.");
@@ -2487,9 +2560,14 @@ pub fn element_by_position(
     modules: &Modules,
 ) -> Result<Option<ComPtr<ICorDebugValue>>> {
     let peeled = peel(v)?;
-    let positional = peeled.is_null
-        || peeled.value.cast::<ICorDebugArrayValue>().is_ok()
-        || backing(&peeled, modules).is_some_and(|view| collections::indexes_by_position(view.layout));
+    // A default `ImmutableArray<T>` has no array and so no view, and its indexer is
+    // `array![index]`: a NullReferenceException whatever the index (2026-10-25).
+    if !peeled.is_null && is_default_immutable_array(&peeled, modules) {
+        return msg(NULL_REFERENCE);
+    }
+    let view = if peeled.is_null { None } else { backing(&peeled, modules).filter(|view| collections::indexes_by_position(view.layout)) };
+    // A view's indexer takes one index; any other count is the indexer's overload question.
+    let positional = peeled.is_null || peeled.value.cast::<ICorDebugArrayValue>().is_ok() || (view.is_some() && indices.len() == 1);
     if !positional {
         return Ok(None);
     }
@@ -2498,7 +2576,11 @@ pub fn element_by_position(
         match u32::try_from(*i) {
             Ok(u) => flat.push(u),
             Err(_) if peeled.is_null => return msg(NULL_REFERENCE),
-            Err(_) => return msg("Index was outside the bounds of the array."),
+            // A negative position: the walked and windowed views' indexers throw their own.
+            Err(_) => match view.as_ref().and_then(|view| collections::out_of_range(view.layout)) {
+                Some((exception, message)) => return Err(crate::walked::threw(exception, message)),
+                None => return msg("Index was outside the bounds of the array."),
+            },
         }
     }
     if let [index] = flat[..] {
@@ -2508,6 +2590,136 @@ pub fn element_by_position(
         return Ok(Some(array_element(v, index, modules)?));
     }
     Ok(Some(array_element_at(v, &flat, modules)?))
+}
+
+/// The value's own type (not a base's): its metadata name, as the layout table names it.
+fn own_type_name(peeled: &Peeled, modules: &Modules) -> Option<String> {
+    let class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
+    let (module, token) = modules.for_class(&class).ok()?;
+    module.metadata.type_def_full_name(token).ok()
+}
+
+/// A default `ImmutableArray<T>`: the struct with a null `array`.
+fn is_default_immutable_array(peeled: &Peeled, modules: &Modules) -> bool {
+    own_type_name(peeled, modules).as_deref() == Some("System.Collections.Immutable.ImmutableArray`1")
+        && member(&peeled.value, "array", modules, None).is_ok_and(|a| is_null_reference(&a))
+}
+
+/// The C# key type a lookup by rendering can be exact for, from a dictionary's `TKey`.
+fn key_type(ty: &ComPtr<ICorDebugType>) -> Option<collections::KeyType> {
+    use collections::{Integral, KeyType};
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).ok()?;
+    Some(match et {
+        ELEMENT_TYPE_STRING => KeyType::String,
+        ELEMENT_TYPE_BOOLEAN => KeyType::Bool,
+        ELEMENT_TYPE_CHAR => KeyType::Char,
+        ELEMENT_TYPE_I1 => KeyType::Integral(Integral::SByte),
+        ELEMENT_TYPE_U1 => KeyType::Integral(Integral::Byte),
+        ELEMENT_TYPE_I2 => KeyType::Integral(Integral::Short),
+        ELEMENT_TYPE_U2 => KeyType::Integral(Integral::UShort),
+        ELEMENT_TYPE_I4 => KeyType::Integral(Integral::Int),
+        ELEMENT_TYPE_U4 => KeyType::Integral(Integral::UInt),
+        ELEMENT_TYPE_I8 => KeyType::Integral(Integral::Long),
+        ELEMENT_TYPE_U8 => KeyType::Integral(Integral::ULong),
+        _ => return None,
+    })
+}
+
+/// A key rendered the way `describe` renders a key of that type, so it can be matched
+/// against the names the view gives its children.
+fn key_rendering(key: &collections::KeyArg) -> String {
+    use collections::KeyArg;
+    match key {
+        KeyArg::Integral { value, .. } => value.to_string(),
+        KeyArg::Char(c) => char_text(*c),
+        KeyArg::Bool(b) => if *b { "true".into() } else { "false".into() },
+        KeyArg::String(s) => quote(s),
+    }
+}
+
+/// The runtime type of an object field's value, by metadata name; `None` for null.
+fn runtime_type_of(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<Option<String>> {
+    let peeled = peel(v).ok()?;
+    if peeled.is_null {
+        return Some(None);
+    }
+    Some(Some(own_type_name(&peeled, modules)?))
+}
+
+/// The comparer a keyed view's lookup would run, by runtime type (`collections::lookup_rule`
+/// says which are exact): `ConcurrentDictionary`'s `_tables._comparer`, `SortedDictionary`'s
+/// `_set.comparer.keyComparer`. `None` when it cannot be read, which is no answer.
+fn lookup_comparer(v: &ComPtr<ICorDebugValue>, outer: Layout, modules: &Modules) -> Option<Option<String>> {
+    match outer {
+        Layout::Buckets { tables } => runtime_type_of(&member(&member(v, tables, modules, None).ok()?, "_comparer", modules, None).ok()?, modules),
+        Layout::Pairs { field } => {
+            let pair_comparer = member(&member(v, field, modules, None).ok()?, "comparer", modules, None).ok()?;
+            if runtime_type_of(&pair_comparer, modules)?.as_deref() != Some("System.Collections.Generic.SortedDictionary`2.KeyValuePairComparer") {
+                return None;
+            }
+            runtime_type_of(&member(&pair_comparer, "keyComparer", modules, None).ok()?, modules)
+        }
+        _ => None,
+    }
+}
+
+/// `c[key]` answered out of a keyed view (2026-10-25): `ConcurrentDictionary<K,V>` and
+/// `SortedDictionary<K,V>`, by finding the child the view names by that key. `Ok(None)`
+/// wherever that would not be the program's own lookup, and the caller asks the indexer as
+/// it did before: a subclass (which may declare its own indexer), a key type whose
+/// rendering is not exact, a comparer the program chose (`collections::lookup_rule`), a key
+/// that does not convert to `TKey`, and a key not found under a comparer that might call a
+/// differently spelt key equal. A key not found where the rule is exact is the indexer's
+/// `KeyNotFoundException`; a walk that ends early is said, not taken for "not there".
+pub fn view_lookup(v: &ComPtr<ICorDebugValue>, key: &collections::KeyArg, modules: &Modules) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let peeled = peel(v)?;
+    if peeled.is_null {
+        return Ok(None);
+    }
+    let Some(outer) = own_type_name(&peeled, modules).and_then(|full| collections::layout_for(&full)) else { return Ok(None) };
+    if !collections::looks_up_by_key(outer) {
+        return Ok(None);
+    }
+    let Some(key_type) = crate::types::type_parameters(&peeled.ty).ok().and_then(|args| args.first().and_then(key_type)) else { return Ok(None) };
+    let Some(comparer) = lookup_comparer(v, outer, modules) else { return Ok(None) };
+    let Some(rule) = collections::lookup_rule(outer, key_type, comparer.as_deref()) else { return Ok(None) };
+    let Some(key) = collections::convert_key(key, key_type) else { return Ok(None) };
+    let target = key_rendering(&key);
+    // A string read out of the program with a lone surrogate in it renders with U+FFFD, so
+    // a target that has one could be any of several keys.
+    if target.contains('\u{FFFD}') {
+        return Ok(None);
+    }
+    let Some(view) = backing(&peeled, modules) else { return Ok(None) };
+    let mut stopped = None;
+    for found in crate::walked::elements(&view, modules, 0, view.count) {
+        let element = match found {
+            Ok(element) => element,
+            Err(why) => {
+                stopped.get_or_insert(why);
+                continue;
+            }
+        };
+        let rendered = element.key.as_ref().and_then(|k| describe(k, modules, None).ok()).filter(|d| matches!(d.expand, Expand::No)).map(|d| d.value);
+        match rendered {
+            Some(text) if text == target => return Ok(Some(element.value)),
+            Some(_) => {}
+            None => {
+                stopped.get_or_insert_with(|| "a key could not be read".to_string());
+            }
+        }
+    }
+    if let Some(why) = stopped {
+        return msg(format!("the key {target} was not found among the entries that could be read, and the rest could not be: {why}"));
+    }
+    match rule {
+        collections::LookupRule::Exact => {
+            let (exception, message) = collections::key_not_found(&key);
+            Err(crate::walked::threw(exception, &message))
+        }
+        collections::LookupRule::FoundOnly => Ok(None),
+    }
 }
 
 /// An element of an array value by flat position.

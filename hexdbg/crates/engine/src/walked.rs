@@ -20,11 +20,21 @@
 
 use icordebug::*;
 
-use crate::collections::{self, Layout, Step, BUCKET, CONCURRENT_NODE, COUNTED_NODE, LINKED_NODE, PAIR, SEGMENT, STACK_NODE, TABLES, TREE_NODE, TRIE_NODE};
+use crate::collections::{self, Layout, Part, Step, BAG_QUEUE, BUCKET, CONCURRENT_NODE, COUNTED_NODE, LINKED_NODE, PAIR, SEGMENT, STACK_NODE, TABLES, TREE_NODE, TRIE_NODE};
 use crate::module::Modules;
 use crate::values::{self, Backing};
 
 type V = ComPtr<ICorDebugValue>;
+
+/// What a view's indexer throws, answered out of the view without running it (2026-10-25):
+/// past the end of a windowed or walked view, or a key not in a keyed one. The program's own
+/// exception, by type and message. Today an engine-raised throw is carried as the message
+/// the surface renders, as `values::view_element`'s own past-the-end read for `List<T>` is;
+/// when the evaluator's typed throw lands (`Error::Thrown`, EVALUATOR.md section 8 question
+/// 4) this is the one place that becomes `Error::thrown(type_name, sentence, None)`.
+pub(crate) fn threw(type_name: &str, message: &str) -> crate::Error {
+    crate::Error::Message(format!("{type_name}: {message}"))
+}
 
 /// One element a walk reached: its value, its key where the collection is a dictionary,
 /// and its path from the object the view reads.
@@ -141,6 +151,41 @@ fn segments(me: &V, head: &str, modules: &Modules) -> Option<Vec<Segment>> {
     Some(out)
 }
 
+/// A `ConcurrentBag<T>.WorkStealingQueue` as the view reads it: its count, and where its
+/// elements are in `ToArray`'s order, or `None` when it is not at rest.
+struct BagQueue {
+    count: i32,
+    array: Option<ComPtr<ICorDebugArrayValue>>,
+    slots: Option<Vec<usize>>,
+}
+
+/// The queues of a `ConcurrentBag<T>` from `head` along `_nextQueue`, the order
+/// `CopyFromEachQueueToArray` copies them in; `None` when a queue is not the expected shape
+/// (no view). The first queue's fields are all checked, so a layout that has moved is no
+/// view rather than a view of unreadable elements.
+fn bag_queues(me: &V, head: &str, modules: &Modules) -> Option<Vec<BagQueue>> {
+    let q = BAG_QUEUE;
+    let mut out = Vec::new();
+    let mut current = node(me, head, modules);
+    while let Some(queue) = current {
+        if out.len() >= collections::WALK_CAP {
+            return None;
+        }
+        let read = |name: &str| int_field(&queue, name, modules).and_then(|v| i32::try_from(v).ok());
+        let (h, t, added, stolen, operation) = (read(q.head)?, read(q.tail)?, read(q.added)?, read(q.stolen)?, read(q.operation)?);
+        let (array, length) = array(&field(&queue, q.array, modules)?)??;
+        let mask = read(q.mask)?;
+        if i64::from(mask) != length as i64 - 1 {
+            return None;
+        }
+        let count = added.checked_sub(stolen)?;
+        let slots = collections::bag_slots(h, t, added, stolen, operation, length);
+        out.push(BagQueue { count, array: Some(array), slots });
+        current = node(&queue, q.next, modules);
+    }
+    Some(out)
+}
+
 /// How many elements a walked or windowed view has, cheaply where the type keeps a count;
 /// `None` when the fields are not what the layout expects, which is no view. The first
 /// node's fields are checked here, once, rather than found missing element by element.
@@ -168,7 +213,7 @@ pub(crate) fn count(object: &ComPtr<ICorDebugObjectValue>, layout: Layout, modul
             }
             count_field(&r, COUNTED_NODE.count, modules)
         }
-        Layout::Trie { root, count } => {
+        Layout::Trie { root, count, .. } => {
             let r = node(&me, root, modules)?;
             if !has_all(&r, &[TRIE_NODE.left, TRIE_NODE.right, TRIE_NODE.bucket], modules) {
                 return None;
@@ -189,6 +234,16 @@ pub(crate) fn count(object: &ComPtr<ICorDebugObjectValue>, layout: Layout, modul
             Some(n)
         }
         Layout::Segments { head } => Some(segments(&me, head, modules)?.iter().map(|s| s.count).sum()),
+        // `DangerousCount`, which `Count` returns once the bag is frozen: each queue's adds
+        // and takes less its steals, summed. A queue not at rest still counts, as the
+        // program's own count would once it had waited; its elements are said in place.
+        Layout::Bag { head } => {
+            let mut n = 0usize;
+            for queue in bag_queues(&me, head, modules)? {
+                n = n.checked_add(usize::try_from(queue.count).ok()?)?;
+            }
+            Some(n)
+        }
         Layout::Chain { head } => {
             // No count field: the count is the walk, and a walk that reaches the cap has no
             // honest count to give, so no view.
@@ -264,7 +319,8 @@ pub(crate) fn elements(view: &Backing, modules: &Modules, start: usize, end: usi
             Some(r) => (start..end).map(|i| counted(&r, i, modules).map(|(n, steps)| (n, [vec![Step::Field(root)], steps].concat()))).map(|f| item(f, COUNTED_NODE.item, modules)).collect(),
             None => (start..end).map(|_| Err("the list has no root node".to_string())).collect(),
         },
-        Layout::Trie { root, .. } => trie(&me, root, view.count, start, end, modules),
+        Layout::Trie { root, pairs, .. } => trie(&me, root, view.count, start, end, pairs, modules),
+        Layout::Bag { head } => bag(&me, head, view.count, start, end, modules),
         Layout::Buckets { tables } => buckets(&me, tables, view.count, start, end, modules),
         Layout::Segments { head } => queue(&me, head, start, end, modules),
         Layout::Chain { head } => collections::ring(node(&me, head, modules), view.count, start, end, STACK_NODE.next, |n| node(n, STACK_NODE.next, modules), |_, _| false)
@@ -280,10 +336,68 @@ pub(crate) fn elements(view: &Backing, modules: &Modules, start: usize, end: usi
         _ => Vec::new(),
     };
     if view.pairs {
-        found.into_iter().map(|slot| slot.and_then(|e| pair(e, modules))).collect()
+        found.into_iter().map(|slot| slot.and_then(|e| pair(e, modules)).map(|e| half(e, view.project))).collect()
     } else {
         found
     }
+}
+
+/// One half of a pair, for a `KeyCollection` or `ValueCollection` (`Layout::Projected`): the
+/// key, on a path ending in the pair's `key` field, or the value without its key. The
+/// whole pair when nothing is projected.
+fn half(e: Element, project: Option<Part>) -> Element {
+    match (project, e.key) {
+        (Some(Part::Keys), Some(key)) => {
+            let mut path = e.path;
+            // The pair's path ends in its `value` field; the key is beside it.
+            path.pop();
+            path.push(Step::Field(PAIR.key));
+            Element { value: key, key: None, path }
+        }
+        (Some(Part::Values), _) => Element { value: e.value, key: None, path: e.path },
+        (_, key) => Element { value: e.value, key, path: e.path },
+    }
+}
+
+/// `ConcurrentBag<T>`: queue by queue, each from its tail, as `ToArray` copies it; a queue
+/// stopped in the middle of an add, a take or a steal is said in the place of each of its
+/// elements rather than read half-changed.
+fn bag(me: &V, head: &'static str, count: usize, start: usize, end: usize, modules: &Modules) -> Vec<Slot> {
+    let Some(queues) = bag_queues(me, head, modules) else {
+        return (start..end).map(|_| Err("the bag's queues could not be read".to_string())).collect();
+    };
+    let mut out = Vec::with_capacity(end - start);
+    let mut at_ = 0usize;
+    for (q, queue) in queues.iter().enumerate() {
+        let size = usize::try_from(queue.count).unwrap_or(0);
+        for k in 0..size {
+            let i = at_ + k;
+            if i >= end {
+                return out;
+            }
+            if i < start {
+                continue;
+            }
+            let slot = match (&queue.slots, &queue.array) {
+                (Some(slots), Some(array_)) => {
+                    let index = slots[k];
+                    at(array_, index).map(|value| Element {
+                        value,
+                        key: None,
+                        path: vec![Step::Field(head), Step::Walk(BAG_QUEUE.next, q as u32), Step::Field(BAG_QUEUE.array), Step::Index(index as u32)],
+                    })
+                    .ok_or_else(|| "a slot could not be read".to_string())
+                }
+                _ => Err("an add, take or steal on this element's queue had not finished when the program stopped".to_string()),
+            };
+            out.push(slot);
+        }
+        at_ += size;
+    }
+    if at_ < end {
+        out.extend((at_.max(start)..end).map(|_| Err(format!("the bag holds {at_} elements, but its count is {count}"))));
+    }
+    out
 }
 
 /// A node's element, read out of its `item` field, with that field on the path.
@@ -332,9 +446,9 @@ fn sliced(me: &V, a: &'static str, offset: usize, start: usize, end: usize, modu
         .collect()
 }
 
-/// `ImmutableDictionary<K,V>`: the trie's buckets in order, each its first pair and then
-/// its collisions, `start..end` of `count`.
-fn trie(me: &V, root: &'static str, count: usize, start: usize, end: usize, modules: &Modules) -> Vec<Slot> {
+/// `ImmutableDictionary<K,V>` (`pairs`) and `ImmutableHashSet<T>`: the trie's buckets in order,
+/// each its first element and then its collisions, `start..end` of `count`.
+fn trie(me: &V, root: &'static str, count: usize, start: usize, end: usize, pairs: bool, modules: &Modules) -> Vec<Slot> {
     let mut children = |n: &V, right: bool| node(n, if right { TRIE_NODE.right } else { TRIE_NODE.left }, modules).and_then(|c| non_empty(c, TRIE_NODE.left, modules));
     let first = node(me, root, modules).and_then(|r| non_empty(r, TRIE_NODE.left, modules));
     let mut walk = collections::InOrder::new(first, TRIE_NODE.left, TRIE_NODE.right, &mut children);
@@ -384,7 +498,7 @@ fn trie(me: &V, root: &'static str, count: usize, start: usize, end: usize, modu
                     None => Err("a bucket's collisions could not be read".to_string()),
                 }
             };
-            out.push(slot.and_then(|e| pair(e, modules)));
+            out.push(if pairs { slot.and_then(|e| pair(e, modules)) } else { slot });
         }
         at_ += size;
     }

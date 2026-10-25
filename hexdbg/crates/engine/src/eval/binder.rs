@@ -929,6 +929,11 @@ fn continue_chain_kept<'a>(
                     Some(indices) => super::explained(values::element_by_position(&value, &indices, modules), &note)?,
                     None => None,
                 };
+                // A keyed collection view answers the lookups it can make exactly (2026-10-25).
+                let by_position = match by_position {
+                    None => super::explained(view_lookup(&value, &evaluated, frame, modules), &note)?,
+                    found => found,
+                };
                 current = match by_position {
                     Some(element) => Carried::Live(element),
                     None => {
@@ -1745,6 +1750,21 @@ fn attribute_string(blob: &[u8]) -> Option<String> {
     let mut pos = 2usize;
     let len = types::compressed_at(blob, &mut pos)? as usize;
     String::from_utf8(blob.get(pos..pos.checked_add(len)?)?.to_vec()).ok()
+}
+
+/// `receiver[key]` answered out of a keyed collection view (`values::view_lookup`), or
+/// `None` -- the indexer's to answer -- for any other argument list or receiver.
+fn view_lookup(value: &ComPtr<ICorDebugValue>, args: &[Arg], frame: &FrameInfo, modules: &Modules) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let [arg] = args else { return Ok(None) };
+    let key = match &arg.value {
+        Carried::Computed(v) => Some(v.clone()),
+        Carried::Live(v) => super::primitive_of(v, modules, frame),
+        _ => None,
+    };
+    match key.and_then(|key| super::view_key(key, arg.constant)) {
+        Some(key) => values::view_lookup(value, &key, modules),
+        None => Ok(None),
+    }
 }
 
 /// Every argument read as an integer, or `None` if any is not one -- indices a receiver

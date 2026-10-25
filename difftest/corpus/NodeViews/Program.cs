@@ -127,6 +127,54 @@ public static class Program
 
         var points = new LinkedList<Point>([new(1, 2), new(3, 4)]);
 
+        // 2026-10-25, the second batch. An AVL set filled out of order, one removed: 1, 3,
+        // 5, 7; and one whose comparer descends, so its order is the comparer's: 9, 6, 2.
+        var immSorted = ImmutableSortedSet.Create(5, 1, 7, 3, 9).Remove(9);
+        var immSortedDesc = ImmutableSortedSet.Create(Comparer<int>.Create((a, b) => b.CompareTo(a)), 2, 9, 6);
+
+        // A hash trie of single values whose comparer makes "x" and "xx" collide: x, xx, y.
+        var immHash = ImmutableHashSet.Create(new FirstLetter(), "x", "y", "xx");
+
+        // A bag filled from two threads, so two work-stealing queues, the newest first; and
+        // one taken back on this thread, which pops its own queue's last: 20, 10, 2, 1.
+        var bag = new ConcurrentBag<int>();
+        bag.Add(1);
+        bag.Add(2);
+        bag.Add(3);
+        var adder = new Thread(() =>
+        {
+            bag.Add(10);
+            bag.Add(20);
+        });
+        adder.Start();
+        adder.Join();
+        bag.TryTake(out _);
+
+        // The `.Keys` and `.Values` objects: a dictionary with a hole in its entries (b
+        // removed), and the sorted dictionary's, in key order.
+        var plain = new Dictionary<string, int> { ["c"] = 3, ["a"] = 1, ["b"] = 2, ["d"] = 4 };
+        plain.Remove("b");
+        var plainKeys = plain.Keys;
+        var plainValues = plain.Values;
+        var sortedKeys = sortedDict.Keys;
+        var sortedValues = sortedDict.Values;
+
+        // Key lookups the views can answer exactly, and two they must not: an int key, an
+        // ordinal sorted dictionary, and two comparers that make a rendered-text match wrong
+        // (OrdinalIgnoreCase finds "A" for "a"; the sorted dictionary's default string
+        // comparer is the culture's).
+        var concurrentInt = new ConcurrentDictionary<int, string> { [1] = "one", [2] = "two", [3] = "three" };
+        var concurrentIgnoreCase = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["A"] = 1 };
+        var sortedInt = new SortedDictionary<long, string> { [30] = "thirty", [10] = "ten", [20] = "twenty" };
+        var sortedOrdinal = new SortedDictionary<string, int>(StringComparer.Ordinal) { ["b"] = 2, ["a"] = 1 };
+
+        // What each new view must equal, enumerated by the program itself.
+        Console.WriteLine($"[nodeviews] orders immSorted={string.Join(",", immSorted)} " +
+                          $"immSortedDesc={string.Join(",", immSortedDesc)} immHash={string.Join(",", immHash)} " +
+                          $"bag={string.Join(",", bag)} plainKeys={string.Join(",", plainKeys)} " +
+                          $"plainValues={string.Join(",", plainValues)} sortedKeys={string.Join(",", sortedKeys)} " +
+                          $"sortedValues={string.Join(",", sortedValues)}");
+
         Console.WriteLine($"[nodeviews] linked={linked.Count} words={linkedWords.Count} " +
                           $"empty={emptyLinked.Count} big={bigLinked.Count} set={sortedSet.Count} " +
                           $"descending={descending.Count} between={between.Count} " +
@@ -134,7 +182,9 @@ public static class Program
                           $"stack={stack.Count} concurrent={concurrent.Count} array={immArray.Length} " +
                           $"default={defaultArray.IsDefault} list={immList.Count} bigList={bigImmList.Count} " +
                           $"immDict={immDict.Count} segment={segment.Count} defaultSegment={defaultSegment.Count} " +
-                          $"observable={observable.Count} pq={pq.Count} points={points.Count}"); // BREAK: nodeviews
+                          $"observable={observable.Count} pq={pq.Count} points={points.Count} " +
+                          $"concurrentInt={concurrentInt.Count} ignoreCase={concurrentIgnoreCase.Count} " +
+                          $"sortedInt={sortedInt.Count} sortedOrdinal={sortedOrdinal.Count}"); // BREAK: nodeviews
     }
 }
 
