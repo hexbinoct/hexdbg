@@ -46,7 +46,20 @@ and `ArraySegment`, read field by field, so they show the same under every `func
 scenario `nodeviews`. **A modern-C# bug hunt** (agent): a switch-expression breakpoint that never
 stopped, local functions missing from step-in targets, a step out of a resumed async method that
 landed in the awaited method, async-iterator steps, and a rethrown exception's throw site; new
-scenario `modern`. Logpoint holes take `, h` / `, nq`; four stale ROADMAP §4A rows corrected.
+scenario `modern`. **Evaluator staples** (agent): **LINQ chains through their intermediates**
+(EVALUATOR.md §8 q8 stage 1 as written: `people.OrderBy(p => p.Age).First().Name`,
+`people.Where(..).Select(p => p.Name).First()`, `list.FindAll(..).Count`; a chain that *ends* at
+a built object is still refused), lambda return-type inference over classes, `nameof`,
+`default`, interpolated strings, `x is T`, array creation inside a chain, tuple literals.
+Logpoint holes take `, h` / `, nq`; four stale ROADMAP §4A rows corrected. Numbers after these
+merges (`4898f4d`): `cargo test` **490** green; vscode-smoke **232/232** (fifteen sessions); the
+extension's own VS Code test **20/20**; live and green on the merged binaries: `modern`,
+`stepping`, `asynciter`, `asyncchain`, `basics`, `gates`, `graphs`, `linq`, `collections`,
+`display`, `views`, `generics`, `members`, `shapes`, `comparer`, `nodeviews`, `nc-evaluate`,
+`nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic`, `nc-nojmcasyncstepping`,
+`nc-stepping`, `nc-breakpoint`, `nc-srcbreakpointresolve`, `nc-exceptionbreakpoint`,
+`nc-unhandledexception`, and `nc-asyncstepping` on a re-run (the first run's netcoredbg net9 arm
+timed out at its third step, oracle against oracle, under three agents' builds).
 
 **Waiting for you:** the questions in "Questions waiting for the user" below -- none
 blocks anything merged; each default is recorded where it was chosen.
@@ -170,6 +183,10 @@ on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first 
 13. The VS Code extension (`vscode-extension/`): the publisher name `hexdbg` is a placeholder
    until you claim an Open VSX namespace; the repo has no LICENSE file (the crates say MIT, and
    so does `package.json`; the copyright line is yours to write); nothing is published.
+14. `Object.GetType()` on an object the evaluation built (a LINQ iterator): answering it would
+   unlock `Sum`/`Max`/`Min`/`Average` over every iterator (today they stop at
+   `RuntimeHelpers.GetMethodTable`), but it sits against the 2026-09-24 decision and
+   `eval::intrinsic`'s "three families and nothing else". Not done; EVALUATOR.md §8 has the entry.
 
 **Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
 whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
