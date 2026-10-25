@@ -87,6 +87,27 @@ pub fn walk(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<Vec<F
     Ok(out)
 }
 
+/// The thread's top managed frame alone: what a breakpoint's condition, a logpoint's holes and
+/// a trace's cells are evaluated in under `funcEval: never`, inside the callback, where nothing
+/// runs in the program. Not for a stop that may make a call: a func-eval neuters every frame,
+/// and `refresh_after_eval` re-walks only the threads a stop has walked (measured: a condition
+/// read through a frame from here after a call found no `i`). The active frame, when it is an IL frame, is the first one
+/// [`walk`] would describe (chains run from the top down), and asking for it is one call where
+/// the walk enumerates every chain and frame and reads the `[Async]` callers off the heap.
+/// Otherwise (a native or internal frame on top) it is the walk's first frame. Measured
+/// 2026-10-25 on linux-x64 (a conditional breakpoint in a 10,000-iteration loop, ~1 ms a
+/// hit): the walk took 643 us of a hit, this 608 us, of which `GetActiveFrame` alone is 597 --
+/// the runtime unwinding the stack to hand over any frame, which every ICorDebug debugger pays
+/// for a condition that reads a local. Describing the frame is 11 us, the condition 61-82 us.
+pub fn top(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<Option<FrameInfo>> {
+    if let Ok(frame) = com_get!(thread, GetActiveFrame => ICorDebugFrame) {
+        if frame.cast::<ICorDebugILFrame>().is_ok() {
+            return Ok(Some(describe(frame, modules)));
+        }
+    }
+    Ok(walk(thread, modules)?.into_iter().next())
+}
+
 fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
     let il_frame = frame.cast::<ICorDebugILFrame>().ok();
     let function = com_get!(frame, GetFunction => ICorDebugFunction).ok();

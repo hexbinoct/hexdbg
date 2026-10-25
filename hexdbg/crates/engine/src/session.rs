@@ -1613,7 +1613,7 @@ impl Controller {
                     |_, _, cond| condition_holds(cond, thread, &process.modules),
                     |this, _, id, message| this.log_point(id, message, thread, &process.modules),
                     |_, _, expressions| {
-                        let top = frames::walk(thread, &process.modules).ok().and_then(|f| f.into_iter().next());
+                        let top = frames::top(thread, &process.modules).ok().flatten();
                         (thread_id_of(thread), expressions.iter().map(|e| crate::agent::Cell::from_hole(hole(e, top.as_ref(), &process.modules))).collect())
                     },
                 );
@@ -1900,7 +1900,7 @@ impl Controller {
     /// a watch; one the evaluator refuses is rendered as its refusal, in braces, so the
     /// line is still written (`logpoint.rs`).
     fn log_point(&self, id: u32, message: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) {
-        let top = frames::walk(thread, modules).ok().and_then(|f| f.into_iter().next());
+        let top = frames::top(thread, modules).ok().flatten();
         let text = logpoint::render(message, |expr| hole(expr, top.as_ref(), modules));
         let (source, line) = match &top {
             Some(frame) => (frame.source_path.clone(), Some(frame.line).filter(|l| *l > 0)),
@@ -5491,9 +5491,8 @@ fn with_specifier(expr: &str, eval: impl FnOnce(&str) -> std::result::Result<(St
 }
 
 fn condition_holds(cond: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<bool> {
-    let frames = frames::walk(thread, modules)?;
-    let top = frames.first().ok_or_else(|| Error::State("no managed frame to evaluate the condition in".into()))?;
-    condition::holds(cond, top, modules)
+    let top = frames::top(thread, modules)?.ok_or_else(|| Error::State("no managed frame to evaluate the condition in".into()))?;
+    condition::holds(cond, &top, modules)
 }
 
 /// A stop's reason as a snapshot's heading and a trace's end name it.
