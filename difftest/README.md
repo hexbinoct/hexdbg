@@ -4563,6 +4563,18 @@ live on the change: green, nothing new. The four always-arm entries the moved ro
 (the "wall moved to the built-intermediate rule" note) no longer match and are left for the
 prune.
 
+### Debug Console staples: nothing recorded moves (2026-10-24, linux-x64)
+
+EVALUATOR.md section 8's entries for `nameof`, `default`, interpolated strings, `x is T`,
+array creation and tuple literals: Debug Console expressions that fell to the Phase 1
+catch-all. **No scenario asks any of them** -- every `evaluate` list in `scenarios/*.json` and
+`scenarios/ported/*.json` was searched for each form, and the 2026-10-24 ranking of refusals
+(`captures-run5`) has none -- so each answer and refusal was checked against the .NET 10
+compiler on copies of the corpus types, and there is nothing to triage. No scenario was added
+for them in this sitting; one that asks them is how both oracles would be put beside the
+compiler. `linq`, `collections`, `display`, `gates` and `nc-evaluate` ran live on the final tree
+(all six entries in): green.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
