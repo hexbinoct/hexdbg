@@ -244,21 +244,44 @@ impl CsValue {
 pub struct Operand {
     pub value: CsValue,
     pub constant: bool,
+    /// The type a `null` has when it is not the `null` literal: a `string` variable that
+    /// holds null is a `string` to the operators, so `testString1 + testString1` is string
+    /// concatenation ("") where `null + null` is CS0034. `None` for every other value, and
+    /// for the literal, which has no type (2026-10-24).
+    pub null_of: Option<CsType>,
 }
 
 impl Operand {
     pub fn constant(value: CsValue) -> Operand {
-        Operand { value, constant: true }
+        Operand { value, constant: true, null_of: None }
     }
 
     /// A value read out of the debuggee: the same value, but not a constant expression, so
     /// no implicit constant conversion applies to it.
     pub fn live(value: CsValue) -> Operand {
-        Operand { value, constant: false }
+        Operand { value, constant: false, null_of: None }
     }
 
-    fn ty(&self) -> CsType {
-        self.value.ty()
+    /// A `string` read out of the debuggee that holds null.
+    pub fn null_string() -> Operand {
+        Operand { value: CsValue::Null, constant: false, null_of: Some(CsType::String) }
+    }
+
+    /// A value an operator, a cast or a branch computed: only the constant flag is the
+    /// caller's to say.
+    pub fn computed(value: CsValue, constant: bool) -> Operand {
+        Operand { value, constant, null_of: None }
+    }
+
+    pub fn ty(&self) -> CsType {
+        match (&self.value, self.null_of) {
+            (CsValue::Null, Some(ty)) => ty,
+            _ => self.value.ty(),
+        }
+    }
+
+    fn is_null(&self) -> bool {
+        self.value == CsValue::Null
     }
 }
 
@@ -285,6 +308,11 @@ pub enum PrimError {
     DivideByZero,
     /// `System.OverflowException`, which only decimal throws — the integral types wrap.
     Overflow,
+    /// A pattern's variable read on a path where it is unassigned. Only the fold's typing of a
+    /// branch it will not take gets here -- C#'s definite assignment refuses every other use
+    /// before evaluation (`eval::patterns`) -- so it is a value nobody reads, like a throw the
+    /// short circuit skipped (2026-10-25).
+    Unassigned(String),
 }
 
 impl PrimError {
@@ -296,7 +324,7 @@ impl PrimError {
             PrimError::NoUnaryOperator { .. } => "CS0023",
             PrimError::NullOperand { .. } => "CS8310",
             PrimError::NoConversion { .. } => "CS0030",
-            PrimError::Lifted | PrimError::DivideByZero | PrimError::Overflow => return None,
+            PrimError::Lifted | PrimError::DivideByZero | PrimError::Overflow | PrimError::Unassigned(_) => return None,
         })
     }
 
@@ -324,6 +352,7 @@ impl PrimError {
             PrimError::Lifted => "the operator is lifted to a nullable type".to_string(),
             PrimError::DivideByZero => "Attempted to divide by zero".to_string(),
             PrimError::Overflow => "Value was either too large or too small for a Decimal".to_string(),
+            PrimError::Unassigned(name) => format!("Use of unassigned local variable '{name}'"),
         }
     }
 }
@@ -641,6 +670,14 @@ fn narrows(from: CsType, to: CsType) -> bool {
     if to == Char {
         return true;
     }
+    // Two different types of one width: an unsigned source does not reach the signed type
+    // of its own width (`uint` to `int`, `byte` to `sbyte`), and `char` reaches `ushort`
+    // only. Until 2026-10-24 this fell through to the rank test below, which calls the pair
+    // equal and so not narrowing, and an `int` parameter was applicable to `1u`
+    // (`1u + testClass` bound `operator +(int, T)` and answered 66 where C# says CS0019).
+    if rank(to) == rank(from) && from != to {
+        return !(from == Char && to == UShort);
+    }
     rank(to) < rank(from)
 }
 
@@ -853,7 +890,8 @@ pub fn unary_type(op: UnaryOp, operand: CsType, constant: Option<&CsValue>) -> P
 /// A binary operator over two primitives.
 pub fn binary(op: BinaryOp, left: &Operand, right: &Operand) -> PrimResult<CsValue> {
     let text = op.text();
-    if left.ty() == CsType::Null || right.ty() == CsType::Null {
+    // By value, not by type: a `string` that holds null is a null operand too.
+    if left.is_null() || right.is_null() {
         return with_null(op, text, left, right);
     }
     match op {
@@ -902,7 +940,7 @@ fn with_null(op: BinaryOp, text: &'static str, left: &Operand, right: &Operand) 
             let want_equal = op == BinaryOp::Equal;
             // Both null: equal. One null: never equal, whether the other side is a string
             // whose reference differs or a value type that has no null to be.
-            let equal = lt == CsType::Null && rt == CsType::Null;
+            let equal = left.is_null() && right.is_null();
             if other == CsType::Null || other.is_numeric() || other == CsType::Bool || other == CsType::String {
                 Ok(CsValue::Bool(equal == want_equal))
             } else {
@@ -1374,6 +1412,23 @@ mod tests {
         Operand::live(v)
     }
 
+    /// C# §10.2.3 between two types of one width: unsigned to signed is explicit (`uint` to
+    /// `int`, `byte` to `sbyte`, `ushort` to `short`, `ulong` to `long`), as is `char` to
+    /// `short`. Overload resolution asks this, and `1u + testClass` bound `operator +(int, T)`
+    /// while the first four said yes. (`char` to `ushort`, the one implicit pair of one width,
+    /// is still answered no, as are some widenings below `int` -- `byte` to `short`:
+    /// `convert_to` has no such arms, the fold promoting to `int` first. Not this fix's.)
+    #[test]
+    fn one_width_unsigned_does_not_reach_signed() {
+        use CsType::*;
+        for (from, to) in [(UInt, Int), (Byte, SByte), (UShort, Short), (ULong, Long), (Char, Short), (Int, UInt), (SByte, Byte)] {
+            assert!(!implicit_numeric_conversion(from, to), "{from:?} -> {to:?}");
+        }
+        for (from, to) in [(UInt, Long), (Int, Long), (UInt, ULong), (Int, Double)] {
+            assert!(implicit_numeric_conversion(from, to), "{from:?} -> {to:?}");
+        }
+    }
+
     /// The rule the whole `constant` flag exists for. Same operator, same two types, two
     /// different answers — and the corpus cannot catch this one, because every expression
     /// in it is constant on both sides.
@@ -1446,6 +1501,19 @@ mod tests {
             binary(BinaryOp::Equal, &live(CsValue::String("a".into())), &live(CsValue::Null)).unwrap(),
             CsValue::Bool(false)
         );
+    }
+
+    /// Two `string` variables that hold null concatenate to "" -- the operator is chosen by
+    /// their type, `string` -- where the `null` literal twice has no type and stays refused.
+    #[test]
+    fn a_null_string_is_a_string_to_the_operators() {
+        let s = Operand::null_string;
+        assert_eq!(binary(BinaryOp::Add, &s(), &s()).unwrap(), CsValue::String(String::new()));
+        assert_eq!(binary(BinaryOp::Equal, &s(), &s()).unwrap(), CsValue::Bool(true));
+        assert_eq!(binary(BinaryOp::Equal, &s(), &c(CsValue::Null)).unwrap(), CsValue::Bool(true));
+        assert_eq!(binary(BinaryOp::NotEqual, &s(), &live(CsValue::String("a".into()))).unwrap(), CsValue::Bool(true));
+        assert_eq!(binary(BinaryOp::Subtract, &s(), &s()).unwrap_err().code(), Some("CS0019"));
+        assert_eq!(binary(BinaryOp::Add, &c(CsValue::Null), &c(CsValue::Null)).unwrap_err(), PrimError::Lifted);
     }
 
     #[test]

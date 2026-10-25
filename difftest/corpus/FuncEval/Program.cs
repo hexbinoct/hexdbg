@@ -799,3 +799,412 @@ internal static class ConditionsInitializer
         }
     }
 }
+
+/// <summary>
+/// Virtual dispatch and value types, as the interpreter got them wrong until 2026-10-20
+/// (EVALUATOR.md section 8 question 10, "Built ... the bugs the two slices found").
+/// Appended, so no line above moves; reached through a module initializer, as
+/// <c>Writes</c> is, so every mode reads the same statics.
+///
+/// <c>KindOf(Polygonal)</c> is "polygon": <c>Polygon</c>'s <c>sealed override</c> (which the
+/// walk skipped, reading <c>mdFinal</c> as <c>mdNewSlot</c>, and answered the base's
+/// "shape"); <c>KindOf(Hidden)</c> is "shape": <c>Hider</c>'s <c>new virtual</c> starts a slot
+/// of its own, which <c>HiderLeaf</c> overrides, and a call through <c>Shape</c> reaches
+/// neither; <c>Made(Making)</c> is "covariant", a C# 9 covariant return (an override by
+/// <c>MethodImpl</c>). A listing of <c>Polygonal</c> runs the base rows' getters virtually:
+/// <c>Sides (FuncEval.Shape)</c> is 4, not the base's <c>NotImplementedException</c>.
+/// <c>Flags(2)</c> is 21: an array of an enum named by a <c>TypeDef</c>, which was an array of
+/// null references. <c>Same(a, b)</c> reaches <c>ValueType.Equals</c> through
+/// <c>constrained.</c> on a struct that does not override it (III.2.1: boxed), and
+/// <c>HashOfBoxed()</c> <c>ValueType.GetHashCode</c> on a box, which the walk never reached.
+/// </summary>
+public class Shape
+{
+    public virtual int Sides => throw new NotImplementedException();
+    public virtual string Kind => "shape";
+}
+
+public class Polygon : Shape
+{
+    public sealed override string Kind => "polygon";
+}
+
+public sealed class Square : Polygon
+{
+    public override int Sides => 4;
+}
+
+public class Hider : Shape
+{
+    public new virtual string Kind => "hider";
+}
+
+public sealed class HiderLeaf : Hider
+{
+    public override string Kind => "leaf";
+}
+
+public class Maker
+{
+    public virtual object Make() => "maker";
+}
+
+public sealed class Covariant : Maker
+{
+    public override string Make() => "covariant";
+}
+
+public struct KeyStruct
+{
+    public int Value;
+
+    public KeyStruct(int value) => Value = value;
+}
+
+public enum Hue
+{
+    Red = 1,
+    Green = 2,
+}
+
+public static class Dispatch
+{
+    public static Shape Polygonal = new Square();
+    public static Shape Hidden = new HiderLeaf();
+    public static Maker Making = new Covariant();
+    public static KeyStruct[] Keys = { new KeyStruct(7), new KeyStruct(7), new KeyStruct(8) };
+    public static object Boxed = new KeyStruct(7);
+    public static int BoxedHash = Boxed.GetHashCode();
+
+    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
+    static Dispatch()
+    {
+    }
+
+    public static string KindOf(Shape shape) => shape.Kind;
+
+    public static int SidesOf(Shape shape) => shape.Sides;
+
+    public static object Made(Maker maker) => maker.Make();
+
+    public static bool Same(KeyStruct a, KeyStruct b) => System.Collections.Generic.EqualityComparer<KeyStruct>.Default.Equals(a, b);
+
+    public static int HashOfBoxed() => Boxed.GetHashCode();
+
+    public static int Flags(int n)
+    {
+        var flags = new Hue[n];
+        flags[0] |= Hue.Red;
+        flags[n - 1] |= Hue.Green;
+        return (int)flags[0] + (int)flags[n - 1] * 10;
+    }
+
+    internal static void Touch()
+    {
+    }
+}
+
+internal static class DispatchInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize() => Dispatch.Touch();
+}
+
+/// <summary>
+/// <c>[DebuggerDisplay]</c> fragments with arguments or operators (EVALUATOR.md section 8
+/// question 10, "Built 2026-10-24 ... display fragments"): a fragment that is not a member
+/// path is a C# expression, evaluated with the value as <c>this</c> under step 4's rules.
+/// Appended, so no line above moves; reached through <c>Fragments.Sample</c>, which a module
+/// initializer touches before <c>Main</c> runs, as <c>Writes.Sample</c> is, so every mode --
+/// <c>never</c> included -- lists the same values.
+/// </summary>
+public static class Fragments
+{
+    public static readonly Fragmented Sample = new Fragmented();
+
+    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
+    static Fragments()
+    {
+    }
+
+    internal static void Touch()
+    {
+    }
+}
+
+internal static class FragmentsInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize() => Fragments.Touch();
+}
+
+/// <summary>One field per shape, so expanding <c>Fragments.Sample</c> lists them all.</summary>
+public sealed class Fragmented
+{
+    public Indexed Indexed = new Indexed();
+    public Operators Operators = new Operators();
+    public Argued Argued = new Argued();
+    public LockedArgument Locked = new LockedArgument();
+    public Throwing Throwing = new Throwing();
+    public Bumping Bumping = new Bumping();
+    public Pair Pair = new Pair(3, 4);
+    public Scoped Scoped = new Scoped();
+}
+
+/// <summary>Indexes, interpreted alone: <c>first 4, last 6, b</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("first {Items[0]}, last {this.Items[Items.Length - 1]}, {Names[1],nq}")]
+public sealed class Indexed
+{
+    public int[] Items = { 4, 5, 6 };
+    public System.Collections.Generic.List<string> Names = new System.Collections.Generic.List<string> { "a", "b" };
+}
+
+/// <summary>Operators, one over a property with a body, interpreted alone:
+/// <c>7 false less</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("{Count + 1} {A == B} {A < B ? \"less\" : \"more\",nq}")]
+public sealed class Operators
+{
+    public int A = 2;
+    public int B = 3;
+
+    public int Count => A * B;
+}
+
+/// <summary>A call with an argument, interpreted alone: <c>picked second</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("picked {Pick(1),nq}")]
+public sealed class Argued
+{
+    public string First = "first";
+    public string Second = "second";
+
+    public string Pick(int i) => i == 0 ? First : Second;
+}
+
+/// <summary>A call with an argument behind a lock the interpreter will not take alone: made
+/// in the program. <c>sum 10</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("sum {Add(3)}")]
+public sealed class LockedArgument
+{
+    public int Base = 7;
+
+    public int Add(int more)
+    {
+        lock (this)
+        {
+            return Base + more;
+        }
+    }
+}
+
+/// <summary>A fragment that throws: the error takes its place, and the rest renders.</summary>
+[System.Diagnostics.DebuggerDisplay("ok {Divide(0)} {Base}")]
+public sealed class Throwing
+{
+    public int Base = 5;
+
+    public int Divide(int by) => Base / by;
+}
+
+/// <summary>A call that writes to the program (it adds to <c>Count</c>): offered saying so
+/// under <c>onRequest</c>, made under <c>always</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("bumped {Bump(2)}")]
+public sealed class Bumping
+{
+    public int Count;
+
+    public int Bump(int by) => Count += by;
+}
+
+/// <summary>A struct, held in place in its owner: <c>this</c> is that struct. <c>7</c>.</summary>
+[System.Diagnostics.DebuggerDisplay("{X + Y}")]
+public struct Pair
+{
+    public int X;
+    public int Y;
+
+    public Pair(int x, int y)
+    {
+        X = x;
+        Y = y;
+    }
+}
+
+/// <summary>A fragment naming <c>Main</c>'s local <c>local</c>: not in a display's scope, which
+/// is the type's, so the evaluation refuses and the display falls back to
+/// <c>{FuncEval.Scoped}</c> in every mode.</summary>
+[System.Diagnostics.DebuggerDisplay("{Value + local}")]
+public sealed class Scoped
+{
+    public int Value = 1;
+}
+
+/// <summary>
+/// A static property whose getter computes a string, at the root of a chain: a member after
+/// it is read from the computed value, never dropped (2026-10-24; a member after a computed
+/// *instance* property was dropped, <c>Polygonal.Kind.Length</c> answering "polygon").
+/// Appended, so no line above moves.
+/// </summary>
+public static class StaticChains
+{
+    public static string Word = "abc";
+
+    public static string Computed => Word + "de";
+}
+
+/// <summary>
+/// Step into a chosen call of a statement (DAP <c>stepInTargets</c>, 2026-10-24): three calls
+/// on one line, two of them to the same method, and a call the statement never makes. Runs
+/// only when the launch sets <c>FUNCEVAL_STEPTARGETS=1</c>, on a thread a module initializer
+/// starts, as <c>Conditions</c> does. Appended, so no line above moves.
+/// </summary>
+public static class StepTargets
+{
+    public static int Result;
+
+    public static int Inner(int n)
+    {
+        return n + 1; // BREAK: target_inner
+    }
+
+    public static int Outer(int a, int b)
+    {
+        return a * b; // BREAK: target_outer
+    }
+
+    public static int Never(int n)
+    {
+        return n - 1; // BREAK: target_never
+    }
+
+    internal static void Run()
+    {
+        Result = Outer(Inner(1), Inner(2)); // BREAK: targets
+        Result = Result > 100 ? Never(Result) : Result; // BREAK: targets_cond
+        Result += 1; // BREAK: targets_after
+    }
+}
+
+internal static class StepTargetsInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        if (Environment.GetEnvironmentVariable("FUNCEVAL_STEPTARGETS") == "1")
+        {
+            new Thread(StepTargets.Run) { Name = "steptargets" }.Start();
+        }
+    }
+}
+
+/// <summary>
+/// A <c>[DebuggerDisplay]</c> member path that runs through a computed value
+/// (<c>{Full.Length}</c>, <c>Full</c> a property that concatenates) and a specifier after a
+/// space (<c>{Full, nq}</c>): <c>12 Ada Lovelace</c> where code may run, the type under
+/// <c>never</c> (2026-10-24; both abandoned the display before). Appended, so no line above
+/// moves; touched by a module initializer, as <c>Fragments.Sample</c> is.
+/// </summary>
+[System.Diagnostics.DebuggerDisplay("{Full.Length} {Full, nq}")]
+public sealed class Named
+{
+    public string First = "Ada";
+    public string Last = "Lovelace";
+
+    public string Full => First + " " + Last;
+}
+
+public static class Paths
+{
+    public static readonly Named Sample = new Named();
+}
+
+internal static class PathsInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        _ = Paths.Sample;
+    }
+}
+
+/// <summary>
+/// A struct copy the evaluation holds, put to use (EVALUATOR.md section 8 question 10, "Built
+/// 2026-10-24 ... a copy's properties, its ToString, a call on it"): <c>Copies.Prices["tea"]</c>
+/// is a <c>Money</c> the interpreted indexer copies out of an entry, which nothing in the
+/// program holds. Its properties, its <c>ToString</c>, its indexer and its methods run against
+/// the copy, and it is passed on as an argument. Appended, so no line above moves; touched by a
+/// module initializer, as <c>Fragments</c> is, so every mode lists the same values.
+/// </summary>
+public static class Copies
+{
+    public static readonly System.Collections.Generic.Dictionary<string, Money> Prices = new System.Collections.Generic.Dictionary<string, Money>
+    {
+        ["tea"] = new Money(3, "EUR"),
+        ["cake"] = new Money(5, "EUR"),
+    };
+
+    /// <summary>A class whose property returns a copy with no call: listed implicitly, so its
+    /// rows follow the mode.</summary>
+    public static readonly Wallet Purse = new Wallet();
+
+    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
+    static Copies()
+    {
+    }
+
+    internal static void Touch()
+    {
+    }
+
+    public static int Total(Money a, Money b) => a.Amount + b.Amount;
+}
+
+public sealed class Wallet
+{
+    private readonly Money _cash = new Money(7, "EUR");
+
+    /// <summary>A copy of <c>_cash</c>, read by the interpreted getter: <c>{7 EUR}</c>.</summary>
+    public Money Cash => _cash;
+}
+
+internal static class CopiesInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize() => Copies.Touch();
+}
+
+/// <summary>No <c>[DebuggerDisplay]</c>: its <c>ToString</c> override is its presentation,
+/// <c>{3 EUR}</c>, interpreted alone.</summary>
+public readonly struct Money
+{
+    public Money(int amount, string currency)
+    {
+        Amount = amount;
+        Currency = currency;
+    }
+
+    public int Amount { get; }
+
+    public string Currency { get; }
+
+    /// <summary>A property with a body, interpreted against the copy: <c>6</c>.</summary>
+    public int Doubled => Amount * 2;
+
+    /// <summary>Behind a lock the interpreter will not take alone: made in the program, with the
+    /// copy boxed as its receiver. <c>103</c>.</summary>
+    public int Locked
+    {
+        get
+        {
+            lock (Copies.Prices)
+            {
+                return Amount + 100;
+            }
+        }
+    }
+
+    public int this[int times] => Amount * times;
+
+    public Money Plus(int more) => new Money(Amount + more, Currency);
+
+    public override string ToString() => Amount.ToString() + " " + Currency;
+}

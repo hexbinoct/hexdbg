@@ -130,20 +130,30 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 
 | Gap | DAP surface | Notes |
 |---|---|---|
-| Logpoints | `logMessage` on `SourceBreakpoint` | **Done 2026-09-25** (`engine::logpoint`; `{expr}` through the evaluator, a refusal rendered in place). Absent in netcoredbg. **Also the primitive trace-collect (§5) is built on.** |
-| Hit-count breakpoints | `hitCondition` | **Done 2026-09-25** (`engine::hitcount`; `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a condition-passing hit is what counts; on function breakpoints too). Absent in netcoredbg. Matters far more for agents than humans — they cannot watch. |
-| Exception options | `supportsExceptionOptions` | Per-type break-on-throw |
-| Source request | `source` | Serve embedded-PDB / decompiled source |
-| Module list | `modules`, `loadedSources` | "Are symbols loaded?" UX |
+| Logpoints | `logMessage` on `SourceBreakpoint` | **Format specifiers in a hole, 2026-10-24** (`{n, h}`, `{s, nq}`, as a watch takes them; `session::with_specifier`, test `logpoint_format.rs` -- before, `{n, h}` was evaluated as the expression `n, h` and refused). **Done 2026-09-25** (`engine::logpoint`; `{expr}` through the evaluator, a refusal rendered in place). Absent in netcoredbg. **Also the primitive trace-collect (§5) is built on.** |
+| Hit-count breakpoints | `hitCondition` | **Per-hit cost measured 2026-10-25 (linux-x64, a 10,000-iteration loop; do not re-derive):** an unconditional breakpoint's first hit 30 ms from `configurationDone`; a hit count `== 10000` 1.8 s (0.18 ms a hit: the event and its `Continue`); a condition `i == 9999` or a logpoint ~10 s (~1 ms a hit), of which the condition itself is 61-82 us and the top frame ~600 us -- `ICorDebugThread::GetActiveFrame` alone is 597 us, the runtime unwinding to hand over any frame, which every ICorDebug debugger pays for a condition that reads a local. Under `never` the gates now take that frame alone (`frames::top`, not the whole walk and its `[Async]` heap reads); under `onRequest`/`always` they keep the walk, because a func-eval neuters frames and only walked threads are refreshed (a top-only frame read after a call found no `i`, measured). **Done 2026-09-25** (`engine::hitcount`; `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a condition-passing hit is what counts; on function breakpoints too). Absent in netcoredbg. Matters far more for agents than humans — they cannot watch. |
+| Exception options | `supportsExceptionOptions` | **Per-type break-on-throw is done, as a filter condition** (`ExceptionFilter`'s `condition`, `session.rs`): both filters take `supportsCondition`, full type names separated by spaces or commas, a leading `!` for every type but those -- VS Code's "Edit Condition" on an exception filter, where its UI puts per-type control. `supportsExceptionOptions` itself (Visual Studio's exception-settings tree, `exceptionOptions` paths) is not offered: VS Code sends it only to an adapter that asks, and shows no tree for it. Recorded 2026-10-25. |
+| Source request | `source` | **Embedded half done 2026-10-24**: a document whose text the PDB embeds (`EmbeddedSource`, inflated in `ppdb`) and whose path is no file here carries a `sourceReference` on its frames, breakpoints and loaded-source entries, and `source` serves it; VS Code opens it as a `debug:` document by itself. **SourceLink half done 2026-10-24** (§4D): a document neither on disk nor embedded whose PDB's SourceLink map names a URL `sourceLinkOptions` allows gets the same reference, and `source` fetches it. Decompiled source (§4D) not started |
+| Module list | `modules`, `loadedSources` | **Done 2026-10-24**: `modules` lists the loaded modules (id, name, path, symbol status and PDB path, `isOptimized` from the runtime's JIT flags at load, `isUserCode`, address range), paged; `loadedSources` one entry per document of their PDBs, also announced as `loadedSource` events. Neither oracle answers either request (measured), so no harness knob; engine tests and vscode-smoke |
 | Breakpoint resolution | `breakpointLocations` | **Done 2026-09-25**: answers the span each line would bind to, from the PDB before the module loads. Stops silently-misplaced breakpoints |
-| Autocomplete | `completions` | Watch window + REPL |
-| Step-in targets | `stepInTargets` | Choosing which call in `a(b(c()))` |
-| Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |
-| Restart | `restart`, `restartFrame` | |
-| Hover eval | `supportsEvaluateForHovers` | |
-| Value formatting | `supportsValueFormattingOptions` | hex/dec toggle |
-| Paged stacks | `supportsDelayedStackTraceLoading` | Perf on deep/async stacks |
-| Clipboard context | `supportsClipboardContext` | Copy-value without truncation |
+| Inline breakpoints | `SourceBreakpoint.column` | **Done 2026-10-24** (`PortablePdb::resolve_column`, `LineBreakpoint::column`): VS Code's Shift+F9. A column binds the statement starting there in whatever method holds it -- a lambda's body, a `for` header's condition or increment -- else the innermost statement covering it, else the line's rule; the answer carries the column bound. `breakpointLocations` now offers every statement starting on a line, which is what VS Code draws its inline positions from (a `for` header answers three; `gates.rs` updated). Engine test `inline.rs` (the line binds `Repeat`, the lambda body's column stops in the lambda with `n` in scope), vscode-smoke session 11 (VS Code sets it at the column). Neither oracle's `breakpointLocations` is captured, so no row moves. |
+| Autocomplete | `completions` | **Done 2026-10-24** (`engine::completions`): locals, `this`'s members and the frame class's statics; after `expr.` the receiver's instance members over its hierarchy (a struct copy's fields); after `Type.` its statics -- read without running anything in the program in any mode. VS Code's Debug Console drives it (vscode-smoke). |
+| Step-in targets | `stepInTargets` | **Done 2026-10-24** (`session::call_targets`/`target_follow_up`): the calls left in the statement, in the order they run (just-my-code: the frame's own module; step filtering: no accessors or operators); `stepIn` with a `targetId` stops only in that call -- out of the others, on into the statement, at the next statement if it is never made; the n-th of several same-named calls by count. Neither oracle supports it. |
+| Stepping granularity | `statement` / `line` / `instruction` | **`instruction` done 2026-10-24** (`supportsSteppingGranularity`; `session::step_instruction`): `next`/`stepIn`/`stepOut` with `granularity: "instruction"` run one machine instruction -- a stepper over the native range of the instruction at the IP (`SetRangeIL(FALSE)`, the length from the decoder, §4E), a step out for `stepOut` -- and stop wherever that lands, with no follow-up. **Not a just-my-code stepper**: the runtime refuses any unmapped-stop mask on one (`CordbStepper::SetUnmappedStopMask`, E_INVALIDARG), so a JMC stepper cannot stop in a prolog, an epilog or unmapped code, which are instructions too. Measured (linux-x64, corpus `Disasm`): over steps one row at a time, a call included (the callee runs, the stop is the instruction after it); into a call stops at the callee's first instruction, `push rbp`, in the prolog, before any line, the caller's IP the return address; out stops at the return address, mid-line, before the result is stored. So at this granularity just-my-code and step filtering do not apply -- a step into a framework call lands in the framework, as in a native debugger; a choice made here, not the user's, and open to change. `statement`/`line` stay the source step. VS Code sends `instruction` by itself when the disassembly view has focus (vscode-smoke session 11). Neither oracle supports it. |
+| Restart | `restart`, `restartFrame` | **`restartFrame` done 2026-10-24, for the top frame** (`Controller::restart_frame`, `supportsRestartFrame`, `canRestart` on the top frame only): the frame moved to its method's first visible statement by `goto`'s `SetIP`, the stop re-established with reason `restart`. Its locals keep their values (nothing re-runs their initialisers) and its arguments are as the method left them. A deeper frame is refused, saying why: the runtime moves the leaf frame only (`CordbJITILFrame::SetIP`) and ICorDebug cannot drop frames without running them, so restarting one would mean stepping out first, running the code above it -- not done silently. Engine test `restart.rs`, vscode-smoke session 11. **`restart` (the session) done the same day** (`Controller::restart`, `supportsRestartRequest`): the old process ends without its `exited`/`terminated` reaching the client, what the client set (breakpoints, function breakpoints, exception filters) is kept and binds again as modules load with hit counts from zero, `configurationDone` stands, and the program launches again with the configuration the request carries (the session's own when it carries none); an attach session re-attaches to its process. Bindings, instruction breakpoints, a trace and goto targets of the old process are dropped. A program in a terminal is still restarted by the client (stop, start). Before this VS Code emulated restart with a new adapter, the path that once never sent `configurationDone` under load. Engine test `restart.rs`; vscode-smoke session 3 now sees VS Code send `restart` and the session go on. |
+| Hover eval | `supportsEvaluateForHovers` | **Offered** (`EvalContext::Hover`): a hover is an implicit read, so under `funcEval: onRequest` it offers a call instead of making one (EVALUATOR.md §8 question 3). vscode-smoke drives hovers. Recorded 2026-10-25. |
+| Value formatting | `supportsValueFormattingOptions` | **Done 2026-10-24** (`engine::format`): DAP `format.hex` on `evaluate`/`variables` (integral values at the type's width, two's complement, a char as `0x0041 'A'`), and Visual Studio's watch specifiers `, h` / `, d` / `, nq`; applied to the answer, never inside an evaluation. Neither oracle supports it. |
+| Paged stacks | `supportsDelayedStackTraceLoading` | **Offered**: `stackTrace` honours `startFrame`/`levels` and answers `totalFrames`. The walk itself is not lazy -- measured 2026-10-24 on linux-x64, an 802-frame stack in 8 ms, so the page saves the client's rendering, not the engine's time. Recorded 2026-10-25. |
+| Cancel | `cancel` (`supportsCancelRequest`) | **Done 2026-10-24**: a reader thread answers `cancel` while the request queue is busy. A read-only request (`evaluate`, `variables`, `stackTrace`, `completions`, ...) still queued is answered `cancelled` without running; one running is cancelled through the engine (`Engine::cancel`, by the request's seq), whose func-eval pump polls for it and aborts the evaluation the way `funcEvalTimeoutMs` does, so a watch stuck in a slow getter comes back in seconds rather than at the timeout. Resume, step, write and launch requests are answered for what they did. Engine test and a DAP check; not driven by vscode-smoke (VS Code sends it only when it abandons a request). The reader thread found a race the single-threaded loop hid: a launch swaps the standard handles for the debuggee's pipes while it creates the process, and a read through fd 0 in that window read the child's stdin and took its end of file as the client's, ending the session (vscode-smoke `embedded`, three requests arriving together); the protocol now reads and writes through duplicates of stdin and stdout made at start, which the debuggee does not inherit. |
+| User-unhandled out of `async void` | `user-unhandled` filter | **Done 2026-10-25** (`session::is_async_void_builder_catch`): an exception escaping an `async void` method was never user-unhandled -- Roslyn wraps the `MoveNext` body in a catch that hands it to the builder, which rethrows it on the thread pool, and that catch is in user code -- so the first stop was the process dying, on a pool thread in CoreLib. The PDB records that catch's IL offset for async void only (`ppdb::AsyncInfo::catch_handler`); a handler found at it (`CATCH_HANDLER_FOUND`'s `nOffset`) is not the user's, so the stop is at the throw, in the method, `userUnhandled`. A catch the method writes is at another offset and stays the user's; an `async Task`'s exception rides its task, untouched. Test `engine/tests/async_void.rs` (fails without it: "An unhandled exception ... in System.Private.CoreLib.dll"); corpus `AsyncVoid`; scenario `asyncvoid` (netcoredbg and sharpdbg both miss the stop, `gap`). |
+| Exception stack trace | `exceptionInfo` `details.stackTrace` | **Done 2026-10-24** (`render::exception_stack_trace`): the exception's `StackTrace` property, as the program answers it, shown by VS Code's exception widget. The getter builds it with `System.Diagnostics.StackTrace`, whose frames come from the runtime, so it is a call: under `always` only (an implicit read); absent under `onRequest` and `never`, never rebuilt from the stop's frames, which are not the exception's once it has been rethrown. difftest's capture cuts `details` to fields that exclude it, so no row moves. Engine test in `funceval_rendering.rs`. |
+| Exit code (Linux) | `exited` `exitCode` | **Done 2026-10-24** (`engine/src/exitcode.rs`): was always 0 on Unix. dbgshim forks the debuggee and the PAL reaps it with `waitpid`, so, as netcoredbg does (`waitpid.cpp`, MIT), the adapter defines `waitpid` itself: the dynamic linker binds the PAL's calls to the executable's definition, which forwards to libc's and keeps the tracked pid's status (a signal: 128 + its number, where netcoredbg answers 1). Engine test (`terminal.rs`: 14 for the corpus's `"(end of input)".Length`; 0 with tracking off) and a DAP check. Not on macOS (two-level namespace; it needs `DYLD_INTERPOSE`), not for an attach or a terminal launch (not this process's child). **Fixed the same night:** the status was kept for one pid, so two sessions in one process (an engine test file's parallel tests) could answer one with the other's code -- `step_returns.rs` read 137, a terminated neighbour's SIGKILL, for a program that returned 0; now a code per pid (`exitcode::exit_code(pid)`). |
+| Environment file | launch `envFile` | **Done 2026-10-24** (`crates/hexdbg/src/envfile.rs`): the C# extension's setting, read by the adapter so any client has it -- dotenv lines (`#` comments, `export `, double quotes with `\n` `\"` `\\` escapes, single quotes literal), relative to `cwd`; `env` wins where both name a variable, and a later line over an earlier one. A missing file or a line that sets nothing refuses the launch, naming the line. Unit tests and a DAP check (the program reads both variables through `Environment.GetEnvironmentVariable`). |
+| Console messages | launch `logging.exceptions` / `logging.moduleLoad` | **Done 2026-10-24** (`DebugEvent::ExceptionThrown`; `dap.rs`): vsdbg's settings. Every first-chance exception, stopped for or not, is a console line in vsdbg's words, `Exception thrown: 'System.InvalidOperationException' in Smoke.dll` (on by default, as in vsdbg); every module load `Loaded '<path>'. Symbols loaded.` / `Symbols not found.` (**off** by default here, unlike vsdbg: the modules view carries the same, and a line per framework assembly buries the program's output). difftest records the console only in logpoint scenarios (`gates`, whose program throws nothing: green). Engine test `console.rs`, a DAP check. |
+| Run in terminal | `console: integratedTerminal` / `externalTerminal`, `runInTerminal` | **Done 2026-10-24 (Unix)** (`crates/hexdbg/src/terminal.rs`, `Request::LaunchHeld`): the client runs this binary as a launcher (`--launch-held ADDR TOKEN -- dotnet app.dll ...`) in its terminal; the launcher calls back on a loopback socket with a token and its pid and waits; the engine registers for that pid's runtime startup and releases it, and the launcher `exec`s the program, keeping the pid and start time dbgshim's startup handshake is keyed by -- the same catch as a process the engine creates suspended. So a program that reads its console can be debugged (under `internalConsole` its stdin is a pipe nobody writes). A client without `supportsRunInTerminalRequest`, and Windows (no `exec`), fall back to the internal console and say so in the console. Engine test (`tests/terminal.rs`, a shell as the holder, the program reading the next line of the same stdin), a DAP check, and vscode-smoke session 9 (VS Code's integrated terminal; the test types into it and the breakpoint after the read shows it). Neither oracle supports it. Not done: Windows (a launcher that creates the program suspended), and the exit code, which is not read on Unix for any launch (`session::exit_code`). |
+| Value locations | `valueLocationReference`, `locations` | **Done 2026-10-25** (`engine/src/locations.rs`): a delegate's variable links to its target method's source -- `ICorDebugDelegateObjectValue::GetFunction`, then the method's first visible sequence point -- so VS Code renders `twice` (`Func<int, int>` holding `v => v * 2`) as a link that opens the lambda's body, not the statement that declared it. Nothing runs in the program. No link for a multicast delegate with several targets, a target without symbols, or a value from an earlier stop (the reference carries the stop's generation). Neither oracle sends one; difftest captures name, value and type, so no row moves. Test `engine/tests/locations.rs` (fails with the lookup off) and vscode-smoke session 16. |
+| Run without debugging | launch `noDebug` | **Done 2026-10-25** (`crates/hexdbg/src/nodebug.rs`): was not read, so VS Code's Ctrl+F5 debugged the program and stopped at its breakpoints. Now the program runs as a plain child of the adapter -- no runtime registration, nothing of the debugger in it -- starting at `configurationDone`, its stdout/stderr relayed as they come, its exit code reported (128 + signal on Unix), `restart` re-running it and `terminate` killing it (the kill is unit-tested in `nodebug.rs`; the restart path is not tested -- every corpus program ends before a restart could be sent); under `console: integratedTerminal` the client runs it directly and the session lasts while the pid it reports lives (Linux and macOS; on Windows it ends at once). vsdbg's behaviour. Tests `crates/hexdbg/tests/nodebug.rs` (a control launch without the flag stops at the same breakpoint) and vscode-smoke session 15. Found while checking a claim in CONFIGURATION.md that turned out false: settings the adapter does not read were silently dropped; they are now named on the console (`settings.rs`). |
+| Clipboard context | `supportsClipboardContext` | **Not needed, measured 2026-10-25**: no value is truncated for display here (a string, a `ToString`, a `DebuggerDisplay` are shown whole), so VS Code's "Copy Value" of `variable.value` already copies all of it. Offering the capability would add nothing but a `clipboard` evaluate that is an implicit read under `onRequest`. Revisit if display truncation is ever added. |
 
 ### B. Expression evaluator
 
@@ -236,6 +246,101 @@ moving.
   entry types spell their fields differently, and a freed entry's `next` is **-2, not -3**.
   A ninth sharpdbg defect (a dictionary view `ToString()`s its values) and one hexdbg bug
   (an accessor lookup stopping at a generic base class) came out of it.
+- **Walked collection views — Done 2026-10-24** (`engine/src/walked.rs`, the walks and the
+  layout table in `collections.rs`): the node-backed BCL collections the first table left
+  raw, read the same way -- field by field, **no func-eval and no interpreter**, so `never`,
+  `onRequest` and `always` show the same view and the `[DebuggerTypeProxy]` (offered or
+  made since step 4) stays behind it. `LinkedList<T>` (the circular `next` chain from
+  `head`), `SortedSet<T>` and `SortedDictionary<K,V>` (an in-order walk of the red-black
+  tree, the dictionary's `TreeSet` of `KeyValuePair`s named by key), `ImmutableList<T>`
+  (element `i` by descent over subtree counts), `ImmutableDictionary<K,V>` (the hash trie in
+  order, a bucket's first pair before its collisions), `ConcurrentDictionary<K,V>` (bucket
+  chains under `_tables`, counted from `_countPerLock`), `ConcurrentQueue<T>` (segments from
+  each head, `GetCount`'s own arithmetic; a slot whose enqueue has not finished is said in
+  place), `ConcurrentStack<T>` (no count field: counted by the walk), and the two windows,
+  `ArraySegment<T>` and `ImmutableArray<T>` (summary `Length = N`, its own display's text; a
+  default one has no view). `ObservableCollection<T>` was already viewed through
+  `Collection<T>`. Each order is the type's `GetEnumerator`, read at v10.0.13 in
+  `dotnet/runtime` (the non-CoreLib files fetched at the tag), and the node field names
+  measured live -- `SortedSet<T>.Node`'s are auto-property backing fields. **Bounds:** the
+  count field, a hard cap of a million nodes per walk and 128 levels per tree; a walk that
+  ends early says so in each missing element's place. **Refusals:** a missing field (the
+  collection's, or the first node's) is no view; `GetViewBetween`'s `TreeSubSet` derives from
+  `SortedSet<T>` but walks the whole set's tree under a stale cached count (measured: it read
+  `Count = 0` with the refusal off), so it is refused on the way up the hierarchy;
+  **`PriorityQueue<TElement,TPriority>` is decided against**: its array is a heap, whose
+  order after `[0]` is not the dequeue order, and its proxy sorts by running the queue's
+  comparer -- program code -- so array order under `[0]`, `[1]`, … would be a plausible
+  wrong sequence; it stays raw (the proxy is offered/made as before). A walked child's path
+  is a new `Source::Walk` (a field followed `n` times), so a list's element 900 is one path
+  node and `setVariable` re-resolves it by a loop. The summary is the `[DebuggerDisplay]`
+  reproduced only where the attribute is the one the view knows (`Count = {Count}`), so a
+  subclass's own display is rendered as before; `immArray.Count` (an explicit interface
+  member) is not answered from the view. **Tests:** `engine/tests/walked_views.rs` on corpus
+  `NodeViews` (every view element by element, paging, writes through seven layouts, the
+  refusals, `never`), unit tests on each walk with a fake heap (early ends, cycles, the cap)
+  and on the layout table's refusal, each failing with its part switched off. **Measured:**
+  `cargo test` 470, the new `nodeviews` scenario (five arms) and `views` triaged
+  (`difftest/README.md` "Walked collection views"); every walked view's elements agree with
+  sharpdbg's proxy-made ones, in order. (The "not done" list this entry ended with is the
+  next entry.)
+- **Walked views, second batch, and indexing through them — Done 2026-10-25**
+  (`collections.rs`, `walked.rs`, `values::view_element` / `view_lookup`). **Positional
+  indexing** answered out of the view, as `List<T>`'s already was: `ArraySegment<T>`,
+  `ImmutableList<T>`, `ImmutableSortedSet<T>` (element `i` by descent, what their `ItemRef`
+  does) and `ImmutableArray<T>` (`collections::indexes_by_position`). Past either end the
+  indexer's own exception and message, read off each indexer at v10.0.13
+  (`collections::out_of_range`: `ArgumentOutOfRangeException` with ThrowHelper's
+  `IndexMustBeLess` for a segment and `Requires.Range`'s default message for the AVL lists,
+  `IndexOutOfRangeException` for `ImmutableArray`), and a default `ImmutableArray`'s
+  `NullReferenceException` whatever the index -- in every mode, where `never` used to refuse
+  (the interpreter needed `System.SR`'s initializer for the message) and `onRequest` offered
+  to run it. **Key lookups** for `ConcurrentDictionary<K,V>` and `SortedDictionary<K,V>`,
+  by finding the child the view names by that key, under the rule the 2026-09-10 record set
+  for `dict["c"]` ("a comparer check written on purpose", `collections::lookup_rule`): the
+  value's own type (no subclass, which could declare its own indexer); an integral, `char`,
+  `bool` or `string` `TKey`, whose rendering is injective (`collections::KeyType` says why
+  not `double`, `decimal`, enums or `object`); the argument converted to `TKey` as C#
+  converts it (`convert_key`: `sortedInt[20]` reaches a `long` key; `concurrentInt[2L]` is
+  CS1503 and the view declines it -- the interpreter's indexer call then answers `"two"`,
+  a pre-existing overload-resolution leniency in the binder, not this); and a comparer whose equality is the rendering's -- measured live:
+  `ConcurrentDictionary`'s null comparer for a value key and its non-randomized (or
+  randomized) ordinal wrapper for a string one, `SortedDictionary`'s `GenericComparer<TKey>`
+  for value keys and `OrdinalCaseSensitiveComparer` (`StringComparer.Ordinal`) for strings.
+  `SortedDictionary<string,V>`'s *default* comparer is the culture's: a key found by its text
+  is the program's answer (keys comparing equal cannot both be in the tree), a key not found
+  is not proved absent, so it goes to the indexer as before (`LookupRule::FoundOnly`).
+  `OrdinalIgnoreCase` and any comparer the program supplied are never answered. A key not
+  there is `KeyNotFoundException` with `SR.Arg_KeyNotFoundWithKey`'s text; a walk that ends
+  early is said, never taken for "not there". `Dictionary<K,V>` itself (`dict["c"]`) and
+  `ImmutableDictionary` are not given the lookup -- still the interpreter's. **New views:**
+  `ImmutableSortedSet<T>` (`Counted`, the same node fields as `ImmutableList<T>`),
+  `ImmutableHashSet<T>` (the `Trie` of single values, `pairs: false`), `ConcurrentBag<T>`
+  (`Layout::Bag`: the work-stealing queues along `_nextQueue`, each read *tail first* because
+  `DangerousCopyTo` copies backwards -- `ToArray` is `GetEnumerator`; the count is each
+  queue's adds-and-takes less its steals; a queue whose `_currentOp` is not `None` or whose
+  counters disagree with head and tail -- a thread stopped inside a push, pop or steal -- is
+  said in place of its elements, `collections::bag_slots`), and the `.Keys`/`.Values`
+  objects of `Dictionary` and `SortedDictionary` (`Layout::Projected`, the dictionary's own
+  view with one half of each pair, named `[i]`). `.Count` on each is the view's count. Every
+  order measured against the program's own enumeration (corpus `NodeViews` prints its
+  `string.Join`s before the stop) and sharpdbg's proxy: `1,3,5,7`; `9,6,2`; `x,xx,y`;
+  `20,10,2,1`; `c,a,d` across a removed entry. A key, and an element of an immutable set, are
+  refused by `setVariable` (each is filed by its own value; the program cannot write one
+  either); `SortedSet<T>`/`HashSet<T>` elements are the same shape and are still writable, as
+  before -- **the user's call**. A throw the view raises goes through `walked::threw`, today
+  the refusal shape (`"System.X: message"`), the one line that becomes `Error::thrown` when
+  the typed throw reaches the surface. **Tests:** `engine/tests/walked_views.rs` (four new,
+  each failing with its part off: positional and throws under `never` and `onRequest`, key
+  lookups and the two declined comparers under `never`, the batch's order, the writes and
+  refusals) and unit tests on `bag_slots`, `convert_key`, `lookup_rule`, `out_of_range`.
+  `cargo test` 501 green, vscode-smoke 232/232, `nodeviews` (five arms), `views`,
+  `collections`, `comparer`, `nc-evalarraysindexers` green live (`difftest/README.md`
+  "Walked views, second batch"). **Not done:** `SortedList`'s `KeyList`/`ValueList`, the
+  `Dictionary`/`ImmutableDictionary` key lookup by the same rule; a `long` index on a
+  positional view is read as a position (`binder::positions` flattens every integral to
+  `i64`), which C# rejects for `List<T>`, `ArraySegment<T>` and the immutable lists --
+  pre-existing for `List<T>`, now reaching the new positional views too.
 - Static members node **done**; non-public members node
 - Hex / decimal formatting
 - **Return value on step-out** — **Done 2026-10-04** (`session::return_value_after_step_out`):
@@ -247,26 +352,291 @@ moving.
   runtime reads the register at; the call is found by asking the runtime about each
   `call`/`callvirt` in the caller's IL, nearest the IP first. `void` and struct returns
   are the runtime's own refusal and show nothing. Neither oracle has it.
+- **Return values on a step over** — **Done 2026-10-24** (`engine/src/returns.rs`), Visual
+  Studio's Autos behaviour: after a step over a statement, `Locals` lists what each of its
+  calls returned, `$returnValue` first (the last call's, so the pseudo-variable keeps its
+  meaning) and then one row per call in the order they returned, e.g. `Program.Square
+  returned` = 25, `Program.Twice returned` = 8. The step-out path could not do this: the
+  runtime reads a value only at its call's return address, and a step over returns from
+  its calls inside the step. So before the step, every `call`/`callvirt` in the stepped
+  statement's IL range is asked for its live offset (`ICorDebugCode3::GetReturnValueLiveOffset`,
+  on the stepping frame's own native code: the runtime finds the native call from the JIT's
+  call-site map and decodes it, so no decoder of ours is involved; `void` and the structs it
+  will not read are its refusal there, so they get no breakpoint and no row), and a native
+  breakpoint goes at each offset (`ICorDebugCode::CreateBreakpoint`, as an instruction
+  breakpoint). A hit on the stepping frame -- same thread, same method, same stack range;
+  the depth where the runtime has no range -- reads `GetReturnValueForILOffset`, keeps the
+  value past the `Continue` (a strong handle on an object, the bytes of a primitive, made
+  again at the stop with `ICorDebugEval::CreateValue`, which runs nothing), removes that
+  call's breakpoints and continues without a stop; the stepper stays active and the step
+  goes on. A hit anywhere else (a recursive call through the same return address, another
+  thread, a lambda's own frame) is continued and ignored. Every breakpoint goes with the
+  stop that ends the step, whatever it is; the rows are listed only at a step stop on the
+  frame the step started on, so a breakpoint or an exception inside a callee, a pause, or a
+  step that leaves the method (today's step-out `$returnValue`) shows none. Matched by COM
+  identity before anything else, because the offset is native and an async step's or a
+  line's IL breakpoint in the same method may carry the same number. **The name** is VS's:
+  its documented Autos screenshot (learn.microsoft.com, "View return values in the Autos
+  window") shows `Program.<Main>$.__sumVars|0_0 returned` -- the declaring type and the
+  metadata name of the method, then "returned"; whether VS adds the namespace cannot be read
+  from it (a top-level program has none), so the type is the short name `stepInTargets`
+  labels already use, and the method name is the metadata's (`get_Name`, a local function's
+  `<Main>g__Local|0_0`), as VS shows it. Two calls of one method are two rows, the second
+  numbered (`Program.Square returned (2)`), because a row is found again by its name when a
+  client expands it. Read-only like the `$` names; not offered as completions. **Tests:**
+  `engine/tests/step_returns.rs` on corpus `Returns` (two calls 25 and 8, a void call,
+  a string, a recursive call where the deeper frame's 1 must not be taken for the stepping
+  frame's 2, a step interrupted by a callee's breakpoint and by an exception, and the next
+  step listing only its own call), each failing with its part switched off (no watch; no
+  frame check; rows taken at any stop); vscode-smoke's `linq` session checks the rows after
+  its `next` (`Person.get_Name returned` = `"Bo"`, `List.get_Count returned` = 3,
+  `DefaultInterpolatedStringHandler.ToStringAndClear returned` = the line's string, which is
+  `$returnValue`). **Measured:** `cargo test` 439, vscode-smoke 209/209; `stepping` and the
+  five ported stepping/break scenarios live and green with no row moved (difftest/README.md
+  "Return values on a step over": a landing records no `Locals`, and no evaluated landing
+  follows a step over a call). **Not done:** a step that throws into a handler of the same method lands in
+  the handler's funclet, which the runtime reports as another frame, so it lists nothing
+  (asserted as such); across an `await` that suspends, the calls after the resumption run
+  in another `MoveNext` invocation and are not listed; a step *in* that passes over
+  non-user calls and lands on the next line lists nothing (only `next` watches); a
+  `newobj` has no return value to read; a null reference's row is typed `object`.
 - `$exception` pseudo-variable — **done 2026-09-05** in `Locals`; **in `evaluate` since
   2026-10-04**, through the same `FrameInfo::pseudo` list as `$returnValue`.
 
 ### D. Symbols
 
 - **SourceLink** — without it there is no stepping into BCL or NuGet source. Table stakes.
+  **Done 2026-10-24, off by default** (`ppdb::SourceLink`, `engine/src/symbols.rs`,
+  `Modules::source_text`; DESIGN.md §6). The map is the module row's `SourceLink` custom
+  debug information, read with the spec's rules as Roslyn's `SourceLinkMap` applies them
+  (a key's `*` only last, the value's once; case-insensitive; longest key wins; the matched
+  rest escaped per segment, `\` folded). A document whose path is no file here, whose text
+  is not embedded, and whose URL a `sourceLinkOptions` rule allows (vsdbg's attribute and
+  shape: `{"<url prefix>*": {"enabled": true}}`, longest pattern wins) carries the same
+  `sourceReference` an embedded one does; the network is touched only by the `source`
+  request, never at module load. The text is fetched with `ureq` (rustls with the
+  platform's verifier, `HTTPS_PROXY`/`NO_PROXY`, loopback never proxied), cached under
+  `<cachePath or per-user cache>/sources/<scheme>/<host>/<path>`, keyed by URL and never
+  revalidated, and **checked against the document's checksum in the PDB** (SHA-1/SHA-256):
+  another revision of the file is refused, since its lines would not be the sequence
+  points' lines, except that a copy whose line endings differ is hashed the other way
+  round and served as compiled (a Windows CI build compiles a CRLF checkout of a host that
+  serves LF). A failed fetch is the `source` request's refusal with what the host said.
+  **Off unless configured** because fetching URLs a package author chose, unseen, is the
+  user's decision; vsdbg and Visual Studio fetch by default, **neither oracle has
+  SourceLink** (netcoredbg 3.2.0-1092 never sets a `sourceReference`; sharpdbg 293d77f
+  always sends `sourceReference: 0` and decompiles a module with no PDB instead), so the
+  evidence is the engine's `tests/sourcelink.rs` (corpus `SourceLinked`, a loopback server
+  on port 28461 the PDB names, no internet), `ppdb`/`symbols` unit tests and vscode-smoke's
+  eighth session. **Verified live** through this box's TLS-re-terminating proxy: the
+  `Ardalis.GuardClauses` 5.0.0 package (PDB beside the dll, built on Windows CI, SourceLink
+  to raw.githubusercontent.com) stopped in `GuardAgainstNullExtensions.cs` and fetched it in
+  ~0.2 s; GitHub served LF, the checksum matched the CRLF spelling. Not done: authenticated
+  hosts (a private repository's SourceLink), an embedded PDB in the dll (still unread),
+  DAP's `Source.checksums`.
 - **Symbol servers** — symstore / MSDL client; port from `dotnet/symstore`
+  **Done 2026-10-24, off by default** (`symbols::find_symbols`, `Module::attach_found_symbols`;
+  DESIGN.md §6). For a module with no PDB beside it, with **just-my-code off** (with it on a
+  module that is not the user's is never stopped in, so nothing is fetched), the portable PDB
+  the CodeView entry names (minor version `0x504D`; a Windows PDB is not looked for) is
+  looked up by its SSQP key `<name>/<guid N>FFFFFFFF/<name>` (`dotnet/symstore`'s
+  `PortablePDBFileKeyGenerator`) in the C# extension's settings, read from its schema
+  (`src/tools/VSSymbolSettings.json`): `symbolOptions.searchPaths` (server URLs, or
+  directories holding the PDB by name or in that layout), then
+  `searchMicrosoftSymbolServer` and `searchNuGetOrgSymbolServer` (both default false there
+  too); `cachePath` as for SourceLink, under `symbols/<key>`. A PDB whose id is not the
+  CodeView GUID is refused and said, like one beside the dll; a 404 is the ordinary miss;
+  other failures and each load are written to the console (`Log`). The symbols give frames
+  lines, breakpoints places to bind and SourceLink documents, and leave the module **not
+  user code**. **Stepping into** such a module needs vsdbg's `suppressJITOptimizations`
+  (added, default false): the stepper is always a JMC stepper (DESIGN.md §7), and the
+  runtime refuses JMC status on a module that may be optimized (`CORDBG_E_CANT_SET_TO_JMC`,
+  0x80131323, measured on CoreLib 10.0.13), so with it the module is compiled for debugging
+  and set JMC; without it a step goes through it. `moduleFilter` is refused at launch (not
+  built). **Verified live** (this box, through its proxy, linux-x64, runtime 10.0.13): with
+  `justMyCode: false` and `searchMicrosoftSymbolServer`, CoreLib's PDB (2.3 MB) and those of
+  System.Runtime, System.Collections, System.Console came from msdl on first launch (~1.2 s
+  a module), from the cache after; a breakpoint in a `List.ForEach` lambda showed
+  `List<int>.ForEach` at `List.cs:647` and, with `sourceLinkOptions`, `source` fetched
+  List.cs from dotnet/runtime's commit (checksum matched). With
+  `suppressJITOptimizations` a step out of the lambda stops in `ForEach` (647) and a step
+  over moves to the loop test; a step *into* `list.ForEach(...)` lands on `ForEach`'s first
+  line (640) only with `DOTNET_ReadyToRun=0` in `env` as well -- the C# extension's own
+  recipe -- since precompiled code has no JMC probes. Offline evidence: engine
+  `tests/symbol_server.rs` (a loopback server, a directory, a wrong PDB, just-my-code on,
+  the cache, and the step with and without the setting), `symbols` unit tests. **Misses
+  cached, 2026-10-24**: a PDB every configured server answered 404 for is remembered for a
+  day beside the cache's PDBs (`<key>.missing`, holding the servers asked; other servers
+  invalidate it), so a module the server lacks costs its round trip once a day, not every
+  launch (unit test `a_miss_on_every_server_is_remembered`). Not done: vsdbg's
+  `moduleFilter`; the downloads block the load callback;
+  no `SymbolChecksum` header; Windows PDBs; an embedded PDB in the dll.
 - Symbol search paths / `SymbolOptions`; the naive assumption is "PDB sits beside the DLL"
+- **`sourceFileMap`** -- **Done 2026-10-24** (`crates/hexdbg/src/srcmap.rs`): the launch/attach setting vsdbg takes, `{ "<build prefix>": "<local prefix>" }`, for a program built in a container or on a build agent. Applied at the protocol edge only (the engine keeps the PDB's spelling): a frame's, a breakpoint's, a loaded source's path is shown under the local prefix; a path the client sends (`setBreakpoints`, `breakpointLocations`, `gotoTargets`, `source`) goes to the engine under the build prefix. Longest prefix wins, at a directory boundary only; a Windows-looking prefix compares without case and the rest of the path takes the target side's separators. A malformed map refuses the launch. Neither oracle reads the setting (netcoredbg's and sharpdbg's sources have no `sourceFileMap`), so no scenario; unit tests, a DAP check, and vscode-smoke session 8 (a breakpoint in a copy of `Goto` binds, and VS Code opens the copy).
 - Decompilation fallback for frames without PDBs (ILSpy's `ICSharpCode.Decompiler`, MIT)
 - Windows (full) PDB support — only if .NET Framework ever lands (§F)
 
 ### E. Execution control
 
 - **Set next statement** — `SetIP` / `CanSetIP`, DAP `goto` / `gotoTargets`.
-  Frequently the #1 requested debugger feature.
-- Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`)
-- Instruction breakpoints, `disassemble`, `readMemory` / `writeMemory`
+  Frequently the #1 requested debugger feature. **Done 2026-10-24** (`engine/src/goto.rs`,
+  `Controller::goto_targets` / `goto`; `supportsGotoTargetsRequest`). A target is a visible
+  sequence point of the line (`PortablePdb::statements_on_line`: every point *starting* on
+  it -- a `for` header is three -- else the points whose span covers it; nothing moves down,
+  unlike a breakpoint), with an id that names (module, method, IL offset) for the session.
+  `gotoTargets` carries no thread, and VS Code's "Jump to Cursor" sends `goto` for the
+  focused frame's thread (read from 1.138's workbench bundle), so the stopped thread's top
+  method is preferred: a line a lambda shares with its statement offers the one `goto` can
+  move to; the cursor's column, which VS Code always sends, narrows to the statement it is
+  in (otherwise VS Code shows a pick of the labels, which are the statements' text). `goto`
+  moves the top frame only (the runtime's rule: `CordbJITILFrame::SetIP` refuses a non-leaf
+  frame) and only within its method: **measured, without that check the runtime accepts
+  another method's IL offset as an offset into this one and moves the thread**. Then
+  `CanSetIP`, `SetIP`, and the stop is re-established in place (DESIGN.md §4): new
+  generation, every frame/value handle dropped, `$returnValue` gone, `stopped` reason
+  `goto` after the response. Refusals are the runtime's HRESULT, named and in words;
+  measured on linux-x64: into a catch `CORDBG_E_CANT_SET_IP_INTO_CATCH`, into a finally
+  `..._INTO_FINALLY`, out of a catch or finally `..._OUT_OF_CATCH_ON_WIN64` /
+  `..._OUT_OF_FINALLY_ON_WIN64` (handlers are funclets on every .NET 10 target), on an
+  exception stop `CORDBG_E_SET_IP_NOT_ALLOWED_ON_EXCEPTION`. From mid-statement (after a
+  step out) `CanSetIP` answers `CORDBG_S_BAD_START_SEQUENCE_POINT`, a success: the thread
+  is moved and the console says so. Neither oracle implements it (netcoredbg does not
+  advertise the capability, sharpdbg sets it false), so there is no difftest scenario: the
+  evidence is `engine/tests/goto.rs` on the new `corpus/Goto` (two tests, each part shown to
+  fail with its half switched off) and vscode-smoke's session 6 (the real "Jump to Cursor").
+  Not done: the other two machines are unmeasured (the out-of-handler codes assume
+  funclets); a target in a method version replaced by Edit and Continue is the runtime's
+  `CORDBG_E_SET_IP_IMPOSSIBLE`, untested. (`instructionPointerReference` is sent since
+  2026-10-24, `disassemble` below.)
+- Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`). **Read from the runtime source 2026-10-24 (v10.0.13), not measured:** CoreCLR's managed data breakpoints (`FEATURE_DATABREAKPOINT`: `DebuggerDataBreakpoint`, the `DB_IPCE_DATA_BREAKPOINT` event, `ICorDebugManagedCallback4::DataBreakpoint`) are Windows x86/x64 only -- `controller.cpp` has `#error Not supported` under `TARGET_UNIX` and for every other architecture. The debugger sets the hardware registers through the thread context (`Dr0`-`Dr7`), and the runtime turns the single-step exception into the callback. So this is a Windows-machine task, and on Linux and macOS there is nothing to call.
+- **Instruction breakpoints, `disassemble`, `instructionPointerReference`** -- **done
+  2026-10-24** (`engine/src/disasm.rs`; `supportsDisassembleRequest`,
+  `supportsInstructionBreakpoints`). Every frame of jitted code carries its native IP
+  (`ICorDebugNativeFrame::GetIP`, a native offset, placed in the code's chunks from
+  `ICorDebugCode2::GetCodeChunks`, so hot/cold split code is two regions). `disassemble`
+  decodes the JIT's code around `memoryReference + offset`, `instructionOffset` rows away, and
+  answers exactly `instructionCount` rows. **Only code the engine can name is decoded**:
+  CoreCLR's ICorDebug has no address-to-method lookup (`ICorDebugProcess6::GetCode` would be
+  it, and `CordbProcess` does not implement `ICorDebugProcess6`, read in `di/rspriv.h`), so the
+  known code is every frame of the walked threads plus the jitted code of the methods their IL
+  calls (`MethodDef`, a `MethodSpec`'s method, a `MemberRef` by type full name and method name
+  in the loaded modules). Every other byte is a `??` row with `presentationHint: "invalid"`,
+  one per byte at its own address: x86 cannot be decoded backwards, and decoding from a guessed
+  start shows instructions the processor never runs. A row carries its bytes (read through
+  `ICorDebugProcess::ReadMemory`, which hides our breakpoint patches), Intel-syntax text
+  (iced-x86 1.21; arm64 through yaxpeax-arm 0.5, **unverified against a live process -- this
+  box is linux-x64; a unit test on known encodings is the only evidence**), DAP's `symbol` --
+  **the method the instruction is in**, which is what DAP defines `symbol` as; VS Code 1.138
+  does not show it -- and, where the IL-to-native map gives an IL offset and the PDB a visible
+  sequence point at or before it, `location`/`line`/`column`/`endLine`/`endColumn` (none in
+  the prolog, the epilog or a hidden point). **A call is named only where it provably lands**:
+  its target followed through the program's memory -- an indirect call's cell, then up to four
+  unconditional jumps (a precode's `jmp [rip+x]` and its cell) -- and named, in the instruction
+  text as `call ...  ; Ns.Type.Method(...)`, only when it arrives exactly at a known method's
+  entry; never from the IL token alone (the brief asked for the name as `symbol`; DAP's
+  `symbol` is the row's own location, so the target went into the text, as Visual Studio shows
+  it). Measured: a call to a method not yet jitted lands in the prestub and is not named (the
+  corpus calls `Add` once first for that reason); the interpolated string's calls into
+  CoreLib (`DefaultInterpolatedStringHandler`) are not named either -- unexplained, not
+  investigated. Instruction breakpoints: `ICorDebugCode::CreateBreakpoint` on the method's
+  **native** code object takes a native offset (`CordbCode::CreateBreakpoint`: "if this is a
+  native code object, units are bytes of native code"), and the runtime binds it (measured:
+  stops mid-line at a `call`). An address binds only at a stop, in known code, at an
+  instruction's first byte; otherwise unverified with why. A hit is matched by COM identity
+  (the callback hands back the object `CreateBreakpoint` made), because its native offset can
+  equal an IL offset of the same method (with the identity match switched off the test's stop
+  came back as the line breakpoint's, `Breakpoint([1])`); reported as `instruction breakpoint` when every id hit is one;
+  `condition` and `hitCondition` as on a line. Neither oracle implements any of it (netcoredbg
+  and sharpdbg advertise none of the three capabilities; their sources have no handler), so no
+  difftest knob; frames gain a field difftest does not capture (`basics`, `stepping` re-run
+  green). Evidence: `engine/tests/disasm.rs` on the new `corpus/Disasm` (rows tile the code and
+  their bytes are `readMemory`'s; the row at the IP has the frame's line; the call names `Add`;
+  `??` rows before the method; a step of one instruction three ways; an instruction breakpoint
+  mid-line, its refusals, re-set and clear -- each test shown failing with its half switched
+  off), unit tests of both decoders and of the row window, and vscode-smoke session 11, where
+  **VS Code's own disassembly view** sends the requests. Not done: arm64 run live (and its
+  calls, which go through a register, are not followed); a method reached only by address
+  (no frame calls it) stays `??`; instruction breakpoints set before a stop, or surviving a
+  re-JIT, are not rebound; `resolveSymbols` is ignored (names are always resolved).
+- **`readMemory` / `writeMemory`, and `memoryReference`** -- **done 2026-10-24**
+  (`engine/src/memory.rs`; `supportsReadMemoryRequest`, `supportsWriteMemoryRequest`). A
+  variable, an evaluation and a set's response carry a `memoryReference` (`0x` and hex, sent
+  only to a client that says `supportsMemoryReferences`) where the value has bytes in the
+  program: a reference's target -- an object's start (its method table pointer), an array's
+  first element and a string's first character (`ICorDebugProcess5::GetArrayLayout`, so an
+  empty array's too) --, a value type's home (`ICorDebugValue::GetAddress`: a struct, a
+  primitive or an enum local, a field inside its object), a `ref`'s referent's, a pointer's
+  pointee (DAP's own rule for pointers); none for null, a value in a register, or one the
+  debugger computed. `readMemory` (`ICorDebugProcess::ReadMemory`, which hides the
+  debugger's own breakpoint patches) reads the whole range, and where that comes back short,
+  page by page; it answers the readable prefix and reports **the rest of the request** as
+  `unreadableBytes`, not just the gap: VS Code 1.138 (read from its bundle) takes `data`
+  to cover `count - unreadableBytes` and pads it with zeros, so a gap followed by readable
+  memory would be shown as zeros nobody read. At most 16 MiB a request; only while stopped. **`writeMemory`
+  is offered, restricted** (decided here, the brief's call to make): a debugger that
+  corrupts the GC heap silently is worse than one that refuses, and a byte-level write can
+  do that in three ways -- a reference the GC then follows, a runtime header (method table
+  pointer, array or string length), or an address that a GC moved another object onto.
+  So a write is accepted only when every byte it changes lies inside a region **this
+  stop** handed out as a memory reference **since the program last ran code** (every
+  func-eval forgets them, a resume or a `goto` drops the table), and that region holds
+  only primitives, enums and structs of those (`GetTypeLayout` / `GetTypeFields`, which
+  give a `Span`'s `ref` field as `BYREF`): a primitive or reference-free struct's home, a
+  field's home, the elements of an array of those. Refused, each with its reason: an
+  object as a whole, an array of references, a struct holding one, a string's characters
+  (immutable, and a literal is interned -- one object for every use of that text), a
+  pointee (no known type or extent), a range running past its value, an address no value
+  of this stop names. All or nothing whatever `allowPartial` says; after a write the adapter
+  sends `invalidated` (`variables`) to a client that supports it. Neither oracle implements
+  either request (measured 2026-10-24: netcoredbg's and sharpdbg's `initialize` responses
+  carry neither capability, and neither sends `memoryReference`), so there is no difftest
+  knob; adding the field moves no captured row (difftest captures named fields;
+  `collections`, `shapes`, `basics` re-run green). Evidence: `engine/tests/memory.rs` on the
+  new `corpus/Memory` (every read byte for byte, every accepted write printed back by the
+  program, every refusal class), `memory.rs`'s unit test of the page walk with a hole, and
+  vscode-smoke's session 8, where **VS Code's own `vscode-debug-memory` file system** (what
+  "View Binary Data" opens) sends the reads and the write. Not done: a `memory` event when
+  a `setVariable` changes bytes a memory view shows; writing a boxed value's data through the
+  box's reference; the other two machines are unmeasured (layout offsets are the runtime's,
+  not assumed, but nothing has run there).
 - Thread freeze / thaw; thread names
-- Parallel stacks / async causality chains
-- Multi-process: `dotnet run` launching a child, attach-by-name, auto-attach to children
+- Parallel stacks / async causality chains. **The async half done 2026-10-24**
+  (`engine/src/frames.rs` `async_callers`, wired in `Stopped::walk`): a stop inside an async
+  method whose continuation resumed on a pool thread lists, below the physical frames, the
+  awaiting callers as `[Async] Ns.Type.Method(params)` frames at the await each is suspended
+  on -- the logical stack Visual Studio shows. A heap walk, no call made in the program, so
+  valid in every func-eval mode: the state machine's `<>t__builder.m_task` (in .NET Core the
+  `AsyncStateMachineBox` itself), its `m_continuationObject` -- another box (its
+  `StateMachine`), an `Action` (its target), an `AwaitTaskContinuation` under a captured
+  context (`m_action`), a `ContinuationWrapper`, a `List<object>` (the first registered), or a
+  combinator's promise that is itself a task (`Task.WhenAll`'s, followed to whoever awaits it)
+  -- and per awaiting state machine its kickoff method (PDB `StateMachineMethod`; without a PDB
+  the method whose `[AsyncStateMachine]` names the type) and the statement of the await its
+  `<>1__state` indexes in the PDB's `AsyncMethodSteppingInformation`. **That index is
+  measured, not assumed**: `corpus/AsyncChain` suspends `Outer` on its third await (after one
+  in a `try` and one in its `finally`) and `Middle` on its second; with the first await always
+  taken instead, the test fails on both lines. Its locals are the state machine's fields
+  (the live `MoveNext` mapping, scoped at the yield offset), readable through `scopes`,
+  `variables`, `evaluate` and `completions`; it is not a live frame, so `stepInTargets`
+  refuses it in words, and stepping, `goto` and a step's depth count physical frames only
+  (DESIGN.md §7 says why there is no `presentationHint`). **Evidence:** sharpdbg reconstructs
+  the same frames (its `SyntheticAsyncCallerFrames`), and on the new `asyncchain` scenario its
+  three callers at `inner` agree with hexdbg's line and column for line and column; at
+  `fanned` it lists none, because it does not look through `WhenAll`'s promise, where hexdbg
+  lists `Main`. On `nc-asyncstepping` the two agree at the four steps short enough to show the
+  frame (`Main`, lines 40/43/46/47). `asynciter`'s `after_await` stop races `Main`'s
+  registration after `Task.Yield` (sharpdbg's frame was recorded coming and going there), so
+  hexdbg's 6 or 7 frames are both `flaky`. Tests: `engine/tests/async_stack.rs` (the chain
+  names and lines, paging, the callers' locals and an evaluation under `never`, the refusal,
+  the `WhenAll` hop; each part shown to fail with its half switched off), vscode-smoke session
+  3 (the real client's own fetch lists the frame; its locals and an evaluation). **Not done:**
+  the parallel-stacks half (every thread's and every pending task's chain as a tree); an
+  async iterator, or any await on an `IValueTaskSource` rather than a task, ends the chain
+  (its continuation lives in `ManualResetValueTaskSourceCore._continuationState`, not in a
+  task); the `SynchronizationContext`/`TaskScheduler` continuation shapes, a `List` of
+  several awaiters and the no-PDB naming are in the walk but untested; a frame past the
+  20th is cut off in difftest's captures like any other.
+- Multi-process: `dotnet run` launching a child, attach-by-name (**attach by `processName` done 2026-10-24**, `engine::procs`: the executable's name or, under `dotnet`, the assembly's; one match or a refusal naming them; Linux and macOS), auto-attach to children (**done 2026-10-24**, §4F "Child processes")
 
 ### F. Targets & transports
 
@@ -276,7 +646,44 @@ moving.
   whether it is in scope at all. Default: no.
 - **Remote transports** — `pipeTransport`. vsdbg's SSH / docker story is a real reason
   people stay on it. sharpdbg lacks this too (their issue #14).
-- Startup-suspend / wait-for-debugger (`DOTNET_DefaultDiagnosticPortSuspend`)
+  **`hexdbg --server[=PORT]` done 2026-10-24** (`dap::serve_tcp`): DAP over TCP, netcoredbg's spelling and its default port 4711 -- what a client's `debugServer` connects to, and with an `ssh -L` forward the remote half of the story. Bound to loopback only (the protocol launches programs; exposing it is the forward's decision), one session at a time, each with an engine of its own. `pipeTransport` itself needs nothing from the adapter: the client runs `ssh host hexdbg` and speaks DAP over its stdio. Checked by hand with two sessions in a row over one port (launch, stop, evaluate, disconnect); `crates/hexdbg/tests/server.rs` runs the binary with `--server=0` (any free port, printed on stderr) and two `initialize`/`disconnect` sessions over it.
+  **`pipeTransport` done 2026-10-25 in the VS Code extension** (`vscode-extension/extension.js`, the C# extension's setting and names): the adapter descriptor runs `pipeProgram pipeArgs... debuggerPath --interpreter=vscode`, with `quoteArgs` (default on) quoting an argument with a space for an ssh-like far-side shell, and `${command:pickRemoteProcess}` lists the far side's processes through the same pipe. The adapter reads nothing of it (`settings.rs` `EDITOR`, so it is not named as ignored). Checked by the extension's VS Code test through `test/fake-ssh.sh` (one command string to a shell, as ssh's far side) against a debugger path with a space: stops at the breakpoint; unquoted, the far side's shell answers 127. Not measured over a real ssh or docker -- none in the container.
+- Startup-suspend / wait-for-debugger (`DOTNET_DefaultDiagnosticPortSuspend`) -- **attach to it done 2026-10-24 (Linux)** (`launch::paused_at_startup`, `launch::resume_runtime`): a process started with `DOTNET_DefaultDiagnosticPortSuspend=1` has its runtime loaded and its debugger not yet initialised -- the pause precedes `InitializeDebugger` in `EEStartup` (read from `vm/ceemain.cpp` at v10.0.13) -- so `DebugActiveProcess` refused it (`0x80131C08`, measured). Recognised by the flag in its environment, its open diagnostics socket and no `.NET Debugger` thread yet (measured: a paused process has two runtime threads, a running one seven), it is attached the way a launch is: registered for the runtime's startup, then released with the diagnostics protocol's `ResumeRuntime`, so the program is caught before its first line. Engine test `suspended.rs` (a breakpoint at the top of `Main` is hit; with the path off the attach fails). Not done: macOS (no `/proc`), Windows, and a process paused through a named `DOTNET_DiagnosticPorts` entry rather than the default port.
+- **Child processes** (Phase 7 multi-process) -- **done 2026-10-24** for Linux, as a launch
+  or attach setting `autoAttachChildProcesses` (**default false here; js-debug's
+  `autoAttachChildProcesses` defaults to true, vsdbg has no such feature -- the default is
+  the user's call**). A .NET process the debuggee starts, directly or through processes that
+  are not .NET (`Process.Start("dotnet", "Child.dll")`, `dotnet run`, a test host), is noticed
+  from `/proc` (`engine/src/children.rs`: the tree every 1 ms when the newest pid has
+  changed, every 50 ms otherwise), registered for with dbgshim's `RegisterForRuntimeStartup`
+  -- nothing attaches -- and held in the startup callback, transport up and no managed code
+  run; the adapter sends `startDebugging` (an `attach` to its pid with the parent's debugging
+  settings and a loopback rendezvous, `crates/hexdbg/src/children.rs`); VS Code opens a child
+  session with a second adapter, which attaches and says so; the hold is released and the
+  child's breakpoints bind before its `Main`. DESIGN.md §5 records the four measured facts:
+  a registration in one process holds a runtime for a debugger in another; the window from
+  fork to transport is 10-18 ms (1 ms look: 40 of 40 caught, 1 of 40 missed under four busy
+  loops); dbgshim calls back at once, holding nothing, when the transport is already up, so a
+  child first seen so is announced **found late** (attached running; the console says its
+  early code was not debugged); and a runtime whose announcement was answered waits for a
+  debugger forever, so a child no session attaches to is attached-and-detached once and runs
+  on. **Evidence:** neither oracle has the feature (netcoredbg, sharpdbg: no
+  `startDebugging`, no child-process code). Tests: `engine/tests/children.rs` (caught at
+  startup and stopped on `Main`'s first statement by a second engine, nothing printed;
+  abandoned and let go; not watched unless asked; a child already running found late; the
+  first, second and fourth fail with the watcher, the hold's let-go or the watcher off),
+  corpus `Children/Parent` + `Children/Child`, unit tests of the tree walk, the inherited
+  configuration and the rendezvous token; vscode-smoke session 14 (VS Code receives
+  `startDebugging`, opens the child session as the parent's child, which stops at the child's
+  breakpoint with its arguments readable; fails at the `startDebugging` wait with the watcher
+  off). **Not done:** macOS is built on `ps` and not run (no pid counter: a 50 ms look, fewer
+  children caught at startup); Windows not built (the console says so); the child session's
+  `exited` code is 0 as for every attach (its parent reaps it; the parent's session has the
+  real one); the terminate-on-disconnect of a launched parent's child is the launch path's
+  and not driven by a test; a runtime that goes from its transport to its announcement in the
+  microseconds between the watcher's look and its registration would be announced as caught
+  though not held (not seen); an abandoned child's let-go session leaves an idle controller
+  thread behind.
 - **Explicitly out of scope**, so nobody wanders in: Mono / Unity (different wire
   protocol), Blazor WASM (different protocol again).
 
@@ -307,6 +714,19 @@ engine, and earns its place only by doing what a stdio-DAP wrapper structurally 
 lies rather than crashes. Put an agent on the other end and *nobody eyeballs the value
 at all* — the lie propagates into code edits at machine speed. Every argument for
 Phase 0 before features gets stronger here, not weaker.
+
+**First cut, 2026-10-24 — experimental** (`hexdbg/DESIGN.md` §11 has the record and the
+questions it leaves for the user). Points 1–3 as engine requests on `Engine`:
+`Request::Snapshot` (the top frames, their locals opened to a depth, as text cut to a
+character budget with a marker) and `Request::Trace` (a line's hits collected as rows of
+expression values, refusals as cells, no visible stop, until `max_hits` or the exit); and a
+second front door, `hexdbg mcp`, an MCP server over stdio (revision 2025-11-25) with seven
+tools. The amplification risk is answered by construction rather than by a second check:
+a snapshot is the variables tree read through the same `variables` path a DAP client's
+expansion takes, and a trace's cell is a logpoint's hole, through the same function --
+there is no second renderer, so every value an agent reads is one the harness's paths
+produce. Its test compares a snapshot with the tree built request by request. No difftest
+scenario: neither oracle has either operation.
 
 ---
 
@@ -673,7 +1093,7 @@ being released yet.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
-`breakpointLocations` (**these three done 2026-09-25**) → `modules` / `loadedSources` → `source` → exception options →
+`breakpointLocations` (**these three done 2026-09-25**) → `modules` / `loadedSources` → `source` (**done 2026-10-24**, `source` for embedded source only) → exception options →
 `completions` → `stepInTargets`. **Started 2026-09-01 — `hexdbg/`, design in
 `hexdbg/DESIGN.md`. Milestone 1 delivered the same day: launch, `stopAtEntry`, source
 breakpoints, stacks, scopes, values, stepping and a member-access evaluator, as a DAP
@@ -733,13 +1153,18 @@ be interpreted and must not be func-evaled.
 
 **Phase 4 — Agent surface.** §5. In-process host, token-budgeted rendering,
 trace-collect. Only meaningful after Phases 2–3; shipping it earlier means shipping
-the same thing the five existing wrappers already ship.
+the same thing the five existing wrappers already ship. *(2026-10-24: a first cut,
+experimental -- `Request::Snapshot`, `Request::Trace` and `hexdbg mcp`, §5 and
+`hexdbg/DESIGN.md` §11, which lists the shapes and defaults the user is to confirm.)*
 
 **Phase 5 — Symbols.** SourceLink → symbol server → search paths → decompilation
 fallback. Turns "can't step into that" into "can."
 
 **Phase 6 — Execution control.** Set next statement → restart frame → data breakpoints
-→ thread freeze → disassembly / memory.
+→ thread freeze → disassembly / memory. *(2026-10-24: set next statement done, §4E; restart
+frame done for the top frame, the same day. Also 2026-10-24, out of order: `readMemory` / `writeMemory` and
+`memoryReference` done, §4E; and `disassemble`, instruction breakpoints and instruction
+stepping, §4E/§4A.)*
 
 **Phase 7 — Targets.** Pipe / SSH transport → multi-process → dump debugging (ClrMD
 second backend) → optionally .NET Framework.
@@ -752,7 +1177,20 @@ by the real VS Code client in `vscode-smoke/`, an integration test with a throwa
 extension: 43 checks across two sessions pass on VS Code 1.138; 76 across four since
 2026-09-28, adding function breakpoints, `setExpression`, two threads on one breakpoint, a
 step over an `await`, restart and attach. The extension proper can
-start from its debug-type contribution and adapter-descriptor factory.)*
+start from its debug-type contribution and adapter-descriptor factory.)* *(2026-10-25: **the extension, first cut**,
+`vscode-extension/`: the `hexdbg` debug type with every setting the adapter reads in its
+launch/attach schema (checked both ways against `crates/hexdbg/src/settings.rs` by
+`test/schema.js`), the adapter found from `hexdbg.adapterPath`, the bundled build or `PATH`,
+`${command:pickProcess}`, and F5 with no launch.json building the folder's project and debugging
+the program MSBuild names. `npm run package` makes a one-platform `.vsix` (3.3 MB on linux-x64:
+the stripped adapter, dbgshim with its MIT notice). Its VS Code test, 11 checks, stops at a
+breakpoint through F5 with both the release build and the bundled one. Not published: the
+publisher namespace, the per-platform builds and the licence file are the user's.)* *(Also 2026-10-25: `tools/package_release.py`
+makes the adapter's own archive for clients other than VS Code -- `hexdbg-<version>-<rid>.tar.gz`
+(3.5 MB on linux-x64): the stripped adapter, dbgshim beside it, `CONFIGURATION.md`, a notice.
+`--check` unpacks it and launches `corpus/Basics` to its entry with `HOME` and `NUGET_PACKAGES`
+pointed at an empty folder and `HEXDBG_DBGSHIM` unset; with the archive's dbgshim removed the
+same check fails with the adapter's "dbgshim not found".)*
 
 Rationale for the order: Phases 1–2 are what a user notices in the first ten minutes.
 Phase 3 is what actually closes the gap with vsdbg. Phase 4 is the differentiator, and

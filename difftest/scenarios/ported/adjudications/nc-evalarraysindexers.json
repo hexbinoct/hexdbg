@@ -336,6 +336,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "088fec0e3d3ad2fd": {
+      "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",
+      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest -- nothing is run in the program for a null-conditional read, so the mode has nothing to act on. The onRequest pairing's note: The static type reported for an expression whose value is null. `sinull?[0]` and `siq?[0]` short-circuit on a null SimpleInt, and C# types the null as the indexer's result lifted to T? (12.8.13): a null `int?`, which is what the .NET 10 compiler gives on a copy of the type (2026-10-24) and what sharpdbg reports. netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt'). hexdbg reports the compiler's type, read from the indexer getter's declared return type without calling it. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, null-conditional access and ?? over a class): hexdbg used to refuse these with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.sinull?[0].type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
     "08ad8d88d5f4d53b": {
       "left": "'string'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -486,6 +494,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmims[myInts[5]].message",
       "right": "\"'dictmims[myInts[5]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "0c3257479d9e7e15": {
+      "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",
+      "note": "The static type reported for an expression whose value is null. `sinull?[0]` and `siq?[0]` short-circuit on a null SimpleInt, and C# types the null as the indexer's result lifted to T? (12.8.13): a null `int?`, which is what the .NET 10 compiler gives on a copy of the type (2026-10-24) and what sharpdbg reports. netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt'). hexdbg reports the compiler's type, read from the indexer getter's declared return type without calling it. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, null-conditional access and ?? over a class): hexdbg used to refuse these with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.siq?[0].type",
+      "right": "'int?'",
       "verdict": "gap"
     },
     "0c3804f4a8b54e74": {
@@ -4486,6 +4502,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[ i1 + i2 ].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "710b810b0ccd5ce2": {
+      "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",
+      "note": "The static type reported for an expression whose value is null. `sinull?[0]` and `siq?[0]` short-circuit on a null SimpleInt, and C# types the null as the indexer's result lifted to T? (12.8.13): a null `int?`, which is what the .NET 10 compiler gives on a copy of the type (2026-10-24) and what sharpdbg reports. netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt'). hexdbg reports the compiler's type, read from the indexer getter's declared return type without calling it. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, null-conditional access and ?? over a class): hexdbg used to refuse these with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sinull?[0].type",
+      "right": "'int?'",
       "verdict": "gap"
     },
     "7140aa50d4172ed2": {
@@ -9622,6 +9646,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[ i4].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f5de7161bd5c4fc5": {
+      "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",
+      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest -- nothing is run in the program for a null-conditional read, so the mode has nothing to act on. The onRequest pairing's note: The static type reported for an expression whose value is null. `sinull?[0]` and `siq?[0]` short-circuit on a null SimpleInt, and C# types the null as the indexer's result lifted to T? (12.8.13): a null `int?`, which is what the .NET 10 compiler gives on a copy of the type (2026-10-24) and what sharpdbg reports. netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt'). hexdbg reports the compiler's type, read from the indexer getter's declared return type without calling it. Gap on netcoredbg. New 2026-10-24 (EVALUATOR.md section 8, null-conditional access and ?? over a class): hexdbg used to refuse these with its Phase 1 sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.siq?[0].type",
+      "right": "'int?'",
       "verdict": "gap"
     },
     "f654b59408227ad2": {

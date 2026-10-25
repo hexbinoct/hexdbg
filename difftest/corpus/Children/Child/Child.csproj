@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Settings live in ../../Directory.Build.props. Started by ../Parent, beside which it is
+       built (Parent references it). -->
+</Project>

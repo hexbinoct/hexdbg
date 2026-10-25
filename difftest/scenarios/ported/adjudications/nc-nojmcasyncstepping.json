@@ -56,6 +56,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "04312b83e4b65d5c": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[18:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "470",
+      "verdict": "gap"
+    },
     "044a58333f8868d8": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -670,6 +678,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "1ce4a7360f7f518d": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[4:System.Threading.Tasks.Task.RunContinuations()].line",
+      "right": "470",
       "verdict": "gap"
     },
     "1d37cb6416752c51": {

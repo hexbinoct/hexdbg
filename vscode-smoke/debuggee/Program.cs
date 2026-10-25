@@ -18,7 +18,7 @@ public static class Program
     {
         if (args.Length > 0 && args[0] == "more")
         {
-            return More().GetAwaiter().GetResult();
+            return Awaiting().GetAwaiter().GetResult();
         }
         if (args.Length > 0 && args[0] == "attach")
         {
@@ -81,6 +81,17 @@ public static class Program
         var after = before + 1; // SMOKE: after-await
         Console.WriteLine($"[smoke] async {after}");
         return 0;
+    }
+
+    /// <summary>More's awaiting caller. Once More's await has resumed on a pool thread this
+    /// method is on no stack: the stack trace lists it below the physical frames as an
+    /// <c>[Async]</c> frame, at its await, with its hoisted local readable.</summary>
+    static async Task<int> Awaiting()
+    {
+        var caller = "awaiting";
+        var code = await More(); // SMOKE: awaits-more
+        Console.WriteLine($"[smoke] {caller} {code}");
+        return code;
     }
 
     static string Describe(int n)

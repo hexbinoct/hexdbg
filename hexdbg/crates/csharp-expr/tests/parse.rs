@@ -109,6 +109,59 @@ fn shape(expr: &Expr) -> String {
             shape(value)
         ),
         ExprKind::Paren(inner) => format!("(paren {})", shape(inner)),
+        ExprKind::IsPattern { operand, pattern } => format!("(is {} {})", shape(operand), pattern_shape(pattern)),
+        ExprKind::Switch { governing, arms } => format!(
+            "(switch {}{})",
+            shape(governing),
+            arms.iter()
+                .map(|a| match &a.guard {
+                    Some(g) => format!(" ({} when {} => {})", pattern_shape(&a.pattern), shape(g), shape(&a.value)),
+                    None => format!(" ({} => {})", pattern_shape(&a.pattern), shape(&a.value)),
+                })
+                .collect::<String>()
+        ),
+    }
+}
+
+fn designation_shape(d: &Designation) -> String {
+    match d {
+        Designation::Single { name, .. } => name.clone(),
+        Designation::Discard(_) => "_".into(),
+        Designation::Parenthesized(parts) => format!("({})", parts.iter().map(designation_shape).collect::<Vec<_>>().join(" ")),
+    }
+}
+
+fn pattern_shape(p: &Pattern) -> String {
+    match &p.kind {
+        PatternKind::Constant(e) => shape(e),
+        PatternKind::Type(t) => format!("type:{}", type_shape(t)),
+        PatternKind::Declaration { ty, designation } => format!("(decl {} {})", type_shape(ty), designation_shape(designation)),
+        PatternKind::Var(d) => format!("(var {})", designation_shape(d)),
+        PatternKind::Discard => "_".into(),
+        PatternKind::Not(i) => format!("(not {})", pattern_shape(i)),
+        PatternKind::And(a, b) => format!("(and {} {})", pattern_shape(a), pattern_shape(b)),
+        PatternKind::Or(a, b) => format!("(or {} {})", pattern_shape(a), pattern_shape(b)),
+        PatternKind::Paren(i) => format!("(ppat {})", pattern_shape(i)),
+        PatternKind::Relational { op, value } => format!("({} {})", op.text(), shape(value)),
+        PatternKind::Recursive { ty, positional, properties, designation } => {
+            let subs = |s: &Vec<Subpattern>| {
+                s.iter()
+                    .map(|s| match &s.name {
+                        Some(n) => format!(" {}:{}", shape(n), pattern_shape(&s.pattern)),
+                        None => format!(" {}", pattern_shape(&s.pattern)),
+                    })
+                    .collect::<String>()
+            };
+            format!(
+                "(rec{}{}{}{})",
+                ty.as_ref().map(|t| format!(" {}", type_shape(t))).unwrap_or_default(),
+                positional.as_ref().map(|s| format!(" (pos{})", subs(s))).unwrap_or_default(),
+                properties.as_ref().map(|s| format!(" (props{})", subs(s))).unwrap_or_default(),
+                designation.as_ref().map(|d| format!(" {}", designation_shape(d))).unwrap_or_default(),
+            )
+        }
+        PatternKind::List { patterns, .. } => format!("(list {})", patterns.iter().map(pattern_shape).collect::<Vec<_>>().join(" ")),
+        PatternKind::Slice(i) => format!("(slice{})", i.as_ref().map(|i| format!(" {}", pattern_shape(i))).unwrap_or_default()),
     }
 }
 
@@ -301,11 +354,82 @@ fn a_query_expression_is_refused_by_name_rather_than_by_accident() {
     assert!(first.message.contains("method-chain"), "{}", first.message);
 }
 
+/// The pattern grammar's decisions (2026-10-25), each one Roslyn's reading in the oracle
+/// corpus: a bare type or name after `is` stays a type test, a dotted name inside a
+/// combinator is a constant, and the combinators group `or` over `and` over `not`.
+#[test]
+fn a_pattern_after_is_reads_as_roslyn_reads_it() {
+    assert_eq!(shape(&ok("x is Color.Red")), "(is x Color.Red)", "a name alone is a type test");
+    assert_eq!(shape(&ok("x is _")), "(is x _)");
+    assert_eq!(shape(&ok("x is null")), "(is x null)");
+    assert_eq!(shape(&ok("x is not Color.Red")), "(is x (not (. Color Red)))");
+    assert_eq!(shape(&ok("x is not int?")), "(is x (not type:int?))");
+    assert_eq!(shape(&ok("x is > 0 and < 10 or 100")), "(is x (or (and (> 0) (< 10)) 100))");
+    assert_eq!(shape(&ok("x is not not null")), "(is x (not (not null)))");
+    assert_eq!(shape(&ok("x is > 1 + 2")), "(is x (> (+ 1 2)))", "a relational operand is a shift expression");
+    assert_eq!(shape(&ok("x is 1 == y")), "(== (is x 1) y)");
+    assert_eq!(shape(&ok("x is (1)")), "(is x (paren 1))", "a parenthesised constant is an expression");
+    assert_eq!(shape(&ok("x is (> 1)")), "(is x (ppat (> 1)))");
+    assert_eq!(shape(&ok("x is (1, 2)")), "(is x (rec (pos 1 2)))");
+    assert_eq!(shape(&ok("x is string { Length: > 2 } s")), "(is x (rec string (props Length:(> 2)) s))");
+    assert_eq!(shape(&ok("x is { A.B: 1 }")), "(is x (rec (props (. A B):1)))");
+    assert_eq!(shape(&ok("x is var (a, b)")), "(is x (var (a b)))");
+    assert_eq!(shape(&ok("x is [1, .., var r]")), "(is x (list 1 (slice) (var r)))");
+}
+
+/// A `?` after a type in a pattern is `Nullable` or a conditional's, and only the tokens
+/// after it decide (Roslyn's readings, probed 2026-10-25).
+#[test]
+fn a_question_mark_after_a_pattern_s_type_is_decided_by_what_follows() {
+    assert_eq!(shape(&ok("x is int? n")), "(is x (decl int? n))");
+    assert_eq!(shape(&ok("x is int ? a : b")), "(?: (is x int) a b)");
+    assert_eq!(shape(&ok("x is A? ? b : c")), "(?: (is x A?) b c)");
+    assert_eq!(shape(&ok("x is int ? a.b : c")), "(?: (is x int) (. a b) c)");
+    assert_eq!(shape(&ok("x is A? b or null")), "(is x (or (decl A? b) null))");
+    assert_eq!(shape(&ok("x as int ? a : b")), "(?: (as x int) a b)");
+    assert_eq!(shape(&ok("x as int? ?? 0")), "(?? (as x int?) 0)");
+    assert!(!parse("x is A? b && c").diagnostics.is_empty(), "Roslyn reads this `?` as a conditional's");
+}
+
+#[test]
+fn a_declaration_pattern_scopes_to_the_rest_of_the_expression() {
+    assert_eq!(shape(&ok("o is string s && s.Length > 2")), "(&& (is o (decl string s)) (> (. s Length) 2))");
+    assert_eq!(shape(&ok("o is int i ? i : 0")), "(?: (is o (decl int i)) i 0)");
+    let text = "o is string s && s.Length > 2";
+    let ExprKind::Binary { left, .. } = &ok(text).kind else { panic!("not &&") };
+    let ExprKind::IsPattern { pattern, .. } = &left.kind else { panic!("not a pattern") };
+    let PatternKind::Declaration { designation: Designation::Single { span, .. }, ty } = &pattern.kind else { panic!("not a declaration") };
+    assert_eq!(span.slice(text), Some("s"));
+    assert_eq!(ty.span.slice(text), Some("string"));
+}
+
+#[test]
+fn a_switch_expression_binds_between_unary_and_multiplicative() {
+    assert_eq!(shape(&ok("x switch { 1 => a, _ => b }")), "(switch x (1 => a) (_ => b))");
+    assert_eq!(shape(&ok("-x switch { _ => 0 }")), "(switch (-. x) (_ => 0))");
+    assert_eq!(shape(&ok("a * b switch { _ => 0 }")), "(* a (switch b (_ => 0)))");
+    assert_eq!(shape(&ok("x switch { _ => 0 } + 1")), "(+ (switch x (_ => 0)) 1)");
+    assert_eq!(shape(&ok("x switch { int i when i > 5 => i, _ => 0, }")), "(switch x ((decl int i) when (> i 5) => i) (_ => 0))");
+    assert_eq!(shape(&ok("x switch { _ when y => 1 }")), "(switch x (_ when y => 1))", "a guard is not a lambda");
+}
+
+#[test]
+fn a_pattern_in_an_interpolation_hole_keeps_its_spans() {
+    let text = "$\"{o is string s}\"";
+    let ExprKind::Interpolation(parts) = &ok(text).kind else { panic!("not an interpolation") };
+    let InterpolationPart::Hole { expr, .. } = &parts[0] else { panic!("no hole") };
+    let ExprKind::IsPattern { pattern, .. } = &expr.kind else { panic!("not a pattern") };
+    assert_eq!(pattern.span.slice(text), Some("string s"));
+}
+
 #[test]
 fn the_parser_terminates_on_anything() {
     for text in [
         "", "(", ")", "((((", "a.", "a[", "a(", "?", "??", "=>", "a =>", "<", "a<", "a<b", "$\"",
         "$\"{", "1 ? 2", "(int)", "new", "new[", "a ? b :", "...", "@", "'", "a ?? ", "()",
+        "x is", "x is not", "x is (", "x is {", "x is [", "x is { A:", "x is var", "x is var (",
+        "x is > ", "x is 1 and", "x is (1,", "x switch", "x switch {", "x switch { 1", "x switch { 1 =>",
+        "x switch { _ when", "x is string { Length: > 2 } s and", "x is ..", "x is [..",
     ] {
         // the claim is only that it returns at all, with no panic and no hang
         let _ = parse(text);

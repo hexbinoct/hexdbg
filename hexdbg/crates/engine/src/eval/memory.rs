@@ -178,6 +178,23 @@ impl<'a> DebuggeeMemory<'a> {
         }
     }
 
+    /// Ready this memory for the next top-level call of one chain on the same interpreter
+    /// heap ([`cil::Interpreter::next_call`]): what one call's escalation decided -- a frame
+    /// passed over, a refusal settled, the calls it was refused -- is that call's and not the
+    /// next one's. The handles, field and type ids and lambdas stay: the heap's objects name
+    /// them.
+    pub(super) fn next_call(&mut self) {
+        self.refused.clear();
+        self.settled = false;
+        self.deferred = None;
+    }
+
+    /// The live type behind an id this memory gave out: the type of an object the
+    /// interpreter built (`Interpreter::built_type`), which the next link of a chain binds on.
+    pub(super) fn live_type(&self, id: TypeId) -> R<ComPtr<ICorDebugType>> {
+        self.type_at(id)
+    }
+
     /// The frame a lambda body resolves its free names against. Set only by the call
     /// binder, which is the one caller that can have a lambda among its arguments.
     pub(super) fn with_frame_info(mut self, frame: &'a FrameInfo) -> Self {
@@ -475,7 +492,7 @@ impl<'a> DebuggeeMemory<'a> {
                     return err(format!("the type '{owner}' declaring '{name}' is not loaded in the debuggee"));
                 };
                 let class = com_get!(owner_module.raw, GetClassFromToken => ICorDebugClass, td)?;
-                let ty = parameterized_type(&class);
+                let ty = parameterized_type(&class, self.modules);
                 (owner_idx, owner_module, td, ty, class)
             }
             0x1b => {
@@ -1023,7 +1040,7 @@ impl Memory for DebuggeeMemory<'_> {
                 // arguments are the running instantiation's. Anything else is left absent,
                 // and a *static* read of it refuses by name rather than defaulting (§8
                 // question 2). An instance read does not need it.
-                let ty = match parameterized_type(&class) {
+                let ty = match parameterized_type(&class, self.modules) {
                     Some(ty) => Some(ty),
                     None => {
                         let own = module.metadata.method_props(scope_token).map(|p| p.class == props.class).unwrap_or(false);
@@ -1050,7 +1067,7 @@ impl Memory for DebuggeeMemory<'_> {
             // TypeDef / TypeRef.
             0x02 | 0x01 => {
                 let (_, class) = super::instantiate::class_of_token(module, token.0, self.modules)?;
-                let ty = parameterized_type(&class)
+                let ty = parameterized_type(&class, self.modules)
                     .ok_or_else(|| MemoryError("that type is generic, and its instantiation is not known here".into()))?;
                 Ok(Resolved::Type(self.intern_type(ty)))
             }
@@ -1530,6 +1547,13 @@ impl Memory for DebuggeeMemory<'_> {
         let Some(frame) = self.frame_info else {
             return err("a lambda cannot be called from an evaluation that has no frame");
         };
+        // A body that comes to an object the program holds -- `p => p.Home`, `p => p` --
+        // answers that object itself (2026-10-24): `people.Select(p => p.Home).First()` hands
+        // the program's own `Address` on, as a field read hands it on. Only a chain of members
+        // and literal indexes from a parameter: anything that computes is the fold's, below.
+        if let Some(live) = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| MemoryError(e.to_string()))? {
+            return Ok(Value::Obj(self.intern(&live)));
+        }
         let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules)
             .map_err(|e| MemoryError(e.to_string()))?;
         super::binder::cs_value_to_stack_public(&value).ok_or_else(|| {
@@ -1549,7 +1573,7 @@ impl Memory for DebuggeeMemory<'_> {
     fn virtual_target(&mut self, method: MethodId, receiver: Ref, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
         let Some(value) = self.value_of(receiver).cloned() else { return Ok((method, inst.clone())) };
         let peeled = values::peel(&value)?;
-        self.override_on_type(method, &peeled.ty, inst)
+        self.override_on_type(method, &peeled.ty, inst, true)
     }
 
     fn is_value_type(&mut self, ty: TypeId) -> R<bool> {
@@ -1563,21 +1587,78 @@ impl Memory for DebuggeeMemory<'_> {
     }
 
     fn virtual_target_of_type(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
-        let ty = self.type_at(ty)?;
-        // A primitive `ICorDebugType` has no class to walk, so `Int32.ToString()` and the
-        // rest are looked up on the boxed spelling: the class the runtime uses for that
-        // primitive. `hierarchy` needs a class-bearing type, and `GetParameterizedType`
-        // does not answer for a bare `I4`, so the walk is done by name from the keyword.
-        let mut et = 0u32;
-        com_call!(ty, GetType, &mut et)?;
-        if let Some(keyword) = types::keyword(et) {
-            if let Some(full) = super::instantiate::framework_name(keyword) {
-                if let Ok(boxed) = super::instantiate::named_type(full, self.modules) {
-                    return self.override_on_type(method, &boxed, inst);
-                }
-            }
+        let ty = self.class_bearing(ty)?;
+        self.override_on_type(method, &ty, inst, true)
+    }
+
+    /// III.2.1: what a value type itself provides for a `constrained.` call -- its own
+    /// chain only, not `System.ValueType`'s or `System.Enum`'s overrides, which it reaches
+    /// only boxed. `None` where the method is virtual and the type does not implement it.
+    fn constrained_target(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> R<Option<(MethodId, Instantiation)>> {
+        let (module, token) = self.method_module(method)?;
+        if module.metadata.method_props(token)?.attrs & MD_VIRTUAL == 0 {
+            return Ok(Some((method, inst.clone())));
         }
-        self.override_on_type(method, &ty, inst)
+        let ty = self.class_bearing(ty)?;
+        let found = self.override_on_type(method, &ty, inst, false)?;
+        Ok((found.0 != method).then_some(found))
+    }
+
+    fn same_type(&mut self, a: TypeId, b: TypeId) -> R<bool> {
+        if a == b {
+            return Ok(true);
+        }
+        let (a, b) = (self.type_at(a)?, self.type_at(b)?);
+        Ok(type_identity(&a, self.modules)? == type_identity(&b, self.modules)?)
+    }
+
+    /// A program `RuntimeType`'s type: its `m_handle` is the type handle the runtime keeps
+    /// one `RuntimeType` for (`RuntimeType.CoreCLR.cs`), and `ICorDebugProcess5::
+    /// GetTypeForTypeID` maps a handle back to a type (`token1` is the handle, as `GetTypeID`
+    /// makes it; a value type comes back as its boxed form, which `type_identity` treats as
+    /// the type). Refused -- `None` -- for anything but a `RuntimeType`, a null handle, and a
+    /// handle with CoreCLR's type-descriptor tag (bit 1: a pointer, a byref, a function
+    /// pointer, a generic parameter), which is not a `MethodTable` and maps to nothing here.
+    fn type_object(&mut self, obj: Ref) -> R<Option<TypeId>> {
+        let Some(runtime_type) = self.runtime_type()? else { return Ok(None) };
+        let ty = self.type_of(obj)?;
+        if !self.same_type(ty, runtime_type)? {
+            return Ok(None);
+        }
+        let value = self.handle(obj)?;
+        let Ok(field) = values::member(&value, "m_handle", self.modules, self.frame) else { return Ok(None) };
+        // An `IntPtr`: a native int, or the struct holding one where the runtime types the
+        // field by its class.
+        let handle = match self.to_stack(&field)? {
+            Value::NativeInt(h) | Value::I64(h) => h,
+            Value::Struct { fields, .. } => match fields.as_slice() {
+                [(_, Value::NativeInt(h) | Value::I64(h))] => *h,
+                _ => return Ok(None),
+            },
+            _ => return Ok(None),
+        };
+        if handle == 0 || handle & 2 != 0 {
+            return Ok(None);
+        }
+        let process = self.process()?.cast::<ICorDebugProcess5>()?;
+        let id = COR_TYPEID { token1: handle as u64, token2: 0 };
+        match com_get!(process, GetTypeForTypeID => ICorDebugType, id) {
+            Ok(named) => Ok(Some(self.intern_type(named))),
+            Err(_) => Ok(None),
+        }
+    }
+
+    fn runtime_type(&mut self) -> R<Option<TypeId>> {
+        match super::instantiate::named_type("System.RuntimeType", self.modules) {
+            Ok(ty) => Ok(Some(self.intern_type(ty))),
+            Err(_) => Ok(None),
+        }
+    }
+
+    fn takes_this_by_reference(&mut self, method: MethodId) -> R<bool> {
+        let (module, token) = self.method_module(method)?;
+        let class = module.metadata.method_props(token)?.class;
+        Ok(super::instantiate::is_value_type(module, class))
     }
 
     fn default_of(&mut self, ty: TypeId) -> R<Value> {
@@ -2128,6 +2209,13 @@ impl DebuggeeMemory<'_> {
                 }
                 (Value::Str(text), crate::funceval::CallArg::Made { text: made, .. }) => text == made,
                 (copy @ Value::Struct { .. }, crate::funceval::CallArg::Boxed { key, .. }) => matches!(self.struct_key(copy, &mut None)?, Ok(k) if k == *key),
+                // A struct in place that was boxed because the callee takes an object: the
+                // same when a copy of it now has the box's key.
+                (Value::Obj(r), crate::funceval::CallArg::Boxed { key, .. }) if !r.is_null() && self.in_place(*r)? => {
+                    let live = self.handle(*r)?;
+                    let copy = self.to_stack(&live)?;
+                    matches!(self.struct_key(&copy, &mut None)?, Ok(k) if k == *key)
+                }
                 (value, crate::funceval::CallArg::Primitive { et, bytes }) => primitive_bytes(*et, value).as_ref() == Some(bytes),
                 _ => false,
             };
@@ -2188,6 +2276,24 @@ impl DebuggeeMemory<'_> {
             let param = if has_this && i == 0 { None } else { Some(params[if has_this { i - 1 } else { i }]) };
             let plan = match arg {
                 Value::Obj(r) if r.is_null() => Planned::Null,
+                // A struct the program holds in place, where the callee takes an object -- an
+                // `object` or class-typed parameter, or `this` of a method a reference type
+                // declares (`ValueType.GetHashCode` on a struct that does not override it).
+                // Passed live, the runtime reads the struct's bytes as a reference: measured
+                // 2026-10-24, `myInts[1].GetHashCode()` made `RuntimeHelpers.GetMethodTable`
+                // with it and the call threw NullReferenceException. C# boxes a copy there
+                // (`constrained.`, III.2.1), and so does this: the copy is boxed in the
+                // program, as step 5 boxes a copy the interpretation holds.
+                Value::Obj(r) if self.takes_object(method, param, inst)? && self.in_place(*r)? => {
+                    let live = self.handle(*r)?;
+                    let copy = self.to_stack(&live)?;
+                    match self.plan_box(&copy)? {
+                        Ok(BoxPlan::Ready { key, handle }) => Planned::Boxed { key, handle },
+                        Ok(BoxPlan::String(text)) => Planned::String(text),
+                        Ok(BoxPlan::Make) => Planned::Box(copy),
+                        Err(why) => return Ok(Err(format!("{what} is a struct the program holds, passed where an object is taken, and a copy of it cannot be boxed there: {why}"))),
+                    }
+                }
                 Value::Obj(r) => Planned::Object(*r),
                 Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => {
                     let Some(param) = param else {
@@ -2242,6 +2348,36 @@ impl DebuggeeMemory<'_> {
             planned.push(plan);
         }
         Ok(Ok(planned))
+    }
+
+    /// Whether a value is a struct the program holds in place, not a reference.
+    fn in_place(&mut self, r: Ref) -> R<bool> {
+        let value = self.handle(r)?;
+        Ok(reference_address(&value).is_none() && in_place_struct(&value).is_some())
+    }
+
+    /// Whether an argument is taken as an object: `this` of a method a reference type
+    /// declares (`System.Enum` is one, though it extends `ValueType`), or a parameter of
+    /// type `object`, a class or an interface, or a generic parameter this call makes one.
+    fn takes_object(&mut self, method: MethodId, param: Option<types::SigShape>, inst: &Instantiation) -> R<bool> {
+        let Some(param) = param else {
+            let (module, token) = self.method_module(method)?;
+            let class = module.metadata.method_props(token)?.class;
+            let enum_itself = module.metadata.type_def_full_name(class).is_ok_and(|n| n == "System.Enum");
+            return Ok(enum_itself || !super::instantiate::is_value_type(module, class));
+        };
+        Ok(match param.et {
+            ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_CLASS => true,
+            ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                let ids = if param.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
+                let Some(id) = param.index.and_then(|n| ids.get(n as usize)) else { return Ok(false) };
+                let ty = self.type_at(*id)?;
+                let mut et = 0u32;
+                com_call!(ty, GetType, &mut et)?;
+                matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY)
+            }
+            _ => false,
+        })
     }
 
     /// The primitive element type a parameter takes a number as: the primitive itself, an
@@ -2498,6 +2634,179 @@ impl DebuggeeMemory<'_> {
         None
     }
 
+    /// A struct copy the interpretation holds, for showing (`values::StructCopy`): every
+    /// instance field by name, a number at the field's declared type (an enum by name), an
+    /// object the program holds as its live value, a string, a decimal or a nullable as the
+    /// value it spells, and a struct field as a copy of its own. `None` for anything that is
+    /// not a struct copy.
+    pub fn struct_copy(&mut self, value: &Value) -> R<Option<values::StructCopy>> {
+        let Value::Struct { ty, fields } = value else { return Ok(None) };
+        let t = self.type_at(*ty)?;
+        let type_name = types::type_name(&t, self.modules).unwrap_or_else(|_| "?".into());
+        let generics: Vec<String> = types::type_parameters(&t)?.iter().map(|a| types::type_name(a, self.modules).unwrap_or_else(|_| "?".into())).collect();
+        let mut out = Vec::with_capacity(fields.len());
+        for (field, v) in fields {
+            let slot = self.field_at(*field)?;
+            let (class, token) = (slot.class.clone(), slot.token);
+            let (module, _) = self.modules.for_class(&class)?;
+            let props = module.metadata.field_props(token)?;
+            let sig = props.signature.get(1..).unwrap_or_default().to_vec();
+            let declared = types::type_name_from_sig(&module.metadata, &sig, &generics, &[]);
+            let enum_of = self.enum_of_field_sig(module, &sig);
+            // An auto-property's backing field under the property's name, as the value
+            // layer shows a live struct's (`values::display_field_name`).
+            out.push((values::display_field_name(&props.name), self.copy_field(v, &declared, enum_of)?));
+        }
+        let held = self.hold(value);
+        let mut copy = values::StructCopy { type_name, fields: out, display: None, ty: t.clone(), held };
+        // Its `[DebuggerDisplay]`, where every fragment names one of its fields; a fragment
+        // that needs anything more leaves the type in braces (a copy runs no code).
+        if let Some((_, Some(spec))) = crate::display::lookup(&t, self.modules) {
+            copy.display = crate::display::render_with(&spec, |expr, nq| copy.field_text(expr, nq, self.modules));
+            if let Some(renamed) = spec.type_name {
+                copy.type_name = renamed;
+            }
+        }
+        Ok(Some(copy))
+    }
+
+    /// A struct copy as [`values::Held`]: the struct this interpretation holds, its ids
+    /// (type, fields, objects) replaced by what they stand for, so another interpretation at
+    /// this stop can take it back with [`Self::import`]. `Err` names the first part that
+    /// exists only in this interpretation.
+    fn hold(&self, value: &Value) -> std::result::Result<values::Held, String> {
+        let Value::Struct { ty, fields } = value else { return Err("it is not a struct".into()) };
+        let ty = self.type_at(*ty).map_err(|e| e.to_string())?;
+        let mut out = Vec::with_capacity(fields.len());
+        for (field, v) in fields {
+            let slot = self.field_at(*field).map_err(|e| e.to_string())?;
+            let (module, _) = self.modules.for_class(&slot.class).map_err(|e| e.to_string())?;
+            let module_idx = self.module_index(module).map_err(|e| e.to_string())?;
+            let value = match v {
+                Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => values::HeldValue::Number(v.clone()),
+                Value::Obj(r) if r.is_null() => values::HeldValue::Null,
+                Value::Obj(r) => match self.value_of(*r) {
+                    Some(live) => values::HeldValue::Object(live.clone()),
+                    None => return Err("a field holds a value the program does not hold".into()),
+                },
+                Value::Str(text) => values::HeldValue::Str(text.clone()),
+                Value::Struct { .. } => values::HeldValue::Struct(self.hold(v)?),
+                Value::TypeHandle(t) => values::HeldValue::Type(self.type_at(*t).map_err(|e| e.to_string())?),
+                Value::Built(_) => return Err("a field holds an object this evaluation built, which exists nowhere in the program".into()),
+                Value::Lambda(_) => return Err("a field holds a lambda written in the expression".into()),
+                Value::ByRef(_) => return Err("a field holds a managed pointer the evaluation holds".into()),
+                Value::FieldHandle(_) => return Err("a field holds a runtime handle the evaluation holds".into()),
+            };
+            out.push(values::HeldField { module_idx, class: slot.class.clone(), token: slot.token, value });
+        }
+        Ok(values::Held { ty, fields: out })
+    }
+
+    /// A struct copy another interpretation held ([`Self::hold`]), as this one's own
+    /// `Value::Struct`: its type and fields interned here, under the ids a `ldfld` in this
+    /// interpretation resolves to (`intern_field` keys an instance field by its token), and
+    /// its objects by address (`intern`), so it is the same struct to every body that reads it.
+    pub fn import(&mut self, held: &values::Held) -> R<Value> {
+        let ty = self.intern_type(held.ty.clone());
+        let mut fields = Vec::with_capacity(held.fields.len());
+        for f in &held.fields {
+            let id = self.intern_field(f.module_idx, f.class.clone(), None, f.token);
+            let value = match &f.value {
+                values::HeldValue::Number(n) => n.clone(),
+                values::HeldValue::Null => Value::Obj(Ref::NULL),
+                values::HeldValue::Str(text) => Value::Str(text.clone()),
+                values::HeldValue::Object(live) => Value::Obj(self.intern(live)),
+                values::HeldValue::Struct(inner) => self.import(inner)?,
+                values::HeldValue::Type(t) => Value::TypeHandle(self.intern_type(t.clone())),
+            };
+            fields.push((id, value));
+        }
+        Ok(Value::Struct { ty, fields })
+    }
+
+    /// One field of a struct copy, at the type the field declares.
+    fn copy_field(&mut self, v: &Value, declared: &str, enum_of: Option<(usize, u32, u32)>) -> R<values::CopyField> {
+        use values::CopyField;
+        let shown = |cs: &super::primitive::CsValue| match super::synthetic(cs) {
+            crate::Error::Synthetic { value, type_name } => CopyField::Computed { value, type_name },
+            other => CopyField::Unavailable(other.to_string()),
+        };
+        Ok(match v {
+            Value::Obj(r) if r.is_null() => CopyField::Computed { value: "null".into(), type_name: declared.to_string() },
+            Value::Obj(r) => match self.value_of(*r) {
+                Some(live) => CopyField::Live(live.clone()),
+                None => CopyField::Unavailable("the value is not one the program holds".into()),
+            },
+            Value::Str(text) => shown(&super::primitive::CsValue::String(text.clone())),
+            Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => {
+                if let Some((module_idx, td, et)) = enum_of {
+                    let module = self.modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+                    let width = match et {
+                        ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 | ELEMENT_TYPE_BOOLEAN => 1,
+                        ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_CHAR => 2,
+                        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => 8,
+                        _ => 4,
+                    };
+                    let raw = v.as_i64().unwrap_or(0).to_le_bytes()[..width].to_vec();
+                    let text = values::enum_text_of(&raw, module, td)?;
+                    return Ok(CopyField::Computed { value: text, type_name: declared.to_string() });
+                }
+                match super::getter::narrow(v, declared) {
+                    Some(cs) => shown(&cs),
+                    None => CopyField::Unavailable(format!("a field of type '{declared}' is not rendered yet")),
+                }
+            }
+            Value::Struct { fields, .. } => {
+                if let Some(d) = self.decimal_of(v) {
+                    shown(&super::primitive::CsValue::Decimal(d))
+                } else if self.nullable_is_null(v) == Some(true) {
+                    CopyField::Computed { value: "null".into(), type_name: declared.to_string() }
+                } else if self.nullable_is_null(v) == Some(false) {
+                    let inner = self.struct_field_named(fields, "value").cloned();
+                    let inner_name = declared.trim_end_matches('?').to_string();
+                    match inner {
+                        Some(inner) => self.copy_field(&inner, &inner_name, None)?,
+                        None => CopyField::Unavailable("a nullable's value could not be read".into()),
+                    }
+                } else {
+                    match self.struct_copy(v)? {
+                        Some(copy) => CopyField::Copy(copy),
+                        None => CopyField::Unavailable("not a struct".into()),
+                    }
+                }
+            }
+            Value::Built(_) => CopyField::Unavailable("an object this evaluation built, which exists nowhere in the program".into()),
+            Value::Lambda(_) => CopyField::Unavailable("a lambda written in the expression".into()),
+            Value::ByRef(_) => CopyField::Unavailable("a managed pointer the evaluation holds".into()),
+            Value::TypeHandle(_) | Value::FieldHandle(_) => CopyField::Unavailable("a runtime handle the evaluation holds".into()),
+        })
+    }
+
+    /// The enum a field signature names (`VALUETYPE` and a `TypeDefOrRef` coded index), as
+    /// its module, `TypeDef` and underlying element type; `None` for anything else.
+    fn enum_of_field_sig(&self, module: &crate::module::Module, sig: &[u8]) -> Option<(usize, u32, u32)> {
+        if u32::from(*sig.first()?) != ELEMENT_TYPE_VALUETYPE {
+            return None;
+        }
+        // II.23.2: a compressed unsigned integer.
+        let b = sig.get(1..)?;
+        let coded = match b[0] {
+            x if x & 0x80 == 0 => u32::from(x),
+            x if x & 0xC0 == 0x80 => (u32::from(x & 0x3F) << 8) | u32::from(*b.get(1)?),
+            x => (u32::from(x & 0x1F) << 24) | (u32::from(*b.get(1)?) << 16) | (u32::from(*b.get(2)?) << 8) | u32::from(*b.get(3)?),
+        };
+        let table = match coded & 3 {
+            0 => 0x02,
+            1 => 0x01,
+            _ => return None,
+        };
+        let token = (table << 24) | (coded >> 2);
+        let (_, class) = super::instantiate::class_of_token(module, token, self.modules).ok()?;
+        let (owner, td) = self.modules.for_class(&class).ok()?;
+        let et = values::enum_underlying(owner, td)?;
+        Some((self.module_index(owner).ok()?, td, et))
+    }
+
     /// The `Decimal` a struct copy of `System.Decimal` holds, from its `_flags`, `_hi32`
     /// and `_lo64` fields -- the layout the debuggee has. `None` when the value is not a
     /// decimal at all, which is how the callers below decline a value they cannot spell.
@@ -2550,6 +2859,52 @@ impl DebuggeeMemory<'_> {
         let Value::Struct { fields, .. } = value else { return None };
         let has = self.struct_field_named(fields, "hasValue")?;
         Some(!has.is_truthy())
+    }
+
+    /// A type id for a live type, for a value the binder builds into the interpreter's heap.
+    pub(super) fn type_id(&mut self, ty: &ComPtr<ICorDebugType>) -> TypeId {
+        self.intern_type(ty.clone())
+    }
+
+    /// The zero of a type as the interpreter's stack holds it: an element of `new T[n]`.
+    pub(super) fn zero_value(&mut self, ty: &ComPtr<ICorDebugType>) -> R<Value> {
+        self.zero_of(ty)
+    }
+
+    /// `x is T` on a value whose runtime type is `from` (C# §12.12.12): a reference, boxing or
+    /// unboxing conversion from `from` to `to` exists. Every non-null value is an `object`; a
+    /// primitive is tested as its framework struct, so `5 is IComparable` reaches `Int32`'s
+    /// interfaces. An interface walk that cannot complete refuses (`is_assignable`), never
+    /// answers `false` on a guess.
+    pub(super) fn is_instance_of(&mut self, from: &ComPtr<ICorDebugType>, to: &ComPtr<ICorDebugType>) -> R<bool> {
+        let target = types::type_name(to, self.modules)?;
+        if target == "object" {
+            return Ok(true);
+        }
+        // `System.ValueType` and `System.Enum` are bases `values::hierarchy` does not list (it
+        // walks what declares fields): every value type boxes to the first; the second is
+        // refused rather than answered from a walk that cannot see it.
+        let mut et = 0u32;
+        com_call!(from, GetType, &mut et)?;
+        let value_type = et == ELEMENT_TYPE_VALUETYPE || (types::is_primitive(et) && et != ELEMENT_TYPE_STRING);
+        if target == "System.ValueType" {
+            return Ok(value_type);
+        }
+        if target == "System.Enum" {
+            return err("a test against System.Enum is not answered here: the hierarchy walk does not list it");
+        }
+        let from = self.class_type_of(from)?;
+        let to = self.class_type_of(to)?;
+        let (f, t) = (self.intern_type(from), self.intern_type(to));
+        cil::Memory::is_assignable(self, f, t)
+    }
+
+    /// `default(S)` for a struct `S`: its zero ([`DebuggeeMemory::zero_of`]) as a copy the
+    /// evaluation holds -- shown read-only with its fields, as every struct copy is (the user's
+    /// 2026-10-24 decision). `None` where the zero is not a struct this can show.
+    pub(super) fn zeroed_copy_of(&mut self, ty: &ComPtr<ICorDebugType>) -> R<Option<values::StructCopy>> {
+        let zero = self.zero_of(ty)?;
+        self.struct_copy(&zero)
     }
 
     /// The zero of a type, built from metadata alone: a primitive's zero, null for a
@@ -2654,17 +3009,62 @@ impl DebuggeeMemory<'_> {
         }
     }
 
+    /// A type the override walk can follow. A primitive `ICorDebugType` has no class to
+    /// walk, so `Int32.ToString()` and the rest are looked up on the boxed spelling: the
+    /// class the runtime uses for that primitive. `hierarchy` needs a class-bearing type,
+    /// and `GetParameterizedType` does not answer for a bare `I4`, so the walk is done by
+    /// name from the keyword.
+    fn class_bearing(&mut self, ty: TypeId) -> R<ComPtr<ICorDebugType>> {
+        let ty = self.type_at(ty)?;
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        if let Some(keyword) = types::keyword(et) {
+            if let Some(full) = super::instantiate::framework_name(keyword) {
+                if let Ok(boxed) = super::instantiate::named_type(full, self.modules) {
+                    return Ok(boxed);
+                }
+            }
+        }
+        Ok(ty)
+    }
+
+    /// `System.ValueType` and `System.Enum` below a value type's own chain, appended to
+    /// it: `values::hierarchy` stops short of them (a listing does not show their members),
+    /// and dispatch on a boxed value reaches their overrides.
+    fn value_type_bases(&self, ty: &ComPtr<ICorDebugType>, chain: &mut Vec<(ComPtr<ICorDebugType>, ComPtr<ICorDebugClass>, usize, u32)>) -> R<()> {
+        let mut current = match chain.last() {
+            Some((last, ..)) => com_get!(last, GetBase => ICorDebugType).ok(),
+            None => Some(ty.clone()),
+        };
+        while let Some(t) = current {
+            let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { break };
+            let Ok((module, td)) = self.modules.for_class(&class) else { break };
+            let full = module.metadata.type_def_full_name(td).unwrap_or_default();
+            if !matches!(full.as_str(), "System.ValueType" | "System.Enum") {
+                break;
+            }
+            let module_idx = self.module_index(module)?;
+            chain.push((t.clone(), class, module_idx, td));
+            current = com_get!(t, GetBase => ICorDebugType).ok();
+        }
+        Ok(())
+    }
+
     /// The most-derived override of `method` on `ty`, and the instantiation it runs under.
     /// Shared by `virtual_target` (a receiver's runtime type) and `virtual_target_of_type`
     /// (a value type named by `constrained.`).
-    fn override_on_type(&mut self, method: MethodId, ty: &ComPtr<ICorDebugType>, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
+    ///
+    /// `value_type_bases`: whether `System.ValueType` and `System.Enum` are walked too. A
+    /// boxed value dispatches to their overrides (`ValueType.Equals`/`GetHashCode`,
+    /// `Enum.ToString`), as every receiver does; a `constrained.` call asks what the value
+    /// type provides itself, without them (III.2.1). Until 2026-10-20 the walk stopped below
+    /// them, so a boxed struct or enum ran `Object`'s body.
+    fn override_on_type(&mut self, method: MethodId, ty: &ComPtr<ICorDebugType>, inst: &Instantiation, value_type_bases: bool) -> R<(MethodId, Instantiation)> {
         let (module, token) = self.method_module(method)?;
         let declared = module.metadata.method_props(token)?;
         // Only a virtual method dispatches. C# emits `callvirt` for every instance call
         // for the null check, so most of what arrives here is not virtual at all, and
         // walking the hierarchy for those would be both wasted and a chance to be wrong.
-        const MD_VIRTUAL: u32 = 0x0040;
-        const MD_NEWSLOT: u32 = 0x0020;
         if declared.attrs & MD_VIRTUAL == 0 {
             return Ok((method, inst.clone()));
         }
@@ -2676,33 +3076,77 @@ impl DebuggeeMemory<'_> {
         if declaring.flags & TD_INTERFACE != 0 {
             return self.interface_target(method, &declared, ty, inst);
         }
-        // `hierarchy` is most-derived first, so the first match is the one that runs. The
-        // walk stops at the type that *declared* the method: nothing at or above it can
-        // override it, and continuing past it would find the declaration itself.
-        for (ty, _, module_idx, td) in values::hierarchy(ty, self.modules)? {
-            let Some(candidate) = self.modules.get(module_idx) else { continue };
-            if module_idx == unpack(method).0 && td == declared.class {
-                break;
+        // **The slot, followed from the declaration down** (II.10.3), not the name looked
+        // up from the receiver: `hierarchy` is most-derived first, so the walk runs it in
+        // reverse from just below the type that declared the method (nothing at or above it
+        // can override it; a method of `System.Object` is not in the chain, so the whole
+        // chain is walked). At each level an override of the slot takes it -- `virtual`
+        // and not `newslot`, the same name and signature, or a `MethodImpl` naming the
+        // current holder of the slot (C# 9's covariant return is one: `newslot` with
+        // `.override`, under a signature of its own) -- and a `virtual newslot` method of
+        // the same name and signature *hides* it: it starts a slot of its own, which is what
+        // a `new virtual` there and every override below it occupy, so the walk stops.
+        //
+        // `mdNewSlot` is 0x0100. This read 0x0020 -- `mdFinal` -- until 2026-10-20, so a
+        // `sealed override` was skipped as if it were a hiding method and the base body ran
+        // instead (`RuntimeMethodInfo.IsCollectible` reached `MemberInfo`'s `=> true` through
+        // `RuntimeType`'s `sealed override`, and answered `true` for a method that is not
+        // collectible), and a `new virtual` was taken as an override.
+        let mut chain = values::hierarchy(ty, self.modules)?;
+        if value_type_bases {
+            self.value_type_bases(ty, &mut chain)?;
+        }
+        let top = chain
+            .iter()
+            .position(|(_, _, module_idx, td)| *module_idx == unpack(method).0 && *td == declared.class)
+            .unwrap_or(chain.len());
+        let mut found = (method, inst.clone());
+        // Who holds the slot so far, by full name (a `MethodImpl` names the method it
+        // overrides by its owner), and the signature an override of it carries.
+        let mut holders = vec![module.metadata.type_def_full_name(declared.class).unwrap_or_default()];
+        let mut signature = declared.signature.clone();
+        for (level_ty, _, module_idx, td) in chain[..top].iter().rev() {
+            let Some(candidate) = self.modules.get(*module_idx) else { continue };
+            let explicit = candidate
+                .metadata
+                .enum_method_impls(*td)
+                .unwrap_or_default()
+                .into_iter()
+                .find(|(_, decl)| overridden_by_impl(candidate, *decl, &declared.name, &holders))
+                .map(|(body, _)| body);
+            let mut taken = explicit;
+            let mut hidden = false;
+            if taken.is_none() {
+                for md in candidate.metadata.enum_methods(*td).unwrap_or_default() {
+                    let Ok(props) = candidate.metadata.method_props(md) else { continue };
+                    if props.name != declared.name || props.signature != signature || props.attrs & MD_VIRTUAL == 0 {
+                        continue;
+                    }
+                    if props.attrs & MD_NEWSLOT != 0 {
+                        hidden = true;
+                    } else {
+                        taken = Some(md);
+                    }
+                    break;
+                }
             }
-            for md in candidate.metadata.enum_methods(td).unwrap_or_default() {
-                let Ok(props) = candidate.metadata.method_props(md) else { continue };
-                if props.name != declared.name || props.signature != declared.signature {
-                    continue;
-                }
-                // Shadowing, not overriding: C#'s `new int P => ...` gets its own slot, and
-                // a `callvirt` through the base declaration does not reach it.
-                if props.attrs & MD_VIRTUAL == 0 || props.attrs & MD_NEWSLOT != 0 {
-                    continue;
-                }
+            if let Some(md) = taken {
                 // The override runs under the type that declares it, which the receiver's
                 // hierarchy hands over already instantiated: `Box<int>.ToString()` reads
                 // `Box<T>.Value` at `int`'s offset because of this line, and nothing else.
-                let class_args = types::type_parameters(&ty)?;
+                let class_args = types::type_parameters(level_ty)?;
                 let class: Vec<TypeId> = class_args.into_iter().map(|t| self.intern_type(t)).collect();
-                return Ok((method_id(module_idx, md), Instantiation { class, method: inst.method.clone() }));
+                found = (method_id(*module_idx, md), Instantiation { class, method: inst.method.clone() });
+                holders.push(candidate.metadata.type_def_full_name(*td).unwrap_or_default());
+                if let Ok(props) = candidate.metadata.method_props(md) {
+                    signature = props.signature;
+                }
+            }
+            if hidden {
+                break;
             }
         }
-        Ok((method, inst.clone()))
+        Ok(found)
     }
 
     /// The implementation of an *interface* method that a receiver's type runs.
@@ -2791,7 +3235,6 @@ impl DebuggeeMemory<'_> {
         iface_name: &str,
         declares_it: bool,
     ) -> R<Option<(MethodId, Instantiation)>> {
-        const MD_VIRTUAL: u32 = 0x0040;
         // The method's own arguments, as names, for rendering a candidate's `!!0`. A
         // generic interface method keeps them; a plain one has none.
         let method_names = self.type_names(&inst.method)?;
@@ -2840,7 +3283,7 @@ impl DebuggeeMemory<'_> {
                 // receiver's own type declares. Without this second step a derived class
                 // that overrides an implementing method without re-declaring the interface
                 // would run the base's body.
-                return self.override_on_type(method_id(module_idx, md), ty, &inst).map(Some);
+                return self.override_on_type(method_id(module_idx, md), ty, &inst, true).map(Some);
             }
         }
         Ok(None)
@@ -2871,7 +3314,9 @@ impl DebuggeeMemory<'_> {
         let walked = self.class_type_of(from)?;
 
         let mut complete = true;
-        let mut pending: Vec<String> = Vec::new();
+        // Each interface still to look into, by name, with the arguments it was named under
+        // where the row that named it carried them (`IEnumerable<int>`), else `None`.
+        let mut pending: Vec<(String, Option<Vec<String>>)> = Vec::new();
         let chain = values::hierarchy(&walked, self.modules)?;
         if chain.is_empty() {
             return Ok((false, false));
@@ -2891,16 +3336,30 @@ impl DebuggeeMemory<'_> {
         // An interface extends other interfaces through `InterfaceImpl` rows of its own, so
         // the walk goes on into each one named. They are followed by *name*, because a row
         // may name a type in another module and a name is the vocabulary both sides share.
-        let mut seen: Vec<String> = Vec::new();
-        while let Some(full) = pending.pop() {
-            if seen.contains(&full) {
+        let mut seen: Vec<(String, Option<Vec<String>>)> = Vec::new();
+        while let Some((full, args)) = pending.pop() {
+            if seen.iter().any(|(f, a)| *f == full && *a == args) {
                 continue;
             }
-            seen.push(full.clone());
+            seen.push((full.clone(), args.clone()));
             let Some((idx, module, td)) = self.modules.find_type(&full) else {
                 complete = false;
                 continue;
             };
+            // A generic base interface named with its arguments (2026-10-24): its own rows
+            // render under them, so the walk through it is as complete as through a class.
+            // `ListWhereIterator<int> is ICollection<int>` -- `Enumerable.Count`'s first
+            // question of an iterator the evaluation built -- is a `false` that has to be
+            // proven through `IEnumerable<int>`, `IEnumerator<int>` and their bases, and
+            // refused as incomplete before this.
+            if let Some(args) = &args {
+                match self.interfaces_of(idx, td, args, target, &mut pending) {
+                    Ok((true, _)) => return Ok((true, true)),
+                    Ok((false, whole)) => complete &= whole,
+                    Err(_) => complete = false,
+                }
+                continue;
+            }
             // A generic base interface's arguments are not carried by its name. That is
             // only a hole when the target is generic too; for a non-generic target its rows
             // render the same under any instantiation, so walking it with no arguments is
@@ -2927,7 +3386,7 @@ impl DebuggeeMemory<'_> {
         td: u32,
         class_names: &[String],
         target: &str,
-        pending: &mut Vec<String>,
+        pending: &mut Vec<(String, Option<Vec<String>>)>,
     ) -> R<(bool, bool)> {
         let module = self
             .modules
@@ -2959,8 +3418,17 @@ impl DebuggeeMemory<'_> {
                     // the same under every instantiation -- so the row can still be followed.
                     // `System.Int32` carries a dozen of these, and marking every one a hole
                     // is why no primitive ever completed.
-                    match generic_type_token(&blob).and_then(|t| token_full_name(module, t)) {
-                        Some(full) if !target.contains('<') => pending.push(full),
+                    //
+                    // When the target *is* generic, the row is followed under the arguments it
+                    // was rendered with, provided they are all concrete: `class_names` were a
+                    // closed instantiation's, so `IEnumerable<!0>` rendered as
+                    // `IEnumerable<int>` and its own rows render under `int`.
+                    let full = generic_type_token(&blob).and_then(|t| token_full_name(module, t));
+                    let closed = !class_names.is_empty() || module.metadata.generic_param_names(td).map(|p| p.is_empty()).unwrap_or(false);
+                    let args = rendered_arguments(&rendered).filter(|_| closed);
+                    match (full, args) {
+                        (Some(full), _) if !target.contains('<') => pending.push((full, None)),
+                        (Some(full), Some(args)) => pending.push((full, Some(args))),
                         _ => complete = false,
                     }
                     continue;
@@ -2974,7 +3442,7 @@ impl DebuggeeMemory<'_> {
                 return Ok((true, true));
             }
             match full {
-                Some(full) => pending.push(full),
+                Some(full) => pending.push((full, None)),
                 // A generic interface's own bases are named under *its* arguments, which
                 // this row does not carry over; not following it is a hole in the walk and
                 // is reported as one.
@@ -3140,6 +3608,78 @@ fn derives_from_delegate(module: &Module, td: u32) -> bool {
 }
 
 /// Whether a `MethodImpl` row is the explicit implementation of `name` on `iface_full`.
+/// A type's identity as the runtime keeps it -- one `RuntimeType` per type -- spelt as a
+/// key: a class or struct by its module and `TypeDef` with its arguments' keys (whether it
+/// was built as `CLASS` or `VALUETYPE` does not change which type it is, and a primitive
+/// built as its framework struct is the primitive), an array or pointer by its element's
+/// key and rank, anything else by its element type.
+fn type_identity(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> R<String> {
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et)?;
+    match et {
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE => {
+            let class = com_get!(ty, GetClass => ICorDebugClass)?;
+            let (module, td) = modules.for_class(&class)?;
+            let full = module.metadata.type_def_full_name(td)?;
+            if let Some(primitive) = types::primitive_element_type(&full) {
+                return Ok(format!("e{primitive:x}"));
+            }
+            let index = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map(|(i, _)| i).unwrap_or(usize::MAX);
+            let mut key = format!("t{index}:{td:x}");
+            for arg in types::type_parameters(ty)? {
+                key.push('<');
+                key.push_str(&type_identity(&arg, modules)?);
+                key.push('>');
+            }
+            Ok(key)
+        }
+        ELEMENT_TYPE_ARRAY | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_PTR | ELEMENT_TYPE_BYREF | ELEMENT_TYPE_FNPTR => {
+            let mut rank = 0u32;
+            let _ = com_call!(ty, GetRank, &mut rank);
+            let element = match com_get!(ty, GetFirstTypeParameter => ICorDebugType) {
+                Ok(element) => type_identity(&element, modules)?,
+                Err(_) => String::new(),
+            };
+            Ok(format!("e{et:x}r{rank}[{element}]"))
+        }
+        _ => Ok(format!("e{et:x}")),
+    }
+}
+
+/// `mdVirtual` and `mdNewSlot` (corhdr.h `CorMethodAttr`; `mdFinal` is 0x0020).
+const MD_VIRTUAL: u32 = 0x0040;
+const MD_NEWSLOT: u32 = 0x0100;
+
+/// Whether a `MethodImpl` row's declaration (a `MethodDef` or a `MemberRef`) names the
+/// method `name` of one of `holders` -- an explicit override of a class's virtual method,
+/// which is how C# 9 emits a covariant return. A `TypeSpec` parent (a generic base) is not
+/// named here, and such an override is not found this way.
+fn overridden_by_impl(module: &Module, decl: u32, name: &str, holders: &[String]) -> bool {
+    const MDT_TYPE_REF: u32 = 0x0100_0000;
+    const MDT_TYPE_DEF: u32 = 0x0200_0000;
+    const MDT_METHOD_DEF: u32 = 0x0600_0000;
+    const MDT_MEMBER_REF: u32 = 0x0A00_0000;
+    let (owner, decl_name) = match decl & 0xFF00_0000 {
+        MDT_METHOD_DEF => match module.metadata.method_props(decl) {
+            Ok(p) => (module.metadata.type_def_full_name(p.class).ok(), p.name),
+            Err(_) => return false,
+        },
+        MDT_MEMBER_REF => match module.metadata.member_ref_props(decl) {
+            Ok(p) => {
+                let owner = match p.parent & 0xFF00_0000 {
+                    MDT_TYPE_DEF => module.metadata.type_def_full_name(p.parent).ok(),
+                    MDT_TYPE_REF => module.metadata.type_ref_full_name(p.parent).ok(),
+                    _ => None,
+                };
+                (owner, p.name)
+            }
+            Err(_) => return false,
+        },
+        _ => return false,
+    };
+    decl_name == name && owner.is_some_and(|o| holders.iter().any(|h| *h == o))
+}
+
 fn explicit_impl_matches(module: &Module, body: u32, decl: u32, iface_full: &str, name: &str) -> bool {
     const MDT_TYPE_REF: u32 = 0x0100_0000;
     const MDT_TYPE_DEF: u32 = 0x0200_0000;
@@ -3302,14 +3842,27 @@ fn rendered_params(metadata: &crate::metadata::Metadata, signature: &[u8]) -> Ve
 ///
 /// `ICorDebugClass2::GetParameterizedType` needs to be told whether the type is a class or
 /// a value type, and metadata's `tdClass` flag does not distinguish the two (a struct is a
-/// `tdClass` that extends `System.ValueType`), so both are tried. A *generic* class has
-/// arguments this cannot supply and answers `None` rather than a type instantiated over
+/// `tdClass` that extends `System.ValueType`), so what it extends decides
+/// ([`super::instantiate::is_value_type`], as `instantiate` decides it). A *generic* class
+/// has arguments this cannot supply and answers `None` rather than a type instantiated over
 /// nothing -- §8 question 2: an instantiation is required, never defaulted.
-fn parameterized_type(class: &ComPtr<ICorDebugClass>) -> Option<ComPtr<ICorDebugType>> {
+///
+/// **The runtime does not check the element type it is told.** This used to try `CLASS`
+/// first and `VALUETYPE` only if that failed, and `CLASS` never fails: measured 2026-10-20,
+/// `MethodBase.InvokerArgFlags` (an enum) and `RuntimeFieldHandleInternal` (a struct), named
+/// by a `TypeDef` token, came back as `ELEMENT_TYPE_CLASS`. So every value type an IL body
+/// named by a `TypeDef` or `TypeRef` -- `newarr`, `box`, `initobj`, `constrained.`, a
+/// field's owner -- was a class to the interpreter: `new InvokerArgFlags[n]` was an array of
+/// null references, and `invokerFlags[i] |= ...` refused as "or on an object reference and
+/// a 32-bit integer".
+fn parameterized_type(class: &ComPtr<ICorDebugClass>, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
     let class2 = class.cast::<ICorDebugClass2>().ok()?;
-    com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_CLASS, 0, std::ptr::null_mut())
-        .or_else(|_| com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_VALUETYPE, 0, std::ptr::null_mut()))
-        .ok()
+    let (module, td) = modules.for_class(class).ok()?;
+    if !module.metadata.generic_param_names(td).unwrap_or_default().is_empty() {
+        return None;
+    }
+    let et = if super::instantiate::is_value_type(module, td) { ELEMENT_TYPE_VALUETYPE } else { ELEMENT_TYPE_CLASS };
+    com_get!(class2, GetParameterizedType => ICorDebugType, et, 0, std::ptr::null_mut()).ok()
 }
 
 #[cfg(test)]
@@ -3330,4 +3883,33 @@ mod tests {
         assert_eq!(StringField::Length.of("😀"), Value::I32(2));
         assert_eq!(StringField::FirstChar.of("😀"), Value::I32(0xD83D));
     }
+}
+
+/// The type arguments of a rendered constructed name, outermost level only and
+/// bracket-aware: `IEnumerable<KeyValuePair<string, int>>` gives one, `KeyValuePair<string,
+/// int>`. `None` for a name with no arguments.
+fn rendered_arguments(name: &str) -> Option<Vec<String>> {
+    let open = name.find('<')?;
+    let inner = name.strip_suffix('>')?.get(open + 1..)?;
+    let mut args = Vec::new();
+    let (mut depth, mut start) = (0usize, 0usize);
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' | '(' => depth += 1,
+            '>' | ')' => depth = depth.checked_sub(1)?,
+            ',' if depth == 0 => {
+                args.push(inner[start..i].trim().to_string());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    args.push(inner[start..].trim().to_string());
+    Some(args)
+}
+
+/// [`DebuggeeMemory::zeroed_copy_of`] in a memory of its own, for `default(S)`.
+pub(super) fn zeroed_copy(ty: &ComPtr<ICorDebugType>, modules: &Modules, frame: &crate::frames::FrameInfo) -> std::result::Result<Option<values::StructCopy>, String> {
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
+    memory.zeroed_copy_of(ty).map_err(|e| e.0)
 }

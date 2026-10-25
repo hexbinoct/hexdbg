@@ -42,6 +42,15 @@ pub struct Variable {
     /// initializer) and the func-eval setting is `onRequest`: the client's expansion is the
     /// user's request (`EVALUATOR.md` section 8 question 3, 2026-10-19).
     pub lazy: bool,
+    /// Where the value's bytes are in the debuggee, as of this stop (DAP's
+    /// `memoryReference`, `memory.rs`): a reference's target -- an object's start, an
+    /// array's first element, a string's first character --, a value type's home, a
+    /// pointer's pointee. `None` for null, a value held in a register, and a value the
+    /// debugger holds rather than the program.
+    pub memory_reference: Option<u64>,
+    /// DAP's `valueLocationReference` (`locations.rs`): a delegate's target method's source,
+    /// answered by `Request::Location`. `None` for every other value.
+    pub value_location: Option<u32>,
 }
 
 /// The one message four layers spell out, kept in one place because the chain walk has to
@@ -117,6 +126,11 @@ pub enum Source {
     /// (`render::make_proxy`): a proxy is made again, through the request's replay, each
     /// time a path through it is read.
     Proxy { parent: Box<Source> },
+    /// The field `field` followed `steps` times from `parent`: a walked collection view's way
+    /// to its element (`collections::Step::Walk`). A linked list's element 900 is `head` then
+    /// `next` 900 times, and as nested `Member`s that path would be 900 deep -- resolved,
+    /// cloned and dropped by recursion. One node, resolved by a loop.
+    Walk { parent: Box<Source>, field: String, steps: u32 },
 }
 
 impl Source {
@@ -124,7 +138,7 @@ impl Source {
     pub fn frame(&self) -> usize {
         match self {
             Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
-            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => parent.frame(),
+            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => parent.frame(),
         }
     }
 }
@@ -149,6 +163,230 @@ pub enum Node {
     Lazy { source: Source, name: String, pending: Vec<crate::funceval::Pending> },
 }
 
+/// A struct copy the evaluation holds (2026-10-24): an answer of a value type the
+/// interpreter read out of the program -- `byName["unit"]`, a `Point` an indexer's body
+/// `ldobj`'d from an entry -- for which no live value exists, since nothing in the program
+/// holds that copy. Shown read-only, as Visual Studio shows a func-eval's struct result: its
+/// type and its fields, each a value the program holds (an object), a computed one (a
+/// number, a string), or a struct copy of its own. Its parts cannot be written: a write would
+/// change a copy nobody reads, which is C#'s CS1612 (`STRUCT_COPY_WRITE`). Nothing is made in
+/// the program for it, in any mode; a node of one re-reads its path, as every node does.
+#[derive(Clone)]
+pub struct StructCopy {
+    pub type_name: String,
+    pub fields: Vec<(String, CopyField)>,
+    /// Its `[DebuggerDisplay]`, rendered from the copy's own fields where every fragment
+    /// names one (`Point`'s `({X}, {Y})`); `None` shows the type in braces.
+    pub display: Option<String>,
+    /// Its type, as the interpretation held it (`type_name` may be a display's `Type =`).
+    pub ty: ComPtr<ICorDebugType>,
+    /// The struct itself, as the interpretation held it, in a form any interpretation at
+    /// this stop takes back (`DebuggeeMemory::import`): what a getter, a `ToString` or a call
+    /// runs against (2026-10-24, the copy's properties, its receiver and argument uses). `Err`
+    /// says why it cannot be (a field holds an object the evaluation built, ...). Rebuilt with
+    /// the copy, by re-reading its path, so it never outlives a `Continue`.
+    pub held: std::result::Result<Held, String>,
+}
+
+/// A struct copy's value, independent of the interpretation that read it: the live objects
+/// its fields point to (valid until the next `Continue`, as every value of a stop is), its
+/// numbers as the evaluation stack held them, and its struct fields as copies of their own.
+#[derive(Clone)]
+pub struct Held {
+    pub ty: ComPtr<ICorDebugType>,
+    pub fields: Vec<HeldField>,
+}
+
+/// One instance field of a [`Held`] struct, by the class and token that declare it.
+#[derive(Clone)]
+pub struct HeldField {
+    pub module_idx: usize,
+    pub class: ComPtr<ICorDebugClass>,
+    pub token: u32,
+    pub value: HeldValue,
+}
+
+#[derive(Clone)]
+pub enum HeldValue {
+    Number(cil::Value),
+    Null,
+    /// A string this evaluation built (`cil::Value::Str`).
+    Str(String),
+    Object(ComPtr<ICorDebugValue>),
+    Struct(Held),
+    Type(ComPtr<ICorDebugType>),
+}
+
+#[derive(Clone)]
+pub enum CopyField {
+    Live(ComPtr<ICorDebugValue>),
+    Computed { value: String, type_name: String },
+    Copy(StructCopy),
+    /// A field the evaluation cannot show (an object it built itself, ...), and why.
+    Unavailable(String),
+}
+
+impl std::fmt::Debug for StructCopy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.fields.iter().map(|(n, _)| n.as_str()).collect();
+        write!(f, "StructCopy({}: {})", self.type_name, names.join(", "))
+    }
+}
+
+impl StructCopy {
+    /// How the copy is shown: its type in braces, as any struct with no presentation is.
+    pub fn text(&self) -> String {
+        self.display.clone().unwrap_or_else(|| format!("{{{}}}", self.type_name))
+    }
+
+    /// A field's text, for a display fragment naming it: `None` where it cannot be shown.
+    pub fn field_text(&self, name: &str, nq: bool, modules: &Modules) -> Option<String> {
+        match &self.fields.iter().find(|(n, _)| n == name)?.1 {
+            CopyField::Computed { value, type_name } if nq && type_name == "string" => {
+                Some(value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(value).to_string())
+            }
+            CopyField::Computed { value, .. } => Some(value.clone()),
+            CopyField::Live(v) => {
+                if nq {
+                    if let Ok(Some(text)) = string_text(v) {
+                        return Some(text);
+                    }
+                }
+                describe(v, modules, None).ok().map(|d| d.value)
+            }
+            CopyField::Copy(inner) => Some(inner.text()),
+            CopyField::Unavailable(_) => None,
+        }
+    }
+
+    /// A field of the copy as a value: a live one as it is, a computed one or a nested copy
+    /// as the markers the rest of the engine reads them by.
+    pub fn field(&self, name: &str) -> Result<ComPtr<ICorDebugValue>> {
+        match self.fields.iter().find(|(n, _)| n == name).map(|(_, f)| f) {
+            Some(CopyField::Live(v)) => Ok(v.clone()),
+            Some(CopyField::Computed { value, type_name }) => Err(crate::Error::Synthetic { value: value.clone(), type_name: type_name.clone() }),
+            Some(CopyField::Copy(inner)) => Err(crate::Error::Copy(inner.clone())),
+            Some(CopyField::Unavailable(why)) => Err(crate::Error::Message(why.clone())),
+            None => Err(crate::Error::Message(format!("'{}' does not contain a definition for '{name}'", self.type_name))),
+        }
+    }
+}
+
+/// C#'s CS1612, for a write into a struct copy: what Visual Studio answers when a field of
+/// a func-eval's struct result is edited. `receiver` is the expression the copy came from.
+pub fn struct_copy_write(receiver: &str) -> String {
+    format!("Cannot modify the return value of '{receiver}' because it is not a variable")
+}
+
+/// The row of a struct copy: its text, and a node that expands to its fields and properties
+/// by reading `source` again.
+///
+/// Its text is a presentation as a live value's is (`variable`, step 4): its
+/// `[DebuggerDisplay]`, else -- where a presentation may run code -- its `ToString()`
+/// override interpreted against the copy (2026-10-24; `KeyValuePair`'s `[a, 1]`), with a call
+/// that needs recorded for the request's replay to make, or the row offered by name where the
+/// table offers calls; else `{Ns.Type}`. Under `never` nothing runs and the text is the old one.
+pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Variable {
+    let (text, noted, calls) = if funceval::mode() == crate::settings::FuncEvalMode::Never {
+        (copy.text(), Vec::new(), Vec::new())
+    } else {
+        funceval::watch_all(|| funceval::as_rendering(|| copy_text(copy, modules, frame)))
+    };
+    let missing = noted.iter().any(|p| p.why == funceval::Why::Missing);
+    if table.offer_calls && (!calls.is_empty() || missing) {
+        let pending: Vec<funceval::Pending> = noted.into_iter().filter(|p| p.why == funceval::Why::Missing).collect();
+        let text = if calls.is_empty() { lazy_row_text(&funceval::missing_owner_names(&pending, modules)) } else { lazy_call_text(&calls) };
+        let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
+        return Variable { name, value: text, type_name: copy.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None };
+    }
+    let count = copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
+    let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
+    let named = (count > 0).then_some(count as u32);
+    Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+}
+
+/// A copy's presentation: its `[DebuggerDisplay]` where its type has one (rendered from its
+/// fields, or the type in braces where it could not be -- an attribute takes precedence over
+/// `ToString`, as `displayed` has it), else its `ToString()` override (`render.rs`).
+pub(crate) fn copy_text(copy: &StructCopy, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> String {
+    if copy.display.is_some() || matches!(display::lookup(&copy.ty, modules), Some((_, Some(_)))) {
+        return copy.text();
+    }
+    crate::render::copy_to_string_text(copy, modules, frame).unwrap_or_else(|| copy.text())
+}
+
+/// The properties a copy's expansion lists beside its fields: those its type declares that
+/// no field already stands for, as a live struct's expansion lists them (`listed_on`).
+fn copy_properties(copy: &StructCopy, modules: &Modules) -> Vec<crate::eval::getter::Listed> {
+    let shown: Vec<String> = copy.fields.iter().map(|(n, _)| n.clone()).collect();
+    let mut out = Vec::new();
+    for (t, _, module_idx, td) in hierarchy(&copy.ty, modules).unwrap_or_default() {
+        let Some(module) = modules.get(module_idx) else { continue };
+        out.extend(crate::eval::getter::listed_on(module, module_idx, td, &t, &shown, false));
+    }
+    out
+}
+
+/// A struct copy's fields as rows, in metadata order, each under `source`'s path; then its
+/// properties, each read by interpreting its getter against the copy (2026-10-24), under the
+/// rules a live value's property row is read by (`property_row`): a getter that needs a call
+/// has it recorded for the replay (`always`) or is offered by name (`onRequest`).
+pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Vec<Variable> {
+    let mut out: Vec<Variable> = copy
+        .fields
+        .iter()
+        .map(|(name, field)| {
+            let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
+            match field {
+                CopyField::Live(v) => variable(name.clone(), v, child, modules, table, frame),
+                CopyField::Computed { value, type_name } => {
+                    Variable { name: name.clone(), value: value.clone(), type_name: type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+                }
+                CopyField::Copy(inner) => copy_variable(name.clone(), inner, child, modules, table, frame),
+                CopyField::Unavailable(why) => unavailable_row(name.clone(), why),
+            }
+        })
+        .collect();
+    for listed in copy_properties(copy, modules) {
+        out.push(match &copy.held {
+            Ok(held) => property_row(&listed, &listed.name, crate::eval::getter::This::Copy(held), source, modules, table, frame),
+            Err(why) => unavailable_row(listed.name.clone(), &format!("the copy cannot be read back: {why}")),
+        });
+    }
+    // Its type's statics, as a live struct's expansion offers them (`raw_children`): they
+    // belong to the type, not to the copy, and are read as any static is.
+    let statics = static_field_count(&copy.ty, modules);
+    if statics > 0 {
+        let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
+    }
+    out
+}
+
+/// A static field of a type (or a base) by the name a row shows it under: a row of a struct
+/// copy's `Static members` node, read again, as `member` reads a live value's.
+pub(crate) fn static_named(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Option<Result<ComPtr<ICorDebugValue>>> {
+    for (t, _, module_idx, token) in hierarchy(ty, modules).ok()? {
+        let module = modules.get(module_idx)?;
+        for fd in module.metadata.enum_fields(token).ok()? {
+            let Ok(f) = module.metadata.field_props(fd) else { continue };
+            if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && display_field_name(&f.name) == name {
+                return Some(static_field_value(&t, fd, frame));
+            }
+        }
+    }
+    None
+}
+
+/// The `Static members` node of a struct copy: its type's statics.
+pub fn copy_statics(copy: &StructCopy, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Vec<Variable>> {
+    static_children(&copy.ty, source, frame, modules, table)
+}
+
+fn unavailable_row(name: String, why: &str) -> Variable {
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+}
+
 pub struct ValueTable {
     generation: u32,
     nodes: Vec<Node>,
@@ -169,11 +407,73 @@ pub struct ValueTable {
     /// budget is spent, so a row still waiting is offered by name rather than shown with the
     /// wall it stopped on.
     pub(crate) offer_calls: bool,
+    /// The memory the values shown at this stop occupy (`memory.rs`), for checking a
+    /// `writeMemory` against; forgotten when the program runs code for an evaluation.
+    regions: Vec<crate::memory::Region>,
+    /// Whether the program has run code for an evaluation since the stop began.
+    program_ran: bool,
+    process5: Option<ComPtr<ICorDebugProcess5>>,
+    /// The source locations the values shown at this stop link to (`locations.rs`).
+    locations: Vec<crate::locations::SourceLocation>,
 }
 
 impl ValueTable {
     pub fn new(generation: u32) -> Self {
-        Self { generation, nodes: Vec::new(), lazy_statics: false, initialised: Default::default(), authorised: Vec::new(), offer_calls: false }
+        Self {
+            generation,
+            nodes: Vec::new(),
+            lazy_statics: false,
+            initialised: Default::default(),
+            authorised: Vec::new(),
+            offer_calls: false,
+            regions: Vec::new(),
+            program_ran: false,
+            process5: None,
+            locations: Vec::new(),
+        }
+    }
+
+    /// A location a value links to, as a reference in this stop's generation.
+    pub(crate) fn add_location(&mut self, location: crate::locations::SourceLocation) -> u32 {
+        self.locations.push(location);
+        ((self.generation & 0x7FF) << 20) | (self.locations.len() as u32 & 0xF_FFFF)
+    }
+
+    /// The location `reference` names, if it is one of this stop's.
+    pub fn location(&self, reference: u32) -> Option<&crate::locations::SourceLocation> {
+        if reference >> 20 != self.generation & 0x7FF || reference & 0xF_FFFF == 0 {
+            return None;
+        }
+        self.locations.get((reference & 0xF_FFFF) as usize - 1)
+    }
+
+    pub(crate) fn note_region(&mut self, region: crate::memory::Region) {
+        self.regions.push(region);
+    }
+
+    pub(crate) fn regions(&self) -> &[crate::memory::Region] {
+        &self.regions
+    }
+
+    /// The program is about to run code (a func-eval): every address handed out so far may
+    /// stop being what it was, so none of them can be written through any more.
+    pub(crate) fn forget_memory(&mut self) {
+        self.regions.clear();
+        self.program_ran = true;
+    }
+
+    pub(crate) fn program_ran(&self) -> bool {
+        self.program_ran
+    }
+
+    /// The process, for the runtime's type layouts, from any loaded module.
+    pub(crate) fn process5(&mut self, modules: &Modules) -> Option<ComPtr<ICorDebugProcess5>> {
+        if self.process5.is_none() {
+            let (_, module) = modules.iter().next()?;
+            let process = com_get!(module.raw, GetProcess => ICorDebugProcess).ok()?;
+            self.process5 = process.cast::<ICorDebugProcess5>().ok();
+        }
+        self.process5.clone()
     }
 
     /// Remember that the user asked for this value.
@@ -191,7 +491,7 @@ impl ValueTable {
                 return true;
             }
             current = match s {
-                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } => Some(parent),
+                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => Some(parent),
                 Source::Local { .. } | Source::Expression { .. } => None,
             };
         }
@@ -438,9 +738,18 @@ pub(crate) fn describe_nested(
             // the fields, where the attribute's own `{Count}` is a property and would need
             // the Phase 3 func-eval. Elements are indexed children and `Raw View` a named
             // one, which is exactly DAP's own split.
+            //
+            // The summary is the type's `[DebuggerDisplay]`, reproduced from the count only
+            // where the attribute is one `collections::summary` knows the meaning of; any
+            // other (a subclass's own) is rendered as it is for every other type.
             if let Some(view) = backing(&peeled, modules) {
+                let attribute = display::lookup(&peeled.ty, modules).and_then(|(_, spec)| spec);
+                let (value, tname) = match collections::summary(&full, attribute.as_ref().map(|s| s.display.as_str()), view.count) {
+                    Some(text) => (text, tname),
+                    None => displayed(&peeled, tname, modules, frame, stack),
+                };
                 return Ok(Described {
-                    value: format!("Count = {}", view.count),
+                    value,
                     type_name: tname,
                     expand: Expand::Object,
                     named: Some(1),
@@ -555,7 +864,7 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
         };
         let type_name = described.as_ref().map(|d| d.type_name.clone()).unwrap_or_default();
         let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
-        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true };
+        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None };
     }
     match described {
         Ok(d) => {
@@ -564,9 +873,14 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
                 Expand::Object => table.add(Node::Object { source, frame: frame.cloned() }),
                 Expand::Array => table.add(Node::Array { source }),
             };
-            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false, lazy: false }
+            let memory_reference = crate::memory::locate(v, modules, table);
+            let value_location = match d.expand {
+                Expand::Object => crate::locations::delegate_target(v, modules).map(|l| table.add_location(l)),
+                _ => None,
+            };
+            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false, lazy: false, memory_reference, value_location }
         }
-        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
+        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
     }
 }
 
@@ -629,7 +943,7 @@ fn raw_children(peeled: &Peeled, source: &Source, modules: &Modules, table: &mut
     let statics = static_field_count(&peeled.ty, modules);
     if statics > 0 {
         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
-        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
     }
     Ok(out)
 }
@@ -653,7 +967,7 @@ fn proxied_children(
     use crate::render::{Proxy, PROXY_ROW};
     let proxy_source = Source::Proxy { parent: Box::new(source.clone()) };
     let made = crate::render::make_proxy(spec, resolved);
-    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy };
+    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy, memory_reference: None, value_location: None };
     let mut out;
     match made {
         Proxy::Made(proxy) => {
@@ -662,7 +976,7 @@ fn proxied_children(
             out = object_children(&object, &proxied.ty, &proxy_source, modules, table, frame, 0, true)?;
             let raw = instance_child_count(peeled.value.cast::<ICorDebugObjectValue>().ok().as_ref(), &peeled.ty, modules, 0).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let reference = table.add(Node::Raw { source: source.clone(), frame: frame.cloned() });
-            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false });
+            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
             return Ok(out);
         }
         Proxy::Closed => return raw_children(peeled, source, modules, table, frame),
@@ -689,21 +1003,32 @@ fn proxied_children(
 /// its `items` field. Children rebuild their paths through the same chain, so a child of a
 /// view is reached by the route the value was actually reached by and a re-read after a
 /// `setVariable` still resolves (the invariant `Source` exists for).
-struct Backing {
-    layout: Layout,
-    object: ComPtr<ICorDebugObjectValue>,
+pub(crate) struct Backing {
+    pub(crate) layout: Layout,
+    pub(crate) object: ComPtr<ICorDebugObjectValue>,
     ty: ComPtr<ICorDebugType>,
     class: ComPtr<ICorDebugClass>,
     module_idx: usize,
     token: u32,
     hops: Vec<&'static str>,
-    count: usize,
+    pub(crate) count: usize,
+    /// The elements are `KeyValuePair<K,V>`s presented as a dictionary's are, named by key
+    /// (`Layout::Pairs`: a `SortedDictionary`'s tree).
+    pub(crate) pairs: bool,
+    /// Only one half of each pair is presented, as `[0]`, `[1]`, …: the value read through a
+    /// dictionary's `KeyCollection` or `ValueCollection` (`Layout::Projected`).
+    pub(crate) project: Option<collections::Part>,
 }
 
 impl Backing {
     /// The path to the object the elements come out of.
     fn source(&self, of_value: &Source) -> Source {
         self.hops.iter().fold(of_value.clone(), |acc, f| Source::Member { parent: Box::new(acc), name: (*f).to_string() })
+    }
+
+    /// Whether a child is named by its key: a dictionary's, not one half of it.
+    pub(crate) fn keyed(&self) -> bool {
+        (self.pairs || self.layout.is_keyed()) && self.project.is_none()
     }
 }
 
@@ -714,12 +1039,27 @@ fn backing(peeled: &Peeled, modules: &Modules) -> Option<Backing> {
     let mut object = peeled.value.cast::<ICorDebugObjectValue>().ok()?;
     let mut ty = peeled.ty.clone();
     let mut hops: Vec<&'static str> = Vec::new();
-    // `Collection<T>` wraps a `List<T>` and nothing in the table nests deeper; the cap is
-    // so that a future entry pointing at itself cannot spin here.
+    let mut pairs = false;
+    let mut project = None;
+    // `Collection<T>` wraps a `List<T>`, and the deepest chain is a `SortedDictionary`'s
+    // `KeyCollection` -> the dictionary -> its tree; the cap is so that a future entry
+    // pointing at itself cannot spin here.
     for _ in 0..3 {
         let (layout, class, module_idx, token) = layout_of(&ty, modules)?;
         let module = modules.get(module_idx)?;
-        if let Layout::Delegated { field } = layout {
+        // Every field the layout reads is where it expects, or there is no view.
+        if collections::refusal(layout, |f| declares_field(module, token, f)).is_some() {
+            return None;
+        }
+        // A projection is only ever of a dictionary's pairs, read as the dictionary's view
+        // reads them; anything else under `_dictionary` is not what this expects.
+        if project.is_some() && hops.len() == 1 && !matches!(layout, Layout::Entries { key: Some(_), .. } | Layout::Pairs { .. }) {
+            return None;
+        }
+        if let Layout::Projected { field, part } = layout {
+            if !hops.is_empty() {
+                return None;
+            }
             let inner = peel(&field_of(&object, &class, module, token, field).ok()?).ok()?;
             if inner.is_null {
                 return None;
@@ -727,20 +1067,47 @@ fn backing(peeled: &Peeled, modules: &Modules) -> Option<Backing> {
             object = inner.value.cast::<ICorDebugObjectValue>().ok()?;
             ty = inner.ty.clone();
             hops.push(field);
+            project = Some(part);
             continue;
         }
-        let count = element_count(&object, &class, module, token, layout)?;
-        return Some(Backing { layout, object, ty, class, module_idx, token, hops, count });
+        if let Layout::Delegated { field } | Layout::Pairs { field } = layout {
+            let inner = peel(&field_of(&object, &class, module, token, field).ok()?).ok()?;
+            if inner.is_null {
+                return None;
+            }
+            object = inner.value.cast::<ICorDebugObjectValue>().ok()?;
+            ty = inner.ty.clone();
+            hops.push(field);
+            pairs |= matches!(layout, Layout::Pairs { .. });
+            continue;
+        }
+        let count = if layout.is_walked() || matches!(layout, Layout::Window { .. } | Layout::Whole { .. }) {
+            crate::walked::count(&object, layout, modules)?
+        } else {
+            element_count(&object, &class, module, token, layout)?
+        };
+        return Some(Backing { layout, object, ty, class, module_idx, token, hops, count, pairs, project });
     }
     None
 }
 
+/// Whether the type at `token` declares an instance field of this name.
+fn declares_field(module: &Module, token: u32, name: &str) -> bool {
+    module.metadata.enum_fields(token).is_ok_and(|fields| {
+        fields.into_iter().any(|fd| module.metadata.field_props(fd).is_ok_and(|f| f.name == name && f.attrs & fdStatic == 0))
+    })
+}
+
 /// The first layout in the type's own hierarchy, with the level that declares its fields.
-/// The walk is what makes `ObservableCollection<T>` find `Collection<T>`'s.
+/// The walk is what makes `ObservableCollection<T>` find `Collection<T>`'s. A type on the
+/// way up that `collections::refuses_derived` names stops it: no view.
 fn layout_of(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Option<(Layout, ComPtr<ICorDebugClass>, usize, u32)> {
     for (_, class, module_idx, token) in hierarchy(ty, modules).ok()? {
         let module = modules.get(module_idx)?;
         let full = module.metadata.type_def_full_name(token).ok()?;
+        if collections::refuses_derived(&full) {
+            return None;
+        }
         if let Some(layout) = collections::layout_for(&full) {
             return Some((layout, class, module_idx, token));
         }
@@ -779,7 +1146,9 @@ fn element_count(object: &ComPtr<ICorDebugObjectValue>, class: &ComPtr<ICorDebug
             int_field(object, class, module, token, free)?,
         ),
         // Resolved before this is reached; a chain that never bottoms out has no view.
-        Layout::Delegated { .. } => None,
+        Layout::Delegated { .. } | Layout::Pairs { .. } => None,
+        // Counted by `walked::count`.
+        _ => None,
     }
 }
 
@@ -800,7 +1169,8 @@ fn collection_children(
     let mut out = match view.layout {
         Layout::Entries { .. } => entry_children(view, &backing_source, module, modules, table, frame, start, end)?,
         Layout::Parallel { .. } => parallel_children(view, &backing_source, module, modules, table, frame, start, end)?,
-        _ => sequence_children(view, &backing_source, module, modules, table, frame, start, end)?,
+        Layout::Prefix { .. } | Layout::Reversed { .. } | Layout::Ring { .. } => sequence_children(view, &backing_source, module, modules, table, frame, start, end)?,
+        _ => walked_children(view, &backing_source, modules, table, frame, start, end),
     };
     // The raw expansion, still reachable. Its own path is the value's, because a view and
     // its `Raw View` are one object presented two ways.
@@ -815,8 +1185,75 @@ fn collection_children(
         indexed: None,
         may_be_uninitialised: false,
         lazy: false,
+        memory_reference: None,
+        value_location: None,
     });
     Ok(out)
+}
+
+/// The children of a walked view and of the two windowed array ones (`walked.rs`): the
+/// elements of the window, each listed under the path it was actually reached along, and
+/// a position the walk could not reach said in that element's place.
+fn walked_children(
+    view: &Backing,
+    backing_source: &Source,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    start: usize,
+    end: usize,
+) -> Vec<Variable> {
+    let keyed = view.keyed();
+    crate::walked::elements(view, modules, start, end)
+        .into_iter()
+        .enumerate()
+        .map(|(k, found)| {
+            let i = start + k;
+            match found {
+                Ok(e) => {
+                    let name = element_name(i, if keyed { e.key.as_ref() } else { None }, modules, frame);
+                    variable(name, &e.value, path_source(backing_source, &e.path), modules, table, frame)
+                }
+                Err(why) => unreadable(format!("[{i}]"), &why),
+            }
+        })
+        .collect()
+}
+
+/// A walked view's child name: `["a"]` by its key where the key renders as a scalar, `[i]`
+/// otherwise -- the rule `entry_slots` applies, for the reason it gives.
+fn element_name(i: usize, key: Option<&ComPtr<ICorDebugValue>>, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> String {
+    key.and_then(|k| describe(k, modules, frame).ok())
+        .filter(|d| matches!(d.expand, Expand::No))
+        .map(|d| collections::entry_name(&d.value))
+        .unwrap_or_else(|| format!("[{i}]"))
+}
+
+/// A walk's path to an element, as a `Source` from the object the elements are read out of.
+fn path_source(base: &Source, path: &[collections::Step]) -> Source {
+    use collections::Step;
+    path.iter().fold(base.clone(), |acc, step| match step {
+        Step::Field(f) => Source::Member { parent: Box::new(acc), name: (*f).to_string() },
+        Step::Index(i) => Source::Element { parent: Box::new(acc), indices: vec![*i] },
+        Step::Walk(_, 0) => acc,
+        Step::Walk(f, n) => Source::Walk { parent: Box::new(acc), field: (*f).to_string(), steps: *n },
+    })
+}
+
+/// The path to a walked view's child by name: `[i]` found by position, a keyed child by
+/// matching the names the expansion gives, so a write follows a route a read produced.
+fn walked_child_source(view: &Backing, backing_source: &Source, name: &str, modules: &Modules) -> Option<Source> {
+    let keyed = view.keyed();
+    if !keyed {
+        let i = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).and_then(|s| s.trim().parse::<usize>().ok())?;
+        let found = crate::walked::elements(view, modules, i, i + 1).into_iter().next()?.ok()?;
+        return Some(path_source(backing_source, &found.path));
+    }
+    crate::walked::elements(view, modules, 0, view.count)
+        .into_iter()
+        .enumerate()
+        .find_map(|(i, found)| found.ok().filter(|e| element_name(i, e.key.as_ref(), modules, None) == name))
+        .map(|e| path_source(backing_source, &e.path))
 }
 
 /// Elements held directly in a backing array: `List<T>`, `Stack<T>`, `Queue<T>`. The three
@@ -884,8 +1321,14 @@ fn entry_children(
     start: usize,
     end: usize,
 ) -> Result<Vec<Variable>> {
-    let Layout::Entries { entries, value, .. } = view.layout else {
+    let Layout::Entries { entries, value, key, .. } = view.layout else {
         return Ok(Vec::new());
+    };
+    // A `KeyCollection` or `ValueCollection` reads one half of each entry, named by position.
+    let value = match (view.project, key) {
+        (Some(collections::Part::Keys), Some(key)) => key,
+        (Some(collections::Part::Keys), None) => return Ok(Vec::new()),
+        _ => value,
     };
     let array_value = field_of(&view.object, &view.class, module, view.token, entries)?;
     let peeled = peel(&array_value)?;
@@ -895,7 +1338,8 @@ fn entry_children(
     let raw = peeled.value.cast::<ICorDebugArrayValue>()?;
     let array_source = Source::Member { parent: Box::new(backing_source.clone()), name: entries.to_string() };
     let mut out = Vec::new();
-    for (slot, name) in entry_slots(view, module, modules, frame, Some(end))?.into_iter().skip(start).take(end.saturating_sub(start)) {
+    for (i, (slot, name)) in entry_slots(view, module, modules, frame, Some(end))?.into_iter().enumerate().skip(start).take(end.saturating_sub(start)) {
+        let name = if view.project.is_some() { format!("[{i}]") } else { name };
         let entry = com_get!(raw, GetElementAtPosition => ICorDebugValue, slot as u32)?;
         let peeled_entry = peel(&entry)?;
         let class = com_get!(peeled_entry.ty, GetClass => ICorDebugClass)?;
@@ -1086,7 +1530,30 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
     }
     let Some(module) = modules.get(view.module_idx) else { return Ok(None) };
     let backing_source = view.source(source);
+    // A key is where its entry was filed: written in place it would sit in the wrong hash
+    // bucket, or out of order in the tree, and the program could no longer find it. The
+    // program cannot write one through a `KeyCollection` either (`IsReadOnly`).
+    if view.project == Some(collections::Part::Keys) {
+        return msg(format!("'{name}' is a dictionary's key, which cannot be set: the entry would stay where its old key put it"));
+    }
+    // The same for an element of the two immutable sets, which is its own key.
+    if module.metadata.type_def_full_name(view.token).is_ok_and(|full| collections::elements_are_keys(&full)) {
+        return msg(format!("'{name}' is an element of a set, which is filed by its value and cannot be set in place"));
+    }
     match view.layout {
+        Layout::Entries { entries, value, .. } if view.project.is_some() => {
+            let Some(i) = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).and_then(|s| s.trim().parse::<usize>().ok()) else {
+                return Ok(None);
+            };
+            let Some((slot, _)) = entry_slots(&view, module, modules, None, Some(i + 1))?.into_iter().nth(i) else {
+                return Ok(None);
+            };
+            let array = Source::Member { parent: Box::new(backing_source), name: entries.to_string() };
+            Ok(Some(Source::Member {
+                parent: Box::new(Source::Element { parent: Box::new(array), indices: vec![slot as u32] }),
+                name: value.to_string(),
+            }))
+        }
         Layout::Entries { entries, value, .. } => {
             let Some((slot, _)) = entry_slots(&view, module, modules, None, None)?.into_iter().find(|(_, n)| n == name) else {
                 return Ok(None);
@@ -1133,14 +1600,15 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
             let array = Source::Member { parent: Box::new(backing_source), name: values.to_string() };
             Ok(Some(Source::Element { parent: Box::new(array), indices: vec![i as u32] }))
         }
-        Layout::Delegated { .. } => Ok(None),
+        Layout::Delegated { .. } | Layout::Pairs { .. } => Ok(None),
+        _ => Ok(walked_child_source(&view, &backing_source, name, modules)),
     }
 }
 
 /// A child that exists but could not be read. It is listed rather than dropped so that the
 /// count a client was given still matches what it gets back.
 fn unreadable(name: String, why: &str) -> Variable {
-    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
 }
 
 /// How many static, non-constant fields the type (bases included) declares.
@@ -1184,7 +1652,7 @@ fn note_static_read(owner: impl FnOnce() -> funceval::Owner, read: &std::result:
     }
     match read {
         Err(e) if funceval::wants_initializer(e.hr) => funceval::note(owner(), funceval::Why::Missing),
-        Ok(v) if reads_as_default(v) => funceval::note(owner(), funceval::Why::Default),
+        Ok(v) if reads_as_default(v) => funceval::note_read(owner(), funceval::Why::Default, is_null_reference(v)),
         _ => {}
     }
 }
@@ -1286,14 +1754,14 @@ fn static_read_error(e: icordebug::ComError) -> crate::Error {
 /// What a lazy row shows in place of a static that needs its type initializer run. It
 /// says "may": two of the three HRESULTs behind it do not prove the initializer is what is
 /// missing (`static_read_error`), and expanding the row is how to find out.
-pub(crate) fn lazy_static_text(owner: &str) -> String {
-    format!("<not read: this static may need the type initializer of '{owner}' to run first; expand to run it>")
+pub(crate) fn lazy_static_text(owner: &str, declared: bool) -> String {
+    format!("<not read: this static may need {} first; expand to run it>", funceval::missing_phrase(&[(owner.to_string(), declared)]))
 }
 
 /// What a lazy property row shows: its getter reached a static that may need a type
 /// initializer run first.
-pub(crate) fn lazy_row_text(owners: &[String]) -> String {
-    format!("<not read: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
+pub(crate) fn lazy_row_text(owners: &[(String, bool)]) -> String {
+    format!("<not read: this may need {} first; expand to run it>", funceval::missing_phrase(owners))
 }
 
 /// What a lazy row or result shows when the value is a call in the program away: a JIT
@@ -1417,7 +1885,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
                     let row = variable(name.clone(), &v, child.clone(), modules, table, frame);
                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
-                    out.push(Variable { name, value: lazy_default_text(&row.value, &[owner]), type_name: row.type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true });
+                    out.push(Variable { name, value: lazy_default_text(&row.value, &[owner]), type_name: row.type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None });
                 }
                 Ok(v) => {
                     let mut row = variable(name.clone(), &v, child, modules, table, frame);
@@ -1429,9 +1897,9 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                 Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
-                    out.push(Variable { name, value: lazy_static_text(&owner), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true });
+                    out.push(Variable { name, value: lazy_static_text(&owner, has_cctor), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None });
                 }
-                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
             }
         }
         // A static property has no receiver, so its getter is run with none. The unrun
@@ -1439,7 +1907,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
         // is, and `read_static` never forces an initializer to make the number look right.
         for listed in crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, true) {
             let name = listed.name.clone();
-            out.push(property_row(&listed, &name, None, source, modules, table, frame));
+            out.push(property_row(&listed, &name, crate::eval::getter::This::None, source, modules, table, frame));
         }
     }
     Ok(out)
@@ -1471,7 +1939,7 @@ pub(crate) fn le_i64(b: &[u8]) -> i64 {
     }
 }
 
-fn primitive_text(v: &ComPtr<ICorDebugValue>, et: u32) -> Result<String> {
+pub(crate) fn primitive_text(v: &ComPtr<ICorDebugValue>, et: u32) -> Result<String> {
     let b = read_generic(v)?;
     Ok(match et {
         ELEMENT_TYPE_BOOLEAN => if b.first().copied().unwrap_or(0) != 0 { "true".into() } else { "false".into() },
@@ -1588,7 +2056,7 @@ pub fn quote(s: &str) -> String {
 
 // ---------------------------------------------------------------- enums
 
-fn is_enum(module: &Module, token: u32) -> Result<bool> {
+pub(crate) fn is_enum(module: &Module, token: u32) -> Result<bool> {
     let props = module.metadata.type_def_props(token)?;
     let base = match props.extends >> 24 {
         0x01 => module.metadata.type_ref_full_name(props.extends)?,
@@ -1603,7 +2071,12 @@ fn enum_text(v: &ComPtr<ICorDebugValue>, module: &Module, token: u32) -> Result<
     if !is_enum(module, token)? {
         return Ok(None);
     }
-    let raw = read_generic(v)?;
+    enum_text_of(&read_generic(v)?, module, token).map(Some)
+}
+
+/// An enum value from its bytes (the underlying integer, at its width), by name.
+pub(crate) fn enum_text_of(raw: &[u8], module: &Module, token: u32) -> Result<String> {
+    let raw = raw.to_vec();
     let value = le_u64(&raw);
     let signed = |bytes: &[u8]| le_i64(bytes);
     let mut names: Vec<(u64, String)> = Vec::new();
@@ -1618,15 +2091,15 @@ fn enum_text(v: &ComPtr<ICorDebugValue>, module: &Module, token: u32) -> Result<
     }
     let masked = value & mask(raw.len());
     if let Some((_, name)) = names.iter().find(|(v, _)| *v == masked) {
-        return Ok(Some(name.clone()));
+        return Ok(name.clone());
     }
     let flags = module.metadata.custom_attribute(token, "System.FlagsAttribute").is_some();
     if flags && masked != 0 {
         if let Some(text) = flags_text(masked, &names) {
-            return Ok(Some(text));
+            return Ok(text);
         }
     }
-    Ok(Some(signed(&raw).to_string()))
+    Ok(signed(&raw).to_string())
 }
 
 /// A `[Flags]` value as its members, the way `Enum.ToString` composes it: members are
@@ -1824,7 +2297,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
             let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
                 Ok(v) => v,
                 Err(e) => {
-                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false });
+                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
                     continue;
                 }
             };
@@ -1857,7 +2330,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
                 listed.name.clone()
             };
             emitted.push(name.clone());
-            out.push(property_row(&listed, &name, Some(&peeled_receiver), source, modules, table, frame));
+            out.push(property_row(&listed, &name, crate::eval::getter::This::Live(&peeled_receiver), source, modules, table, frame));
         }
     }
     Ok(out)
@@ -1872,7 +2345,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
 fn property_row(
     listed: &crate::eval::getter::Listed,
     name: &str,
-    receiver: Option<&ComPtr<ICorDebugValue>>,
+    receiver: crate::eval::getter::This<'_>,
     source: &Source,
     modules: &Modules,
     table: &mut ValueTable,
@@ -1883,7 +2356,7 @@ fn property_row(
     // is how a value is re-read after a write, and `Link.Name (System.Object)` is not a
     // member path anything can follow.
     let child = Source::Member { parent: Box::new(source.clone()), name: listed.name.clone() };
-    let (read, noted, calls) = funceval::watch_all(|| funceval::with_calls(|| crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned())));
+    let (read, noted, calls) = funceval::watch_all(|| funceval::with_calls(|| crate::eval::getter::read_listed(listed, modules, frame, receiver)));
     // `onRequest`: a static the getter read as its default, in a type whose initializer may
     // not have run -- the answer it computed from that is in the same doubt as the static
     // itself, and is offered with what it reads (the evaluate path's rule, 2026-10-19).
@@ -1891,7 +2364,7 @@ fn property_row(
     let doubted = |table: &mut ValueTable, reads: &str, type_name: String, doubts: Vec<funceval::Pending>| {
         let owners = doubts.iter().filter_map(|p| funceval::owner_identity(&p.owner, modules)).map(|(n, _)| n).collect::<Vec<_>>();
         let reference = table.add(Node::Lazy { source: child.clone(), name: name.clone(), pending: doubts });
-        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true }
+        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
     };
     match read {
         Ok(value) if !doubts.is_empty() => {
@@ -1905,21 +2378,23 @@ fn property_row(
         Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
             let owners = funceval::missing_owner_names(&noted, modules);
             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
-            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
+            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None }
         }
         // `onRequest`: the getter, interpreted, reached a call it cannot make (a JIT
         // placeholder, a method with no IL body). Offered; expanding it reads the getter
         // again as a replay with the calls made (section 8 question 10).
         Err(_) if (table.lazy_statics || table.offer_calls) && !calls.is_empty() => {
             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: Vec::new() });
-            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
+            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None }
         }
         Err(crate::Error::Synthetic { value, type_name }) if !doubts.is_empty() => doubted(table, &value, type_name, doubts),
         // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`
         // uses, and carries its own rendering and type.
         Err(crate::Error::Synthetic { value, type_name }) => {
-            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }
+            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
         }
+        // A struct copy a getter computed: shown with its fields, read-only.
+        Err(crate::Error::Copy(copy)) => copy_variable(name, &copy, child, modules, table, frame),
         Err(e) => Variable {
             name,
             value: format!("<unavailable: {e}>"),
@@ -1929,6 +2404,8 @@ fn property_row(
             indexed: None,
             may_be_uninitialised: false,
             lazy: false,
+            memory_reference: None,
+            value_location: None,
         },
     }
 }
@@ -1982,7 +2459,7 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules:
         let child = Source::Element { parent: Box::new(source.clone()), indices };
         match com_get!(array, GetElementAtPosition => ICorDebugValue, position as u32) {
             Ok(v) => out.push(variable(name, &v, child, modules, table, None)),
-            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
         }
     }
     Ok(out)
@@ -2047,7 +2524,7 @@ pub fn view_count(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<usize
     if peeled.is_null {
         return None;
     }
-    backing(&peeled, modules).map(|view| view.count)
+    backing(&peeled, modules).filter(|view| collections::has_count_property(view.layout)).map(|view| view.count)
 }
 
 /// Element `index` of a viewed collection whose indexer is positional, or `None` when the
@@ -2061,6 +2538,20 @@ pub fn view_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -
     let Some(view) = backing(&peeled, modules) else { return Ok(None) };
     if !collections::indexes_by_position(view.layout) {
         return Ok(None);
+    }
+    // The walked and windowed views (2026-10-25): element `i` is the view's own element `i`
+    // -- read the way the expansion reads it, so `seg[0]` and the `[0]` row are one read --
+    // and past the end the indexer's own exception. Every type here is sealed or a struct,
+    // so no subclass can have declared an indexer of its own over it.
+    if let Some((exception, message)) = collections::out_of_range(view.layout) {
+        if index as usize >= view.count {
+            return Err(crate::walked::threw(exception, message));
+        }
+        return match crate::walked::elements(&view, modules, index as usize, index as usize + 1).into_iter().next() {
+            Some(Ok(element)) => Ok(Some(element.value)),
+            Some(Err(why)) => msg(format!("element {index} could not be read: {why}")),
+            None => msg(format!("element {index} could not be read")),
+        };
     }
     let Layout::Prefix { array, .. } = view.layout else { return Ok(None) };
     if index as usize >= view.count {
@@ -2095,9 +2586,14 @@ pub fn element_by_position(
     modules: &Modules,
 ) -> Result<Option<ComPtr<ICorDebugValue>>> {
     let peeled = peel(v)?;
-    let positional = peeled.is_null
-        || peeled.value.cast::<ICorDebugArrayValue>().is_ok()
-        || backing(&peeled, modules).is_some_and(|view| collections::indexes_by_position(view.layout));
+    // A default `ImmutableArray<T>` has no array and so no view, and its indexer is
+    // `array![index]`: a NullReferenceException whatever the index (2026-10-25).
+    if !peeled.is_null && is_default_immutable_array(&peeled, modules) {
+        return msg(NULL_REFERENCE);
+    }
+    let view = if peeled.is_null { None } else { backing(&peeled, modules).filter(|view| collections::indexes_by_position(view.layout)) };
+    // A view's indexer takes one index; any other count is the indexer's overload question.
+    let positional = peeled.is_null || peeled.value.cast::<ICorDebugArrayValue>().is_ok() || (view.is_some() && indices.len() == 1);
     if !positional {
         return Ok(None);
     }
@@ -2106,7 +2602,11 @@ pub fn element_by_position(
         match u32::try_from(*i) {
             Ok(u) => flat.push(u),
             Err(_) if peeled.is_null => return msg(NULL_REFERENCE),
-            Err(_) => return msg("Index was outside the bounds of the array."),
+            // A negative position: the walked and windowed views' indexers throw their own.
+            Err(_) => match view.as_ref().and_then(|view| collections::out_of_range(view.layout)) {
+                Some((exception, message)) => return Err(crate::walked::threw(exception, message)),
+                None => return msg("Index was outside the bounds of the array."),
+            },
         }
     }
     if let [index] = flat[..] {
@@ -2116,6 +2616,136 @@ pub fn element_by_position(
         return Ok(Some(array_element(v, index, modules)?));
     }
     Ok(Some(array_element_at(v, &flat, modules)?))
+}
+
+/// The value's own type (not a base's): its metadata name, as the layout table names it.
+fn own_type_name(peeled: &Peeled, modules: &Modules) -> Option<String> {
+    let class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
+    let (module, token) = modules.for_class(&class).ok()?;
+    module.metadata.type_def_full_name(token).ok()
+}
+
+/// A default `ImmutableArray<T>`: the struct with a null `array`.
+fn is_default_immutable_array(peeled: &Peeled, modules: &Modules) -> bool {
+    own_type_name(peeled, modules).as_deref() == Some("System.Collections.Immutable.ImmutableArray`1")
+        && member(&peeled.value, "array", modules, None).is_ok_and(|a| is_null_reference(&a))
+}
+
+/// The C# key type a lookup by rendering can be exact for, from a dictionary's `TKey`.
+fn key_type(ty: &ComPtr<ICorDebugType>) -> Option<collections::KeyType> {
+    use collections::{Integral, KeyType};
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).ok()?;
+    Some(match et {
+        ELEMENT_TYPE_STRING => KeyType::String,
+        ELEMENT_TYPE_BOOLEAN => KeyType::Bool,
+        ELEMENT_TYPE_CHAR => KeyType::Char,
+        ELEMENT_TYPE_I1 => KeyType::Integral(Integral::SByte),
+        ELEMENT_TYPE_U1 => KeyType::Integral(Integral::Byte),
+        ELEMENT_TYPE_I2 => KeyType::Integral(Integral::Short),
+        ELEMENT_TYPE_U2 => KeyType::Integral(Integral::UShort),
+        ELEMENT_TYPE_I4 => KeyType::Integral(Integral::Int),
+        ELEMENT_TYPE_U4 => KeyType::Integral(Integral::UInt),
+        ELEMENT_TYPE_I8 => KeyType::Integral(Integral::Long),
+        ELEMENT_TYPE_U8 => KeyType::Integral(Integral::ULong),
+        _ => return None,
+    })
+}
+
+/// A key rendered the way `describe` renders a key of that type, so it can be matched
+/// against the names the view gives its children.
+fn key_rendering(key: &collections::KeyArg) -> String {
+    use collections::KeyArg;
+    match key {
+        KeyArg::Integral { value, .. } => value.to_string(),
+        KeyArg::Char(c) => char_text(*c),
+        KeyArg::Bool(b) => if *b { "true".into() } else { "false".into() },
+        KeyArg::String(s) => quote(s),
+    }
+}
+
+/// The runtime type of an object field's value, by metadata name; `None` for null.
+fn runtime_type_of(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<Option<String>> {
+    let peeled = peel(v).ok()?;
+    if peeled.is_null {
+        return Some(None);
+    }
+    Some(Some(own_type_name(&peeled, modules)?))
+}
+
+/// The comparer a keyed view's lookup would run, by runtime type (`collections::lookup_rule`
+/// says which are exact): `ConcurrentDictionary`'s `_tables._comparer`, `SortedDictionary`'s
+/// `_set.comparer.keyComparer`. `None` when it cannot be read, which is no answer.
+fn lookup_comparer(v: &ComPtr<ICorDebugValue>, outer: Layout, modules: &Modules) -> Option<Option<String>> {
+    match outer {
+        Layout::Buckets { tables } => runtime_type_of(&member(&member(v, tables, modules, None).ok()?, "_comparer", modules, None).ok()?, modules),
+        Layout::Pairs { field } => {
+            let pair_comparer = member(&member(v, field, modules, None).ok()?, "comparer", modules, None).ok()?;
+            if runtime_type_of(&pair_comparer, modules)?.as_deref() != Some("System.Collections.Generic.SortedDictionary`2.KeyValuePairComparer") {
+                return None;
+            }
+            runtime_type_of(&member(&pair_comparer, "keyComparer", modules, None).ok()?, modules)
+        }
+        _ => None,
+    }
+}
+
+/// `c[key]` answered out of a keyed view (2026-10-25): `ConcurrentDictionary<K,V>` and
+/// `SortedDictionary<K,V>`, by finding the child the view names by that key. `Ok(None)`
+/// wherever that would not be the program's own lookup, and the caller asks the indexer as
+/// it did before: a subclass (which may declare its own indexer), a key type whose
+/// rendering is not exact, a comparer the program chose (`collections::lookup_rule`), a key
+/// that does not convert to `TKey`, and a key not found under a comparer that might call a
+/// differently spelt key equal. A key not found where the rule is exact is the indexer's
+/// `KeyNotFoundException`; a walk that ends early is said, not taken for "not there".
+pub fn view_lookup(v: &ComPtr<ICorDebugValue>, key: &collections::KeyArg, modules: &Modules) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let peeled = peel(v)?;
+    if peeled.is_null {
+        return Ok(None);
+    }
+    let Some(outer) = own_type_name(&peeled, modules).and_then(|full| collections::layout_for(&full)) else { return Ok(None) };
+    if !collections::looks_up_by_key(outer) {
+        return Ok(None);
+    }
+    let Some(key_type) = crate::types::type_parameters(&peeled.ty).ok().and_then(|args| args.first().and_then(key_type)) else { return Ok(None) };
+    let Some(comparer) = lookup_comparer(v, outer, modules) else { return Ok(None) };
+    let Some(rule) = collections::lookup_rule(outer, key_type, comparer.as_deref()) else { return Ok(None) };
+    let Some(key) = collections::convert_key(key, key_type) else { return Ok(None) };
+    let target = key_rendering(&key);
+    // A string read out of the program with a lone surrogate in it renders with U+FFFD, so
+    // a target that has one could be any of several keys.
+    if target.contains('\u{FFFD}') {
+        return Ok(None);
+    }
+    let Some(view) = backing(&peeled, modules) else { return Ok(None) };
+    let mut stopped = None;
+    for found in crate::walked::elements(&view, modules, 0, view.count) {
+        let element = match found {
+            Ok(element) => element,
+            Err(why) => {
+                stopped.get_or_insert(why);
+                continue;
+            }
+        };
+        let rendered = element.key.as_ref().and_then(|k| describe(k, modules, None).ok()).filter(|d| matches!(d.expand, Expand::No)).map(|d| d.value);
+        match rendered {
+            Some(text) if text == target => return Ok(Some(element.value)),
+            Some(_) => {}
+            None => {
+                stopped.get_or_insert_with(|| "a key could not be read".to_string());
+            }
+        }
+    }
+    if let Some(why) = stopped {
+        return msg(format!("the key {target} was not found among the entries that could be read, and the rest could not be: {why}"));
+    }
+    match rule {
+        collections::LookupRule::Exact => {
+            let (exception, message) = collections::key_not_found(&key);
+            Err(crate::walked::threw(exception, &message))
+        }
+        collections::LookupRule::FoundOnly => Ok(None),
+    }
 }
 
 /// An element of an array value by flat position.
@@ -2586,6 +3216,42 @@ fn classify_literal(text: &str) -> Literal {
     parse_integer(text).map_or(Literal::Unknown, |v| Literal::Int(v, kind))
 }
 
+/// The C# type of a literal (2.4.4) and, for an `int` constant, its value (10.2.11 converts
+/// one to a narrower integral type it fits in). An unsuffixed integer is the first of `int`,
+/// `uint`, `long`, `ulong` that holds it; `u` the first of `uint`, `ulong`; `l` of `long`,
+/// `ulong`. `None` for `null` and anything that is not a literal.
+pub(crate) fn literal_type(text: &str) -> Option<(&'static str, Option<i128>)> {
+    let fits = |v: i128, lo: i128, hi: i128| (lo..=hi).contains(&v);
+    Some(match classify_literal(text.trim()) {
+        Literal::Int(v, kind) => {
+            let name = match kind {
+                IntKind::Plain if fits(v, i32::MIN.into(), i32::MAX.into()) => return Some(("int", Some(v))),
+                IntKind::Plain | IntKind::U if fits(v, 0, u32::MAX.into()) => "uint",
+                IntKind::Plain | IntKind::L if fits(v, i64::MIN.into(), i64::MAX.into()) => "long",
+                _ => "ulong",
+            };
+            (name, None)
+        }
+        Literal::Float(_) => ("float", None),
+        Literal::Double(_) => ("double", None),
+        Literal::Decimal => ("decimal", None),
+        Literal::Char(_) => ("char", None),
+        Literal::Bool(_) => ("bool", None),
+        Literal::Str => ("string", None),
+        Literal::Null | Literal::Unknown => return None,
+    })
+}
+
+/// Write a `decimal` literal (or an integer or char one, which converts implicitly) into a
+/// boxed `System.Decimal` the program made: the box's struct, `ICorDebugBoxValue::GetObject`.
+pub(crate) fn decimal_into_box(boxed: &ComPtr<ICorDebugValue>, text: &str, modules: &Modules) -> Result<()> {
+    let peeled = peel(boxed)?;
+    let class = com_get!(peeled.ty, GetClass => ICorDebugClass)?;
+    let (module, token) = modules.for_class(&class)?;
+    let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+    decimal_assign(&object, module, token, text)
+}
+
 /// Can an integer literal of `kind` and value `v` be assigned to an integral type whose
 /// range is `[min, max]` and which is `signed`? C# 10.2.3 and 10.2.11: an int constant
 /// converts to any integral type it fits in; a uint to long/ulong (and uint); a long to
@@ -2830,7 +3496,7 @@ pub fn assign_from(target: &ComPtr<ICorDebugValue>, source: &ComPtr<ICorDebugVal
 }
 
 /// C# 10.2.3, the implicit numeric conversions between primitive types (plus identity).
-fn implicit_numeric(from: u32, to: u32) -> bool {
+pub(crate) fn implicit_numeric(from: u32, to: u32) -> bool {
     use icordebug::*;
     if from == to {
         return true;

@@ -1,0 +1,123 @@
+# What hexdbg can do
+
+A debugger for .NET programs (C#; F# and VB programs use the same runtime and PDB format but have
+not been tested; measured on .NET 9 and 10), for VS
+Code and the editors that install from Open VSX, and for any client that speaks the Debug Adapter
+Protocol. This page is what a user can expect to work, and the limits, stated next to the feature
+they limit. Settings: `CONFIGURATION.md`. How it compares with netcoredbg and sharpdbg, measured:
+`COMPARISON.md`. Status as of 2026-10-25.
+
+**Platforms.** Linux x64 is where everything below was last built and tested (2026-10-25).
+Windows x64 and macOS arm64 run the same engine and were last tested on 2026-10-04; everything
+added since is untested there -- marked "Linux" where it depends on the platform, otherwise
+expected to work but not yet measured. Linux arm64: built, not tested. No 32-bit, no .NET Framework, no Mono.
+
+## Getting it running
+
+- **VS Code** (and VSCodium, Cursor, Windsurf, Kiro): the `vscode-extension/` folder builds a
+  `.vsix` with the debugger inside (`npm run package`). F5 in a folder with one project builds it
+  and debugs it, no launch.json needed; Ctrl+F5 runs it without the debugger. "Add
+  Configuration" offers launch and attach, every setting described. Not yet published.
+- **Any other DAP client** (nvim-dap, Helix, Emacs dap-mode, ...): `tools/package_release.py`
+  makes an archive with `hexdbg` and the `dbgshim` it needs; the client runs
+  `hexdbg --interpreter=vscode`.
+- **Another machine or a container**: `pipeTransport` (ssh, `docker exec`), or `hexdbg --server`
+  with an `ssh -L` port forward and the client's `debugServer`.
+
+## Breakpoints
+
+- Line breakpoints, verified before the program starts (from the PDB), on the statement's first
+  line; inline (column) breakpoints -- a lambda's body on the same line as its call.
+- Conditions (`i > 10`, `name == "x"`, calls allowed under `funcEval`'s rules), hit counts
+  (`== 5`, `>= 5`, `% 3`, ...), logpoints with `{expressions}` (and `{x, h}` hex, `{s, nq}`).
+  A condition costs about 1 ms a hit, most of it the runtime's own (measured; see COMPARISON.md).
+- Function breakpoints (`Namespace.Type.Method`, with overloads by parameter list).
+- Exception breakpoints: "All Exceptions" and "User-Unhandled", each with an optional list of
+  exception types (`System.ArgumentException, !System.IO.IOException`). User-unhandled includes
+  an exception escaping an `async void` method (netcoredbg and sharpdbg miss that one).
+- Instruction breakpoints, in the disassembly view.
+- Not: data breakpoints (the runtime offers them on Windows only; not built).
+
+## Stepping and control
+
+- Step over / into / out, through `async`/`await` (the step lands where the method resumes, on
+  whatever thread), iterators and `await foreach`, local functions and lambdas. Just My Code on
+  by default; property and operator calls stepped over by default.
+- Step into a chosen call on the line ("Step Into Target"), set next statement ("Jump to
+  Cursor"), restart the current method ("Restart Frame", top frame only), restart the whole
+  program in the same session, pause, and instruction-level stepping in the disassembly.
+- Return values after a step: `$returnValue` and a row per call the step returned from.
+
+## Stacks, threads, modules
+
+- Call stacks with `[Async]` frames: the methods awaiting the one you stopped in, even when it
+  resumed on a pool thread. Thread names as the program set them.
+- Modules (symbol status, optimized or not, path), loaded sources, and sources embedded in the
+  PDB or fetched by SourceLink (off unless allowed, checked against the PDB's checksum), and PDBs
+  fetched from symbol servers (off unless configured).
+- Disassembly of the JIT's code (x64; arm64 built, not tested), and the bytes behind a value
+  (read memory; write memory only inside a primitive value the stop has shown).
+
+## Looking at values
+
+- Locals, arguments, `this`, statics (a "Static members" node), `$exception`.
+- `[DebuggerDisplay]`, `[DebuggerBrowsable]` and `[DebuggerTypeProxy]` (the proxy under the
+  `funcEval` rules), `ToString()` overrides.
+- Collection views without running program code: arrays, `List`, `Dictionary`, `HashSet`,
+  `Queue`, `Stack`, `SortedList`, `LinkedList`, `SortedSet`, `SortedDictionary`, the concurrent
+  and immutable collections, `ArraySegment`, `Keys`/`Values` -- paged, with a "Raw View".
+- Hex display (the client's toggle, or `, h` in a watch); set a value (`setVariable`,
+  `setExpression`), including through a property's setter under the `funcEval` rules.
+- A delegate's value is a link to the lambda or method it calls.
+
+## Evaluating expressions (watch, hover, Debug Console, conditions)
+
+hexdbg evaluates C# itself: it parses and binds the expression as C# does, and runs the
+program's own property getters and methods in an interpreter over the program's memory, so most
+answers need no code to run in the program at all. When something does need the program to run
+(a native method, a lock, a type initializer), the `funcEval` setting decides: `never`;
+`onRequest` (the default: the Debug Console runs it, a watch or hover shows "expand to run it");
+`always`.
+
+What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
+`checked` rules, casts between numeric types, string concatenation and interpolation, `?.`
+`?[ ]` `??`, `?:`, user-defined operators and conversions, method calls with overload resolution
+and generic inference, extension methods, lambdas, LINQ chains (`people.Where(p => p.Age >
+30).Select(p => p.Name).First()`), `nameof`, `default`, `is T`, patterns (`is null`,
+`is not`, `is string s && s.Length > 2`, relational, property patterns), `switch` expressions,
+tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `, d` `, nq`.
+
+What does not, today, each answered by a sentence saying so: assignment and increment (a
+decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
+iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
+over an iterator (they need `Object.GetType()` on an object only the debugger has -- decided
+2026-10-25 to answer it in the interpreter, not built yet); `Span<T>`
+elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
+list and slice patterns; `typeof`; casts to `object` or an interface (`(object)5`); passing an
+`int` where `object` is taken; `System.Array` methods on an array; members reached only through
+an interface the variable is declared as. An expression that throws is currently answered as a
+refusal naming the exception (a change to answer it as Visual Studio does is held in
+`wip/throws-2026-10-25/`).
+
+## Launching and attaching
+
+- Launch a `.dll` or an apphost, with `args`, `cwd`, `env`, an `envFile`, in the internal console
+  or VS Code's terminal (`console: integratedTerminal`, Linux and macOS, so the program can read
+  input), stop at entry, run without debugging (`noDebug`).
+- Attach by process id, by name (Linux, macOS), or to a process started paused for a debugger
+  (`DOTNET_DefaultDiagnosticPortSuspend=1`, Linux).
+- Debug the .NET processes the program starts (`autoAttachChildProcesses`, opt-in, Linux).
+- The program's real exit code (Linux), `sourceFileMap` for a program built elsewhere, console
+  lines for exceptions thrown (and modules loaded, if asked), every unread setting named.
+
+## For agents (experimental)
+
+`hexdbg mcp`: an MCP server with launch, breakpoints, continue, a token-budgeted snapshot of the
+stack and locals, evaluate, and a trace that collects a line's hits as a table without stopping
+(`DESIGN.md` §11). Its tool set and defaults are not settled.
+
+## Not there (yet)
+
+Hot reload / Edit and Continue; dump (post-mortem) debugging; decompiling code without symbols;
+mixed native and managed debugging; .NET Framework; data breakpoints; restarting a frame below
+the top; a published extension and signed releases.

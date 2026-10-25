@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Settings live in ../../Directory.Build.props. The reference puts Child.dll and its
+       runtimeconfig beside Parent.dll, where Parent starts it from. -->
+  <ItemGroup>
+    <ProjectReference Include="../Child/Child.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,221 @@
+{
+  "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "Recorded classes, carried over (modern.json, nc-exceptionbreakpoint.json): hexdbg resolves a breakpoint through the PDB before the module loads, so it answers verified:true with no pending message where netcoredbg answers verified:false 'pending'; a setExceptionBreakpoints answer lists the filters' verified breakpoints where netcoredbg sends none; a frame is named with its parameters. Layout, not a value: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "04154239a0bc91b1": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "Recorded classes between the oracles (nc-exceptionbreakpoint.json and others): the pending breakpoint's wording, an empty breakpoints list versus none in a setExceptionBreakpoints answer, frame names (sharpdbg module-qualified, with parameters). Layout and wording: expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "0e2271bd4f783c77": {
+      "left": "'AsyncVoid.Program.Fire()'",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames[0:AsyncVoid.Program.Fire()].name",
+      "right": "'System.Private.CoreLib.dll!System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()'",
+      "verdict": "gap"
+    },
+    "1795eaf1e03fd92d": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].value",
+      "right": "'System.InvalidOperationException: from async void\\n   at AsyncVoid.Program.Fire() in Program.cs:line 35\\n   at System.Threading.Tasks.Task.<>c.<ThrowAsync>b__124_1(Object state)\\n   at System.Threading.ThreadPoolWorkQueue.Dispatch()\\n   at System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()\\n   at System.Threading.Thread.StartCallback()'",
+      "verdict": "gap"
+    },
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere. (Carried over from nc-exceptionbreakpoint.json, the same class.)",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "1e07e7987be23ac3": {
+      "left": "\"An unhandled exception of type 'System.InvalidOperationException' occurred in AsyncVoid.dll: 'from async void'\"",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.InvalidOperationException' in AsyncVoid.dll: 'from async void'\"",
+      "verdict": "gap"
+    },
+    "2153413ea25550e3": {
+      "left": "1 members; $exception",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables",
+      "right": "2 members; only here: this",
+      "verdict": "gap"
+    },
+    "3975c9cb1aebc965": {
+      "left": "26",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].namedVariables",
+      "right": "25",
+      "verdict": "gap"
+    },
+    "5d3d4def6e73a487": {
+      "left": "\"An unhandled exception of type 'System.InvalidOperationException' occurred in System.Private.CoreLib.dll\"",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].text",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "601803aa2e8f4032": {
+      "left": "'throw'",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].marker",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7dc6592a59cf5e7e": {
+      "left": "\"An unhandled exception of type 'System.InvalidOperationException' occurred in AsyncVoid.dll: 'from async void'\"",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].exceptionInfo.description",
+      "right": "\"An exception of type 'System.InvalidOperationException' occurred in AsyncVoid.dll but was not handled in user code: 'from async void'\"",
+      "verdict": "gap"
+    },
+    "852d50e6d9b62933": {
+      "left": "'AsyncVoid.Program.Main()'",
+      "note": "Recorded classes, carried over (modern.json, nc-exceptionbreakpoint.json): hexdbg resolves a breakpoint through the PDB before the module loads, so it answers verified:true with no pending message where netcoredbg answers verified:false 'pending'; a setExceptionBreakpoints answer lists the filters' verified breakpoints where netcoredbg sends none; a frame is named with its parameters. Layout, not a value: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].frames[0:AsyncVoid.Program.Main()].name",
+      "right": "'AsyncVoid.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "Recorded classes, carried over (modern.json, nc-exceptionbreakpoint.json): hexdbg resolves a breakpoint through the PDB before the module loads, so it answers verified:true with no pending message where netcoredbg answers verified:false 'pending'; a setExceptionBreakpoints answer lists the filters' verified breakpoints where netcoredbg sends none; a frame is named with its parameters. Layout, not a value: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "abbde670c43900e3": {
+      "left": "35",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames[0:AsyncVoid.Program.Fire()].line",
+      "right": "0",
+      "verdict": "gap"
+    },
+    "aea04fd6bcb86be8": {
+      "left": "26",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b1ba47e886569c22": {
+      "left": "'unhandled'",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].exceptionInfo.breakMode",
+      "right": "'userUnhandled'",
+      "verdict": "gap"
+    },
+    "c29957bd75ffe13b": {
+      "left": "1 items",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "6 items",
+      "verdict": "gap"
+    },
+    "c30e40f1ed4b9725": {
+      "left": "<absent>",
+      "note": "Recorded classes between the oracles (nc-exceptionbreakpoint.json and others): the pending breakpoint's wording, an empty breakpoints list versus none in a setExceptionBreakpoints answer, frame names (sharpdbg module-qualified, with parameters). Layout and wording: expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].exception_breakpoints[0].breakpoints",
+      "right": "[]",
+      "verdict": "expected"
+    },
+    "c5f6b044f2c0a893": {
+      "left": "0",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].frames[0:AsyncVoid.Program.Fire()].column",
+      "right": "9",
+      "verdict": "gap"
+    },
+    "c7121f20eb162c54": {
+      "left": "'Program.cs'",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames[0:AsyncVoid.Program.Fire()].source",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cd73e5e15e20a63f": {
+      "left": "<absent>",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].exceptionInfo.details.innerException",
+      "right": "[]",
+      "verdict": "gap"
+    },
+    "dcb288a0553d029d": {
+      "left": "<absent>",
+      "note": "Recorded classes, carried over (modern.json, nc-exceptionbreakpoint.json): hexdbg resolves a breakpoint through the PDB before the module loads, so it answers verified:true with no pending message where netcoredbg answers verified:false 'pending'; a setExceptionBreakpoints answer lists the filters' verified breakpoints where netcoredbg sends none; a frame is named with its parameters. Layout, not a value: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].exception_breakpoints[0].breakpoints",
+      "right": "[{\"verified\": true}]",
+      "verdict": "expected"
+    },
+    "f215963e49f10c3f": {
+      "left": "1 items",
+      "note": "sharpdbg under a user-unhandled filter, an exception escaping async void: its second stop is the rethrow on the pool thread, at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw in CoreLib with no source, described with the first-chance wording ('Exception thrown: ...') -- a stop the filter does not ask for, at a frame that is not the user's. netcoredbg reports the process dying (breakMode unhandled), its stack replaced by the throw site parsed from the exception's trace. Neither makes the user-unhandled stop at the throw (hexdbg's pairing has it). gap on sharpdbg for this pairing: its stop is the wrong kind at the wrong place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "6 items",
+      "verdict": "gap"
+    },
+    "f32f592a35b28fac": {
+      "left": "\"An unhandled exception of type 'System.InvalidOperationException' occurred in System.Private.CoreLib.dll\"",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].text",
+      "right": "\"An exception of type 'System.InvalidOperationException' occurred in AsyncVoid.dll but was not handled in user code\"",
+      "verdict": "gap"
+    },
+    "f6b7c4ab0a2b147e": {
+      "left": "2 items",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops",
+      "right": "3 items",
+      "verdict": "gap"
+    },
+    "f9e1e68d99785923": {
+      "left": "'AsyncVoid.Program.Fire()'",
+      "note": "AN EXCEPTION ESCAPING ASYNC VOID, the user-unhandled stop (2026-10-25, session::is_async_void_builder_catch). Roslyn wraps an async void MoveNext body in a catch that passes the exception to the builder, which rethrows it on the thread pool, where the process dies of it (measured without a debugger: exit 134). That catch is in user code, so by just-my-code status alone the exception looked handled; the PDB records the catch's IL offset for async void methods only (AsyncInfo catch_handler), and hexdbg now treats a handler found there as not the user's. So with user-unhandled set, hexdbg stops at the throw, in the method, with breakMode userUnhandled, and then once more as the process dies (3 stops); netcoredbg stops only as the process dies (2 stops), with its stack replaced by one frame parsed from the exception's trace. Every row under stops and stops[1] is this one difference. gap on netcoredbg: it misses the user-unhandled stop the recorded offset exists for.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].frames[0:AsyncVoid.Program.Fire()].name",
+      "right": "'AsyncVoid.Program.<Fire>d__1.MoveNext()'",
+      "verdict": "gap"
+    },
+    "fdec9ba5ee768123": {
+      "left": "'AsyncVoid.Program.Main()'",
+      "note": "Recorded classes between the oracles (nc-exceptionbreakpoint.json and others): the pending breakpoint's wording, an empty breakpoints list versus none in a setExceptionBreakpoints answer, frame names (sharpdbg module-qualified, with parameters). Layout and wording: expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:AsyncVoid.Program.Main()].name",
+      "right": "'AsyncVoid.dll!AsyncVoid.Program.Main(string[] args)'",
+      "verdict": "expected"
+    }
+  },
+  "rules": []
+}

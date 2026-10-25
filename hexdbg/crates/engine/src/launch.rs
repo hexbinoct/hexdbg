@@ -44,6 +44,23 @@ pub struct LaunchConfig {
     pub func_eval: crate::settings::FuncEvalOverrides,
 }
 
+/// A process another party started and is holding before the runtime loads: it becomes
+/// the program (on Unix the launcher `exec`s it, keeping the pid) once `release` is called.
+/// The holder is the protocol layer's business (DAP `runInTerminal`); the engine registers
+/// for the runtime's startup on `pid` first, then releases it, as `launch` resumes a
+/// process it created suspended.
+#[derive(Clone)]
+pub struct HeldLaunch {
+    pub pid: u32,
+    pub release: Arc<dyn Fn() -> std::io::Result<()> + Send + Sync>,
+}
+
+impl std::fmt::Debug for HeldLaunch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HeldLaunch").field("pid", &self.pid).finish_non_exhaustive()
+    }
+}
+
 /// Debuggee stdout/stderr text, relayed as DAP `output`.
 #[derive(Debug, Clone)]
 pub struct OutputChunk {
@@ -135,15 +152,24 @@ pub fn find_dotnet() -> Option<PathBuf> {
 }
 
 fn command_line(cfg: &LaunchConfig) -> Result<String> {
+    Ok(program_argv(cfg)?.iter().map(|a| quote_arg(a)).collect::<Vec<_>>().join(" "))
+}
+
+/// What runs: `dotnet` and the program for a `.dll`, else the program; then its arguments.
+/// Unquoted, for a launcher that execs it.
+pub fn program_argv(cfg: &LaunchConfig) -> Result<Vec<String>> {
+    if !cfg.program.is_file() {
+        return Err(Error::Message(format!("program not found: {}", cfg.program.display())));
+    }
     let mut parts = Vec::new();
     let program = cfg.program.to_string_lossy().into_owned();
     if program.to_ascii_lowercase().ends_with(".dll") {
         let dotnet = find_dotnet().ok_or_else(|| Error::Message("dotnet was not found on PATH; needed to run a .dll".into()))?;
-        parts.push(quote_arg(&dotnet.to_string_lossy()));
+        parts.push(dotnet.to_string_lossy().into_owned());
     }
-    parts.push(quote_arg(&program));
-    parts.extend(cfg.args.iter().map(|a| quote_arg(a)));
-    Ok(parts.join(" "))
+    parts.push(program);
+    parts.extend(cfg.args.iter().cloned());
+    Ok(parts)
 }
 
 /// A complete environment block: ours plus the launch overrides. `None` when there are no
@@ -184,6 +210,8 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
         let _swap = StdioSwap::install(&stdin.read, &stdout.write, &stderr.write)?;
         shim.create_process_for_launch(&cmdline, env.as_deref(), cfg.cwd.as_deref())?
     };
+    #[cfg(target_os = "linux")]
+    crate::exitcode::track(suspended.pid);
     // Our copies of the child's ends must close, or EOF never arrives on the readers.
     drop(stdin.read);
     drop(stdout.write);
@@ -192,16 +220,31 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
     spawn_reader(stdout.read, false, output.clone());
     spawn_reader(stderr.read, true, output);
 
+    wait_for_startup(shim, suspended.pid, sink, || shim.resume_process(&suspended).map_err(Error::from))
+}
+
+/// The program a launcher holds (`HeldLaunch`): register for its runtime's startup, release
+/// it, and wait for the attach -- `launch` without the create. Its stdio is the terminal's.
+pub fn launch_held(shim: &DbgShim, held: &HeldLaunch, sink: EventSink) -> Result<Attached> {
+    wait_for_startup(shim, held.pid, sink, || (held.release)().map_err(|e| Error::Message(format!("the launcher in the terminal could not be released: {e}"))))
+}
+
+/// Register for the runtime's startup in `pid`, let the process go, and wait for the
+/// startup callback's attach.
+fn wait_for_startup(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce() -> Result<()>) -> Result<Attached> {
     let state = Arc::new(StartupState {
         sink: Mutex::new(Some(sink)),
-        pid: suspended.pid,
+        pid,
         result: Mutex::new(None),
         ready: Condvar::new(),
     });
     let registration = unsafe {
-        shim.register_for_runtime_startup(suspended.pid, startup_callback, Arc::as_ptr(&state) as *mut c_void)?
+        shim.register_for_runtime_startup(pid, startup_callback, Arc::as_ptr(&state) as *mut c_void)?
     };
-    shim.resume_process(&suspended)?;
+    if let Err(e) = go() {
+        let _ = shim.unregister_for_runtime_startup(registration);
+        return Err(e);
+    }
 
     let waited = {
         let guard = state.result.lock().unwrap();
@@ -230,7 +273,17 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
 /// are different answers, `NEXT.md` hard-won fact 6), then dbgshim names the exact
 /// ICorDebug for that runtime and `DebugActiveProcess` takes the process. No stdio here:
 /// the process's output was never ours to redirect.
+///
+/// A process started paused for a diagnostics client (`DOTNET_DefaultDiagnosticPortSuspend=1`,
+/// the way to catch a service or a container's program from its first line) has loaded its
+/// runtime but not yet initialised its debugger -- the pause comes first in `EEStartup` -- so
+/// `DebugActiveProcess` refuses it. Such a process is caught as a launch is: registered for
+/// the runtime's startup, then released with the diagnostics protocol's `ResumeRuntime`
+/// ([`paused_at_startup`], [`resume_runtime`]). Linux only.
 pub fn attach(shim: &DbgShim, pid: u32, sink: EventSink) -> Result<Attached> {
+    if let Some(socket) = paused_at_startup(pid) {
+        return wait_for_startup(shim, pid, sink, || resume_runtime(&socket));
+    }
     let coreclr = icordebug::proc::wait_for_coreclr(pid, Duration::from_secs(20))
         .ok_or_else(|| Error::Message(format!("no .NET runtime found in process {pid} (is it a managed process that is still running?)")))?;
     let version = shim.create_version_string_from_module(pid, &coreclr)?;
@@ -240,6 +293,87 @@ pub fn attach(shim: &DbgShim, pid: u32, sink: EventSink) -> Result<Attached> {
     com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
     let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, pid, 0)?;
     Ok(Attached { cordebug, process, callback })
+}
+
+/// The diagnostics socket of a process paused at startup for a diagnostics client: its
+/// environment asks for the pause (`DOTNET_DefaultDiagnosticPortSuspend=1`), its default
+/// diagnostics port is open, and no `.NET Debugger` thread exists yet -- the runtime names
+/// the thread when it initialises its debugger, which the pause precedes (measured
+/// 2026-10-24, .NET 10.0.13: a paused process has `.NET EventPipe` and `.NET SynchManag`
+/// only; one running also has `.NET Debugger`, `.NET DebugPipe`, `.NET Finalizer`).
+#[cfg(target_os = "linux")]
+pub fn paused_at_startup(pid: u32) -> Option<PathBuf> {
+    let environ = std::fs::read(format!("/proc/{pid}/environ")).ok()?;
+    let vars: Vec<&[u8]> = environ.split(|&b| b == 0).collect();
+    let var = |name: &str| vars.iter().find_map(|v| v.strip_prefix(name.as_bytes()).and_then(|r| r.strip_prefix(b"="))).map(|v| String::from_utf8_lossy(v).into_owned());
+    if var("DOTNET_DefaultDiagnosticPortSuspend").as_deref() != Some("1") {
+        return None;
+    }
+    let tasks = std::fs::read_dir(format!("/proc/{pid}/task")).ok()?;
+    let debugger_up = tasks.flatten().any(|t| std::fs::read_to_string(t.path().join("comm")).is_ok_and(|c| c.trim_end() == ".NET Debugger"));
+    if debugger_up {
+        return None;
+    }
+    // The runtime makes its socket under its own TMPDIR, `/tmp` without one, named for its
+    // pid and its start time (`/proc/<pid>/stat` field 22, the disambiguation key): a
+    // socket a dead process left under the same pid is another name (measured 2026-10-24: a
+    // container restart reused pids, and the first match by pid alone was a dead socket).
+    let dir = var("TMPDIR").filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // Fields after the command name, which is in parentheses and may hold spaces: the start
+    // time is the 20th of them (field 22 overall).
+    let start_time = stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.to_string();
+    let socket = dir.join(format!("dotnet-diagnostic-{pid}-{start_time}-socket"));
+    socket.exists().then_some(socket)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn paused_at_startup(_pid: u32) -> Option<PathBuf> {
+    None
+}
+
+/// The diagnostics IPC protocol's `ResumeRuntime` (command set `Process` 0x04, command 0x01;
+/// `dotnet/diagnostics` `documentation/design-docs/ipc-protocol.md`), sent to `socket`: a
+/// 20-byte header -- `DOTNET_IPC_V1\0`, the message's size, the command set and id, two
+/// reserved bytes -- and no payload. The answer is a header with command set 0xFF (server)
+/// and id 0x00 (OK) or 0xFF (error, a 4-byte HRESULT after it).
+#[cfg(unix)]
+pub fn resume_runtime(socket: &Path) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::net::UnixStream;
+    let failed = |e: std::io::Error| Error::Message(format!("the paused process could not be resumed through {}: {e}", socket.display()));
+    // The socket's file exists from its `bind`, a moment before the runtime listens on it
+    // (measured: vscode-smoke attaching as soon as the file appeared was refused), so a
+    // refusal is retried for a while.
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let mut stream = loop {
+        match UnixStream::connect(socket) {
+            Ok(s) => break s,
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused && std::time::Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            Err(e) => return Err(failed(e)),
+        }
+    };
+    stream.set_read_timeout(Some(Duration::from_secs(10))).map_err(failed)?;
+    let mut message = Vec::with_capacity(20);
+    message.extend_from_slice(b"DOTNET_IPC_V1\0");
+    message.extend_from_slice(&20u16.to_le_bytes());
+    message.extend_from_slice(&[0x04, 0x01, 0, 0]);
+    stream.write_all(&message).map_err(failed)?;
+    let mut header = [0u8; 20];
+    stream.read_exact(&mut header).map_err(failed)?;
+    match (header[16], header[17]) {
+        (0xFF, 0x00) => Ok(()),
+        (set, id) => {
+            let mut code = [0u8; 4];
+            let hr = stream.read_exact(&mut code).map(|_| u32::from_le_bytes(code)).unwrap_or(0);
+            Err(Error::Message(format!("the paused process refused ResumeRuntime (answer 0x{set:02X}/0x{id:02X}, 0x{hr:08X})")))
+        }
+    }
+}
+
+#[cfg(not(unix))]
+pub fn resume_runtime(_socket: &Path) -> Result<()> {
+    Err(Error::Message("resuming a process paused at startup is not supported on this system".into()))
 }
 
 fn spawn_reader(mut file: std::fs::File, stderr: bool, output: Sender<OutputChunk>) {

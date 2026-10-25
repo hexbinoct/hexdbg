@@ -1,0 +1,9 @@
+.vscode-test
+.vscode-test/**
+node_modules/**
+out/**
+test/**
+tools/bundle.js
+.gitignore
+**/*.map
+tools/package.js

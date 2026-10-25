@@ -1,34 +1,57 @@
 //! The hexdbg engine: sessions, launch, breakpoints, stepping, frames, scopes, values.
 //!
 //! No protocol types live here. The `hexdbg` binary is a thin DAP front door over
-//! [`Engine`], and `ROADMAP.md` §5's in-process agent host will be a second one
-//! (`DESIGN.md` §1, §2).
+//! [`Engine`], and `hexdbg mcp` a second one, for agents: `ROADMAP.md` §5's snapshot and
+//! trace, experimental (`agent.rs`, `DESIGN.md` §1, §2, §11).
 
+pub mod agent;
 mod breakpoints;
 mod browsable;
+mod children;
 mod collections;
+mod completions;
 mod condition;
+mod disasm;
 mod display;
 mod error;
+#[cfg(target_os = "linux")]
+mod exitcode;
+mod format;
 pub mod eval;
 mod frames;
 mod funceval;
+mod goto;
 mod hitcount;
 mod launch;
 mod logpoint;
+mod locations;
+mod memory;
 mod metadata;
 mod module;
 mod pe;
+mod procs;
 mod render;
+mod returns;
 mod session;
 pub mod settings;
+pub mod symbols;
 mod types;
 mod values;
+mod walked;
 
-pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, LineBreakpoint};
+pub use breakpoints::{BreakpointLocation, BreakpointStatus, FunctionBreakpoint, InstructionBreakpoint, LineBreakpoint};
+pub use agent::{Cell, TraceEnd, TraceRow, TraceSpec, TraceTable};
+pub use children::{alive as process_alive, ChildProcess, HOLD as CHILD_HOLD};
+pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result};
-pub use launch::{LaunchConfig, OutputChunk};
-pub use session::{DebugEvent, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, Reply, Request, Scope, StackFrame, StepKind, StopReason, ThreadSummary};
+pub use launch::{paused_at_startup, program_argv, HeldLaunch, LaunchConfig, OutputChunk};
+pub use procs::find_process_by_name;
+pub use locations::SourceLocation;
+pub use memory::MemoryRead;
+pub use disasm::Instruction;
+pub use module::{ModuleSummary, SourceSummary};
+pub use session::{DebugEvent, CANCELLED, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
+pub use symbols::SymbolSettings;
 pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, SettingSource};
 pub use values::Variable;

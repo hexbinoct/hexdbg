@@ -6,7 +6,9 @@ const path = require("path");
 const fs = require("fs");
 
 const REPO = path.resolve(__dirname, "..");
-const ADAPTER = path.join(REPO, "hexdbg", "target", "release", process.platform === "win32" ? "hexdbg.exe" : "hexdbg");
+// HEXDBG_SMOKE_ADAPTER runs another build (one in its own target directory, while a difftest
+// run holds the release binary).
+const ADAPTER = process.env.HEXDBG_SMOKE_ADAPTER || path.join(REPO, "hexdbg", "target", "release", process.platform === "win32" ? "hexdbg.exe" : "hexdbg");
 const OUT = path.join(__dirname, "out");
 
 /** Every message, in order, with a direction and a timestamp. Read by the test. */
@@ -25,9 +27,11 @@ function activate(context) {
       },
     }),
     vscode.debug.registerDebugAdapterTrackerFactory("hexdbg", {
-      createDebugAdapterTracker() {
+      createDebugAdapterTracker(session) {
         const t0 = Date.now();
-        const log = (dir, m) => traffic.push({ ms: Date.now() - t0, dir, m });
+        // `sid`: which session, now that one adapter can ask VS Code for another (a child
+        // process's session, `startDebugging`).
+        const log = (dir, m) => traffic.push({ ms: Date.now() - t0, dir, m, sid: session.id });
         return {
           onWillReceiveMessage: (m) => log("->", m),
           onDidSendMessage: (m) => log("<-", m),

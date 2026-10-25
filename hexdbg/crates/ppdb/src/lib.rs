@@ -13,17 +13,26 @@
 //! * an **(method, IL offset) → (document, line, column)**, for `stackTrace`;
 //! * **local names by slot at an IL offset**, honouring scope ranges, for `scopes`.
 //!
+//! And a document's **embedded source** (`EmbeddedSource` custom debug information, Roslyn's
+//! `EmbedAllSources`), inflated by [`inflate`], for a `source` request on a document that
+//! is not on disk. And the module's **SourceLink** map ([`SourceLink`]), which says the URL
+//! of a document that is neither on disk nor embedded.
+//!
 //! Plus the PE side in [`pe`]: the entry-point token for `stopAtEntry`, and the CodeView
 //! GUID that says whether a `.pdb` beside an assembly is *its* PDB.
 
+mod inflate;
 pub mod pe;
 mod reader;
+mod sourcelink;
 mod tables;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-pub use tables::{AsyncInfo, Await, Document, Import, Local, PortablePdb, SequencePoint};
+pub use sourcelink::SourceLink;
+pub use tables::decode_text as decode_source;
+pub use tables::{AsyncInfo, Await, Checksum, Document, HashAlgorithm, Import, Local, PortablePdb, SequencePoint};
 
 #[derive(Debug)]
 pub enum Error {

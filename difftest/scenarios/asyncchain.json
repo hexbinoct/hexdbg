@@ -1,0 +1,38 @@
+{
+  "name": "asyncchain",
+  "project": "../corpus/AsyncChain",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "inner"
+    },
+    {
+      "marker": "fanned"
+    }
+  ],
+  "stops": 3,
+  "variables_depth": 1,
+  "evaluate": [
+    "innerLocal",
+    "input",
+    "n"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

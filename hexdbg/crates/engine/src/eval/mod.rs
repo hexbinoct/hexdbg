@@ -21,12 +21,15 @@
 //! refused here, by name, as unfinished evaluator work rather than as a syntax error.
 
 pub mod binder;
+pub mod conversion;
 pub mod decimal;
 pub mod fold;
 pub mod getter;
 pub mod instantiate;
 pub mod intrinsic;
 pub mod memory;
+pub mod names;
+pub mod patterns;
 pub mod primitive;
 
 use csharp_expr::ast::{Expr, ExprKind, Literal};
@@ -122,7 +125,12 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
 /// would be showing state the program never wrote.
 pub(super) fn built_result(memory: &mut memory::DebuggeeMemory<'_>, ty: cil::memory::TypeId) -> String {
     use cil::Memory;
-    let name = memory.describe_type(ty);
+    built_sentence(&memory.describe_type(ty))
+}
+
+/// [`built_result`]'s sentence for a type already named: the chain walk names the type when
+/// the object is built and refuses only if the chain ends at it (`binder::Carried::Built`).
+pub(super) fn built_sentence(name: &str) -> String {
     format!(
         "its result is a new '{name}' that this evaluation built and the program does not have, \
          and an object like that is not shown"
@@ -333,6 +341,14 @@ fn evaluate_in(
         return evaluate_chain(tree, source, frame, modules);
     }
 
+    // An expression with a pattern in it is checked as C# checks the variables its patterns
+    // declare, and holds their scope open while it is evaluated (2026-10-25); a `switch` that
+    // is the whole expression answers its chosen arm, which may be a live value.
+    let _patterns = patterns::prepare(tree, source, frame, modules)?;
+    if let Some(answer) = patterns::root(tree, source, frame, modules) {
+        return answer;
+    }
+
     // Not a chain. A call next, because M3's binder answers shapes the fold cannot see
     // into at all -- and before the fold, because `mcTest3.Calc2(1, 2, 3)` has no primitive
     // reading and `fold` would refuse it with a sentence about operators.
@@ -343,10 +359,84 @@ fn evaluate_in(
     // A primitive expression, or nothing this evaluator can do.
     let mut leaves = DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(tree, &mut leaves) {
-        Ok(operand) => Err(synthetic(&operand.value)),
+        Ok(operand) => Err(folded(&operand)),
         Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
-        Err(FoldError::NotPrimitive) => Err(unsupported(quoted)),
+        // `(a, b) == (c, d)`: tuple equality (C# §12.12.11) compares element by element, which
+        // is not built; refused by name rather than as a missing operator (2026-10-24).
+        Err(FoldError::NotPrimitive) if is_tuple_equality(tree) => Err(Error::Unsupported(format!(
+            "'{quoted}' is not evaluated: tuple equality compares the tuples element by element, and that is not built here"
+        ))),
+        // `default(S).field`: a member of the zeroed copy, read through it as a member of any
+        // copy is; a member of a null is the program's NullReferenceException (2026-10-24).
+        Err(FoldError::NotPrimitive) if default_rooted(tree).is_some() => {
+            let (ty, steps) = default_rooted(tree).expect("checked just above");
+            match names::default_of_type(ty, quoted, frame, modules) {
+                Error::Synthetic { value, .. } if value == "null" => Err(Error::Message(values::NULL_REFERENCE.to_string())),
+                computed => after_computed(computed, steps, quoted, frame, modules),
+            }
+        }
+        // `default(T)` of a type that is not a C# primitive: a null of it, or a zeroed copy of a
+        // struct (2026-10-24).
+        Err(FoldError::NotPrimitive) if matches!(unparenthesised(tree).kind, ExprKind::Default(Some(_))) => {
+            let ExprKind::Default(Some(ty)) = &unparenthesised(tree).kind else { unreachable!() };
+            Err(names::default_of_type(ty, quoted, frame, modules))
+        }
+        // Not primitive: an operator over a value of the program's own class or struct is a
+        // call to the operator it declares (C# §12.4.4), and the binder makes it.
+        Err(FoldError::NotPrimitive) => match binder::evaluate_operator(tree, source, frame, modules) {
+            Some(result) => result,
+            None => Err(unsupported(quoted)),
+        },
+    }
+}
+
+/// `x == y` or `x != y` with a tuple literal on either side.
+fn is_tuple_equality(expr: &Expr) -> bool {
+    use csharp_expr::ast::BinaryOp;
+    match &unparenthesised(expr).kind {
+        ExprKind::Binary { op: BinaryOp::Equal | BinaryOp::NotEqual, left, right } => {
+            matches!(unparenthesised(left).kind, ExprKind::Tuple(_)) || matches!(unparenthesised(right).kind, ExprKind::Tuple(_))
+        }
+        _ => false,
+    }
+}
+
+/// `default(T).a.b[0]`: the type and the member and literal-index steps after it, outermost
+/// last; `None` for anything else, a bare `default(T)` included.
+fn default_rooted(expr: &Expr) -> Option<(&csharp_expr::ast::TypeRef, Vec<Step>)> {
+    let mut steps = Vec::new();
+    let mut at = expr;
+    loop {
+        match &at.kind {
+            ExprKind::Member { receiver, name, type_args, null_conditional: false } if type_args.is_empty() => {
+                steps.push(Step::Member(name.clone()));
+                at = receiver;
+            }
+            ExprKind::Index { receiver, args, null_conditional: false } if !args.is_empty() => {
+                let mut indices = Vec::with_capacity(args.len());
+                for arg in args {
+                    let ExprKind::Literal(Literal::Int { value, .. }) = &arg.kind else { return None };
+                    indices.push(u32::try_from(*value).ok()?);
+                }
+                steps.push(Step::Index(indices));
+                at = receiver;
+            }
+            ExprKind::Paren(inner) => at = inner,
+            ExprKind::Default(Some(ty)) if !steps.is_empty() => {
+                steps.reverse();
+                return Some((ty, steps));
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// The expression inside any number of parentheses.
+fn unparenthesised(expr: &Expr) -> &Expr {
+    match &expr.kind {
+        ExprKind::Paren(inner) => unparenthesised(inner),
+        _ => expr,
     }
 }
 
@@ -384,7 +474,12 @@ fn evaluate_chain_reporting(
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<(ComPtr<ICorDebugValue>, Option<UninitialisedStatic>)> {
-    let (name, steps) = phase1_chain(tree, expr)?;
+    let (name, mut steps) = phase1_chain(tree, expr)?;
+    // A display's scope: `Count` is `this.Count`, walked as that is.
+    if let Some(this) = implicit_this(&name, frame, modules) {
+        steps.insert(0, Step::Member(name));
+        return walk_steps(this, steps, None, expr, frame, modules);
+    }
 
     let locals = frames::locals(frame, modules)?;
     let mut skip = 0usize;
@@ -395,6 +490,15 @@ fn evaluate_chain_reporting(
             Ok(read) => {
                 uninitialised = read.may_be_uninitialised;
                 read.value
+            }
+            // A static property of the frame's class whose getter computed its value: the
+            // answer when nothing follows, and what the rest is read from when something
+            // does -- not a name that was not found.
+            Err(computed @ (Error::Synthetic { .. } | Error::Copy(_))) => {
+                if steps.is_empty() {
+                    return Err(computed);
+                }
+                return Ok((after_computed(computed, steps, expr, frame, modules)?, None));
             }
             Err(not_found) => {
                 // `Ns.Type.Nested.member`: the leading dotted chain names a type (by simple
@@ -429,6 +533,12 @@ fn evaluate_chain_reporting(
                             "'{}' is read from a computed value, and only a live value has members",
                             chain.get(used).map_or("", String::as_str)
                         )));
+                    }
+                    Some((StaticRead::Computed(computed), used)) => {
+                        if steps.len() + 1 == used {
+                            return Err(computed);
+                        }
+                        return Ok((after_computed(computed, steps.into_iter().skip(used - 1).collect(), expr, frame, modules)?, None));
                     }
                     None => return Err(not_found),
                 }
@@ -467,7 +577,8 @@ fn walk_steps(
     // step runs only if the first handed back a different value, and that value's nulls
     // are its own.
     let mut taken = 0usize;
-    for step in steps {
+    let mut steps = steps.into_iter();
+    while let Some(step) = steps.next() {
         let note = if taken == 0 { uninitialised.clone() } else { None };
         taken += 1;
         match step {
@@ -493,7 +604,16 @@ fn walk_steps(
                 current = match values::member(&current, &member, modules, raw_frame) {
                     Ok(v) => v,
                     Err(no_field) => match getter::read_instance(&current, &member, modules, raw_frame) {
-                        Some(read) => read?,
+                        Some(Ok(v)) => v,
+                        // A computed result -- a string the getter built, a number, a
+                        // struct copy -- is the answer only when nothing follows it. Until
+                        // 2026-10-24 it was returned whatever followed, so
+                        // `Polygonal.Kind.Length` answered "polygon".
+                        Some(Err(computed @ (Error::Synthetic { .. } | Error::Copy(_)))) if !steps.as_slice().is_empty() => {
+                            let rest: Vec<Step> = steps.collect();
+                            return Ok((after_computed(computed, rest, expr, frame, modules)?, None));
+                        }
+                        Some(Err(e)) => return Err(e),
                         None => return Err(grown(no_field, &note)),
                     },
                 };
@@ -503,7 +623,15 @@ fn walk_steps(
                 // lives, so this needs no func-eval: `element_by_position` answers an
                 // array of any rank and that view, and nothing else.
                 let positions: Vec<i64> = indices.iter().map(|i| i64::from(*i)).collect();
-                current = match explained(values::element_by_position(&current, &positions, modules), &note)? {
+                let by_position = match explained(values::element_by_position(&current, &positions, modules), &note)? {
+                    // An integer key of a keyed collection view: `values::view_lookup`.
+                    None if indices.len() == 1 => match view_key(i32::try_from(indices[0]).map_or(CsValue::UInt(indices[0]), CsValue::Int), true) {
+                        Some(key) => explained(values::view_lookup(&current, &key, modules), &note)?,
+                        None => None,
+                    },
+                    other => other,
+                };
+                current = match by_position {
                     Some(element) => element,
                     // Anything else is C#'s *indexer* -- `simpleInt[0]`, `dictis[4]` -- a
                     // property that takes arguments, which M4 runs the way M2 runs a plain
@@ -514,6 +642,39 @@ fn walk_steps(
         }
     }
     Ok((current, uninitialised))
+}
+
+/// The rest of a chain after a member that answered with a computed value rather than a
+/// live one: a string's `Length` (its UTF-16 length, as `String.Length` counts), a member of
+/// a struct copy (`values::StructCopy`: a field, or a property interpreted against the copy;
+/// read through it and walked on if it is live), and a
+/// refusal for anything else -- never the computed value standing in for the whole chain.
+/// `Ok` is never reached: an answer that is itself computed arrives as its marker error, as
+/// every computed answer does.
+fn after_computed(mut computed: Error, rest: Vec<Step>, expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+    let mut rest = rest.into_iter();
+    while let Some(step) = rest.next() {
+        computed = match (computed, step) {
+            (Error::Copy(copy), Step::Member(member)) => match getter::copy_member(&copy, &member, modules, Some(&frame.frame)) {
+                Ok(live) => return Ok(walk_steps(live, rest.collect(), None, expr, frame, modules)?.0),
+                Err(e @ (Error::Synthetic { .. } | Error::Copy(_))) => e,
+                Err(e) => return Err(e),
+            },
+            // A computed string arrives rendered, as a C# literal; read back, it is the text.
+            (Error::Synthetic { value, type_name }, Step::Member(member)) if member == "Length" && type_name == "string" => match string_literal(&value) {
+                Some(text) => synthetic(&CsValue::Int(text.encode_utf16().count() as i32)),
+                None => return Err(Error::Unsupported(format!("'{expr}' is not evaluated: the string's length could not be read"))),
+            },
+            (Error::Synthetic { type_name, .. }, Step::Member(member)) => {
+                return Err(Error::Unsupported(format!(
+                    "'{expr}' is not evaluated: '{member}' is read from a computed '{type_name}', and only a live value has members"
+                )))
+            }
+            (_, Step::Index(_)) => return Err(Error::Unsupported(format!("'{expr}' is not evaluated: a computed value cannot be indexed"))),
+            (other, _) => return Err(other),
+        };
+    }
+    Err(computed)
 }
 
 /// Grow a bare null reference into the sentence that says where the null came from. Any
@@ -636,7 +797,7 @@ impl Leaves for LambdaLeaves<'_> {
         };
         match evaluate_chain_from(live, expr, self.inner.text, frame, modules) {
             Ok(value) => match primitive_of(&value, modules, frame) {
-                Some(read) => Ok(Operand::live(read)),
+                Some(read) => Ok(read_operand(read)),
                 None => Err(FoldError::Leaf(not_a_primitive(text, &value, frame, modules))),
             },
             // `p.Name.Length` on a string is synthesized, as the chain walk does for a local.
@@ -721,6 +882,34 @@ pub(super) fn mentions<'n>(expr: &Expr, names: &[&'n str]) -> Option<&'n str> {
             }
         }),
         ExprKind::Assign { target, value, .. } => mentions(target, names).or_else(|| mentions(value, names)),
+        ExprKind::IsPattern { operand, pattern } => mentions(operand, names).or_else(|| pattern_mentions(pattern, names)),
+        ExprKind::Switch { governing, arms } => mentions(governing, names).or_else(|| {
+            arms.iter().find_map(|arm| {
+                pattern_mentions(&arm.pattern, names)
+                    .or_else(|| arm.guard.as_ref().and_then(|g| mentions(g, names)))
+                    .or_else(|| mentions(&arm.value, names))
+            })
+        }),
+    }
+}
+
+/// [`mentions`] for the expressions inside a pattern: its constants and relational
+/// operands. A subpattern's name is a member's, never a variable's, and a designation
+/// declares rather than mentions.
+fn pattern_mentions<'n>(pattern: &csharp_expr::ast::Pattern, names: &[&'n str]) -> Option<&'n str> {
+    use csharp_expr::ast::PatternKind;
+    match &pattern.kind {
+        PatternKind::Constant(value) | PatternKind::Relational { value, .. } => mentions(value, names),
+        PatternKind::Type(_) | PatternKind::Declaration { .. } | PatternKind::Var(_) | PatternKind::Discard => None,
+        PatternKind::Not(inner) | PatternKind::Paren(inner) => pattern_mentions(inner, names),
+        PatternKind::Slice(inner) => inner.as_ref().and_then(|p| pattern_mentions(p, names)),
+        PatternKind::And(a, b) | PatternKind::Or(a, b) => pattern_mentions(a, names).or_else(|| pattern_mentions(b, names)),
+        PatternKind::Recursive { positional, properties, .. } => positional
+            .iter()
+            .chain(properties.iter())
+            .flatten()
+            .find_map(|sub| pattern_mentions(&sub.pattern, names)),
+        PatternKind::List { patterns, .. } => patterns.iter().find_map(|p| pattern_mentions(p, names)),
     }
 }
 
@@ -775,6 +964,8 @@ impl LambdaScope {
                 .rev()
                 .filter(|(source, _)| source == text)
                 .flat_map(|(_, bindings)| bindings.iter().cloned())
+                // the variables a pattern of the same expression has bound (2026-10-25)
+                .chain(patterns::bound(text))
                 .collect()
         })
     }
@@ -815,6 +1006,46 @@ pub(super) fn evaluate_lambda_body(
     }
 }
 
+/// The object a lambda body comes to, when it is a chain of members and literal indexes
+/// rooted at one of its parameters and ends at a reference the program holds that is not a
+/// string (`p => p.Home`, `p => p`); `None` for any other body, which the fold evaluates.
+/// A string stays the fold's, which hands it on as the text it is, as before.
+pub(super) fn lambda_body_object(
+    body: &Expr,
+    text: &str,
+    bindings: &[LambdaArg],
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let mut inner = body;
+    while let ExprKind::Paren(e) = &inner.kind {
+        inner = e;
+    }
+    let Some(root) = chain_root(inner) else { return Ok(None) };
+    let Some(arg) = bindings.iter().find(|a| a.name == root) else { return Ok(None) };
+    let Some(live) = &arg.live else { return Ok(None) };
+    if phase1_chain(inner, text).is_err() {
+        return Ok(None);
+    }
+    let value = match evaluate_chain_from(live, inner, text, frame, modules) {
+        Ok(value) => value,
+        // A computed member, or a failure: the fold's to say, as before.
+        Err(_) => return Ok(None),
+    };
+    if values::is_null_reference(&value) || primitive_of(&value, modules, frame).is_some() {
+        return Ok(None);
+    }
+    // A struct the program holds is a value, which the interpreter's stack is not handed
+    // through a reference: the fold refuses it as it did.
+    let peeled = values::peel(&value)?;
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et)?;
+    if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+        return Ok(None);
+    }
+    Ok(Some(value))
+}
+
 /// The fold's leaves, resolved against the debuggee: an identifier, a field, an element —
 /// anything the Phase 1 chain walk can already reach — read and described as a C# value.
 ///
@@ -832,6 +1063,34 @@ pub(super) struct DebuggeeLeaves<'a> {
 impl Leaves for DebuggeeLeaves<'_> {
     fn leaf(&mut self, expr: &Expr) -> FoldResult {
         let text = expr.span.slice(self.text).unwrap_or_default();
+        // `nameof(x)` is a constant string, bound and never evaluated (2026-10-24).
+        if let ExprKind::NameOf(inner) = &expr.kind {
+            return names::name_of(inner, self.text, self.frame, self.modules)
+                .map(|name| Operand::constant(CsValue::String(name)))
+                .map_err(|e| match e {
+                    Error::Message(m) => FoldError::Leaf(m),
+                    other => FoldError::Leaf(other.to_string()),
+                });
+        }
+        // `$"x{local}"`: each hole's text, as the hole's own `ToString()` gives it (2026-10-24).
+        if let ExprKind::Interpolation(parts) = &expr.kind {
+            return binder::interpolate(parts, self.text, self.frame, self.modules)
+                .map(|text| Operand::live(CsValue::String(text)))
+                .map_err(|e| match e {
+                    Error::Message(m) | Error::Unsupported(m) => FoldError::Leaf(m),
+                    other => FoldError::Leaf(other.to_string()),
+                });
+        }
+        // `x is T` (2026-10-24), `x is <pattern>`, a `switch`, and a variable a pattern
+        // declared (2026-10-25): `patterns`' own leaves.
+        if let Some(answer) = patterns::leaf(expr, self.text, self.frame, self.modules) {
+            return answer;
+        }
+        // `default` with no type and nothing to take one from (C#'s CS8716); a target-typed
+        // one is the fold's (a cast, an operator's other operand).
+        if let ExprKind::Default(None) = &expr.kind {
+            return Err(FoldError::Leaf("There is no target type for the default literal.".to_string()));
+        }
         // Shape decides here too: a leaf that is not a chain — a call, an indexer, a
         // generic name — is M2's or M3's and hands back, so the whole expression keeps the
         // one refusal sentence rather than acquiring a confusing one about its operand.
@@ -856,7 +1115,24 @@ impl Leaves for DebuggeeLeaves<'_> {
             // is more use than a sentence about operators, so it is carried out.
             Err(other) => return Err(FoldError::Leaf(other.to_string())),
         };
-        described.map(Operand::live).ok_or(FoldError::NotPrimitive)
+        described.map(read_operand).ok_or(FoldError::NotPrimitive)
+    }
+}
+
+/// A primitive read out of the debuggee as an operand. `primitive_of` answers `Null` only
+/// for a `string` that holds null, so that null is a `string` to the operators.
+fn read_operand(value: CsValue) -> Operand {
+    match value {
+        CsValue::Null => Operand::null_string(),
+        other => Operand::live(other),
+    }
+}
+
+/// A folded answer as the session renders it: a null `string` keeps its type.
+fn folded(operand: &Operand) -> Error {
+    match (&operand.value, operand.null_of) {
+        (CsValue::Null, Some(ty)) => Error::Synthetic { value: "null".into(), type_name: ty.name().to_string() },
+        (value, _) => synthetic(value),
     }
 }
 
@@ -879,11 +1155,35 @@ pub(super) fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, fr
     // A null of any other reference type hands back. The *value* would be right and the
     // *type* would not: a synthetic carries only the name this module can give it, and
     // calling a null `coalesce_test_A` an `object` is a wrong answer rather than a missing
-    // one. `test_null ?? test_null` therefore stays a gap until M2 can name it.
+    // one. `test_null ?? test_null` is the binder's (`binder::coalesce`, §12.12, 2026-10-24),
+    // which types the null as the operator's result type.
     if values::is_null_reference(value) {
         return None;
     }
     parse_primitive(&described.value, &described.type_name)
+}
+
+/// A key a collection view can look up (`values::view_lookup`, 2026-10-25), from an
+/// evaluated indexer argument and whether it was written as a constant. `None` for a value
+/// that is not an integral, `char`, `bool` or non-null `string`, which the view does not
+/// answer.
+pub(super) fn view_key(value: CsValue, constant: bool) -> Option<crate::collections::KeyArg> {
+    use crate::collections::{Integral, KeyArg};
+    let integral = |value: i128, ty: Integral| Some(KeyArg::Integral { value, ty, constant });
+    match value {
+        CsValue::SByte(v) => integral(v.into(), Integral::SByte),
+        CsValue::Byte(v) => integral(v.into(), Integral::Byte),
+        CsValue::Short(v) => integral(v.into(), Integral::Short),
+        CsValue::UShort(v) => integral(v.into(), Integral::UShort),
+        CsValue::Int(v) => integral(v.into(), Integral::Int),
+        CsValue::UInt(v) => integral(v.into(), Integral::UInt),
+        CsValue::Long(v) => integral(v.into(), Integral::Long),
+        CsValue::ULong(v) => integral(v.into(), Integral::ULong),
+        CsValue::Char(c) => Some(KeyArg::Char(c)),
+        CsValue::Bool(b) => Some(KeyArg::Bool(b)),
+        CsValue::String(s) => Some(KeyArg::String(s)),
+        _ => None,
+    }
 }
 
 pub(super) fn parse_primitive(text: &str, type_name: &str) -> Option<CsValue> {
@@ -953,6 +1253,10 @@ fn synthesize_int(n: i32, _frame: &FrameInfo, _modules: &Modules, _from: &ComPtr
 enum StaticRead {
     Live(Resolved),
     Constant(CsValue),
+    /// A static property whose getter computed its value (a string it built, a struct
+    /// copy): carried as its marker error, so a member after it is read from it
+    /// (`after_computed`) rather than the value standing in for the chain.
+    Computed(Error),
 }
 
 /// What a leading dotted chain turned out to name.
@@ -991,10 +1295,14 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
     let Some(module_idx) = frame.module else { return Ok(TypePrefix::None) };
     let module = modules.get(module_idx).unwrap();
     let meta = &module.metadata;
-    let props = meta.method_props(frame.method_token)?;
+    // A display's scope is its type's; a frame's, its method's class.
+    let class = match &frame.scope {
+        Some(scope) => scope.td,
+        None => meta.method_props(frame.method_token)?.class,
+    };
 
     // The frame's class, then each type enclosing it, outermost last.
-    let mut enclosing = vec![props.class];
+    let mut enclosing = vec![class];
     while let Some(outer) = meta.enclosing_type(*enclosing.last().unwrap()) {
         enclosing.push(outer);
     }
@@ -1107,6 +1415,10 @@ fn imported_type(coded: u32, frame: &FrameInfo, module: &crate::module::Module, 
 /// them type by type, so two types of one scope that both declare the name are not
 /// reported as ambiguous, the first found answers.
 pub(super) fn static_imports(frame: &FrameInfo, modules: &Modules) -> Vec<(usize, u32, ComPtr<ICorDebugClass>)> {
+    // A display's scope has no `using` in force (`frames::TypeScope`).
+    if frame.scope.is_some() {
+        return Vec::new();
+    }
     let Some(module) = frame.module.and_then(|i| modules.get(i)) else { return Vec::new() };
     let Some(pdb) = &module.pdb else { return Vec::new() };
     let mut out = Vec::new();
@@ -1151,6 +1463,9 @@ fn imported_type_prefix(
     modules: &Modules,
 ) -> std::result::Result<Option<TypePrefix>, TypePrefix> {
     let Some(pdb) = &module.pdb else { return Ok(None) };
+    if frame.scope.is_some() {
+        return Ok(None);
+    }
     for scope in pdb.imports(frame.method_token) {
         // An alias in this scope first: C# consults a scope's using-alias directives before
         // the types its using-namespace directives bring in.
@@ -1242,7 +1557,11 @@ fn type_static(chain: &[String], expr: &str, frame: &FrameInfo, modules: &Module
     // name still refuses below, which is why this asks for the property specifically rather
     // than reusing `class_has_accessor`'s "property or method".
     if let Some(read) = getter::read_static(&class, member, modules, Some(&frame.frame)) {
-        return read.map(|value| Some((StaticRead::Live(Resolved { value, may_be_uninitialised: None }), next + 1)));
+        return match read {
+            Ok(value) => Ok(Some((StaticRead::Live(Resolved { value, may_be_uninitialised: None }), next + 1))),
+            Err(computed @ (Error::Synthetic { .. } | Error::Copy(_))) => Ok(Some((StaticRead::Computed(computed), next + 1))),
+            Err(e) => Err(e),
+        };
     }
     let type_name = meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
     if values::class_has_accessor(&class, member, modules) {
@@ -1261,6 +1580,20 @@ fn type_static(chain: &[String], expr: &str, frame: &FrameInfo, modules: &Module
     Err(Error::Message(format!("'{type_name}' does not contain a definition for '{member}'")))
 }
 
+/// In a display's scope (`frames::TypeScope`), the value a simple name is implicitly read
+/// from: `Count`, where the type has an instance property of that name and no field, is
+/// `this.Count`, and is walked exactly as that spelling is (the getter found as
+/// `getter::read_instance` finds it). `None` everywhere else -- in every frame of a stack,
+/// and for a field, a static or a type name, which resolve in a display's scope as they do
+/// in a frame.
+pub(super) fn implicit_this(name: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugValue>> {
+    let scope = frame.scope.as_ref()?;
+    if values::member(&scope.this, name, modules, Some(&frame.frame)).is_ok() {
+        return None;
+    }
+    getter::has_instance_property(&scope.this, name, modules).then(|| scope.this.clone())
+}
+
 /// An identifier that is not a local: a member of `this` (an instance field, or a static
 /// through it), else a static field of the method's declaring class.
 pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>)], frame: &FrameInfo, modules: &Modules) -> Result<Resolved> {
@@ -1270,19 +1603,17 @@ pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICor
             return Ok(Resolved { value: v, may_be_uninitialised: None });
         }
     }
-    if let Some(function) = &frame.function {
-        if let Ok(class) = com_get!(function, GetClass => ICorDebugClass) {
-            if let Some(read) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
-                return Ok(read);
-            }
-            if let Some(read) = getter::read_static(&class, name, modules, Some(&frame.frame)) {
-                return read.map(|value| Resolved { value, may_be_uninitialised: None });
-            }
-            if values::class_has_accessor(&class, name, modules) {
-                return Err(Error::Unsupported(format!(
-                    "'{name}' is not evaluated: it is a property or method, and those are Phase 3"
-                )));
-            }
+    if let Some(class) = frame.declaring_class() {
+        if let Some(read) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
+            return Ok(read);
+        }
+        if let Some(read) = getter::read_static(&class, name, modules, Some(&frame.frame)) {
+            return read.map(|value| Resolved { value, may_be_uninitialised: None });
+        }
+        if values::class_has_accessor(&class, name, modules) {
+            return Err(Error::Unsupported(format!(
+                "'{name}' is not evaluated: it is a property or method, and those are Phase 3"
+            )));
         }
     }
     // `using static System.Math;` then `PI`: a static of an imported type, after everything

@@ -1,0 +1,563 @@
+{
+  "name": "hexdbg",
+  "displayName": "hexdbg: .NET debugger",
+  "description": "An open-source debugger for .NET (C#, F#, VB) on Linux, macOS and Windows, for VS Code and the editors built on it.",
+  "version": "0.1.0",
+  "publisher": "hexdbg",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Debuggers"
+  ],
+  "keywords": [
+    "dotnet",
+    ".NET",
+    "C#",
+    "debugger",
+    "coreclr"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onDebugResolve:hexdbg",
+    "onDebugDynamicConfigurations:hexdbg",
+    "onCommand:hexdbg.pickProcess",
+    "onCommand:hexdbg.pickRemoteProcess",
+    "workspaceContains:*.{csproj,fsproj,vbproj}",
+    "workspaceContains:*/*.{csproj,fsproj,vbproj}"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "hexdbg.pickProcess",
+        "title": "Pick a process to attach to",
+        "category": "hexdbg"
+      },
+      {
+        "command": "hexdbg.pickRemoteProcess",
+        "title": "Pick a process on the pipeTransport's side to attach to",
+        "category": "hexdbg"
+      }
+    ],
+    "configuration": {
+      "title": "hexdbg",
+      "properties": {
+        "hexdbg.adapterPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "The hexdbg executable to run. Empty: the one bundled with this extension, else hexdbg on PATH."
+        }
+      }
+    },
+    "breakpoints": [
+      {
+        "language": "csharp"
+      },
+      {
+        "language": "fsharp"
+      },
+      {
+        "language": "vb"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "hexdbg",
+        "label": "hexdbg (.NET)",
+        "languages": [
+          "csharp",
+          "fsharp",
+          "vb"
+        ],
+        "variables": {
+          "pickProcess": "hexdbg.pickProcess",
+          "pickRemoteProcess": "hexdbg.pickRemoteProcess"
+        },
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The built program: a .dll (run with dotnet) or an apphost executable."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "Command-line arguments."
+              },
+              "cwd": {
+                "type": "string",
+                "default": "${workspaceFolder}",
+                "description": "The program's working directory."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "description": "Environment variables to add or override."
+              },
+              "envFile": {
+                "type": "string",
+                "description": "A dotenv file of more variables, relative to cwd; env wins where both name one."
+              },
+              "console": {
+                "type": "string",
+                "enum": [
+                  "internalConsole",
+                  "integratedTerminal",
+                  "externalTerminal"
+                ],
+                "default": "internalConsole",
+                "description": "Where the program's console is. A terminal lets it read input (Linux and macOS)."
+              },
+              "stopAtEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Stop at the program's entry point."
+              },
+              "noDebug": {
+                "type": "boolean",
+                "default": false,
+                "description": "Run without the debugger (what Run Without Debugging sets)."
+              },
+              "justMyCode": {
+                "type": "boolean",
+                "default": true,
+                "description": "Step and stop only in code with symbols that is not marked non-user; exception stops follow it."
+              },
+              "enableStepFiltering": {
+                "type": "boolean",
+                "default": true,
+                "description": "Step over property accessors and operators instead of into them."
+              },
+              "funcEval": {
+                "type": "string",
+                "enum": [
+                  "never",
+                  "onRequest",
+                  "always"
+                ],
+                "default": "onRequest",
+                "enumDescriptions": [
+                  "Never run code in the program to show a value.",
+                  "Run it when you ask (the Debug Console); a watch or hover offers the call as a node to expand.",
+                  "Run it whenever a value needs it."
+                ],
+                "description": "When the debugger may run code in the program to show a value."
+              },
+              "funcEvalTimeoutMs": {
+                "type": "integer",
+                "default": 5000,
+                "minimum": 1,
+                "description": "How long one such call may run before it is aborted, in milliseconds."
+              },
+              "sourceFileMap": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "description": "Build path prefixes mapped to local ones, for a program built elsewhere: { \"/src/\": \"${workspaceFolder}/\" }."
+              },
+              "logging": {
+                "type": "object",
+                "default": {
+                  "exceptions": true,
+                  "moduleLoad": false
+                },
+                "properties": {
+                  "exceptions": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "A console line for every exception thrown."
+                  },
+                  "moduleLoad": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "A console line for every module loaded."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Debug console messages."
+              },
+              "symbolOptions": {
+                "type": "object",
+                "description": "Where to find PDBs for modules that have none beside them (used with justMyCode: false). Off unless set.",
+                "properties": {
+                  "searchPaths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Symbol server URLs or folders."
+                  },
+                  "searchMicrosoftSymbolServer": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "searchNuGetOrgSymbolServer": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "cachePath": {
+                    "type": "string",
+                    "description": "Where downloaded symbols are kept."
+                  }
+                }
+              },
+              "sourceLinkOptions": {
+                "type": "object",
+                "description": "Which SourceLink URLs a source may be fetched from when it is not on disk: { \"https://raw.githubusercontent.com/*\": { \"enabled\": true } }. Off unless set.",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "suppressJITOptimizations": {
+                "type": "boolean",
+                "default": false,
+                "description": "Compile modules whose symbols a search found for debugging, so a step can enter them."
+              },
+              "autoAttachChildProcesses": {
+                "type": "boolean",
+                "default": false,
+                "description": "Debug the .NET processes the program starts, each in a child session (Linux)."
+              },
+              "pipeTransport": {
+                "type": "object",
+                "description": "Start the debugger on another machine or in a container, through a program whose stdin and stdout reach it (ssh, docker exec, kubectl exec): pipeProgram pipeArgs debuggerPath --interpreter=vscode. Paths in the configuration are the far side's; sourceFileMap maps its source paths to yours.",
+                "required": [
+                  "pipeProgram"
+                ],
+                "properties": {
+                  "pipeProgram": {
+                    "type": "string",
+                    "description": "The program to run here: ssh, docker, kubectl, ..."
+                  },
+                  "pipeArgs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Its arguments, before the debugger's command line: [\"user@host\"], [\"exec\", \"-i\", \"container\"]."
+                  },
+                  "debuggerPath": {
+                    "type": "string",
+                    "default": "hexdbg",
+                    "description": "hexdbg on the far side."
+                  },
+                  "pipeCwd": {
+                    "type": "string",
+                    "description": "The working directory for pipeProgram here."
+                  },
+                  "pipeEnv": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Environment variables for pipeProgram here."
+                  },
+                  "quoteArgs": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Quote the debugger's arguments that contain spaces, for a pipe program that hands them to a shell on the far side (ssh does)."
+                  }
+                },
+                "additionalProperties": false
+              },
+              "debugServer": {
+                "type": "integer",
+                "description": "Connect to a hexdbg already serving DAP on this port (hexdbg --server=PORT, on 127.0.0.1) instead of starting one: for a debugger on another machine reached through ssh -L PORT:127.0.0.1:PORT."
+              }
+            }
+          },
+          "attach": {
+            "properties": {
+              "processId": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "default": "${command:pickProcess}",
+                "description": "The process to attach to."
+              },
+              "processName": {
+                "type": "string",
+                "description": "Or its name: the executable's, or under dotnet the assembly's; exactly one must match (Linux and macOS)."
+              },
+              "justMyCode": {
+                "type": "boolean",
+                "default": true,
+                "description": "Step and stop only in code with symbols that is not marked non-user; exception stops follow it."
+              },
+              "enableStepFiltering": {
+                "type": "boolean",
+                "default": true,
+                "description": "Step over property accessors and operators instead of into them."
+              },
+              "funcEval": {
+                "type": "string",
+                "enum": [
+                  "never",
+                  "onRequest",
+                  "always"
+                ],
+                "default": "onRequest",
+                "enumDescriptions": [
+                  "Never run code in the program to show a value.",
+                  "Run it when you ask (the Debug Console); a watch or hover offers the call as a node to expand.",
+                  "Run it whenever a value needs it."
+                ],
+                "description": "When the debugger may run code in the program to show a value."
+              },
+              "funcEvalTimeoutMs": {
+                "type": "integer",
+                "default": 5000,
+                "minimum": 1,
+                "description": "How long one such call may run before it is aborted, in milliseconds."
+              },
+              "sourceFileMap": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "description": "Build path prefixes mapped to local ones, for a program built elsewhere: { \"/src/\": \"${workspaceFolder}/\" }."
+              },
+              "logging": {
+                "type": "object",
+                "default": {
+                  "exceptions": true,
+                  "moduleLoad": false
+                },
+                "properties": {
+                  "exceptions": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "A console line for every exception thrown."
+                  },
+                  "moduleLoad": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "A console line for every module loaded."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Debug console messages."
+              },
+              "symbolOptions": {
+                "type": "object",
+                "description": "Where to find PDBs for modules that have none beside them (used with justMyCode: false). Off unless set.",
+                "properties": {
+                  "searchPaths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Symbol server URLs or folders."
+                  },
+                  "searchMicrosoftSymbolServer": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "searchNuGetOrgSymbolServer": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "cachePath": {
+                    "type": "string",
+                    "description": "Where downloaded symbols are kept."
+                  }
+                }
+              },
+              "sourceLinkOptions": {
+                "type": "object",
+                "description": "Which SourceLink URLs a source may be fetched from when it is not on disk: { \"https://raw.githubusercontent.com/*\": { \"enabled\": true } }. Off unless set.",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "suppressJITOptimizations": {
+                "type": "boolean",
+                "default": false,
+                "description": "Compile modules whose symbols a search found for debugging, so a step can enter them."
+              },
+              "autoAttachChildProcesses": {
+                "type": "boolean",
+                "default": false,
+                "description": "Debug the .NET processes the program starts, each in a child session (Linux)."
+              },
+              "pipeTransport": {
+                "type": "object",
+                "description": "Start the debugger on another machine or in a container, through a program whose stdin and stdout reach it (ssh, docker exec, kubectl exec): pipeProgram pipeArgs debuggerPath --interpreter=vscode. Paths in the configuration are the far side's; sourceFileMap maps its source paths to yours.",
+                "required": [
+                  "pipeProgram"
+                ],
+                "properties": {
+                  "pipeProgram": {
+                    "type": "string",
+                    "description": "The program to run here: ssh, docker, kubectl, ..."
+                  },
+                  "pipeArgs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Its arguments, before the debugger's command line: [\"user@host\"], [\"exec\", \"-i\", \"container\"]."
+                  },
+                  "debuggerPath": {
+                    "type": "string",
+                    "default": "hexdbg",
+                    "description": "hexdbg on the far side."
+                  },
+                  "pipeCwd": {
+                    "type": "string",
+                    "description": "The working directory for pipeProgram here."
+                  },
+                  "pipeEnv": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Environment variables for pipeProgram here."
+                  },
+                  "quoteArgs": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Quote the debugger's arguments that contain spaces, for a pipe program that hands them to a shell on the far side (ssh does)."
+                  }
+                },
+                "additionalProperties": false
+              },
+              "debugServer": {
+                "type": "integer",
+                "description": "Connect to a hexdbg already serving DAP on this port (hexdbg --server=PORT, on 127.0.0.1) instead of starting one: for a debugger on another machine reached through ssh -L PORT:127.0.0.1:PORT."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "name": "hexdbg: launch",
+            "type": "hexdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Debug/net10.0/${workspaceFolderBasename}.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": false
+          },
+          {
+            "name": "hexdbg: attach",
+            "type": "hexdbg",
+            "request": "attach",
+            "processId": "${command:pickProcess}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "hexdbg: launch a .NET program",
+            "description": "Debug a built program",
+            "body": {
+              "name": "hexdbg: launch",
+              "type": "hexdbg",
+              "request": "launch",
+              "program": "^\"\\${workspaceFolder}/bin/Debug/${1:net10.0}/${2:\\${workspaceFolderBasename\\}}.dll\"",
+              "args": [],
+              "cwd": "^\"\\${workspaceFolder}\"",
+              "stopAtEntry": false
+            }
+          },
+          {
+            "label": "hexdbg: attach to a .NET process",
+            "description": "Pick a running process",
+            "body": {
+              "name": "hexdbg: attach",
+              "type": "hexdbg",
+              "request": "attach",
+              "processId": "^\"\\${command:pickProcess}\""
+            }
+          },
+          {
+            "label": "hexdbg: attach over ssh (pipeTransport)",
+            "description": "Debug a .NET process on another machine",
+            "body": {
+              "name": "hexdbg: attach over ssh",
+              "type": "hexdbg",
+              "request": "attach",
+              "processId": "^\"\\${command:pickRemoteProcess}\"",
+              "pipeTransport": {
+                "pipeProgram": "ssh",
+                "pipeArgs": [
+                  "${1:user@host}"
+                ],
+                "debuggerPath": "${2:~/hexdbg/hexdbg}"
+              },
+              "sourceFileMap": {
+                "${3:/remote/src/}": "^\"\\${workspaceFolder}/\""
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "hexdbg",
+        "required": [
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "build"
+            ],
+            "description": "build: dotnet build of the project, Debug, its first target framework."
+          },
+          "project": {
+            "type": "string",
+            "description": "The project file, relative to the workspace folder. Default: the folder's one project."
+          }
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node test/schema.js && node test/runTest.js",
+    "bundle": "node tools/bundle.js",
+    "package": "node tools/package.js"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^3.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hexbinoct/hexdbg"
+  }
+}

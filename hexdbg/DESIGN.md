@@ -33,6 +33,16 @@
 > throwing or handling one, `$returnValue` on the frame a step just returned to
 > (`session::return_value_after_step_out`, read at the `StepComplete` with `STEP_RETURN`
 > and dropped with the stop). They are read-only: `setVariable` on a `$` name is refused.
+> **Since 2026-10-24 a step over adds its calls' values** (`returns.rs`, ROADMAP §4C): a
+> `<Type>.<Method> returned` row per call of the stepped statement and `$returnValue` for the
+> last, read *during* the step at native breakpoints on each call's return address, the one
+> place the runtime reads a return register. This is the one pseudo-variable that crosses a
+> `Continue`, so it is not held as an `ICorDebugValue` (stop-scoped, §4): the hit keeps a
+> strong handle on an object (durable) or the bytes of a primitive, `Process::return_watch`
+> holds them with the breakpoints until the stop that ends the step, which moves them into
+> `Stopped::step_returned` -- only when it is a step stop on the frame the step started on --
+> and drops the rest. The values are made again at the stop (`ICorDebugEval::CreateValue`
+> for a primitive, which runs nothing) and the handles disposed when the stop ends.
 
 Phase 1 of `../ROADMAP.md` §7, written 2026-09-01 before the first line of engine code, as
 `NEXT.md` asked. This is the record of the decisions the spike did *not* make: crate layout,
@@ -55,7 +65,8 @@ Three consumers, in the order they arrive:
 3. **Agents**, in-process (`ROADMAP` §5, Phase 4). Not built now, but it constrains the
    layering: the agent surface must be able to render a frame, expand a graph to a budget,
    and collect at a logpoint *without going through DAP*. So the engine API is the product
-   and DAP is one thin front door over it.
+   and DAP is one thin front door over it. *(A first, experimental cut was built
+   2026-10-24 exactly so -- `Request::Snapshot`, `Request::Trace` and `hexdbg mcp`, §11.)*
 
 ## 2. Crate layout
 
@@ -190,6 +201,34 @@ Two layers of enforcement, and both are needed:
 types it is made of, and by a test that the `Stopped` → `Running` transition drops every
 value handle (a `Drop` counter on the table).
 
+**A stop re-established in place (2026-10-24, set next statement).** `Continue` is not the
+only thing that ends a stop's handles: `ICorDebugILFrame::SetIP` moves a thread without
+running the process, and the runtime throws that thread's frames away as it does
+(`CordbThread::SetIP` ends in `CleanupStack`). So a `goto` is a `Stopped` → `Stopped`
+transition: the process, the controller the next `Continue` belongs to, and every durable
+handle stay; the frame table, the walked-thread index and the value table are replaced, the
+generation moves on (every `frameId` and `variablesReference` the client holds now answers
+"stale", as after a resume), `$returnValue` goes (it belonged to the call site the thread has
+left), and the stop is reported again, reason `goto`, on the moved thread. Done in place on
+`Stopped`'s fields (`Controller::goto`) rather than by consuming and rebuilding it, because
+nothing about the stop but its stop-scoped tables changes. `engine/tests/goto.rs` checks
+that an old frame id answers stale and that the new frame reads the moved IP.
+
+**An address is stop-scoped too, and shorter-lived than a handle (2026-10-24, `readMemory` /
+`writeMemory`, `memory.rs`).** A value's `memoryReference` is a raw address, which no
+generation can make answer "stale": the client may send it back at any time. Two rules keep
+that safe. A read is harmless whatever the address names, so `readMemory` takes any address
+while stopped and reads what is there. A write is not: it is checked against the regions
+the value table recorded as it handed references out (`ValueTable::note_region`: start,
+extent, what the bytes hold), which die with the table at a resume or a `goto` -- **and
+are forgotten earlier, at the start of every func-eval** (`Controller::func_eval`), because
+the program then runs, may allocate, and the GC may compact: an address read before a call
+can afterwards be another object's header. Within one stop nothing moves, so a region
+recorded since the program last ran is exactly what it says. A write lands only inside one
+whose bytes hold no object reference and no runtime header (ROADMAP §4E lists what is
+refused and why); `engine/tests/memory.rs` checks each class, and that a write after a
+func-eval is refused until the variable is read again.
+
 ## 5. Launch, attach, and `stopAtEntry`
 
 The spike started the debuggee as an ordinary child and attached once `coreclr` was mapped.
@@ -227,6 +266,64 @@ until a scenario asks.
 Attach (`DebugActiveProcess` on a running pid) is the spike's path and stays as it was,
 including the module poll. It is the second request, not the first milestone.
 
+**Child processes (2026-10-24, `autoAttachChildProcesses`, off by default).** A debuggee
+that starts another .NET program gets the program debugged in a session of its own, the way
+VS Code's JavaScript debugger does for Node's children: the adapter sends DAP's
+`startDebugging` reverse request (client capability `supportsStartDebuggingRequest`) with an
+`attach` to the child's pid, and the client starts a second adapter process for it. The
+engine's half (`engine/src/children.rs`) notices the child and holds it at its runtime's
+startup, using the launch path's own mechanism from the outside:
+
+```
+watcher thread: the debuggee's tree (/proc/<pid>/task/*/children), looked at every 1 ms
+  when the newest pid (/proc/loadavg) has changed, else every 50 ms
+new descendant -> RegisterForRuntimeStartup(pid)   (no attach; nothing else)
+its runtime reaches PAL_NotifyRuntimeStarted -> our callback: DebugEvent::ChildProcess,
+  and the callback blocks -- the runtime waits for it to return, transport up, no managed
+  code run
+the child's adapter: DebugActiveProcess(pid) from its own process, then "TOKEN attached"
+  on a loopback rendezvous the configuration names -> ChildProcess::release -> returns
+```
+
+Measured, and recorded so nobody re-derives them:
+
+- **A registration in one process holds the runtime for a debugger in another.** The
+  announcement goes to whoever made the named semaphores for the pid (`debugger.cpp`
+  `Debugger::Startup`, after the transport and the RC thread are up), and the attach is the
+  same `DebugActiveProcess` whoever makes it. 40 of 40 runs stopped on the first statement of
+  the child's `Main`.
+- **The window is 10-18 ms** from a `dotnet Child.dll` fork to its debugger transport (ten
+  runs, linux-x64, load 5 on 4 cores). A 10 ms poll missed 1 in 20; the 1 ms look gated on
+  the newest pid missed 0 of 40, and 1 of 40 with four busy loops beside it.
+- **dbgshim calls back at once, holding nothing, for a runtime whose transport is already
+  up** (its `IsCoreClrProcessReady`: the `clr-debug-pipe-<pid>-<key>-in` file). So a child
+  first seen with that file present -- `<key>` its start time, `/proc/<pid>/stat` field 22 --
+  is not registered for: it is announced as *found late* (`at_startup: false`), its session
+  attaches to it running, and the parent's console says what it ran was not debugged. The
+  first version took the immediate callback for a hold and announced a running child as
+  caught.
+- **A runtime whose announcement was answered waits for a debugger, forever.** It marks
+  itself attached (`MarkDebuggerAttachedInternal`) and blocks at its first debugger event
+  until one connects: released with no debugger, the child hung (40 s, measured). A debugger
+  attaching after the release still works and finds `Main` not yet run. So a child no
+  session attaches to -- the client refused, the attach failed, no word within 30 s, the
+  parent's session ended -- is **abandoned**: the engine attaches and detaches once
+  (`children::let_go`, through an `Engine` of its own) and it runs on undebugged. A child
+  still held when its parent exits or its parent's session ends (a launcher that starts a
+  child and returns) is given 5 s for the session being opened for it, then abandoned, and
+  the session's end waits for the let-go: an adapter that exited holding a child would leave
+  it waiting forever. That path is not driven by a test.
+
+A child given to a session is not descended into: its own children are its session's (the
+configuration passes `autoAttachChildProcesses` down with the other debugging settings, not
+`program`/`args`/`env`). A child of a launched program is terminated with its session's
+`disconnect`, as the program is; one of an attached program is detached from. The child's
+`exited` code is 0, as for every attach on Linux (the parent reaps it; its session shows
+the real code). macOS is built on `ps` (no pid counter, a 50 ms look, so fewer children are
+caught at startup) and not run; Windows is not built (said on the console). Neither oracle
+has the feature (netcoredbg and sharpdbg: no `startDebugging`, no child-process code); vsdbg
+has none either.
+
 ## 6. Symbols: the portable PDB reader
 
 There is no dependency to lean on here: the .NET reader is `System.Reflection.Metadata`,
@@ -249,6 +346,32 @@ tables) is small and fully specified, so `ppdb` reads it directly:
 Tested offline against the corpus PDBs, with the source file as the oracle: every
 `// BREAK:` marker line must resolve to a sequence point in the method that contains it.
 
+**Sources from elsewhere (2026-10-24).** `ppdb` also reads a document's text when the PDB
+embeds it (`EmbeddedSource`), the module's **SourceLink** map (`ppdb::SourceLink`, the
+spec's wildcard rules as Roslyn's `SourceLinkMap` applies them) and each document's
+checksum (SHA-1 or SHA-256). The network side is the engine's (`symbols.rs`), not
+`ppdb`'s: `ppdb` stays pure, and the policy of what may be fetched belongs to the session.
+A document whose path is no file here gets a `sourceReference` when its text is embedded,
+or when SourceLink maps it to a URL the launch's `sourceLinkOptions` allows -- **nothing by
+default**, since fetching is the user's call (ROADMAP §4D). The fetch happens at the
+`source` request only, through `ureq` (rustls, platform verifier, the environment's proxy),
+into a per-user cache keyed by URL, and the bytes must hash to the PDB's checksum (line
+endings may differ) or the request is refused: a different revision of the file would put
+the current line on the wrong statement while looking right. The settings travel to the
+engine as their own request (`Request::SymbolSettings`, sent by the adapter before
+`Launch`/`Attach`) rather than as a `LaunchConfig` field, so every caller that builds a
+`LaunchConfig` is unchanged.
+
+**Symbols from elsewhere (2026-10-24).** A module that loads with no PDB beside it, while
+just-my-code is off, has its portable PDB looked up by the CodeView id's SSQP key in
+`symbolOptions.searchPaths` and the Microsoft / NuGet.org servers when switched on
+(`symbols::find_symbols`, in the load callback, before the module is numbered, so its
+documents bind and are announced like any other's), cached, and checked against the id. Such
+symbols make a module *readable*, not the user's: `is_user_code` stays false and its code is
+left optimized, unless `suppressJITOptimizations` asks for it to be compiled for debugging --
+the only way it can be given the JMC status a step needs to stop in it (§7's stepper is
+always a JMC stepper; the runtime refuses that status on optimizable code).
+
 ## 7. What the first milestone answers, and how
 
 `difftest` gets a `HexDbg` adapter (`argv`, `available`, `version`), and `basics.json` runs
@@ -262,9 +385,12 @@ with `hexdbg/net10.0` as a third arm. For that the binary must handle:
 | `setBreakpoints` | resolve through `ppdb` (from the launched program's PDB even before the module loads); `verified: true` with the resolved line, or pending until the module that owns the document loads, then a `breakpoint` event. Since 2026-09-04: a `condition` per breakpoint through `condition.rs`, evaluated in the callback, a failure stopping with a message on the breakpoint; and netcoredbg's just-my-code skip at bind (a method whose runtime JMC status is false, or `[DebuggerHidden]` with the setting off) answered `verified: false` with the reason. A set that arrives while the process runs is bound under `Stop`/`Continue` on the controller thread (`synchronised`); the runtime counts stops, so a queued callback's own stop survives the pair. Since 2026-09-25: a `hitCondition` per breakpoint (`hitcount.rs`: `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`), parsed when set, an unreadable one said in the breakpoint's `message` and stopping at the hit as a failed condition does; the count moves only on a hit the condition passed, and a re-set of the line starts it again; and a `logMessage` (`logpoint.rs`), rendered at the hit in the top frame through `evaluate`, a refused `{expression}` rendered as its refusal in braces, written as an `output` event (category `console`, with `source` and `line`) in place of the stop |
 | `setFunctionBreakpoints` | added 2026-09-04 (README "Function breakpoints"). A name is `[Module!]Ns.Type.Method[(params)]`, matched as netcoredbg matches it: trailing segments of the method's full name, parameters against the signature's C# spelling when given. Bound in every module with symbols as it loads, on the method's first visible sequence point; a re-set keeps a still-present name's id and bindings. A `condition` is the one operator grammar in Phase 1 (`condition.rs`: comparisons, `!`, `&&`, `||`, parentheses over literals and what `evaluate` resolves, compared by value), evaluated in the callback; one that cannot be evaluated stops and says so on the breakpoint |
 | `breakpointLocations` | added 2026-09-25: for a line, or a range, of a document, the span of the sequence point the engine's own `resolve_line` would bind each line to (one per line and method, so a line with no code answers the line it moves down to; a range keeps only what starts inside it), from the loaded modules that own the document and the program's PDB before its module loads. Columns are the PDB's, 1-based |
+| `modules` / `loadedSources` / `source` | added 2026-10-24 (ROADMAP §4A). `modules`: every loaded module not since unloaded, in load order, paged by `startModule`/`moduleCount` with `totalModules`; its id is its index in the session (a path is not unique and a dynamic module has none), the same id in the `module` event (`new`, and now `removed` on unload); `symbolStatus` in netcoredbg's words, `symbolFilePath` the PDB read, `isOptimized` from `ICorDebugModule2::GetJITCompilerFlags` read in the load callback after the debugger's own override (so `false` for everything with symbols, `true` for the framework as it ships), `isUserCode`, `addressRange` from base and size. `loadedSources`: one `Source` per document of every loaded module's PDB, de-duplicated by path, each announced once as a `loadedSource` event when its module loads (VS Code's Loaded Scripts view reads both). `source`: the text of a document embedded in its PDB (`EmbeddedSource` custom debug information, raw DEFLATE when its leading int32 is positive, inflated by `ppdb`'s own inflater; a byte order mark picks the decoding), by `sourceReference` or, with none, by path; a document gets a reference only when it is embedded **and** its path is not a file here -- a CI build's `/_/...` -- so a local build's files still open from disk. Nothing is read from disk for a client; no decompilation. Since 2026-10-24 (later) also a document its PDB's **SourceLink** map links to a URL the launch's `sourceLinkOptions` allows (vsdbg's attribute: URL patterns to `{ "enabled": bool }`, longest wins, nothing allowed by default; `symbolOptions.cachePath` for the cache), fetched at the `source` request, cached, and checked against the PDB's checksum (§6); a shape the adapter does not read in either attribute fails the launch, as a bad `funcEval` does. And `symbolOptions.searchPaths` / `searchMicrosoftSymbolServer` / `searchNuGetOrgSymbolServer` and `suppressJITOptimizations` (§6, "Symbols from elsewhere"): a module's `symbolFilePath` is then the cached PDB, `isUserCode` false |
+| `readMemory` / `writeMemory` | added 2026-10-24 (ROADMAP §4E). `memoryReference` on `variables`, `evaluate`, `setVariable` and `setExpression` answers, for a client that sent `supportsMemoryReferences`: `0x` and hex, a reference's target (an object's start, an array's first element, a string's first character), a value type's home, a pointer's pointee. `readMemory` answers the readable prefix of `offset`/`count` from it, base64, the rest of the count as `unreadableBytes`; `writeMemory` writes all of `data` or refuses with why, only where §4's region rule allows, then `invalidated` (`variables`). Base64 is the adapter's own (no dependency added) |
+| `disassemble` / `setInstructionBreakpoints` | added 2026-10-24 (ROADMAP §4E, `disasm.rs`). Every `stackTrace` frame of jitted code carries `instructionPointerReference` (`0x` and hex, the native IP). `disassemble`: exactly `instructionCount` rows around `memoryReference + offset`, decoded from the code of the methods the stop can name (its frames, and what their IL calls), a `??` row with `presentationHint: "invalid"` per byte of anything else; `symbol` the method, `location`/`line` from the IL-to-native map and the PDB, a call that provably lands on a known method's entry named in its text. `setInstructionBreakpoints`: a native breakpoint (`ICorDebugCode::CreateBreakpoint` on native code) at an instruction's first byte in known code, bound only at a stop; the hit is `instruction breakpoint`. `next`/`stepIn`/`stepOut` with `granularity: "instruction"`: one machine instruction, not a just-my-code stepper (ROADMAP §4A) |
 | `configurationDone` | lets the process run |
 | `threads` | the managed threads the runtime announced, by OS id, named as netcoredbg names them (2026-09-04, README "The thread list"): the `Thread._name` field when set, else "Main Thread" for the launched process's first thread, else "<No name>" |
-| `stackTrace` | managed frames, `Ns.Type.Method(paramtypes)` naming, line/column from `ppdb`; internal (native transition) frames omitted in milestone 1 and noted |
+| `stackTrace` | managed frames, `Ns.Type.Method(paramtypes)` naming, line/column from `ppdb`; internal (native transition) frames omitted in milestone 1 and noted. **Since 2026-10-24 (ROADMAP §4E) the awaiting callers follow the physical frames**: for each state machine's `MoveNext` on the stack, `frames::async_callers` walks the heap -- `<>t__builder.m_task` (the `AsyncStateMachineBox`), its `m_continuationObject`, through a box's `StateMachine`, a delegate's `_target`, an `AwaitTaskContinuation`'s `m_action`, a `ContinuationWrapper`, a `List<object>` (the first registered) or a combinator's promise that is itself a task -- to the next awaiting state machine, and lists each as `[Async] Ns.Type.KickoffMethod(params)` at the statement of the await it is suspended on (`<>1__state` indexes the PDB's `AsyncMethodSteppingInformation` awaits; the line is its yield offset's). No call is made in the program, so it is the same in every func-eval mode. Such a frame is **not a live frame** (`FrameInfo::logical`): `scopes`/`variables`/`evaluate`/`completions` answer from its state machine's fields (`this`, hoisted parameters and the locals hoisted across that await, the same mapping a live `MoveNext` uses, scoped at the yield offset); `stepInTargets` refuses it in words; stepping, `goto` and a step's depth count the physical frames only. Marked by the name prefix, as Visual Studio's Call Stack window marks them, and **no** `presentationHint`: VS Code 1.138 treats `subtle` as `deemphasize`, dimming the frame and folding two or more in a row into "Show N More Stack Frames" (read from its workbench bundle), which would hide the chain this exists to show; a `label` separator would be a row with an id that answers nothing. The chain ends at a continuation that is not a state machine (a blocking `GetResult` on `async Main`'s task, a `ContinueWith`), a task with no continuation yet or completed, or a task already visited |
 | `scopes` | one `Locals` scope: `this`, arguments, then locals in scope at the IP. A state machine's hoisted locals come from its fields; a lambda's captured variables are lifted out of the `<>c__DisplayClass` environment (the `CS$<>8__localsN` local in the declaring method, `this` in the lambda body) under their own names, a captured `<>4__this` becoming `this`, and the `<>c` singleton hidden |
 | `variables` | fields of objects, elements of arrays, boxed values unboxed. Phase 2 added statics under a `Static members` node, the collection views and `[DebuggerDisplay]`/`[DebuggerBrowsable]`/`[DebuggerTypeProxy]`. **Phase 3's M2b (2026-09-13) added property rows**: a property with no backing field gets a row whose value comes from *interpreting its getter*, with no func-eval, no allocation and no type initializer forced. An auto-property is still shown as its backing field, renamed - that row is a live value that expands and that `setVariable` can write through, where a getter's result is a synthetic that can do neither. A getter that would allocate, or that calls a method with no IL, is **listed and refused with the reason** rather than omitted or func-evaled |
 | `evaluate` | identifiers, field access, array `.Length` and indexing, statics through a type name (simple, namespace-qualified, nested, or a base's static through the derived type, in C#'s lookup order from the frame's class outward). Since Phase 3's M1b (2026-09-12) also **literals, operators, casts and `sizeof`**, over primitives and over primitive-valued locals: `1u + 1`, `-(byte)3`, `"test" + ""`, `+10.5m`, `true && false`, `-intUnary`. Those need no func-eval and none is made; the result comes back as a synthetic, rendered by the same code that renders a value read out of the debuggee. The semantics are C#'s, diffed against Roslyn over 5,110 expressions (`hexdbg/EVALUATOR.md` §5, M1b). Since M2 (2026-09-13) also **properties**, answered by interpreting the getter: `error.Message` and a static property such as `test_static_child.static_i_p_parent` evaluate with no func-eval, and a getter that would allocate or call native code is refused with the reason. Since M3a (2026-09-14) also **method calls** — `mcTest3.Calc2(4, 5, 6.0f)`, `TestCallParentOverride.GetNumber()` through the override, `intToString.ToString()`, `MethodCallTest1.Calc1()` through a type name — bound by C# overload resolution and run through the same interpreter, still with no func-eval; a method answered in our own process instead (`String.Concat`, a primitive's `ToString`) is an **intrinsic**, and `hexdbg/EVALUATOR.md` §5 carries the rule for what may be one. **Still not** generic methods or methods on generic types, extension methods, indexers, `?.` outside a call chain, or an index that is not an integer literal. A static is read as memory holds it: if its type's initializer has not run the answer is `0`, where both oracles force the initializer with a func-eval (README "hexdbg as an arm: nc-evaluate"); Phase 3 decides that policy |
@@ -328,3 +454,105 @@ difftest scenario going green.
 * **Async stepping** and **JMC policy** are the two places netcoredbg's engine carries the
   most hard-won knowledge (`ROADMAP` §3). Milestone 2 will read `stepper_async.cpp` and
   `jmc.cpp` before writing ours, and record what it takes from them.
+
+## 11. The agent surface — first cut, experimental (2026-10-24)
+
+`ROADMAP` §5 and Phase 4, the third consumer of §1, built as §1 said it must be: on the
+engine's API, not through DAP. **Experimental: every name, shape, default and word of text
+below is open to change**, and the questions at the end are the user's.
+
+**What.** Two engine requests, and a front door.
+
+* `Request::Snapshot { thread_id, frames, depth, budget }` → `Reply::Snapshot(String)`
+  (`session.rs` `snapshot`, layout in `agent.rs`): the top `frames` frames of a thread, each
+  frame's locals, each row opened `depth` levels below the locals, as text cut to `budget`
+  characters with an explicit marker inside the budget. §5's "no round-trip tax" and "token
+  budgeting": one call where a DAP client sends a request per node.
+* `Request::Trace(TraceSpec { path, line, expressions, max_hits, condition, timeout })` →
+  `Reply::Trace(TraceTable)`: resume, and at every hit of the line evaluate the expressions
+  and go on without a visible stop, until `max_hits` rows (the program then stopped at the
+  hit that filled them), the exit, another stop, the timeout or a `cancel` (the program
+  then paused). Rows are `(hit, thread, cell...)`, a cell the value or the refusal. §5's
+  "trace-collect".
+* `hexdbg mcp` (`crates/hexdbg/src/mcp.rs`): an MCP server over stdio, revision 2025-11-25
+  (`LATEST_PROTOCOL_VERSION` of the TypeScript SDK 1.32.2, read 2026-10-24; 2025-06-18,
+  2025-03-26 and 2024-11-05 are answered in kind). JSON-RPC 2.0, newline-delimited;
+  `initialize`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled` (the engine's
+  cancel ticket, so a trace or a func-eval ends; no response is sent for a cancelled call,
+  as the specification asks). Only the `tools` capability. Seven tools: `launch`,
+  `set_breakpoint`, `continue`, `snapshot`, `evaluate`, `trace`, `terminate`. No new
+  dependency (serde_json was there). stdout is a duplicate of the handle, as the DAP door's
+  is, so only protocol messages reach it; the program's output rides on the next tool
+  answer that runs it, its tail.
+
+**No second renderer (§5's amplification risk).** Nothing in `agent.rs` or `mcp.rs` reads
+or renders a value. A snapshot is the variables tree: each frame's `Locals` node and every
+row it opens go through the controller's own `variables` -- the request a client's click
+sends, under the same func-eval rules (an implicit read: under `onRequest` a value that
+needs a call stays an offer, shown `[lazy]` and never opened, because opening it is what
+makes the call) -- and the snapshot only lays out the `Variable`s that answered. A trace's
+cell is a logpoint's `{hole}`: the hole evaluation `log_point` and `log_point_with_calls`
+had inline was lifted out (`hole`, `hole_with_calls`) and both logpoints and traces call
+it, so a trace is evaluated, refused and rendered exactly as a logpoint is, under the
+session's mode (the user's 2026-10-20 decision that a logpoint's holes follow a condition's
+rule applies unchanged). The trace's line is a breakpoint like any other
+(`Breakpoints::set_trace`, kept apart from the client's own per-file lists so neither
+replaces the other) whose `Gate` carries `trace`, so the condition, the hit count and the
+deferral of gates while a func-eval runs are the existing ones (`run_gates`). The test that
+pins this is the snapshot's comparison with the tree a client builds request by request.
+
+**A trace holds the controller** while it runs, as a func-eval does: it pumps the
+controller's channel itself (`run_trace`), handing events to `handle_event` and postponing
+requests until it answers. That makes `Request::Trace` one synchronous call for an
+in-process host, at the price that nothing else is answered meanwhile -- hence its timeout,
+and the cancel ticket.
+
+**Measured (tests).** `engine/tests/agent.rs` on a new corpus program, `corpus/Agent` (no
+scenario: neither oracle has either operation): a snapshot at depth 0, 1 and 2 opens
+exactly that many levels; its text equals, byte for byte, the tree built from
+`stackTrace`/`scopes`/`variables` at depths 0 and 2; budgets of 200, 300 and 450 are
+honoured with the marker inside them; a trace under `never` collects six rows with the
+values the source fixes and a name that does not exist as a refusal in every row, with no
+stop reported; under `onRequest` a failing condition ends a trace stopped at the first hit,
+a condition and `max_hits` give rows 2 and 4 and leave the program stopped at order 4, and
+the next trace collects 5 and 6 to the exit. Each was switched off and failed (the budget,
+the depth by one, `max_hits`, a refusal kept as a value). `hexdbg/tests/mcp.rs` drives the
+release binary over its stdio from `initialize` to `terminate`, every stdout line checked
+to be one JSON-RPC message. Unit tests in `agent.rs` for the budget, the row layout and the
+table.
+
+**Not done.** No `structuredContent` / `outputSchema` (the table is text, the cell values
+strings); no stepping, `clear_breakpoints`, thread list or exception tools; one program per
+server at a time; a trace's line must bind when the trace starts (a line in a module not
+yet loaded is refused rather than left pending); a trace's rows are kept in memory, at most
+10,000; characters are counted, not tokens; MCP's progress, logging, resources and tasks are
+not offered. No DAP request exposes either operation, so the DAP surface is unchanged.
+
+**Questions for the user** (each a default chosen to be easy to change, not a decision):
+
+1. Tool names and set: `launch`, `set_breakpoint`, `continue`, `snapshot`, `evaluate`,
+   `trace`, `terminate`. Add `step`, `clear_breakpoints`, `threads`, `exception_info`?
+2. `launch` stops at entry unless told otherwise (DAP's default is not to), so breakpoints
+   can be set before the program runs on.
+3. The snapshot's text: `name: Type = value`, two spaces a level, `[+]` for members not
+   shown, `[lazy]` for an offer; frames as `#n Method(...) at path:line`. Full type names
+   and absolute paths cost characters -- shorten them?
+4. Defaults: 3 frames, depth 1, a budget of 8,000 characters (minimum 200); at most 50
+   children a node and 400 characters a value; `Raw View` and `Static members` listed, not
+   opened; truncation keeps tree order (frame 0's deep rows can starve frame 1) rather than
+   spreading the budget breadth-first.
+5. A trace stops the program at the hit that fills `max_hits` (default 100, at most 10,000)
+   rather than letting it run on; its timeout is 30 s, after which the program is paused.
+6. A refused cell reads `<error: the refusal>` (a logpoint's braces would read as an
+   object's `{Ns.Type}`).
+7. `evaluate` over MCP is an explicit request (DAP context `repl`), so `onRequest` may run
+   calls for it; a snapshot is an implicit read, like the Locals tree. Right split?
+8. Should the trace also answer structured rows (`structuredContent` with an
+   `outputSchema`), at the cost of the text block being JSON for older clients?
+
+**Arguments held to the schemas (2026-10-24).** Every tool's `inputSchema` says
+`additionalProperties: false`, and the server now holds a call to it: an argument the schema
+does not list is a tool error naming the ones the tool takes (`mcp::unknown_argument`).
+Found driving the server by hand -- a trace asked for `max_hits: 5` (the schema's name is
+`maxHits`) collected the default 100 rows without a word, which is the silent misreading the
+amplification paragraph of ROADMAP §5 is about. Unit test in `mcp.rs`.

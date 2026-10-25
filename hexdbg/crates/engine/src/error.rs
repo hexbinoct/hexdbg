@@ -18,6 +18,9 @@ pub enum Error {
     /// Not an error: a computed result (`array.Length`) that has no live value handle.
     /// The session turns it into a plain variable.
     Synthetic { value: String, type_name: String },
+    /// Not an error either: a struct copy the evaluation computed (`byName["unit"]`), which
+    /// has fields and no live value handle (`values::StructCopy`).
+    Copy(crate::values::StructCopy),
 }
 
 impl fmt::Display for Error {
@@ -29,6 +32,7 @@ impl fmt::Display for Error {
             Error::State(s) | Error::Unsupported(s) | Error::Message(s) => f.write_str(s),
             Error::Timeout(what) => write!(f, "timed out waiting for {what}"),
             Error::Synthetic { value, .. } => f.write_str(value),
+            Error::Copy(copy) => f.write_str(&copy.text()),
         }
     }
 }

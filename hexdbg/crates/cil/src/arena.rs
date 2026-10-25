@@ -72,6 +72,8 @@ pub struct Arena {
     /// Refuse every store into an object, as the engine refuses every store into the
     /// program.
     pub read_only: bool,
+    /// The type each program `Type` object names, for `type_object`.
+    pub type_objects: HashMap<Ref, TypeId>,
 }
 
 #[derive(Debug, Default)]
@@ -282,6 +284,10 @@ impl Memory for Arena {
 
     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> Result<bool, ArenaError> {
         Ok(from == to || self.assignable.contains(&(from, to)))
+    }
+
+    fn type_object(&mut self, obj: Ref) -> Result<Option<TypeId>, ArenaError> {
+        Ok(self.type_objects.get(&obj).copied())
     }
 
     fn is_value_type(&mut self, ty: TypeId) -> Result<bool, ArenaError> {

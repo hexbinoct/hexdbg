@@ -9,7 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
@@ -18,15 +18,19 @@ use icordebug::shim::DbgShim;
 use icordebug::*;
 use ppdb::PortablePdb;
 
+use crate::format;
 use crate::breakpoints::{same_breakpoint, BreakpointLocation, BreakpointStatus, Breakpoints, FunctionBreakpoint, HitGate, LineBreakpoint};
 use crate::condition;
 use crate::eval;
 use crate::frames::{self, FrameInfo};
 use crate::funceval::{self, owner_identity, Owner, Pending, Why};
+use crate::goto::{self, GotoPlace};
+pub use crate::goto::GotoTarget;
 use crate::settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings};
 use crate::logpoint;
+use crate::memory::{self, MemoryRead};
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
-use crate::module::{Module, Modules};
+use crate::module::{Module, ModuleSummary, Modules, SourceSummary};
 use crate::render;
 use crate::values::{self, Node, Source, ValueTable, Variable};
 use crate::{Error, Result};
@@ -37,9 +41,17 @@ use crate::{Error, Result};
 pub enum StopReason {
     Entry,
     Breakpoint(Vec<u32>),
+    /// Instruction breakpoints only (DAP's `instruction breakpoint`); ranked as a breakpoint.
+    InstructionBreakpoint(Vec<u32>),
     Step,
     Pause,
     Exception { description: String },
+    /// The stop a `goto` re-established: the same stop, its thread moved (DAP's `goto`
+    /// reason). Never the runtime's; nothing competes with it.
+    Goto,
+    /// The stop a `restartFrame` re-established, its top frame moved to its method's first
+    /// statement (DAP's `restart` reason).
+    Restart,
 }
 
 impl StopReason {
@@ -59,14 +71,14 @@ impl StopReason {
             match r {
                 StopReason::Exception { .. } => 4,
                 StopReason::Entry => 3,
-                StopReason::Breakpoint(_) => 2,
+                StopReason::Breakpoint(_) | StopReason::InstructionBreakpoint(_) => 2,
                 StopReason::Pause => 1,
-                StopReason::Step => 0,
+                StopReason::Step | StopReason::Goto | StopReason::Restart => 0,
             }
         }
         match (self, other) {
-            (StopReason::Step, StopReason::Breakpoint(_)) => true,
-            (StopReason::Breakpoint(_), StopReason::Step) => false,
+            (StopReason::Step, StopReason::Breakpoint(_) | StopReason::InstructionBreakpoint(_)) => true,
+            (StopReason::Breakpoint(_) | StopReason::InstructionBreakpoint(_), StopReason::Step) => false,
             _ => rank(self) > rank(other),
         }
     }
@@ -85,7 +97,21 @@ pub enum DebugEvent {
     ThreadStarted(u32),
     ThreadExited(u32),
     Breakpoint(BreakpointStatus),
-    Module { name: String, path: String, symbols: bool },
+    /// A module loaded.
+    Module(ModuleSummary),
+    /// A module unloaded: what was said of it when it loaded.
+    ModuleRemoved(ModuleSummary),
+    /// A source document no module loaded before had, from the symbols of one that just
+    /// loaded.
+    LoadedSource(SourceSummary),
+    /// An exception was thrown (its first chance), whether or not anything stops for it:
+    /// vsdbg's `Exception thrown: 'T' in M.dll`, which the protocol layer writes to the
+    /// console when the launch's `logging.exceptions` asks.
+    ExceptionThrown { text: String },
+    /// A .NET process the debuggee started (`children.rs`), when the session was asked to
+    /// watch for them (`Request::AutoAttachChildren`): caught at its runtime's startup and
+    /// held there until [`crate::ChildProcess::release`], or found already running.
+    ChildProcess(crate::children::ChildProcess),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,31 +160,102 @@ impl EvalContext {
 #[derive(Debug, Clone)]
 pub enum Request {
     Launch(LaunchConfig),
+    /// A launch whose process the client started, in a terminal, and a launcher holds
+    /// (`launch::HeldLaunch`; DAP `runInTerminal`): the same session as `Launch`, without
+    /// the create and without the output relay.
+    LaunchHeld(LaunchConfig, crate::launch::HeldLaunch),
     /// Attach to a running process by pid; the settings a launch would carry.
     Attach { pid: u32, just_my_code: bool, step_filtering: bool, func_eval: FuncEvalOverrides },
     SetBreakpoints { path: String, breakpoints: Vec<LineBreakpoint> },
     /// Replace the function breakpoints; an empty list clears them.
     SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
+    /// Replace the instruction breakpoints (DAP `setInstructionBreakpoints`). A new
+    /// address binds only at a stop, in the code of a method the stop can name
+    /// (`disasm.rs`).
+    SetInstructionBreakpoints(Vec<crate::breakpoints::InstructionBreakpoint>),
     /// Where a breakpoint on a line, or any line of a range, of a document would bind.
     BreakpointLocations { path: String, line: u32, end_line: Option<u32> },
+    /// DAP `restart`: the program again, in the same session (`Controller::restart`); a
+    /// launch session's new configuration, `None` to re-attach an attach session's process.
+    Restart { launch: Option<LaunchConfig> },
+    /// DAP `restartFrame`: the top frame back to its method's first statement.
+    RestartFrame { frame_id: u32 },
     ConfigurationDone,
     Threads,
     StackTrace { thread_id: u32, start: usize, levels: usize },
     Scopes { frame_id: u32 },
     Variables { reference: u32, start: usize, count: Option<usize> },
     Evaluate { expression: String, frame_id: Option<u32>, context: EvalContext },
+    /// A request whose answer is formatted as the client asked (DAP's `ValueFormat`): a
+    /// `Variables` or an `Evaluate` with `hex` set shows its integral values in hex
+    /// (`format.rs`).
+    Formatted { hex: bool, request: Box<Request> },
+    /// What a watch or the console can complete at `column` (1-based) of `text`
+    /// (`completions.rs`): read without running anything in the program.
+    Completions { frame_id: Option<u32>, text: String, column: usize },
+    /// The calls left in the statement a frame stands on, to step into one (`stepInTargets`).
+    StepInTargets { frame_id: u32 },
+    /// Step into one of them: `stepIn` with a `targetId`.
+    StepInTarget { thread_id: u32, target_id: u32 },
     SetVariable { reference: u32, name: String, value: String },
     SetExpression { expression: String, value: String, frame_id: Option<u32> },
     Continue,
     Step { kind: StepKind, thread_id: u32 },
+    /// A step of one machine instruction (DAP `granularity: "instruction"`): over a call,
+    /// into one, or out of the method, stopping wherever the next instruction is.
+    StepInstruction { kind: StepKind, thread_id: u32 },
     Pause,
     Disconnect { terminate: bool },
     /// Replace the exception filters; an empty list clears them.
     SetExceptionBreakpoints(Vec<ExceptionFilter>),
     ExceptionInfo { thread_id: u32 },
+    /// Where execution could be moved to on a line (DAP `gotoTargets`): its statements in the
+    /// method the stopped thread is in, or, when that method has none there, in whichever
+    /// methods do. `column`, when it falls inside one statement, narrows the answer to it.
+    GotoTargets { path: String, line: u32, column: Option<u32> },
+    /// Move a thread's next statement to a target `GotoTargets` handed out (DAP `goto`).
+    Goto { thread_id: u32, target_id: u32 },
     /// The func-eval setting in force: the session's once launched, else what a launch
     /// with no `funcEval` attributes would resolve to (`settings.rs`).
     FuncEvalSettings,
+    /// The loaded modules, `count` of them from the `start`th (0 for all the rest).
+    Modules { start: usize, count: usize },
+    /// The source documents of the loaded modules' symbols.
+    LoadedSources,
+    /// The text of a source a loaded module's symbols embed or link (SourceLink): by
+    /// `reference` when it is not 0, else by `path`.
+    Source { reference: u32, path: Option<String> },
+    /// The source a value's `valueLocationReference` names (DAP `locations`, `locations.rs`).
+    Location { reference: u32 },
+    /// `count` bytes from `address + offset` (DAP `readMemory`, `memory.rs`): what is
+    /// readable from the start, and how many after it are not.
+    ReadMemory { address: u64, offset: i64, count: u64 },
+    /// Write `data` at `address + offset` (DAP `writeMemory`), only inside the bytes of a
+    /// value this stop has shown whose bytes hold no object reference and no runtime header.
+    WriteMemory { address: u64, offset: i64, data: Vec<u8> },
+    /// What the next launch or attach may fetch over the network (`symbols.rs`):
+    /// `sourceLinkOptions` and `symbolOptions`. Sent before the `Launch` or `Attach` it
+    /// applies to; a separate request rather than a `LaunchConfig` field so that the
+    /// configuration every caller already builds is unchanged. Nothing by default.
+    SymbolSettings(crate::symbols::SymbolSettings),
+    /// Whether the next launch or attach watches the debuggee for the .NET processes it
+    /// starts (`children.rs`; DAP `autoAttachChildProcesses`). Sent before the `Launch` or
+    /// `Attach` it applies to, as `SymbolSettings` is. Off by default.
+    AutoAttachChildren(bool),
+    /// `count` instructions from the `instruction_offset`th around `address + offset` (DAP
+    /// `disassemble`, `disasm.rs`): the native code of the methods this stop can name,
+    /// decoded, and an invalid row for every byte it cannot.
+    Disassemble { address: u64, offset: i64, instruction_offset: i64, count: usize },
+    /// The agent surface (`agent.rs`, experimental): the top `frames` frames of a thread
+    /// (the stopped one when `None`), each frame's locals expanded `depth` levels below
+    /// them, as text cut to `budget` characters. Read through `variables`, as a client's
+    /// expansion of the tree is, so it says what the tree says.
+    Snapshot { thread_id: Option<u32>, frames: usize, depth: usize, budget: usize },
+    /// The agent surface's trace (`agent.rs`, experimental): resume, collect a row at each
+    /// hit of a line until the rows are full, the program exits or something else stops it,
+    /// and answer the table. Answered when the trace ends, so it holds the controller as a
+    /// func-eval does: other requests wait, and a `cancel` ends it.
+    Trace(crate::agent::TraceSpec),
 }
 
 #[derive(Debug, Clone)]
@@ -166,10 +263,15 @@ pub struct StackFrame {
     pub id: u32,
     pub name: String,
     pub source: Option<String>,
+    /// The `sourceReference` of `source` when its text is served by the `source` request.
+    pub source_reference: Option<u32>,
     pub line: u32,
     pub column: u32,
     pub end_line: u32,
     pub end_column: u32,
+    /// The frame's native instruction pointer (DAP `instructionPointerReference`): the next
+    /// instruction in the top frame, the return address in the others.
+    pub instruction_pointer: Option<u64>,
 }
 
 #[derive(Debug, Clone)]
@@ -226,6 +328,13 @@ pub struct ExceptionDetails {
     /// invented.
     pub message: Option<String>,
     pub inner: Option<Box<ExceptionDetails>>,
+    /// The `StackTrace` property, as the program would answer it, on the outermost exception
+    /// only, and only where `exceptionInfo` may read it (`render::exception_stack_trace`): a
+    /// call under `always`. Where it is not read, `exceptionInfo` gives the exception's own
+    /// captured frames as the runtime records them (`render::exception_call_stack`, since
+    /// 2026-10-25), nothing run; never the stop's frames, which are not the exception's once
+    /// it has been rethrown.
+    pub stack_trace: Option<String>,
 }
 
 /// One condition of an exception filter. Empty matches every type.
@@ -313,18 +422,63 @@ pub enum Reply {
     Evaluate(Variable),
     ExceptionInfo(ExceptionInfo),
     FuncEvalSettings(FuncEvalSettings),
+    Completions(Vec<crate::completions::CompletionItem>),
+    StepInTargets(Vec<StepInTarget>),
+    /// A page of the loaded modules and how many there are in all.
+    Modules { modules: Vec<ModuleSummary>, total: usize },
+    Sources(Vec<SourceSummary>),
+    /// A source's text.
+    Source(String),
+    Location(crate::locations::SourceLocation),
+    GotoTargets(Vec<GotoTarget>),
+    Memory(MemoryRead),
+    /// A write made: where it started and how many bytes it wrote.
+    Written { address: u64, bytes: usize },
+    Disassembly(Vec<crate::disasm::Instruction>),
+    Snapshot(String),
+    Trace(crate::agent::TraceTable),
 }
 
 enum Msg {
     Event(Event),
-    Request(Request, Sender<Result<Reply>>),
+    /// A request, its reply channel, and its cancel ticket ([`Cancel`]; 0 for none).
+    Request(Request, Sender<Result<Reply>>, u64),
     Output(OutputChunk),
 }
+
+/// DAP `cancel` (`supportsCancelRequest`), out of band: the protocol layer names each request
+/// it sends with a ticket (its DAP `seq`) and cancels by ticket from another thread while the
+/// controller is busy. The controller polls it where a request can run long -- the func-eval
+/// pump, which aborts a cancelled evaluation the way it aborts a timed-out one -- and refuses
+/// a request cancelled before it starts. Ticket 0 is never cancelled: the controller's own
+/// evaluations (breakpoint conditions, logpoints) run under it.
+#[derive(Default)]
+struct Cancel {
+    /// The ticket the protocol layer sends its next requests under.
+    issuing: std::sync::atomic::AtomicU64,
+    /// The ticket of the request the controller is answering; 0 between requests.
+    running: std::sync::atomic::AtomicU64,
+    /// The last ticket cancelled.
+    cancelled: std::sync::atomic::AtomicU64,
+}
+
+impl Cancel {
+    /// Whether the request the controller is answering has been cancelled.
+    fn requested(&self) -> bool {
+        use std::sync::atomic::Ordering::SeqCst;
+        let running = self.running.load(SeqCst);
+        running != 0 && self.cancelled.load(SeqCst) == running
+    }
+}
+
+/// What a cancelled request answers.
+pub const CANCELLED: &str = "cancelled";
 
 /// The handle the protocol layer holds: send requests. Events arrive on the receiver
 /// `start` hands back alongside it.
 pub struct Engine {
     tx: Sender<Msg>,
+    cancel: std::sync::Arc<Cancel>,
 }
 
 impl Engine {
@@ -341,17 +495,36 @@ impl Engine {
         let (tx, rx) = channel::<Msg>();
         let (etx, erx) = channel::<DebugEvent>();
         let controller_tx = tx.clone();
+        let cancel = std::sync::Arc::new(Cancel::default());
+        let controller_cancel = cancel.clone();
         std::thread::Builder::new()
             .name("hexdbg-controller".into())
-            .spawn(move || Controller::new(shim, rx, controller_tx, etx).run())
+            .spawn(move || Controller::new(shim, rx, controller_tx, etx, controller_cancel).run())
             .map_err(Error::Io)?;
-        Ok((Self { tx }, erx))
+        Ok((Self { tx, cancel }, erx))
     }
 
     pub fn request(&self, request: Request) -> Result<Reply> {
         let (rtx, rrx) = channel();
-        self.tx.send(Msg::Request(request, rtx)).map_err(|_| Error::State("the engine has stopped".into()))?;
+        let ticket = self.cancel.issuing.load(std::sync::atomic::Ordering::SeqCst);
+        self.tx.send(Msg::Request(request, rtx, ticket)).map_err(|_| Error::State("the engine has stopped".into()))?;
         rrx.recv().map_err(|_| Error::State("the engine dropped the request".into()))?
+    }
+
+    /// Send the requests that follow under `ticket` (the protocol's request `seq`), so that
+    /// [`Engine::cancel`] with it reaches them; 0 makes them uncancellable.
+    pub fn issue_as(&self, ticket: u64) {
+        self.cancel.issuing.store(ticket, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Cancel the request sent under `ticket`, from any thread: one not yet started is
+    /// refused with [`CANCELLED`], and a func-eval it is running is aborted. A request that
+    /// has already been answered is not affected. Only the last ticket cancelled is
+    /// remembered: the protocol layer refuses requests it still holds itself.
+    pub fn cancel(&self, ticket: u64) {
+        if ticket != 0 {
+            self.cancel.cancelled.store(ticket, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 }
 
@@ -409,6 +582,10 @@ struct Process {
     /// The value the method a step just returned from handed back, read at the
     /// `StepComplete` that is about to be reported and moved into the `Stopped` it becomes.
     return_value: Option<ComPtr<ICorDebugValue>>,
+    /// A step over's breakpoints at the return addresses of the stepped statement's calls,
+    /// and what those calls returned so far (`returns.rs`); alive until the stop that ends
+    /// the step.
+    return_watch: Option<crate::returns::ReturnWatch>,
     /// Exceptions between their first-chance callback and their handler, by thread id.
     exceptions: HashMap<u32, ExceptionInFlight>,
     /// The last exception stop reported on each thread, what `exceptionInfo` answers.
@@ -464,6 +641,9 @@ enum AsyncPhase {
     Resume,
     /// Waiting for the method to complete.
     Completing,
+    /// It completed with an awaiting caller found on the heap: waiting for that caller's
+    /// continuation at its await's resume offset, where the step out lands.
+    Awaiter,
 }
 
 impl Drop for AsyncStep {
@@ -491,6 +671,30 @@ struct StepPlan {
     /// The last follow-up stepped out of a callee without user code; the return from it
     /// resumes the step instead of stopping on the call site.
     filtered: bool,
+    /// A step into a chosen call of the statement (`stepInTargets`): stop only in it.
+    target: Option<TargetPlan>,
+}
+
+/// A step in that stops only in one call of the statement it starts from (DAP
+/// `stepInTargets`, 2026-10-24): which call, and the frame and statement it started in.
+#[derive(Clone)]
+struct TargetPlan {
+    type_name: String,
+    method: String,
+    depth: usize,
+    module: usize,
+    method_token: u32,
+    range: (u32, u32),
+    /// Calls of the same method to pass before this one (`Outer(Inner(1), Inner(2))`'s
+    /// second `Inner` passes one).
+    skip: usize,
+}
+
+/// A call left in the statement a frame stands on: one row of `stepInTargets`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepInTarget {
+    pub id: u32,
+    pub label: String,
 }
 
 /// A sequence point's source extent, the identity a source-level step moves between.
@@ -516,6 +720,9 @@ fn thread_id_of(thread: &ComPtr<ICorDebugThread>) -> u32 {
     let _ = com_call!(thread, GetID, &mut id);
     id
 }
+
+/// The refusal of anything that needs a live frame, asked of an awaiting caller.
+const LOGICAL_FRAME_NOT_LIVE: &str = "This is an [Async] frame: an awaiting caller reconstructed from its suspended state machine on the heap, not a frame on the thread's stack. Its locals can be read and evaluated, but there is nothing to step into or move from it.";
 
 /// Two thread handles for the same thread, compared by the runtime's id.
 fn same_thread(a: &ComPtr<ICorDebugThread>, b: &ComPtr<ICorDebugThread>) -> bool {
@@ -545,6 +752,10 @@ struct Stopped {
     /// What the method a step just returned from returned, read at the `StepComplete`
     /// (`return_value_after_step_out`); `$returnValue` on the stopping thread's top frame.
     return_value: Option<ComPtr<ICorDebugValue>>,
+    /// What the calls a step over made returned, in order (`returns.rs`), when the step
+    /// stopped on the frame it started on: one `<Type>.<Method> returned` row each, and the
+    /// last is `$returnValue`.
+    step_returned: Vec<crate::returns::Returned>,
 }
 
 impl Stopped {
@@ -572,6 +783,25 @@ impl Stopped {
         if top {
             if let Some(returned) = &self.return_value {
                 out.push(("$returnValue".to_string(), returned.clone()));
+            } else if !self.step_returned.is_empty() {
+                // After a step over: `$returnValue` is the last call's, as after a step out
+                // it is the one call's; then a row per call, in the order they returned.
+                let rows: Vec<(String, ComPtr<ICorDebugValue>)> = self
+                    .step_returned
+                    .iter()
+                    .filter_map(|r| crate::returns::value_of(&r.answer, &self.thread).map(|v| (r.name.clone(), v)))
+                    .collect();
+                if let Some((_, last)) = rows.last() {
+                    out.push(("$returnValue".to_string(), last.clone()));
+                }
+                // Two calls of one method are two rows; the second is numbered, since a
+                // row is found again by its name when the client expands it.
+                let mut seen: Vec<String> = Vec::new();
+                for (name, value) in rows {
+                    let n = seen.iter().filter(|s| **s == name).count();
+                    seen.push(name.clone());
+                    out.push((if n == 0 { name } else { format!("{name} ({})", n + 1) }, value));
+                }
             }
         }
         out
@@ -601,10 +831,15 @@ impl Stopped {
             .map(|(_, t)| t.clone())
             .or_else(|| (thread_id == self.thread_id).then(|| self.thread.clone()))
             .ok_or_else(|| Error::State(format!("no thread with id {thread_id}")))?;
-        let infos = frames::walk(&thread, &self.process.modules)?;
+        let mut infos = frames::walk(&thread, &self.process.modules)?;
+        // The awaiting callers below the physical frames (ROADMAP §4E), read off the heap.
+        let callers = frames::async_callers(&infos, &self.process.modules);
+        infos.extend(callers);
         let mut indices = Vec::with_capacity(infos.len());
         for (i, mut info) in infos.into_iter().enumerate() {
-            info.pseudo = self.pseudo_variables(thread_id, i == 0);
+            if info.logical.is_none() {
+                info.pseudo = self.pseudo_variables(thread_id, i == 0);
+            }
             indices.push(self.frames.len());
             self.frames.push((thread_id, info));
         }
@@ -626,7 +861,12 @@ impl Stopped {
             Source::Expression { frame, expression } => eval::evaluate(expression, &self.frames[*frame].1, &self.process.modules),
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
-                let value = self.resolve(parent)?;
+                // A member of a struct copy the evaluation holds is read from the copy: a field,
+                // or a property whose getter is interpreted against it.
+                let value = match self.resolve(parent) {
+                    Err(Error::Copy(copy)) => return eval::getter::copy_member(&copy, name, &self.process.modules, Some(&raw_frame)),
+                    other => other?,
+                };
                 // The field first, then the property: a row that was *built* by running a
                 // getter (`linked.First`) is re-read the same way when a client expands it,
                 // or the expansion reports that the type has no such field -- which is
@@ -635,7 +875,7 @@ impl Stopped {
                 // what made it visible.
                 match values::member(&value, name, &self.process.modules, Some(&raw_frame)) {
                     Ok(v) => Ok(v),
-                    Err(no_field) => match eval::getter::read_instance(&value, name, &self.process.modules, Some(&raw_frame)) {
+                    Err(no_field) => match eval::getter::read_row(&value, name, &self.process.modules, Some(&raw_frame)) {
                         Some(read) => read,
                         None => Err(no_field),
                     },
@@ -655,6 +895,14 @@ impl Stopped {
                 let value = self.resolve(parent)?;
                 render::proxy_value(&value, &self.process.modules)
             }
+            // A walked collection view's hops (`values::Source::Walk`), as a loop.
+            Source::Walk { parent, field, steps } => {
+                let mut value = self.resolve(parent)?;
+                for _ in 0..*steps {
+                    value = values::member(&value, field, &self.process.modules, None)?;
+                }
+                Ok(value)
+            }
         }
     }
 
@@ -664,10 +912,20 @@ impl Stopped {
     /// through it would change that field under the property's name. A property here is
     /// refused by what it is instead (`eval::field_target`).
     fn resolve_target(&mut self, source: &Source) -> Result<ComPtr<ICorDebugValue>> {
+        if let Some(receiver) = self.copy_receiver(source) {
+            return Err(Error::Message(values::struct_copy_write(&receiver)));
+        }
         match source {
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
-                let value = self.resolve(parent)?;
+                let value = match self.resolve(parent) {
+                    // A static of a struct copy's type (its `Static members` node): the static.
+                    Err(Error::Copy(copy)) => {
+                        return values::static_named(&copy.ty, name, &self.process.modules, Some(&raw_frame))
+                            .unwrap_or_else(|| Err(Error::Message(values::struct_copy_write(&source_text(parent)))));
+                    }
+                    other => other?,
+                };
                 eval::field_target(&value, name, name, &self.process.modules, Some(&raw_frame))
             }
             Source::Expression { frame, expression } => eval::evaluate_target(expression, &self.frames[*frame].1, &self.process.modules),
@@ -702,6 +960,19 @@ impl Stopped {
         values::assign_from(target, &rhs, &self.process.modules)
     }
 
+    /// The expression a write's target is a part of, where that is a struct copy the
+    /// evaluation holds (`values::StructCopy`): a field of `byName["unit"]`, through a row of
+    /// the copy's expansion or a `setExpression` naming it. Such a write changes a copy no one
+    /// reads, which C# refuses (CS1612) and Visual Studio refuses with C#'s words.
+    fn copy_receiver(&mut self, source: &Source) -> Option<String> {
+        let (parent, text) = copy_parent(source)?;
+        let raw_frame = self.frames[parent.frame()].1.frame.clone();
+        match self.resolve(&parent) {
+            Err(Error::Copy(copy)) if !copy_static(&copy, source, &self.process.modules, &raw_frame) => Some(text),
+            _ => None,
+        }
+    }
+
     /// The property a write to `source` assigns through its setter (step 5), read fresh: a
     /// row of an object or of its static members, or a `setExpression` naming a property.
     /// `None` for a field, a local, an element, or a property with no setter, which are
@@ -710,7 +981,10 @@ impl Stopped {
         match source {
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
-                let value = self.resolve(parent)?;
+                let value = match self.resolve(parent) {
+                    Err(Error::Copy(_)) => return Ok(None),
+                    other => other?,
+                };
                 eval::getter::setter_of(&value, name, &self.process.modules, Some(&raw_frame))
             }
             Source::Expression { frame, expression } => eval::setter_target(expression, &self.frames[*frame].1, &self.process.modules),
@@ -737,6 +1011,138 @@ impl Stopped {
         }
     }
 
+    /// The user-defined implicit conversion an assignment of `text` to `target` runs (C#
+    /// 10.5.4, `eval::conversion`), where the value's type or the target's is one of the
+    /// program's own classes or structs and no standard conversion exists between them.
+    /// `None` for everything else, which `assign` writes or refuses as before; `Err` for an
+    /// ambiguous conversion (CS0457).
+    fn user_conversion(&mut self, frame: usize, target: &ComPtr<ICorDebugValue>, text: &str) -> Result<Option<eval::conversion::Operator>> {
+        use eval::conversion::{self, SourceType};
+        let text = text.trim();
+        if text == "null" {
+            return Ok(None);
+        }
+        // The value's type -- with its base classes, and its live type for the operators it
+        // and its bases declare, where the program holds it.
+        let (source, live_ty) = match values::literal_type(text) {
+            Some((name, constant)) => (SourceType { name: name.to_string(), bases: Vec::new(), constant }, None),
+            None if values::is_literal(text) => return Ok(None),
+            None => match self.resolve(&Source::Expression { frame, expression: text.to_string() }) {
+                Ok(v) => {
+                    if values::is_null_reference(&v) {
+                        return Ok(None);
+                    }
+                    let peeled = values::peel(&v)?;
+                    let modules = &self.process.modules;
+                    let name = crate::types::type_name(&peeled.ty, modules).unwrap_or_default();
+                    let bases = values::hierarchy(&peeled.ty, modules)?.iter().skip(1).filter_map(|(t, ..)| crate::types::type_name(t, modules).ok()).collect();
+                    (SourceType { name, bases, constant: None }, Some(peeled.ty))
+                }
+                Err(Error::Synthetic { type_name, .. }) => (SourceType { name: type_name, bases: Vec::new(), constant: None }, None),
+                // Not a value: `assign` says why, as before.
+                Err(_) => return Ok(None),
+            },
+        };
+        let modules = &self.process.modules;
+        let target = values::peel(target)?;
+        let target_name = crate::types::type_name(&target.ty, modules).unwrap_or_default();
+        if !conversion::user_type(&source.name) && !conversion::user_type(&target_name) {
+            return Ok(None);
+        }
+        if conversion::standard(&source, &target_name) {
+            return Ok(None);
+        }
+        // `D`: the value's type and its bases, then the target's type.
+        let mut declaring: Vec<(usize, u32)> = Vec::new();
+        if let Some(ty) = &live_ty {
+            if conversion::user_type(&source.name) {
+                for (_, _, module_idx, td) in values::hierarchy(ty, modules)? {
+                    declaring.push((module_idx, td));
+                }
+            }
+        }
+        if conversion::user_type(&target_name) {
+            if let Some((_, _, module_idx, td)) = values::hierarchy(&target.ty, modules)?.into_iter().next() {
+                if !declaring.contains(&(module_idx, td)) {
+                    declaring.push((module_idx, td));
+                }
+            }
+        }
+        let mut operators = Vec::new();
+        for (module_idx, td) in declaring {
+            let Some(module) = modules.get(module_idx) else { continue };
+            operators.extend(conversion::implicit_operators(module, td, modules)?);
+        }
+        conversion::choose(operators, &source, &target_name).map_err(Error::Message)
+    }
+
+    /// `completions` (`completions.rs`): the names the cursor can complete, from metadata and
+    /// from values the program holds -- the receiver is resolved as a plain read, which makes
+    /// no call in any mode (no replay is open), so a receiver that needs one completes
+    /// nothing.
+    fn completions(&mut self, frame_id: Option<u32>, text: &str, column: usize) -> Result<Vec<crate::completions::CompletionItem>> {
+        use crate::completions::{self as c, Members};
+        let idx = match frame_id {
+            Some(id) => self.frame_index(id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?,
+            None => {
+                let tid = self.thread_id;
+                *self.walk(tid)?.first().ok_or_else(|| Error::State("no frame to complete in".into()))?
+            }
+        };
+        let cursor = c::cursor(text, column);
+        let mut names = std::collections::BTreeMap::new();
+        let modules = &self.process.modules;
+        let declaring = self.frames[idx].1.declaring_class().and_then(|class| modules.for_class(&class).ok().map(|(m, td)| (m.metadata.type_def_full_name(td).unwrap_or_default(), class)));
+        match cursor.receiver.clone() {
+            Some(receiver) => match self.resolve(&Source::Expression { frame: idx, expression: receiver.clone() }) {
+                Ok(v) => {
+                    let peeled = values::peel(&v)?;
+                    if !peeled.is_null {
+                        c::members_of_type(&peeled.ty, Members::Instance, &self.process.modules, &mut names);
+                    }
+                }
+                // A struct copy: its type's members, as a live struct's (its properties and
+                // methods run against the copy since 2026-10-24).
+                Err(Error::Copy(copy)) => c::members_of_type(&copy.ty, Members::Instance, &self.process.modules, &mut names),
+                Err(Error::Synthetic { type_name, .. }) if type_name == "string" => {
+                    if let Ok(ty) = eval::instantiate::named_type("System.String", &self.process.modules) {
+                        c::members_of_type(&ty, Members::Instance, &self.process.modules, &mut names);
+                    }
+                }
+                // Not a value: a type, by its full name or relative to the frame's namespace.
+                Err(_) => {
+                    let namespace = declaring.as_ref().and_then(|(full, _)| full.rsplit_once('.').map(|(ns, _)| ns.to_string()));
+                    let candidates = [Some(receiver.clone()), namespace.map(|ns| format!("{ns}.{receiver}"))];
+                    for candidate in candidates.into_iter().flatten() {
+                        if let Ok(ty) = eval::instantiate::named_type(&candidate, &self.process.modules) {
+                            c::members_of_type(&ty, Members::Static, &self.process.modules, &mut names);
+                            break;
+                        }
+                    }
+                }
+            },
+            None => {
+                for (name, value) in frames::locals(&self.frames[idx].1, &self.process.modules).unwrap_or_default() {
+                    if name == "this" {
+                        if let Ok(peeled) = values::peel(&value) {
+                            c::members_of_type(&peeled.ty, Members::Instance, &self.process.modules, &mut names);
+                        }
+                    }
+                    // Not the debugger's own rows: `$returnValue`, `Square returned`.
+                    if !name.starts_with('$') && !name.contains(' ') {
+                        names.insert(name, "variable");
+                    }
+                }
+                if let Some((_, class)) = &declaring {
+                    if let Ok((module, td)) = self.process.modules.for_class(class) {
+                        c::members_of_type_def(module, td, Members::Static, &mut names);
+                    }
+                }
+            }
+        }
+        Ok(c::items(names, &cursor))
+    }
+
     /// The path to a named child of a node, for a `setVariable`.
     fn child_source(&mut self, reference: u32, name: &str) -> Result<Source> {
         match self.values.get(reference).cloned() {
@@ -744,7 +1150,8 @@ impl Stopped {
             // The debugger's own rows are read-only: `$returnValue` is a register the
             // runtime read for us, and writing it would change the value the program is
             // about to use without any line of it saying so.
-            Some(Node::Locals { .. }) if name.starts_with('$') => {
+            // So are a step over's `<Type>.<Method> returned` rows (`returns.rs`).
+            Some(Node::Locals { frame }) if name.starts_with('$') || self.frames.get(frame).is_some_and(|(_, f)| f.pseudo.iter().any(|(n, _)| n == name)) => {
                 Err(Error::Message(format!("'{name}' is the debugger's own variable and cannot be set")))
             }
             Some(Node::Locals { frame }) => Ok(Source::Local { frame, name: name.to_string() }),
@@ -752,7 +1159,11 @@ impl Stopped {
                 // If this node is presented as a collection view, its children are not its
                 // fields, and the path a set follows has to be the one the read came back
                 // on (`values::view_child_source`).
-                let resolved = self.resolve(&source)?;
+                let resolved = match self.resolve(&source) {
+                    // A struct copy's field: the write is refused at the target (CS1612).
+                    Err(Error::Copy(_)) => return Ok(Source::Member { parent: Box::new(source), name: name.to_string() }),
+                    other => other?,
+                };
                 if let Some(child) = values::view_child_source(&source, &resolved, name, &self.process.modules)? {
                     return Ok(child);
                 }
@@ -773,9 +1184,10 @@ impl Stopped {
 
     /// Consume the stop: every frame and value handle goes with it.
     fn resume(self) -> (Process, ComPtr<ICorDebugController>) {
-        let Stopped { process, controller, frames, values, .. } = self;
+        let Stopped { process, controller, frames, values, step_returned, .. } = self;
         drop(frames);
         drop(values);
+        crate::returns::release(step_returned);
         (process, controller)
     }
 }
@@ -799,15 +1211,43 @@ struct Controller {
     generation: u32,
     breakpoints: Breakpoints,
     program_symbols: Option<(String, PortablePdb)>,
+    /// The file `program_symbols` was read from.
+    program_pdb: Option<PathBuf>,
     launch_cfg: Option<LaunchConfig>,
     /// Set before launch and replaced whole by each `setExceptionBreakpoints`; none by
     /// default, so without a client's say-so only an unhandled exception stops.
     exception_filters: ExceptionFilters,
     /// Requests that arrived while a func-eval was pumping events; answered after it.
     postponed: Vec<Msg>,
+    /// The trace a `Request::Trace` is collecting, while it runs (`agent.rs`).
+    trace: Option<TraceRun>,
     /// A func-eval is pumping events: a breakpoint hit whose gates may make calls cannot run
     /// them now, and is deferred (`Process::deferred_gates`).
     evaluating: bool,
+    /// Every target `gotoTargets` has handed out; a target's id is its index plus one. Code
+    /// locations, so durable: an id stays good across stops (`goto.rs`).
+    goto_places: Vec<GotoPlace>,
+    /// A `restart` is ending the old process (`emit`).
+    restarting: bool,
+    /// DAP `cancel`, shared with [`Engine`].
+    cancel: std::sync::Arc<Cancel>,
+    /// What the session may fetch, from the last `SymbolSettings` request.
+    symbol_settings: crate::symbols::SymbolSettings,
+    /// From the last `AutoAttachChildren` request: watch the debuggee's children.
+    watch_children: bool,
+    /// The watcher of the debuggee's children while it runs (`children.rs`).
+    children: Option<crate::children::Watcher>,
+}
+
+/// A trace being collected (`Request::Trace`): its breakpoint id, what to evaluate, and
+/// what it has so far.
+struct TraceRun {
+    id: u32,
+    expressions: Vec<String>,
+    max_hits: usize,
+    rows: Vec<crate::agent::TraceRow>,
+    /// Set by the hit, the exit or the failed condition that ended it.
+    end: Option<crate::agent::TraceEnd>,
 }
 
 /// A breakpoint hit whose gates may make calls in the program: the thread that hit it and
@@ -823,9 +1263,10 @@ struct GateWork {
 type Gated = Option<(Process, ComPtr<ICorDebugController>, Option<(ComPtr<ICorDebugThread>, StopReason)>)>;
 
 impl Controller {
-    fn new(shim: DbgShim, msgs: Receiver<Msg>, tx: Sender<Msg>, events: Sender<DebugEvent>) -> Self {
+    fn new(shim: DbgShim, msgs: Receiver<Msg>, tx: Sender<Msg>, events: Sender<DebugEvent>, cancel: std::sync::Arc<Cancel>) -> Self {
         Self {
             shim,
+            cancel,
             msgs,
             tx,
             events,
@@ -834,10 +1275,17 @@ impl Controller {
             generation: 0,
             breakpoints: Breakpoints::default(),
             program_symbols: None,
+            program_pdb: None,
             launch_cfg: None,
             exception_filters: ExceptionFilters::default(),
             postponed: Vec::new(),
+            trace: None,
             evaluating: false,
+            goto_places: Vec::new(),
+            restarting: false,
+            symbol_settings: Default::default(),
+            watch_children: false,
+            children: None,
         }
     }
 
@@ -857,8 +1305,11 @@ impl Controller {
                     self.dispatch(next);
                 }
             }
-            Msg::Request(req, reply) => {
-                let r = self.handle_request(req);
+            Msg::Request(req, reply, ticket) => {
+                use std::sync::atomic::Ordering::SeqCst;
+                self.cancel.running.store(ticket, SeqCst);
+                let r = if self.cancel.requested() { Err(Error::Message(CANCELLED.into())) } else { self.handle_request(req) };
+                self.cancel.running.store(0, SeqCst);
                 let _ = reply.send(r);
                 // A request another client sent while this one's func-eval ran.
                 while !self.postponed.is_empty() {
@@ -873,7 +1324,40 @@ impl Controller {
     }
 
     fn emit(&self, ev: DebugEvent) {
+        // A restart ends one process and starts the next in the same session: the client
+        // must not hear that the session is over (`restart`).
+        if self.restarting && matches!(ev, DebugEvent::Exited { .. } | DebugEvent::Terminated) {
+            return;
+        }
         let _ = self.events.send(ev);
+    }
+
+    /// DAP `restart` (`supportsRestartRequest`): the program ended and started again in the
+    /// same session, with the configuration the client sends (`launch`), or, for a session
+    /// that attached, detached and attached again to the same process (`attach`, `None`).
+    /// What the client set -- breakpoints, function breakpoints, exception filters -- is
+    /// kept and binds again as modules load, with hit counts starting over, because DAP's
+    /// restart sends none of it again; `configurationDone` stands, so the new process is not
+    /// held for it. What belonged to the old process goes: bindings, instruction breakpoints
+    /// (native offsets of code that no longer exists), a trace, goto targets. The old
+    /// process's `exited` and `terminated` are not sent: to the client the session goes on.
+    fn restart(&mut self, launch: Option<LaunchConfig>) -> Result<Reply> {
+        let attached = match &self.state {
+            State::Running(p) => p.by_pid.then(|| pid_of(&p.attached.process)).flatten().map(|pid| (pid, p.cfg.clone())),
+            State::Stopped(s) => s.process.by_pid.then(|| pid_of(&s.process.attached.process)).flatten().map(|pid| (pid, s.process.cfg.clone())),
+            _ => None,
+        };
+        self.restarting = true;
+        self.disconnect(attached.is_none());
+        self.restarting = false;
+        self.breakpoints.forget_process();
+        self.goto_places.clear();
+        self.state = State::Idle;
+        match (launch, attached) {
+            (Some(cfg), None) => self.launch(cfg, None),
+            (_, Some((pid, cfg))) => self.attach(pid, cfg.just_my_code, cfg.step_filtering, cfg.func_eval),
+            (None, None) => Err(Error::State("restart needs the launch configuration".into())),
+        }
     }
 
     // -------------------------------------------------------------- continue
@@ -1030,6 +1514,21 @@ impl Controller {
         let _ = com_call!(thread, GetID, &mut thread_id);
         self.generation += 1;
         let return_value = process.return_value.take();
+        // A step over's calls are listed at the step's own stop, on the frame it stepped in;
+        // any other stop (a breakpoint or an exception in a callee, a pause, a step that
+        // left the method -- which has its own `$returnValue`) drops them. Either way the
+        // watch's breakpoints go with it.
+        let step_returned = match process.return_watch.take() {
+            Some(mut watch) if reason == StopReason::Step && return_value.is_none() && watch.thread_id() == thread_id => {
+                let frames = frames::walk(&thread, &process.modules).unwrap_or_default();
+                if frames.first().is_some_and(|top| watch.is_frame(top, frames.len())) {
+                    watch.take_returned()
+                } else {
+                    Vec::new()
+                }
+            }
+            _ => Vec::new(),
+        };
         let stopped = Stopped {
             process,
             thread,
@@ -1041,6 +1540,7 @@ impl Controller {
             walked: HashMap::new(),
             values: ValueTable::new(self.generation),
             return_value,
+            step_returned,
         };
         self.state = State::Stopped(stopped);
         trace(|| format!("Stopped {reason:?} on thread {thread_id}"));
@@ -1067,8 +1567,19 @@ impl Controller {
                 self.emit(DebugEvent::ThreadExited(id));
             }
             EventKind::LoadModule { module, .. } => self.on_load_module(process, module)?,
-            EventKind::UnloadModule { module, .. } => process.modules.remove(module),
+            EventKind::UnloadModule { module, .. } => {
+                if let Some(idx) = process.modules.remove(module) {
+                    self.emit(DebugEvent::ModuleRemoved(process.modules.get(idx).unwrap().summary(idx)));
+                }
+            }
             EventKind::Breakpoint { thread, breakpoint, .. } => {
+                // A step over's return-address breakpoint (`returns.rs`): read, never a stop.
+                // First, and by COM identity: its offset is native and may equal an IL
+                // offset an async step's or a line's breakpoint is matched on.
+                if let Some(watch) = process.return_watch.as_mut().filter(|w| w.owns(breakpoint)) {
+                    watch.hit(breakpoint, thread, &process.modules);
+                    return Ok(None);
+                }
                 if let Some(outcome) = async_breakpoint(process, thread, breakpoint)? {
                     return Ok(outcome);
                 }
@@ -1085,7 +1596,7 @@ impl Controller {
                 // func-eval, which needs the process in hand: the hit is left for
                 // `handle_event` -- or, while a func-eval is pumping events, for after it.
                 // Under `never` nothing runs and the gates are read here, as before.
-                let gated = ids.iter().any(|id| self.breakpoints.gate_of(*id).is_some_and(|g| g.condition.is_some() || g.log_message.is_some()));
+                let gated = ids.iter().any(|id| self.breakpoints.gate_of(*id).is_some_and(|g| g.condition.is_some() || g.log_message.is_some() || g.trace));
                 if gated && process.func_eval.mode != FuncEvalMode::Never {
                     let work = GateWork { thread: thread.clone(), ids };
                     if self.evaluating {
@@ -1096,9 +1607,18 @@ impl Controller {
                     }
                     return Ok(None);
                 }
-                let stop_ids = self.run_gates(&mut (), ids, |_, _, cond| condition_holds(cond, thread, &process.modules), |this, _, id, message| this.log_point(id, message, thread, &process.modules));
+                let stop_ids = self.run_gates(
+                    &mut (),
+                    ids,
+                    |_, _, cond| condition_holds(cond, thread, &process.modules),
+                    |this, _, id, message| this.log_point(id, message, thread, &process.modules),
+                    |_, _, expressions| {
+                        let top = frames::top(thread, &process.modules).ok().flatten();
+                        (thread_id_of(thread), expressions.iter().map(|e| crate::agent::Cell::from_hole(hole(e, top.as_ref(), &process.modules))).collect())
+                    },
+                );
                 if !stop_ids.is_empty() {
-                    return Ok(Some((thread.clone(), StopReason::Breakpoint(stop_ids))));
+                    return Ok(Some((thread.clone(), self.breakpoint_reason(stop_ids))));
                 }
                 // Nothing to stop for: every id was gated off, logged, or no longer ours.
             }
@@ -1108,18 +1628,24 @@ impl Controller {
                 // the runtime will read what the callee returned (`$returnValue`). Read it
                 // only for the stop that is reported: a follow-up step moves off it.
                 process.return_value = None;
-                if let Some(plan) = process.step_plan.take() {
+                if let Some(mut plan) = process.step_plan.take() {
                     let follow_up = step_follow_up(process, thread, *reason, &plan);
                     trace(|| {
                         let top = frames::walk(thread, &process.modules).ok().and_then(|f| f.into_iter().next());
                         let (name, ip, line) = top.map(|t| (t.name, t.ip, t.line)).unwrap_or_default();
                         format!("StepComplete reason={reason} plan={:?} filtered={} at {name} IL_{ip:04X} line {line} -> {:?}", plan.kind, plan.filtered, follow_up.as_ref().map(|f| f.map(|(k, r, filt)| format!("{k:?} {r:?} filtered={filt}"))))
                     });
+                    // A step into a chosen call: where the ordinary step would stop, go on
+                        // unless this is the call (`target_follow_up`).
+                    let follow_up = match (follow_up, plan.target.as_mut()) {
+                        (Ok(None), Some(target)) => Ok(target_follow_up(process, thread, target)),
+                        (other, _) => other,
+                    };
                     match follow_up {
                         Ok(Some((kind, range, filtered))) => {
                             let stepper = make_stepper(thread, kind, range)?;
                             process.steppers.push(stepper);
-                            process.step_plan = Some(StepPlan { kind: plan.kind, start: plan.start, filtered });
+                            process.step_plan = Some(StepPlan { kind: plan.kind, start: plan.start, filtered, target: plan.target.clone() });
                             return Ok(None);
                         }
                         Ok(None) => {}
@@ -1141,8 +1667,8 @@ impl Controller {
                 // one acted on; stopping here too would report one exception twice.
                 // netcoredbg calls this one obsolete and continues it.
             }
-            EventKind::Exception2 { thread, frame, event_type, .. } => {
-                if let Some(reason) = self.on_exception(process, thread, frame.as_ref(), *event_type)? {
+            EventKind::Exception2 { thread, frame, event_type, offset, .. } => {
+                if let Some(reason) = self.on_exception(process, thread, frame.as_ref(), *offset, *event_type)? {
                     return Ok(Some((thread.clone(), reason)));
                 }
             }
@@ -1160,7 +1686,7 @@ impl Controller {
     /// A `breakpoint` event that keeps the breakpoint verified and gives it a message:
     /// how a gate that could not be applied is reported, at the stop it takes instead.
     fn breakpoint_says(&self, id: u32, message: String) {
-        self.emit(DebugEvent::Breakpoint(BreakpointStatus { id, verified: true, line: self.breakpoints.line_of(id), message: Some(message), source: None }));
+        self.emit(DebugEvent::Breakpoint(BreakpointStatus { id, verified: true, line: self.breakpoints.line_of(id), column: None, message: Some(message), source: None }));
     }
 
     /// The gates of one breakpoint hit, id by id: the condition first (a hit it refuses is
@@ -1174,6 +1700,7 @@ impl Controller {
         ids: Vec<u32>,
         mut holds: impl FnMut(&mut Self, &mut C, &str) -> Result<bool>,
         mut log: impl FnMut(&mut Self, &mut C, u32, &str),
+        mut collect: impl FnMut(&mut Self, &mut C, &[String]) -> (u32, Vec<crate::agent::Cell>),
     ) -> Vec<u32> {
         let mut stop_ids = Vec::with_capacity(ids.len());
         for id in ids {
@@ -1183,6 +1710,15 @@ impl Controller {
                 match holds(self, cx, cond) {
                     Ok(true) => {}
                     Ok(false) => continue,
+                    // A trace's condition the same, its words the trace's end: the client
+                    // has no breakpoint by that id to hear them on.
+                    Err(e) if gate.trace => {
+                        if let Some(t) = self.trace.as_mut() {
+                            t.end.get_or_insert(crate::agent::TraceEnd::ConditionFailed(format!("the condition was '{cond}'; the error returned was '{e}'")));
+                        }
+                        stop_ids.push(id);
+                        continue;
+                    }
                     Err(e) => {
                         // netcoredbg's answer, and vsdbg's: a condition that cannot be
                         // evaluated stops, and the breakpoint says why, rather than the run
@@ -1210,6 +1746,20 @@ impl Controller {
                 log(self, cx, id, message);
                 continue;
             }
+            // A trace's hit (`agent.rs`): its row, from the holes a logpoint would fill; a
+            // stop only at the hit that fills the last row. A trace that has ended already
+            // (another thread's hit at the same synchronisation point) collects nothing.
+            if gate.trace {
+                let Some(expressions) = self.trace.as_ref().filter(|t| t.id == id && t.end.is_none()).map(|t| t.expressions.clone()) else { continue };
+                let (thread_id, cells) = collect(self, cx, &expressions);
+                let Some(t) = self.trace.as_mut() else { continue };
+                t.rows.push(crate::agent::TraceRow { hit: hits, thread_id, cells });
+                if t.rows.len() >= t.max_hits {
+                    t.end = Some(crate::agent::TraceEnd::MaxHits);
+                    stop_ids.push(id);
+                }
+                continue;
+            }
             stop_ids.push(id);
         }
         stop_ids
@@ -1225,6 +1775,16 @@ impl Controller {
     /// user's stop. The stop is a temporary one, taken apart again afterwards; its controller
     /// is the last callback's (a func-eval ends on its own `EvalComplete`), which is the one
     /// the caller then continues or stops on.
+    /// The reason a stop at breakpoint ids is reported with: an instruction breakpoint's
+    /// own when every id is one.
+    fn breakpoint_reason(&self, ids: Vec<u32>) -> StopReason {
+        if self.breakpoints.all_instructions(&ids) {
+            StopReason::InstructionBreakpoint(ids)
+        } else {
+            StopReason::Breakpoint(ids)
+        }
+    }
+
     fn gates_with_calls(&mut self, process: Process, controller: ComPtr<ICorDebugController>, work: GateWork) -> Gated {
         let thread_id = thread_id_of(&work.thread);
         let mut s = Stopped {
@@ -1238,14 +1798,24 @@ impl Controller {
             walked: HashMap::new(),
             values: ValueTable::new(self.generation),
             return_value: None,
+            step_returned: Vec::new(),
         };
-        let stop_ids = self.run_gates(&mut s, work.ids, |this, s, cond| this.condition_with_calls(s, cond), |this, s, id, message| this.log_point_with_calls(s, id, message));
+        let stop_ids = self.run_gates(
+            &mut s,
+            work.ids,
+            |this, s, cond| this.condition_with_calls(s, cond),
+            |this, s, id, message| this.log_point_with_calls(s, id, message),
+            |this, s, expressions| {
+                let top = s.walk(s.thread_id).ok().and_then(|f| f.first().copied());
+                (s.thread_id, expressions.iter().map(|e| crate::agent::Cell::from_hole(this.hole_with_calls(s, top, e))).collect())
+            },
+        );
         // The program went away while a condition's call ran: `on_exit` has said so.
         if !matches!(self.state, State::Transition) {
             return None;
         }
         let (process, controller) = s.resume();
-        let stop = (!stop_ids.is_empty()).then(|| (work.thread, StopReason::Breakpoint(stop_ids)));
+        let stop = (!stop_ids.is_empty()).then(|| (work.thread, self.breakpoint_reason(stop_ids)));
         Some((process, controller, stop))
     }
 
@@ -1261,31 +1831,43 @@ impl Controller {
     }
 
     /// A logpoint's hit with calls (`gates_with_calls`): each `{expr}` is its own request,
-    /// evaluated as a `repl` evaluate is and rendered as `log_point` renders it.
+    /// evaluated as a `repl` evaluate is and rendered as one is (step 4) -- a `ToString`
+    /// override or a `[DebuggerDisplay]` with a body is the value's text, its calls made in
+    /// the hole's own replay. `log_point` (`never`) renders with no code run, as before.
     fn log_point_with_calls(&mut self, s: &mut Stopped, id: u32, message: &str) {
-        let thread_id = s.thread_id;
-        let top = s.walk(thread_id).ok().and_then(|f| f.first().copied());
-        let text = logpoint::render(message, |expr| match top {
-            None => Err("no managed frame to evaluate in".to_string()),
-            Some(idx) => {
-                let _replay = funceval::ReplayGuard::open();
-                let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
-                    let frame = &s.frames[idx].1;
-                    let value = funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules))?;
-                    values::describe(&value, &s.process.modules, Some(&frame.frame)).map(|d| d.value)
-                });
-                match read {
-                    Ok(text) => Ok(text),
-                    Err(Error::Synthetic { value, .. }) => Ok(value),
-                    Err(e) => Err(e.to_string()),
-                }
-            }
-        });
+        let top = s.walk(s.thread_id).ok().and_then(|f| f.first().copied());
+        let text = logpoint::render(message, |expr| self.hole_with_calls(s, top, expr));
         let (source, line) = match top {
             Some(idx) => (s.frames[idx].1.source_path.clone(), Some(s.frames[idx].1.line).filter(|l| *l > 0)),
             None => (None, None),
         };
         self.emit(DebugEvent::Log { text: format!("{text}\n"), source, line: line.or_else(|| self.breakpoints.line_of(id)) });
+    }
+
+    /// One logpoint `{hole}` with calls (`log_point_with_calls`), and one cell of a trace's
+    /// row (`agent.rs`): evaluated in the frame `top` indexes as a `repl` evaluate is, and
+    /// rendered as one is (step 4); the refusal's text where it is refused.
+    fn hole_with_calls(&mut self, s: &mut Stopped, top: Option<usize>, expr: &str) -> std::result::Result<String, String> {
+        let Some(idx) = top else { return Err("no managed frame to evaluate in".to_string()) };
+        let thread_id = s.frames[idx].0;
+        with_specifier(expr, |expr| {
+            let _replay = funceval::ReplayGuard::open();
+            let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(expr), Vec::new(), |s| {
+                let frame = &s.frames[idx].1;
+                match funceval::with_calls(|| eval::evaluate(expr, frame, &s.process.modules)) {
+                    // A struct copy's presentation, rendered as an evaluate renders it.
+                    Err(Error::Copy(copy)) => Ok((funceval::as_rendering(|| values::copy_text(&copy, &s.process.modules, Some(&frame.frame))), copy.type_name.clone())),
+                    Err(e) => Err(e),
+                    Ok(value) => funceval::as_rendering(|| values::describe(&value, &s.process.modules, Some(&frame.frame))).map(|d| (d.value, d.type_name)),
+                }
+            });
+            match read {
+                Ok(read) => Ok(read),
+                Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
+                Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
+                Err(e) => Err(e.to_string()),
+            }
+        })
     }
 
     /// The hits held while code ran in the program, before the process is resumed: a stop
@@ -1318,15 +1900,8 @@ impl Controller {
     /// a watch; one the evaluator refuses is rendered as its refusal, in braces, so the
     /// line is still written (`logpoint.rs`).
     fn log_point(&self, id: u32, message: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) {
-        let top = frames::walk(thread, modules).ok().and_then(|f| f.into_iter().next());
-        let text = logpoint::render(message, |expr| match &top {
-            None => Err("no managed frame to evaluate in".to_string()),
-            Some(frame) => match eval::evaluate(expr, frame, modules) {
-                Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| d.value).map_err(|e| e.to_string()),
-                Err(Error::Synthetic { value, .. }) => Ok(value),
-                Err(e) => Err(e.to_string()),
-            },
-        });
+        let top = frames::top(thread, modules).ok().flatten();
+        let text = logpoint::render(message, |expr| hole(expr, top.as_ref(), modules));
         let (source, line) = match &top {
             Some(frame) => (frame.source_path.clone(), Some(frame.line).filter(|l| *l > 0)),
             None => (None, None),
@@ -1346,11 +1921,35 @@ impl Controller {
     fn on_load_module(&mut self, process: &mut Process, raw: &ComPtr<ICorDebugModule>) -> Result<()> {
         let path = crate::metadata::module_name(raw)?;
         let is_program = launch::same_file(Path::new(&path), &process.cfg.program);
-        let symbols = if is_program { self.program_symbols.take().map(|(_, p)| p) } else { None };
-        let module = Module::load(raw.clone(), symbols)?;
-        module.apply_jmc(process.cfg.just_my_code);
-        self.emit(DebugEvent::Module { name: module.name.clone(), path: module.path.clone(), symbols: module.pdb.is_some() });
+        let symbols = if is_program {
+            match (self.program_symbols.take(), self.program_pdb.take()) {
+                (Some((_, pdb)), Some(pdb_path)) => Some((pdb_path, pdb)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let mut module = Module::load(raw.clone(), symbols)?;
+        // No symbols beside it: a symbol server or search path may have them, when the
+        // configuration names one -- and only with just-my-code off, since with it on a
+        // module that is not the user's is never stopped in (`symbols.rs`).
+        if module.pdb.is_none() && !module.dynamic && !module.in_memory && !process.cfg.just_my_code {
+            let (found, problems) = crate::symbols::find_symbols(Path::new(&module.path), process.modules.symbol_settings());
+            for problem in problems {
+                self.emit(DebugEvent::Log { text: format!("hexdbg: symbols for {}: {problem}\n", module.name), source: None, line: None });
+            }
+            if let Some((from, pdb)) = found {
+                self.emit(DebugEvent::Log { text: format!("hexdbg: loaded symbols for {} from {}\n", module.name, from.display()), source: None, line: None });
+                module.attach_found_symbols(from, pdb);
+            }
+        }
+        module.apply_jmc(process.cfg.just_my_code, process.modules.symbol_settings().suppress_jit_optimizations);
+        module.read_optimized();
         let idx = process.modules.add(module);
+        self.emit(DebugEvent::Module(process.modules.get(idx).unwrap().summary(idx)));
+        for source in process.modules.announce_sources(idx) {
+            self.emit(DebugEvent::LoadedSource(source));
+        }
         let module = process.modules.get(idx).unwrap();
         for status in self.breakpoints.bind_module(idx, module) {
             self.emit(DebugEvent::Breakpoint(status));
@@ -1372,7 +1971,11 @@ impl Controller {
     }
 
     fn on_exit(&mut self, process: &ComPtr<ICorDebugProcess>) {
+        self.children = None;
         let code = exit_code(process);
+        if let Some(t) = self.trace.as_mut() {
+            t.end.get_or_insert(crate::agent::TraceEnd::Exited(code));
+        }
         self.state = State::Exited;
         self.emit(DebugEvent::Exited { code });
         self.emit(DebugEvent::Terminated);
@@ -1382,8 +1985,18 @@ impl Controller {
 
     fn handle_request(&mut self, req: Request) -> Result<Reply> {
         match req {
-            Request::Launch(cfg) => self.launch(cfg),
+            Request::Launch(cfg) => self.launch(cfg, None),
+            Request::LaunchHeld(cfg, held) => self.launch(cfg, Some(held)),
             Request::Attach { pid, just_my_code, step_filtering, func_eval } => self.attach(pid, just_my_code, step_filtering, func_eval),
+            Request::Restart { launch } => self.restart(launch),
+            Request::SymbolSettings(settings) => {
+                self.symbol_settings = settings;
+                Ok(Reply::Done)
+            }
+            Request::AutoAttachChildren(on) => {
+                self.watch_children = on;
+                Ok(Reply::Done)
+            }
             Request::FuncEvalSettings => match &self.state {
                 State::Running(p) => Ok(Reply::FuncEvalSettings(p.func_eval.clone())),
                 State::Stopped(s) => Ok(Reply::FuncEvalSettings(s.process.func_eval.clone())),
@@ -1396,15 +2009,48 @@ impl Controller {
                 self.program_symbols = symbols;
                 Ok(Reply::Breakpoints(statuses))
             }
+            Request::SetInstructionBreakpoints(requests) => {
+                let statuses = match &mut self.state {
+                    State::Stopped(s) => {
+                        let tid = s.thread_id;
+                        let _ = s.walk(tid);
+                        let mut index = crate::disasm::CodeIndex::of_frames(s.frames.iter().map(|(_, f)| f));
+                        index.add_all_callees(&s.process.modules);
+                        let process = s.process.attached.process.clone();
+                        self.breakpoints.set_instructions(&requests, |address| index.site(&process, address))
+                    }
+                    _ => self.breakpoints.set_instructions(&requests, |address| {
+                        Err(format!("0x{address:x}: an instruction breakpoint is bound at a stop, where the engine knows which method's code the address is in"))
+                    }),
+                };
+                Ok(Reply::Breakpoints(statuses))
+            }
             Request::SetFunctionBreakpoints(requests) => {
                 let statuses = self.synchronised(|this, modules| this.breakpoints.set_functions(&requests, modules));
                 Ok(Reply::Breakpoints(statuses))
             }
+            Request::RestartFrame { frame_id } => self.restart_frame(frame_id),
             Request::BreakpointLocations { path, line, end_line } => {
                 // A read over the symbols, so no stop is needed to answer it.
                 let empty = Modules::default();
                 let modules = self.modules().unwrap_or(&empty);
                 Ok(Reply::BreakpointLocations(Breakpoints::locations(&path, line, end_line, modules, self.program_symbols.as_ref())))
+            }
+            Request::Modules { start, count } => {
+                // Recorded as each module loaded, so no stop is needed to answer.
+                let all = self.modules().map(Modules::summaries).unwrap_or_default();
+                let total = all.len();
+                let modules = all.into_iter().skip(start).take(if count == 0 { usize::MAX } else { count }).collect();
+                Ok(Reply::Modules { modules, total })
+            }
+            Request::LoadedSources => Ok(Reply::Sources(self.modules().map(Modules::loaded_sources).unwrap_or_default())),
+            Request::Location { reference } => {
+                let s = self.stopped_mut()?;
+                s.values.location(reference).cloned().map(Reply::Location).ok_or_else(|| Error::Message(format!("no location has reference {reference} at this stop")))
+            }
+            Request::Source { reference, path } => {
+                let empty = Modules::default();
+                Ok(Reply::Source(self.modules().unwrap_or(&empty).source_text(reference, path.as_deref())?))
             }
             Request::ConfigurationDone => {
                 self.config_done = true;
@@ -1454,10 +2100,12 @@ impl Controller {
                             id: s.frame_id(i),
                             name: info.name.clone(),
                             source: info.source_path.clone(),
+                            source_reference: info.module.zip(info.document).and_then(|(m, d)| s.process.modules.source_reference(m, d)),
                             line: info.line,
                             column: info.column,
                             end_line: info.end_line,
                             end_column: info.end_column,
+                            instruction_pointer: crate::disasm::native_ip(&info.frame),
                         }
                     })
                     .collect();
@@ -1480,9 +2128,29 @@ impl Controller {
             }
             Request::Evaluate { expression, frame_id, context } => {
                 let mut s = self.take_stopped()?;
-                let r = self.evaluate(&mut s, expression, frame_id, context);
+                let r = self.evaluate_formatted(&mut s, expression, frame_id, context);
                 self.put_back(s);
                 r.map(Reply::Evaluate)
+            }
+            Request::Completions { frame_id, text, column } => {
+                let s = self.stopped_mut()?;
+                s.completions(frame_id, &text, column).map(Reply::Completions)
+            }
+            Request::Formatted { hex, request } => {
+                let answer = self.handle_request(*request)?;
+                Ok(match answer {
+                    Reply::Variables(mut vars) if hex => {
+                        format::hex_all(&mut vars);
+                        Reply::Variables(vars)
+                    }
+                    Reply::Evaluate(v) if hex => {
+                        let mut one = [v];
+                        format::hex_all(&mut one);
+                        let [v] = one;
+                        Reply::Evaluate(v)
+                    }
+                    other => other,
+                })
             }
             // Step 5 of section 8 question 10: a set is the user's explicit act, so in a mode
             // that makes calls what it needs run in the program runs (a setter, a new
@@ -1530,57 +2198,27 @@ impl Controller {
                 let raw_frame = s.frames[idx].1.frame.clone();
                 Ok(Reply::Evaluate(values::variable(expression, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
             }
-            Request::Continue => {
-                let s = self.take_stopped()?;
-                let thread_id = s.thread_id;
-                let (process, controller) = s.resume();
-                // Another thread's hit from the same synchronisation point, or one that
-                // arrived while code ran in the program: report it without resuming, since
-                // the process has not run since -- a hit whose gates were deferred has them
-                // run first (`next_held`).
-                let Some((process, controller, held)) = self.next_held(process, controller) else {
-                    return Ok(Reply::Done);
-                };
-                if let Some((thread, reason)) = held {
-                    self.emit(DebugEvent::Continued { thread_id });
-                    self.stop_on(process, thread, controller, reason);
-                    return Ok(Reply::Done);
-                }
-                self.state = State::Running(process);
-                self.continue_on(&controller)?;
-                self.emit(DebugEvent::Continued { thread_id });
-                Ok(Reply::Done)
-            }
+            Request::Continue => self.resume().map(|()| Reply::Done),
             Request::Step { kind, thread_id } => self.step(kind, thread_id),
-            Request::Pause => {
-                let state = std::mem::replace(&mut self.state, State::Transition);
-                let State::Running(process) = state else {
-                    self.state = state;
-                    return Err(Error::State("the program is not running".into()));
-                };
-                let raw = process.attached.process.clone();
-                if let Err(e) = com_call!(raw, base.Stop, 0) {
-                    self.state = State::Running(process);
-                    return Err(e.into());
+            Request::StepInstruction { kind, thread_id } => self.step_instruction(kind, thread_id),
+            Request::StepInTargets { frame_id } => {
+                let s = self.stopped_mut()?;
+                let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
+                if s.frames[idx].1.logical.is_some() {
+                    return Err(Error::Message(LOGICAL_FRAME_NOT_LIVE.into()));
                 }
-                let (thread_id, thread) = process.threads.first().cloned().ok_or_else(|| Error::State("no managed thread to report".into()))?;
-                let controller = raw.cast::<ICorDebugController>()?;
-                self.generation += 1;
-                self.state = State::Stopped(Stopped {
-                    process,
-                    thread,
-                    thread_id,
-                    controller,
-                    reason: StopReason::Pause,
-                    generation: self.generation,
-                    frames: Vec::new(),
-                    walked: HashMap::new(),
-                    values: ValueTable::new(self.generation),
-                    return_value: None,
-                });
-                self.emit(DebugEvent::Stopped { reason: StopReason::Pause, thread_id });
-                Ok(Reply::Done)
+                let targets = call_targets(&s.frames[idx].1, &s.process);
+                Ok(Reply::StepInTargets(targets.into_iter().enumerate().map(|(i, t)| StepInTarget { id: i as u32, label: t.label }).collect()))
             }
+            Request::StepInTarget { thread_id, target_id } => self.step_into_target(thread_id, target_id),
+            Request::Pause => self.pause().map(|()| Reply::Done),
+            Request::Snapshot { thread_id, frames, depth, budget } => {
+                let mut s = self.take_stopped()?;
+                let r = self.snapshot(&mut s, thread_id, frames, depth, budget);
+                self.put_back(s);
+                r.map(Reply::Snapshot)
+            }
+            Request::Trace(spec) => self.trace(spec).map(Reply::Trace),
             Request::Disconnect { terminate } => {
                 self.disconnect(terminate);
                 Ok(Reply::Done)
@@ -1595,7 +2233,397 @@ impl Controller {
                 self.put_back(s);
                 r.map(Reply::ExceptionInfo)
             }
+            Request::GotoTargets { path, line, column } => self.goto_targets(&path, line, column).map(Reply::GotoTargets),
+            Request::Goto { thread_id, target_id } => self.goto(thread_id, target_id),
+            Request::ReadMemory { address, offset, count } => {
+                let s = self.stopped_mut()?;
+                memory::read(&s.process.attached.process, address, offset, count).map(Reply::Memory)
+            }
+            Request::WriteMemory { address, offset, data } => {
+                let s = self.stopped_mut()?;
+                let (address, bytes) = memory::write(&s.process.attached.process, &mut s.values, &s.process.modules, address, offset, &data)?;
+                Ok(Reply::Written { address, bytes })
+            }
+            Request::Disassemble { address, offset, instruction_offset, count } => {
+                let s = self.stopped_mut()?;
+                // The stopped thread's frames at least; any other thread the client has
+                // walked is known too.
+                let tid = s.thread_id;
+                s.walk(tid)?;
+                let mut index = crate::disasm::CodeIndex::of_frames(s.frames.iter().map(|(_, f)| f));
+                crate::disasm::disassemble(&s.process.attached.process, &mut index, &s.process.modules, address, offset, instruction_offset, count).map(Reply::Disassembly)
+            }
         }
+    }
+
+    /// `continue`: resume from the stop -- or report the next stop held behind it without
+    /// resuming, since the process has not run since: another thread's hit from the same
+    /// synchronisation point, or one that arrived while code ran in the program (a hit whose
+    /// gates were deferred has them run first, `next_held`).
+    fn resume(&mut self) -> Result<()> {
+        let s = self.take_stopped()?;
+        let thread_id = s.thread_id;
+        let (process, controller) = s.resume();
+        let Some((process, controller, held)) = self.next_held(process, controller) else {
+            return Ok(());
+        };
+        if let Some((thread, reason)) = held {
+            self.emit(DebugEvent::Continued { thread_id });
+            self.stop_on(process, thread, controller, reason);
+            return Ok(());
+        }
+        self.state = State::Running(process);
+        self.continue_on(&controller)?;
+        self.emit(DebugEvent::Continued { thread_id });
+        Ok(())
+    }
+
+    /// `pause`: stop the running process and report it stopped on its first thread.
+    fn pause(&mut self) -> Result<()> {
+        let state = std::mem::replace(&mut self.state, State::Transition);
+        let State::Running(process) = state else {
+            self.state = state;
+            return Err(Error::State("the program is not running".into()));
+        };
+        let raw = process.attached.process.clone();
+        if let Err(e) = com_call!(raw, base.Stop, 0) {
+            self.state = State::Running(process);
+            return Err(e.into());
+        }
+        let (thread_id, thread) = process.threads.first().cloned().ok_or_else(|| Error::State("no managed thread to report".into()))?;
+        let controller = raw.cast::<ICorDebugController>()?;
+        // A pause ends a step over as any stop does: its return watch goes (`stop_on`).
+        let mut process = process;
+        process.return_watch = None;
+        self.generation += 1;
+        self.state = State::Stopped(Stopped {
+            process,
+            thread,
+            thread_id,
+            controller,
+            reason: StopReason::Pause,
+            generation: self.generation,
+            frames: Vec::new(),
+            walked: HashMap::new(),
+            values: ValueTable::new(self.generation),
+            return_value: None,
+            step_returned: Vec::new(),
+        });
+        self.emit(DebugEvent::Stopped { reason: StopReason::Pause, thread_id });
+        Ok(())
+    }
+
+    // -------------------------------------------------------------- the agent surface
+
+    /// `Request::Snapshot` (`agent.rs`): the frames, then each frame's locals as the
+    /// variables tree lists them, each row expanded through `variables` -- the request a
+    /// client's click sends, under the same func-eval rules -- to `depth` levels below the
+    /// locals. A lazy row (an offer the setting made instead of a call) is shown as offered
+    /// and not opened, since opening it is what runs the call; `Raw View` and `Static
+    /// members` are listed and not opened. Reading stops once the budget is spent.
+    fn snapshot(&mut self, s: &mut Stopped, thread_id: Option<u32>, frames: usize, depth: usize, budget: usize) -> Result<String> {
+        use crate::agent::{Budget, MIN_SNAPSHOT_BUDGET};
+        if budget < MIN_SNAPSHOT_BUDGET {
+            return Err(Error::Message(format!("a snapshot's budget is at least {MIN_SNAPSHOT_BUDGET} characters; {budget} was asked for")));
+        }
+        let thread_id = thread_id.unwrap_or(s.thread_id);
+        let indices = s.walk(thread_id)?;
+        let shown = frames.min(indices.len());
+        let mut out = Budget::new(budget);
+        let stop = if thread_id == s.thread_id { format!(" stopped ({})", reason_text(&s.reason)) } else { String::new() };
+        out.line(format!("thread {thread_id}{stop}; {shown} of {} frames, depth {depth}", indices.len()));
+        for (n, &idx) in indices.iter().take(frames).enumerate() {
+            let info = &s.frames[idx].1;
+            let at = match &info.source_path {
+                Some(path) if info.line > 0 => format!(" at {path}:{}", info.line),
+                _ => String::new(),
+            };
+            if !out.line(format!("#{n} {}{at}", info.name)) {
+                break;
+            }
+            let reference = s.values.add(Node::Locals { frame: idx });
+            match self.variables(s, reference, 0, None) {
+                Ok(locals) => self.snapshot_rows(s, &locals, 1, depth, &mut out),
+                Err(e) => {
+                    out.line(format!("  <unavailable: {e}>"));
+                }
+            }
+            if out.full() {
+                break;
+            }
+        }
+        Ok(out.finish())
+    }
+
+    fn snapshot_rows(&mut self, s: &mut Stopped, rows: &[Variable], level: usize, depth: usize, out: &mut crate::agent::Budget) {
+        use crate::agent::{variable_line, SNAPSHOT_CHILDREN};
+        for v in rows {
+            let grouping = v.type_name.is_empty() && v.value.is_empty() && (v.name == "Raw View" || v.name == "Static members");
+            let open = v.reference != 0 && !v.lazy && !grouping && level <= depth;
+            if !out.line(variable_line(level, &v.name, &v.type_name, &v.value, v.reference != 0 && !open, v.lazy)) {
+                return;
+            }
+            if !open {
+                continue;
+            }
+            match self.variables(s, v.reference, 0, Some(SNAPSHOT_CHILDREN)) {
+                Ok(children) => {
+                    let listed = children.len().min(SNAPSHOT_CHILDREN);
+                    self.snapshot_rows(s, &children[..listed], level + 1, depth, out);
+                    let elements = v.indexed.map_or(0, |n| n as usize);
+                    let unlisted = (children.len() - listed).max(elements.saturating_sub(SNAPSHOT_CHILDREN));
+                    if unlisted > 0 && !out.full() {
+                        out.line(format!("{}... ({unlisted} more not shown)", "  ".repeat(level + 1)));
+                    }
+                }
+                Err(e) => {
+                    out.line(format!("{}<unavailable: {e}>", "  ".repeat(level + 1)));
+                }
+            }
+            if out.full() {
+                return;
+            }
+        }
+    }
+
+    /// `Request::Trace` (`agent.rs`): bind the line as a breakpoint whose gate collects a
+    /// row (`run_gates`), resume, and pump events here until the trace ends -- the rows full
+    /// (the program stopped at that hit), the program gone, another stop, the timeout or a
+    /// cancel (the program paused) -- then unbind it and answer the table.
+    fn trace(&mut self, spec: crate::agent::TraceSpec) -> Result<crate::agent::TraceTable> {
+        use crate::agent::{TraceTable, MAX_TRACE_HITS};
+        if spec.max_hits == 0 || spec.max_hits > MAX_TRACE_HITS {
+            return Err(Error::Message(format!("a trace's max_hits is from 1 to {MAX_TRACE_HITS}; {} was asked for", spec.max_hits)));
+        }
+        let stopped = match &self.state {
+            State::Stopped(_) => true,
+            State::Running(_) if self.config_done => false,
+            State::Running(_) => return Err(Error::State("the program is held for configuration; send configurationDone before a trace".into())),
+            _ => return Err(Error::State("no program to trace: launch or attach first".into())),
+        };
+        let just_my_code = self.launch_cfg.as_ref().map(|c| c.just_my_code).unwrap_or(true);
+        let symbols = self.program_symbols.take();
+        let condition = spec.condition.clone().filter(|c| !c.trim().is_empty());
+        let status = self.synchronised(|this, modules| this.breakpoints.set_trace(&spec.path, spec.line, condition, modules, symbols.as_ref(), just_my_code));
+        self.program_symbols = symbols;
+        if !status.verified {
+            self.synchronised(|this, _| this.breakpoints.clear_trace());
+            return Err(Error::Message(format!("{}:{} cannot be traced: {}", spec.path, spec.line, status.message.unwrap_or_else(|| "the line does not bind".into()))));
+        }
+        self.trace = Some(TraceRun { id: status.id, expressions: spec.expressions.clone(), max_hits: spec.max_hits, rows: Vec::new(), end: None });
+        let ran = self.run_trace(stopped, spec.timeout);
+        self.synchronised(|this, _| this.breakpoints.clear_trace());
+        let run = self.trace.take().expect("the trace's own state");
+        ran?;
+        Ok(TraceTable {
+            source: status.source.unwrap_or(spec.path),
+            line: status.line.unwrap_or(spec.line),
+            expressions: run.expressions,
+            rows: run.rows,
+            end: run.end.unwrap_or(crate::agent::TraceEnd::Exited(0)),
+        })
+    }
+
+    fn run_trace(&mut self, stopped: bool, timeout: Duration) -> Result<()> {
+        use crate::agent::TraceEnd;
+        if stopped {
+            self.resume()?;
+        }
+        let deadline = Instant::now() + timeout;
+        loop {
+            let ended = match &self.state {
+                State::Stopped(s) => Some(TraceEnd::Stopped(reason_text(&s.reason))),
+                // `on_exit` has recorded the code.
+                State::Exited | State::Idle => Some(TraceEnd::Exited(0)),
+                _ => None,
+            };
+            if let Some(end) = ended {
+                self.trace.as_mut().expect("a trace").end.get_or_insert(end);
+                return Ok(());
+            }
+            let interrupted = if self.cancel.requested() {
+                Some(TraceEnd::Cancelled)
+            } else if Instant::now() >= deadline {
+                Some(TraceEnd::TimedOut)
+            } else {
+                None
+            };
+            if let Some(end) = interrupted {
+                self.trace.as_mut().expect("a trace").end = Some(end);
+                return self.pause();
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.msgs.recv_timeout(left.min(CANCEL_POLL)) {
+                Ok(Msg::Event(ev)) => self.handle_event(ev),
+                Ok(Msg::Output(chunk)) => self.emit(DebugEvent::Output(chunk)),
+                Ok(request @ Msg::Request(..)) => self.postponed.push(request),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Err(Error::State("the engine's channel closed during a trace".into())),
+            }
+        }
+    }
+
+    // -------------------------------------------------------------- set next statement
+
+    /// DAP `gotoTargets`. The request names a line and no thread, and VS Code's "Jump to
+    /// Cursor" then sends `goto` for the thread of the frame it has focused, which is the
+    /// stopped thread unless the user picked another; so the stopped thread's top method is
+    /// preferred: when it has a statement on the line, only its statements are offered, and
+    /// a line a lambda shares with the statement around it offers the one `goto` can move
+    /// to. Otherwise every method's statements on the line are, for a thread stopped in one
+    /// of them, and `goto` refuses the rest by name. VS Code sends the cursor's column, and
+    /// lists the targets for a pick when there is more than one; a column inside a
+    /// statement answers that statement alone, so a cursor on `i++` of a `for` header moves
+    /// there without asking.
+    fn goto_targets(&mut self, path: &str, line: u32, column: Option<u32>) -> Result<Vec<GotoTarget>> {
+        let current = match &mut self.state {
+            State::Stopped(s) => {
+                let tid = s.thread_id;
+                s.walk(tid).ok().and_then(|indices| indices.first().copied()).and_then(|i| {
+                    let f = &s.frames[i].1;
+                    f.module.map(|m| (m, f.method_token))
+                })
+            }
+            _ => None,
+        };
+        let modules = self.modules().ok_or_else(|| Error::State("no program is running; a goto target is a place in its loaded code".into()))?;
+        let mut found: Vec<(GotoPlace, Option<std::rc::Rc<String>>)> = Vec::new();
+        for (module_idx, doc) in modules.find_document(path) {
+            let Some(pdb) = modules.get(module_idx).and_then(|m| m.pdb.as_ref()) else { continue };
+            let source = pdb.documents().get(doc).and_then(|d| std::fs::read_to_string(&d.name).ok()).map(std::rc::Rc::new);
+            for (token, point) in pdb.statements_on_line(doc, line) {
+                found.push((GotoPlace::new(modules, module_idx, token, point), source.clone()));
+            }
+        }
+        if let Some((module, token)) = current {
+            if found.iter().any(|(p, _)| (p.module, p.method_token) == (module, token)) {
+                found.retain(|(p, _)| (p.module, p.method_token) == (module, token));
+            }
+        }
+        if let Some(column) = column {
+            // The innermost statement the cursor is in, when it is in one.
+            let inner = found
+                .iter()
+                .filter(|(p, _)| goto::covers(&p.point, line, column))
+                .min_by_key(|(p, _)| (p.point.end_line - p.point.start_line, p.point.end_column as i64 - p.point.start_column as i64))
+                .map(|(p, _)| p.clone());
+            if let Some(inner) = inner {
+                found.retain(|(p, _)| p.same_place(&inner));
+            }
+        }
+        let several_methods = found.windows(2).any(|w| (w[0].0.module, w[0].0.method_token) != (w[1].0.module, w[1].0.method_token));
+        let mut targets = Vec::with_capacity(found.len());
+        for (place, source) in found {
+            let label = place.label(source.as_deref().map(String::as_str), several_methods);
+            let id = match self.goto_places.iter().position(|p| p.same_place(&place)) {
+                Some(i) => i + 1,
+                None => {
+                    self.goto_places.push(place.clone());
+                    self.goto_places.len()
+                }
+            };
+            targets.push(place.target(id as u32, label));
+        }
+        Ok(targets)
+    }
+
+    /// DAP `goto`: move a thread's next statement to a target, then report the stop again.
+    ///
+    /// Only within the method the thread is stopped in, and only its top frame: `SetIP` is
+    /// the runtime's for the leaf frame (`CordbJITILFrame::SetIP` refuses any other with
+    /// `CORDBG_E_SET_IP_NOT_ALLOWED_ON_NONLEAF_FRAME`), and a target in another method is
+    /// refused here, by name, before the runtime is asked. `CanSetIP` first, and its refusal
+    /// is the answer, named and in words (`goto::refusal`); a success it qualifies
+    /// (`CORDBG_S_BAD_START_SEQUENCE_POINT`, a thread stopped mid-statement) moves the thread
+    /// and says so in the console.
+    ///
+    /// The process does not run: the stop stays, with its controller, and is re-established
+    /// as a new one. `SetIP` throws the thread's frames away in the runtime
+    /// (`CordbThread::SetIP` ends in `CleanupStack`), so every frame and value handle the
+    /// stop holds goes, the generation moves on so every `frameId` and `variablesReference`
+    /// the client holds answers stale rather than with a value read from a neutered frame,
+    /// and `$returnValue` goes with the call site it belonged to. Then `stopped` with reason
+    /// `goto`, after the response (DAP: "the debug adapter first sends the response and then
+    /// a stopped event"; the DAP layer holds the wire for it).
+    fn goto(&mut self, thread_id: u32, target_id: u32) -> Result<Reply> {
+        let place = (target_id as usize)
+            .checked_sub(1)
+            .and_then(|i| self.goto_places.get(i))
+            .cloned()
+            .ok_or_else(|| Error::Message(format!("no goto target {target_id}; gotoTargets hands out the ids")))?;
+        self.set_next_statement(thread_id, place, StopReason::Goto)
+    }
+
+    /// DAP `restartFrame` (`supportsRestartFrame`), honestly: the top frame of a thread only,
+    /// moved to its method's first statement by `goto`'s `SetIP`, and the stop re-established
+    /// with reason `restart`. Its locals keep the values they have -- nothing re-runs their
+    /// initialisers -- and its arguments are as the method left them. A deeper frame is
+    /// refused: the runtime moves the leaf frame only (`CordbJITILFrame::SetIP`), and
+    /// ICorDebug has no way to drop the frames above one without running them.
+    fn restart_frame(&mut self, frame_id: u32) -> Result<Reply> {
+        let s = self.stopped_mut()?;
+        let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
+        let tid = s.frames[idx].0;
+        if s.walk(tid)?.first().copied() != Some(idx) {
+            return Err(Error::Message(format!(
+                "Only the top frame of a thread can be restarted: the runtime moves the leaf frame alone, and the frames above {} cannot be dropped without running them. Step out to it, then restart it.",
+                s.frames[idx].1.name
+            )));
+        }
+        let frame = &s.frames[idx].1;
+        let module = frame.module.ok_or_else(|| Error::Message(format!("{} has no module the debugger knows", frame.name)))?;
+        let point = s
+            .process
+            .modules
+            .get(module)
+            .and_then(|m| m.pdb.as_ref())
+            .and_then(|pdb| pdb.sequence_points(frame.method_token).iter().filter(|p| !p.hidden).min_by_key(|p| p.il_offset).copied())
+            .ok_or_else(|| Error::Message(format!("{} has no symbols to find its first statement by", frame.name)))?;
+        let place = GotoPlace::new(&s.process.modules, module, frame.method_token, point);
+        self.set_next_statement(tid, place, StopReason::Restart)
+    }
+
+    /// Move `thread_id`'s top frame to `place` (`goto`, `restartFrame`) and re-establish the
+    /// stop with `reason`.
+    fn set_next_statement(&mut self, thread_id: u32, place: GotoPlace, reason: StopReason) -> Result<Reply> {
+        let generation = self.generation + 1;
+        let s = self.stopped_mut()?;
+        let tid = if thread_id == 0 { s.thread_id } else { thread_id };
+        let top = s.walk(tid)?.first().copied().ok_or_else(|| Error::Message(format!("thread {tid} has no managed frame to move")))?;
+        let frame = &s.frames[top].1;
+        let at = place.position();
+        if (frame.module, frame.method_token) != (Some(place.module), place.method_token) {
+            return Err(Error::Message(format!(
+                "Cannot set the next statement to {at}: it is in {}, and thread {tid} is stopped in {}. The next statement can only be moved within the method a thread is stopped in.",
+                place.method, frame.name
+            )));
+        }
+        let il = frame.il_frame.clone().ok_or_else(|| Error::Message(format!("Cannot set the next statement to {at}: the top frame is not an IL frame")))?;
+        let can = unsafe { (il.vtbl().CanSetIP)(il.as_raw(), place.il_offset) };
+        if can < 0 {
+            return Err(Error::Message(format!("Cannot set the next statement to {at}: {}.", goto::refusal(can))));
+        }
+        let set = unsafe { (il.vtbl().SetIP)(il.as_raw(), place.il_offset) };
+        if set < 0 {
+            return Err(Error::Message(format!("Cannot set the next statement to {at}: {}.", goto::refusal(set))));
+        }
+        trace(|| format!("SetIP {} IL_{:04X} on thread {tid}: CanSetIP 0x{can:08X}, SetIP 0x{set:08X}", place.method, place.il_offset));
+        let thread = s.process.threads.iter().find(|(id, _)| *id == tid).map(|(_, t)| t.clone()).unwrap_or_else(|| s.thread.clone());
+        s.thread = thread;
+        s.thread_id = tid;
+        s.reason = reason.clone();
+        s.generation = generation;
+        s.frames.clear();
+        s.walked.clear();
+        s.values = ValueTable::new(generation);
+        s.return_value = None;
+        crate::returns::release(std::mem::take(&mut s.step_returned));
+        self.generation = generation;
+        if let Some(text) = goto::advisory(if can > 0 { can } else { set }) {
+            self.emit(DebugEvent::Log { text, source: None, line: None });
+        }
+        self.emit(DebugEvent::Stopped { reason, thread_id: tid });
+        Ok(Reply::Done)
     }
 
     /// One phase of an exception's dispatch, and whether it is a stop. The decision is
@@ -1607,7 +2635,7 @@ impl Controller {
     /// the filters, because the process is about to die of it. User code is the runtime's
     /// own just-my-code status for the frame's method, which `apply_jmc` set from the
     /// symbols and the debugger attributes.
-    fn on_exception(&mut self, process: &mut Process, thread: &ComPtr<ICorDebugThread>, frame: Option<&ComPtr<ICorDebugFrame>>, event_type: CorDebugExceptionCallbackType) -> Result<Option<StopReason>> {
+    fn on_exception(&mut self, process: &mut Process, thread: &ComPtr<ICorDebugThread>, frame: Option<&ComPtr<ICorDebugFrame>>, offset: u32, event_type: CorDebugExceptionCallbackType) -> Result<Option<StopReason>> {
         let mut tid = 0u32;
         com_call!(thread, GetID, &mut tid)?;
         let exception = com_get!(thread, GetCurrentException => ICorDebugValue).ok();
@@ -1616,6 +2644,8 @@ impl Controller {
 
         let mode: Option<&'static str> = match event_type {
             DEBUG_EXCEPTION_FIRST_CHANCE => {
+                let module = frame_module().unwrap_or_else(|| "<unknown module>".into());
+                self.emit(DebugEvent::ExceptionThrown { text: format!("Exception thrown: '{full_type_name}' in {module}") });
                 let stop = self.exception_filters.throw_matches(&full_type_name);
                 process.exceptions.insert(tid, ExceptionInFlight { reached_user: frame.map(is_user_code_frame).unwrap_or(false), reported_throw: stop, module: frame_module() });
                 stop.then_some("always")
@@ -1634,7 +2664,9 @@ impl Controller {
             }
             DEBUG_EXCEPTION_CATCH_HANDLER_FOUND => {
                 let state = process.exceptions.remove(&tid);
-                let handler_in_user_code = frame.map(is_user_code_frame).unwrap_or(false);
+                // The catch Roslyn writes around an `async void` body is in user code but hands
+                // the exception on to be rethrown where nothing catches it: not the user's.
+                let handler_in_user_code = frame.is_some_and(|f| is_user_code_frame(f) && !is_async_void_builder_catch(f, offset, &process.modules));
                 let reached_user = state.as_ref().map(|s| s.reached_user).unwrap_or(false);
                 let stop = process.cfg.just_my_code && !handler_in_user_code && reached_user && self.exception_filters.user_unhandled_matches(&full_type_name);
                 if stop {
@@ -1656,7 +2688,7 @@ impl Controller {
         }
         let details = match &exception {
             Some(e) => exception_details(e, &process.modules, 0),
-            None => ExceptionDetails { full_type_name: full_type_name.clone(), type_name: short_type_name(&full_type_name), message: None, inner: None },
+            None => ExceptionDetails { full_type_name: full_type_name.clone(), type_name: short_type_name(&full_type_name), message: None, inner: None, stack_trace: None },
         };
         // vsdbg's wording, which netcoredbg also uses: the text a client puts in the stop
         // banner, and the description the exception pane shows with the message added.
@@ -1746,7 +2778,7 @@ impl Controller {
         }
     }
 
-    fn launch(&mut self, cfg: LaunchConfig) -> Result<Reply> {
+    fn launch(&mut self, cfg: LaunchConfig, held: Option<launch::HeldLaunch>) -> Result<Reply> {
         if !matches!(self.state, State::Idle) {
             return Err(Error::State("a program is already being debugged".into()));
         }
@@ -1756,7 +2788,10 @@ impl Controller {
         // The program's symbols, read now so breakpoints set before its module loads can
         // be answered with the line they will bind to.
         match ppdb::find_for_assembly(&cfg.program) {
-            Ok((_, pdb)) => self.program_symbols = Some((cfg.program.to_string_lossy().into_owned(), pdb)),
+            Ok((pdb_path, pdb)) => {
+                self.program_symbols = Some((cfg.program.to_string_lossy().into_owned(), pdb));
+                self.program_pdb = Some(pdb_path);
+            }
             Err(e) => eprintln!("hexdbg: no symbols for {}: {e}", cfg.program.display()),
         }
         let tx = self.tx.clone();
@@ -1775,13 +2810,17 @@ impl Controller {
                 }
             })
             .map_err(Error::Io)?;
-        let attached = launch::launch(&self.shim, &cfg, sink, otx)?;
+        let attached = match &held {
+            Some(held) => launch::launch_held(&self.shim, held, sink)?,
+            None => launch::launch(&self.shim, &cfg, sink, otx)?,
+        };
+        self.watch_children_of(&attached);
         self.launch_cfg = Some(cfg.clone());
         self.state = State::Running(Process {
             attached,
             entry_pending: cfg.stop_at_entry,
             cfg,
-            modules: Modules::default(),
+            modules: Modules::with_symbols(self.symbol_settings.clone()),
             threads: Vec::new(),
             entry_breakpoint: None,
             held: None,
@@ -1798,6 +2837,7 @@ impl Controller {
             step_plan: None,
             async_step: None,
             return_value: None,
+            return_watch: None,
             func_eval,
             initialised: HashSet::new(),
             init_failed: HashMap::new(),
@@ -1821,6 +2861,7 @@ impl Controller {
             let _ = tx.send(Msg::Event(e));
         });
         let attached = launch::attach(&self.shim, pid, sink)?;
+        self.watch_children_of(&attached);
         let cfg = LaunchConfig {
             program: std::path::PathBuf::new(),
             args: Vec::new(),
@@ -1836,7 +2877,7 @@ impl Controller {
             attached,
             entry_pending: false,
             cfg,
-            modules: Modules::default(),
+            modules: Modules::with_symbols(self.symbol_settings.clone()),
             threads: Vec::new(),
             entry_breakpoint: None,
             held: None,
@@ -1853,6 +2894,7 @@ impl Controller {
             step_plan: None,
             async_step: None,
             return_value: None,
+            return_watch: None,
             func_eval,
             initialised: HashSet::new(),
             init_failed: HashMap::new(),
@@ -1860,14 +2902,101 @@ impl Controller {
         Ok(Reply::Done)
     }
 
+    /// Start watching the debuggee's children when the session asked for it. A watcher that
+    /// cannot start is said on the console, not the launch's failure: the program itself is
+    /// being debugged.
+    fn watch_children_of(&mut self, attached: &Attached) {
+        self.children = None;
+        if !self.watch_children {
+            return;
+        }
+        let mut pid = 0u32;
+        let started = com_call!(attached.process, GetID, &mut pid).map_err(Error::from).and_then(|_| crate::children::watch(pid, &self.shim.path, self.events.clone()));
+        match started {
+            Ok(watcher) => self.children = Some(watcher),
+            Err(e) => self.emit(DebugEvent::Output(OutputChunk { stderr: true, text: format!("hexdbg: child processes will not be debugged: {e}\n") })),
+        }
+    }
+
     fn step(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
+        self.step_toward(kind, thread_id, None)
+    }
+
+    /// `stepIn` with a `targetId` (`stepInTargets`): a step in that stops only in that call
+    /// of the statement -- through the other calls before it, and at the next statement if
+    /// the call is never made.
+    fn step_into_target(&mut self, thread_id: u32, target_id: u32) -> Result<Reply> {
+        let s = self.stopped_mut()?;
+        let tid = if thread_id == 0 { s.thread_id } else { thread_id };
+        let top = *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to step from".into()))?;
+        // The physical depth: the plan is checked against `frames::walk`, which has no
+        // awaiting callers.
+        let depth = s.walk(tid)?.iter().filter(|&&i| s.frames[i].1.logical.is_none()).count();
+        let frame = &s.frames[top].1;
+        let targets = call_targets(frame, &s.process);
+        let skip = targets.iter().take(target_id as usize).filter(|t| targets.get(target_id as usize).is_some_and(|c| c.method == t.method && c.type_name == t.type_name)).count();
+        let chosen = targets.into_iter().nth(target_id as usize).ok_or_else(|| Error::Message(format!("no step-in target {target_id} here")))?;
+        let range = statement_range(frame, &s.process.modules).ok_or_else(|| Error::Message("the frame has no statement to step in from".into()))?;
+        let plan = TargetPlan { type_name: chosen.type_name, method: chosen.method, depth, module: frame.module.unwrap_or(usize::MAX), method_token: frame.method_token, range, skip };
+        self.step_toward(StepKind::Into, thread_id, Some(plan))
+    }
+
+    /// A step of one instruction (`disasm.rs`): a stepper over the native range of the
+    /// instruction at the IP (`SetRangeIL(FALSE)`), or a step out, reported wherever it
+    /// lands. Not a just-my-code stepper: the runtime refuses to stop a JMC stepper in a
+    /// prolog, an epilog or unmapped code (`CordbStepper::SetUnmappedStopMask`), and those
+    /// are instructions too; so a step into a call stops at the callee's first instruction,
+    /// user code or not, as a step in a native debugger does. No follow-up: the step plan is
+    /// the runtime's.
+    fn step_instruction(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
+        let mut s = self.take_stopped()?;
+        s.process.deferred_stops.clear();
+        s.process.deferred_gates.clear();
+        let result = (|| -> Result<ComPtr<ICorDebugStepper>> {
+            let thread = if thread_id == s.thread_id || thread_id == 0 {
+                s.thread.clone()
+            } else {
+                s.process.threads.iter().find(|(id, _)| *id == thread_id).map(|(_, t)| t.clone()).ok_or_else(|| Error::State(format!("no thread {thread_id}")))?
+            };
+            let tid = if thread_id == 0 { s.thread_id } else { thread_id };
+            let range = match kind {
+                StepKind::Out => None,
+                StepKind::Over | StepKind::Into => {
+                    let top = *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to step from".into()))?;
+                    Some(crate::disasm::instruction_range(&s.process.attached.process, &s.frames[top].1.frame)?)
+                }
+            };
+            trace(|| format!("Step {kind:?} by instruction, native range {range:x?}"));
+            instruction_stepper(&thread, kind, range)
+        })();
+        match result {
+            Ok(stepper) => {
+                let tid = s.thread_id;
+                let (mut process, controller) = s.resume();
+                process.steppers.push(stepper);
+                process.async_step = None;
+                process.step_plan = None;
+                process.return_watch = None;
+                self.state = State::Running(process);
+                self.continue_on(&controller)?;
+                self.emit(DebugEvent::Continued { thread_id: tid });
+                Ok(Reply::Done)
+            }
+            Err(e) => {
+                self.state = State::Stopped(s);
+                Err(e)
+            }
+        }
+    }
+
+    fn step_toward(&mut self, kind: StepKind, thread_id: u32, target: Option<TargetPlan>) -> Result<Reply> {
         let mut s = self.take_stopped()?;
         // A step resumes the process, so another thread's hit held from the stop being
         // stepped from is no longer where it hit; reporting it after the step would name
         // a stop that has moved on. Dropped, as a client stepping one thread expects.
         s.process.deferred_stops.clear();
         s.process.deferred_gates.clear();
-        let result = (|| -> Result<(Option<ComPtr<ICorDebugStepper>>, Option<AsyncStep>, StepPlan)> {
+        let result = (|| -> Result<(Option<ComPtr<ICorDebugStepper>>, Option<AsyncStep>, StepPlan, Option<crate::returns::ReturnWatch>)> {
             let thread = if thread_id == s.thread_id || thread_id == 0 {
                 s.thread.clone()
             } else {
@@ -1875,6 +3004,9 @@ impl Controller {
             };
             let tid = if thread_id == 0 { s.thread_id } else { thread_id };
             let top = s.walk(tid)?.first().copied();
+            // The physical depth, for the return watch: a hit is checked against
+            // `frames::walk`, which has no awaiting callers.
+            let depth = s.walk(tid)?.iter().filter(|&&i| s.frames[i].1.logical.is_none()).count();
             let frame = top.map(|i| &s.frames[i].1);
             let asynch = frame.and_then(|f| async_context(f, &s.process.modules));
             // At or past the last user line of an async method there is nothing left but
@@ -1882,11 +3014,17 @@ impl Controller {
             // makes of it (`AsyncStepper::SetupStep`).
             let kind = match &asynch {
                 Some(ctx) if kind != StepKind::Out && ctx.at_end => StepKind::Out,
+                Some(ctx) if kind == StepKind::Over && ctx.at_yield => StepKind::Out,
                 _ => kind,
             };
             let (range, start) = match (kind, frame) {
                 (StepKind::Out, _) | (_, None) => (None, None),
                 (_, Some(frame)) => (statement_range(frame, &s.process.modules), span_at(frame, &s.process.modules)),
+            };
+            // A step over watches the statement's calls for what they return (`returns.rs`).
+            let watch = match (kind, frame, range, &target) {
+                (StepKind::Over, Some(frame), Some(range), None) => crate::returns::ReturnWatch::new(frame, tid, depth, range, &s.process.modules),
+                _ => None,
             };
             let mut async_step = None;
             let stepper = match (kind, asynch) {
@@ -1906,14 +3044,15 @@ impl Controller {
                 let (name, ip) = frame.map(|f| (f.name.clone(), f.ip)).unwrap_or_default();
                 format!("Step {kind:?} from {name} IL_{ip:04X}, async={}", match &async_step { Some(a) => format!("{:?} at {:?}", a.phase, a.breakpoints.iter().map(|(o, _)| format!("IL_{o:04X}")).collect::<Vec<_>>()), None => "none".into() })
             });
-            Ok((stepper, async_step, StepPlan { kind, start, filtered: false }))
+            Ok((stepper, async_step, StepPlan { kind, start, filtered: false, target }, watch))
         })();
         match result {
-            Ok((stepper, async_step, plan)) => {
+            Ok((stepper, async_step, plan, watch)) => {
                 let tid = s.thread_id;
                 let (mut process, controller) = s.resume();
                 process.steppers.extend(stepper);
                 process.async_step = async_step;
+                process.return_watch = watch;
                 process.step_plan = Some(plan);
                 self.state = State::Running(process);
                 self.continue_on(&controller)?;
@@ -1928,6 +3067,8 @@ impl Controller {
     }
 
     fn disconnect(&mut self, terminate: bool) {
+        // The watcher lets every child it still holds go: its session is ending.
+        self.children = None;
         let process = match std::mem::replace(&mut self.state, State::Transition) {
             State::Running(p) => Some(p),
             State::Stopped(s) => {
@@ -1946,6 +3087,7 @@ impl Controller {
             // are deactivated so nothing of ours is left in it.
             let raw = process.attached.process.clone();
             let _ = com_call!(raw, base.Stop, 0);
+            process.return_watch = None;
             for b in self.breakpoints.take_all() {
                 let _ = com_call!(b, base.Activate, 0);
             }
@@ -2014,6 +3156,8 @@ enum Allow {
 /// so a stuck initializer is past its reach; here the rude abort follows the gentle one.
 const ABORT_GRACE: Duration = Duration::from_millis(2000);
 const RUDE_ABORT_GRACE: Duration = Duration::from_millis(3000);
+/// How often an evaluation that is still running checks for DAP `cancel`.
+const CANCEL_POLL: Duration = Duration::from_millis(50);
 /// How many times one request asks again after running initializers. A chain can need one
 /// type after another (`Outer.Inner.Value`, a CoreLib body that reads two lazy statics),
 /// but not without end, and each type runs at most once per session anyway.
@@ -2044,6 +3188,19 @@ impl Stopped {
         self.process.threads.iter().find(|(id, _)| *id == thread_id).map(|(_, t)| t.clone()).ok_or_else(|| Error::State(format!("no thread with id {thread_id}")))
     }
 
+    /// A value read for a client, rendered inside the request's replay: a live value as
+    /// `values::variable` renders it, a struct copy as `values::copy_variable` does -- its
+    /// presentation can need a call too (a `ToString` interpreted against it), which has to be
+    /// recorded in the round that read it.
+    fn render_read(&mut self, name: String, read: Result<ComPtr<ICorDebugValue>>, source: &Source) -> Result<Variable> {
+        let raw_frame = self.frames[source.frame()].1.frame.clone();
+        match read {
+            Ok(v) => Ok(values::variable(name, &v, source.clone(), &self.process.modules, &mut self.values, Some(&raw_frame))),
+            Err(Error::Copy(copy)) => Ok(values::copy_variable(name, &copy, source.clone(), &self.process.modules, &mut self.values, Some(&raw_frame))),
+            Err(e) => Err(e),
+        }
+    }
+
     /// The children a `variables` request lists for a node that is not lazy.
     fn children_of(&mut self, node: &Node, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
         match node {
@@ -2065,7 +3222,17 @@ impl Stopped {
             Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } => {
                 // The value is fetched fresh, along its path: a read a call may serve, since
                 // the path may run a getter (section 8 question 10).
-                let resolved = funceval::with_calls(|| self.resolve(source))?;
+                let resolved = match funceval::with_calls(|| self.resolve(source)) {
+                    // A struct copy the evaluation holds: its fields, from the copy read again.
+                    Err(Error::Copy(copy)) => {
+                        let raw_frame = self.frames[source.frame()].1.frame.clone();
+                        if matches!(node, Node::Statics { .. }) {
+                            return values::copy_statics(&copy, source, &self.process.modules, &mut self.values, Some(&raw_frame));
+                        }
+                        return Ok(values::copy_children(&copy, source, &self.process.modules, &mut self.values, Some(&raw_frame)));
+                    }
+                    other => other?,
+                };
                 values::children(node, &resolved, &self.process.modules, &mut self.values, start, count)
             }
         }
@@ -2088,6 +3255,33 @@ impl Controller {
             FuncEvalMode::OnRequest => Allow::Offer,
             FuncEvalMode::Always => Allow::Run,
         }
+    }
+
+    /// `evaluate`, with a Visual Studio format specifier honoured (`x, h`, `x, d`, `s, nq`;
+    /// `format.rs`): the expression is evaluated without it, and the answer -- named as the
+    /// user wrote it -- is shown as it asks.
+    fn evaluate_formatted(&mut self, s: &mut Stopped, expression: String, frame_id: Option<u32>, context: EvalContext) -> Result<Variable> {
+        let Some((inner, spec)) = format::split(&expression) else {
+            return self.evaluate(s, expression, frame_id, context);
+        };
+        let inner = inner.to_string();
+        let mut v = self.evaluate(s, inner, frame_id, context)?;
+        v.name = expression;
+        match spec {
+            format::Specifier::Hex => {
+                if let Some(text) = format::hex(&v.value, &v.type_name) {
+                    v.value = text;
+                }
+            }
+            format::Specifier::NoQuotes => {
+                if let Some(text) = format::unquoted(&v.value, &v.type_name) {
+                    v.value = text;
+                }
+            }
+            // Decimal is how a value is shown; `hex_all` leaves a `, d` alone.
+            format::Specifier::Decimal => {}
+        }
+        Ok(v)
     }
 
     fn evaluate(&mut self, s: &mut Stopped, expression: String, frame_id: Option<u32>, context: EvalContext) -> Result<Variable> {
@@ -2118,10 +3312,14 @@ impl Controller {
         // `[DebuggerDisplay]` member its presentation runs is part of the same request,
         // and its calls are made (or offered) with the evaluation's own.
         let (result, noted, calls) = self.with_initializers(s, thread_id, allow, Some(&expression), Vec::new(), |s| {
-            let evaluated = funceval::with_calls(|| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules))?;
+            let evaluated = match funceval::with_calls(|| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules)) {
+                // A struct copy is rendered here, in the round, as a live value is below.
+                Err(Error::Copy(copy)) => return Ok((None, s.render_read(expression.clone(), Err(Error::Copy(copy)), &source)?)),
+                other => other?,
+            };
             let raw_frame = s.frames[idx].1.frame.clone();
             let v = values::variable(expression.clone(), &evaluated.value, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame));
-            Ok((evaluated, v))
+            Ok((Some(evaluated), v))
         });
         // The user asked for this value: reading its parts again later (expanding it) is
         // the same request, so under `onRequest` those reads may make the calls it made.
@@ -2139,7 +3337,7 @@ impl Controller {
         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
-            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true }
+            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
         };
         match result {
             // Offered for its presentation (step 4): the value is in hand, its rendering is
@@ -2148,14 +3346,14 @@ impl Controller {
             Ok((evaluated, mut v)) => {
                 // Section 8 question 3's flag. It rides on the engine's `Variable` and not
                 // on the DAP response, which has no field for it.
-                v.may_be_uninitialised = evaluated.may_be_uninitialised.is_some();
+                v.may_be_uninitialised = evaluated.is_some_and(|e| e.may_be_uninitialised.is_some());
                 if !doubts.is_empty() {
                     return Ok(offer(s, &v.value, v.type_name, doubts));
                 }
                 Ok(v)
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
@@ -2163,15 +3361,20 @@ impl Controller {
             // true in this mode. A refusal for any other reason stays one, whatever else
             // the evaluation read on the way (a JIT placeholder is not one initializer
             // away just because a globalization switch read `false` before it).
-            Err(e) if allow == Allow::Offer && (noted.iter().any(|p| p.why == Why::Missing) || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))) => {
+            Err(e)
+                if allow == Allow::Offer
+                    && (noted.iter().any(|p| p.why == Why::Missing)
+                        || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))
+                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))) =>
+            {
                 let mut owners = funceval::missing_owner_names(&noted, &s.process.modules);
-                for (name, _) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
-                    if !owners.contains(&name) {
-                        owners.push(name);
+                for (name, declared) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
+                    if !owners.iter().any(|(n, _)| *n == name) {
+                        owners.push((name, declared));
                     }
                 }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
-                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
+                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
             }
             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
             // placeholder, a method with no IL body), so it is offered; expanding the offer
@@ -2180,7 +3383,7 @@ impl Controller {
             // shown with the wall the last call left it at.
             Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
-                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
+                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
             }
             Err(e) => Err(e),
         }
@@ -2197,7 +3400,17 @@ impl Controller {
             Some(info) if matches!(s.reason, StopReason::Exception { .. }) || s.thread_id != thread_id => info.clone(),
             Some(_) | None => return Err(Error::State(format!("thread {thread_id} is not stopped on an exception"))),
         };
-        if s.process.func_eval.mode == FuncEvalMode::Never || thread_id != s.thread_id {
+        if thread_id != s.thread_id {
+            return Ok(info);
+        }
+        // Where it was thrown, from the runtime's record when the `StackTrace` property is
+        // not read (`render::exception_call_stack`: nothing runs in the program).
+        let thrown_at = |s: &Stopped| {
+            let exception = com_get!(s.thread, GetCurrentException => ICorDebugValue).ok()?;
+            render::exception_call_stack(&exception, &s.process.modules)
+        };
+        if s.process.func_eval.mode == FuncEvalMode::Never {
+            info.details.stack_trace = info.details.stack_trace.or_else(|| thrown_at(s));
             return Ok(info);
         }
         let allow = Self::allow(s, false);
@@ -2206,12 +3419,17 @@ impl Controller {
         let (read, _, _) = self.with_initializers(s, thread_id, allow, Some("$exception.Message"), Vec::new(), |s| {
             let exception = com_get!(thread, GetCurrentException => ICorDebugValue)?;
             let modules = &s.process.modules;
-            Ok(exception_details_with(&exception, modules, 0, &|e| render::exception_message(e, modules)))
+            let mut details = exception_details_with(&exception, modules, 0, &|e| render::exception_message(e, modules));
+            details.stack_trace = render::exception_stack_trace(&exception, modules);
+            Ok(details)
         });
         s.values.offer_calls = false;
         if let Ok(details) = read {
             info.description = exception_description(&info.text, &details);
             info.details = details;
+        }
+        if info.details.stack_trace.is_none() {
+            info.details.stack_trace = thrown_at(s);
         }
         Ok(info)
     }
@@ -2232,15 +3450,14 @@ impl Controller {
             // Rendered inside the replay (step 4), so a presentation's calls are this
             // request's too.
             let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), pending, |s| {
-                let v = funceval::with_calls(|| s.resolve(&source))?;
-                let raw_frame = s.frames[frame].1.frame.clone();
-                Ok(values::variable(name.clone(), &v, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame)))
+                let v = funceval::with_calls(|| s.resolve(&source));
+                s.render_read(name.clone(), v, &source)
             });
             s.values.offer_calls = false;
             return Ok(vec![match read {
                 Ok(v) => v,
-                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
-                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
+                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
+                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
             }]);
         }
         // Listing a tree is never the user asking for program code to run -- unless it
@@ -2327,6 +3544,13 @@ impl Controller {
                             next.release();
                         }
                         funceval::forget();
+                        continue;
+                    }
+                    // Nothing left to run, nothing recorded, and a read still waits on an
+                    // initializer that has run: once per request, the round is run again
+                    // with that read's refusal open to escalation (`funceval::spend_inits`).
+                    Ok(false) if next.is_none() && noted.iter().any(|p| p.why == Why::Missing) && funceval::spend_inits() => {
+                        rounds += 1;
                         continue;
                     }
                     Ok(false) => {}
@@ -2476,6 +3700,11 @@ impl Controller {
 
     /// `setVariable`, in a mode that makes calls.
     fn set_variable(&mut self, s: &mut Stopped, reference: u32, name: String, text: String) -> Result<Variable> {
+        // A row of a struct copy's expansion (CS1612): the node's value read as the request
+        // reads it, before `child_source` reads it without calls.
+        if let Some(Node::Object { source: parent, .. }) = s.values.get(reference).cloned() {
+            self.refuse_copy_write(s, &Source::Member { parent: Box::new(parent), name: name.clone() })?;
+        }
         let source = s.child_source(reference, &name)?;
         self.write(s, &source, &name, &text, false)?;
         self.read_back(s, name, source)
@@ -2499,6 +3728,7 @@ impl Controller {
     /// a string the program does not hold, made first and then stored; anything else as the
     /// engine always has (`Stopped::assign`).
     fn write(&mut self, s: &mut Stopped, source: &Source, quoted: &str, text: &str, expression: bool) -> Result<()> {
+        self.refuse_copy_write(s, source)?;
         if let Some(setter) = s.setter_for(source)? {
             return self.call_setter(s, source, quoted, text, setter);
         }
@@ -2517,7 +3747,121 @@ impl Controller {
                 return written;
             }
         }
+        if let Some(operator) = s.user_conversion(source.frame(), &target, text)? {
+            return self.convert_through(s, source, quoted, text, operator);
+        }
         s.assign(source, &target, text)
+    }
+
+    /// Assign through a user-defined implicit conversion (C# 10.5.4, `eval::conversion`):
+    /// the operator is made in the program with the value converted to its parameter as a
+    /// setter's argument is (`setter_argument`), and what it returns is stored in the target,
+    /// read again first -- the call was a `Continue` -- and converted on by a standard
+    /// conversion where the operator's type is not the target's (`float f = testClass` runs
+    /// `op_Implicit(TestImplicitCast1) : int`, then widens). An operator that throws is the
+    /// answer, and the target keeps its value.
+    fn convert_through(&mut self, s: &mut Stopped, source: &Source, quoted: &str, text: &str, operator: eval::conversion::Operator) -> Result<()> {
+        let thread = s.thread_by_id(s.frames[source.frame()].0)?;
+        let call = operator.call;
+        let mut owned: Vec<ComPtr<ICorDebugHandleValue>> = Vec::new();
+        let made = match self.setter_argument(s, &thread, source.frame(), &call, text, &mut owned) {
+            Ok(SetterArg::Ready(value)) => Ok(value),
+            Ok(SetterArg::Decimal(literal)) => self.new_decimal(s, &thread, &literal).map(|handle| {
+                owned.push(handle.clone());
+                funceval::CallArg::Boxed { key: format!("decimal {literal}"), handle }
+            }),
+            Ok(SetterArg::String(made_text)) => self.new_string(s, &thread, &made_text).map(|handle| {
+                owned.push(handle.clone());
+                funceval::CallArg::Object(handle)
+            }),
+            Err(e) => Err(e),
+        };
+        let argument = match made {
+            Ok(argument) => argument,
+            Err(e) => {
+                release_handles(&owned);
+                return Err(e);
+            }
+        };
+        let what = format!("'{}'", call.name);
+        let args = [argument];
+        let outcome = self.func_eval(s, &thread, &what, |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            let held = call_values(eval, &args)?;
+            let mut raw: Vec<*mut c_void> = held.iter().map(|v| v.as_raw()).collect();
+            com_call!(eval2, CallParameterizedFunction, call.function.as_raw(), 0, std::ptr::null_mut(), raw.len() as u32, raw.as_mut_ptr())?;
+            Ok(())
+        });
+        release_handles(&owned);
+        match outcome? {
+            EvalOutcome::Value(Some(result)) => {
+                // Stored before anything else runs: a struct the operator returned is valid
+                // only until the next `Continue`.
+                let written = s.resolve_target(source).and_then(|target| values::assign_from(&target, &result, &s.process.modules));
+                dispose(&result);
+                written
+            }
+            EvalOutcome::Value(None) => Err(Error::Message(format!("'{quoted}' is not set: its conversion '{}' returned no value", call.name))),
+            EvalOutcome::Threw(exception) => {
+                let described = exception.as_ref().map(|e| describe_exception(&exception_details(e, &s.process.modules, 0))).unwrap_or_else(|| "an exception".into());
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                Err(Error::Message(format!("'{quoted}' is not set: its conversion '{}' threw {described}", call.name)))
+            }
+        }
+    }
+
+    /// A `decimal` made in the program from its literal text: a box of `System.Decimal`
+    /// (`NewParameterizedObjectNoConstructor`; `CreateValue` makes no struct, measured on
+    /// 10.0.13 for step 5) whose struct is written in place, held by a strong handle the
+    /// caller disposes. Passed to a `decimal` parameter, the runtime unboxes it.
+    fn new_decimal(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, literal: &str) -> Result<ComPtr<ICorDebugHandleValue>> {
+        let ty = eval::instantiate::named_type("System.Decimal", &s.process.modules)?;
+        let class = com_get!(ty, GetClass => ICorDebugClass)?;
+        let what = format!("a decimal {literal}");
+        let outcome = self.func_eval(s, thread, &what, |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            com_call!(eval2, NewParameterizedObjectNoConstructor, class.as_raw(), 0, std::ptr::null_mut())?;
+            Ok(())
+        })?;
+        let handle = match outcome {
+            EvalOutcome::Value(Some(value)) => match kept_answer(&value, &what) {
+                funceval::Answer::Object(handle) => handle,
+                funceval::Answer::Failed(why) => return Err(Error::Message(why)),
+                _ => return Err(Error::Message(format!("making {what} answered no object"))),
+            },
+            EvalOutcome::Value(None) => return Err(Error::Message(format!("making {what} answered no object"))),
+            EvalOutcome::Threw(exception) => {
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                return Err(Error::Message(format!("making {what} threw")));
+            }
+        };
+        match handle.cast::<ICorDebugValue>().map_err(Error::from).and_then(|boxed| values::decimal_into_box(&boxed, literal, &s.process.modules)) {
+            Ok(()) => Ok(handle),
+            Err(e) => {
+                let _ = com_call!(handle, Dispose);
+                Err(e)
+            }
+        }
+    }
+
+    /// C#'s CS1612 for a write into a struct copy the evaluation holds (`values::StructCopy`),
+    /// in a mode that makes calls: the target's parent is read as the request reads it, so a
+    /// read that needs a call (`byName["unit"]` hashes its key) makes it here too. Under
+    /// `never` the same refusal comes from `Stopped::resolve_target`.
+    fn refuse_copy_write(&mut self, s: &mut Stopped, target: &Source) -> Result<()> {
+        let Some((parent, receiver)) = copy_parent(target) else { return Ok(()) };
+        let thread_id = s.frames[parent.frame()].0;
+        let _replay = funceval::ReplayGuard::open();
+        let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&receiver), Vec::new(), |s| funceval::with_calls(|| s.resolve(&parent)));
+        let raw_frame = s.frames[parent.frame()].1.frame.clone();
+        match read {
+            Err(Error::Copy(copy)) if !copy_static(&copy, target, &s.process.modules, &raw_frame) => Err(Error::Message(values::struct_copy_write(&receiver))),
+            _ => Ok(()),
+        }
     }
 
     /// Run a property's setter in the program with the value `text` names (step 5). The
@@ -2534,6 +3878,27 @@ impl Controller {
         let made = self.setter_argument(s, &thread, source.frame(), &setter, text, &mut owned);
         let (setter, value) = match made {
             Ok(SetterArg::Ready(value)) => (setter, value),
+            Ok(SetterArg::Decimal(literal)) => match self.new_decimal(s, &thread, &literal) {
+                Ok(handle) => {
+                    owned.push(handle.clone());
+                    // Read again: the box's making ran the program.
+                    match s.setter_for(source) {
+                        Ok(Some(fresh)) => (fresh, funceval::CallArg::Boxed { key: format!("decimal {literal}"), handle }),
+                        Ok(None) => {
+                            release_handles(&owned);
+                            return Err(Error::Message(format!("'{quoted}' is no longer a property with a setter after its decimal was made")));
+                        }
+                        Err(e) => {
+                            release_handles(&owned);
+                            return Err(e);
+                        }
+                    }
+                }
+                Err(e) => {
+                    release_handles(&owned);
+                    return Err(e);
+                }
+            },
             Ok(SetterArg::String(made_text)) => match self.new_string(s, &thread, &made_text) {
                 Ok(handle) => {
                     owned.push(handle.clone());
@@ -2681,6 +4046,34 @@ impl Controller {
                 }
                 Ok(SetterArg::Ready(funceval::CallArg::Primitive { et: *et, bytes: values::read_generic(&temp)? }))
             }
+            // A `decimal` from an integer, a char or a decimal -- a literal, a primitive the
+            // program holds, or a value the evaluator computed -- by the implicit conversions
+            // (10.2.3): made in the program as a box, from its literal text.
+            SetterParam::Struct(name) if name == "decimal" => {
+                let literal = match live {
+                    None => values::literal_type(text).filter(|(t, _)| matches!(*t, "int" | "uint" | "long" | "ulong" | "char" | "decimal")).map(|_| text.to_string()),
+                    Some(Ok(v)) => {
+                        let peeled = values::peel(&v)?;
+                        let mut et = 0u32;
+                        com_call!(peeled.ty, GetType, &mut et)?;
+                        match et {
+                            ELEMENT_TYPE_CHAR => Some((values::le_u64(&values::read_generic(&peeled.value)?) as u16).to_string()),
+                            ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => {
+                                Some(values::primitive_text(&peeled.value, et)?)
+                            }
+                            _ => None,
+                        }
+                    }
+                    Some(Err(Error::Synthetic { value, type_name })) => match type_name.as_str() {
+                        "decimal" => Some(format!("{value}m")),
+                        "char" => values::literal_type(value.split(' ').next().unwrap_or(&value)).map(|_| value.split(' ').next().unwrap_or(&value).to_string()),
+                        "sbyte" | "byte" | "short" | "ushort" | "int" | "uint" | "long" | "ulong" => Some(value),
+                        _ => None,
+                    },
+                    Some(Err(e)) => return Err(e),
+                };
+                literal.map(SetterArg::Decimal).ok_or_else(cannot)
+            }
             SetterParam::Struct(name) => Err(Error::Unsupported(format!(
                 "'{text}' is not a '{name}' the program holds, and passing a '{name}' made from it to a setter is not built"
             ))),
@@ -2697,9 +4090,8 @@ impl Controller {
         let thread_id = s.frames[source.frame()].0;
         let _replay = funceval::ReplayGuard::open();
         let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), Vec::new(), |s| {
-            let fresh = funceval::with_calls(|| s.resolve(&source))?;
-            let raw_frame = s.frames[source.frame()].1.frame.clone();
-            Ok(values::variable(name.clone(), &fresh, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame)))
+            let fresh = funceval::with_calls(|| s.resolve(&source));
+            s.render_read(name.clone(), fresh, &source)
         });
         s.values.offer_calls = false;
         if s.process.func_eval.mode == FuncEvalMode::OnRequest {
@@ -2707,7 +4099,7 @@ impl Controller {
         }
         match read {
             // A property whose getter computes its value answers with no live value behind it.
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
             other => other,
         }
     }
@@ -2900,6 +4292,8 @@ impl Controller {
         // While it pumps, a breakpoint hit whose gates would make calls is deferred
         // (`bookkeeping`): no evaluation is started inside another.
         let outer = std::mem::replace(&mut self.evaluating, true);
+        // The program runs: the GC may move what this stop's memory references point at.
+        s.values.forget_memory();
         let outcome = self.func_eval_pumped(s, thread, what, setup);
         self.evaluating = outer;
         outcome
@@ -2907,6 +4301,10 @@ impl Controller {
 
     fn func_eval_pumped(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, what: &str, setup: impl FnOnce(&ComPtr<ICorDebugEval>) -> Result<()>) -> Result<EvalOutcome> {
         guard_not_in_callback()?;
+        // A cancelled request starts no further calls.
+        if self.cancel.requested() {
+            return Err(Error::Message(format!("{what} was not run: the request was {CANCELLED}")));
+        }
         let eval = com_get!(thread, CreateEval => ICorDebugEval)?;
         setup(&eval).map_err(|e| Error::Message(format!("{what} could not be run on this thread: {e}")))?;
         let process = s.process.attached.process.cast::<ICorDebugController>()?;
@@ -2945,11 +4343,16 @@ impl Controller {
         let mut skipped = 0u32;
         // When the evaluated code announced a wait on another thread and was aborted for it.
         let mut cross_thread: Option<Instant> = None;
+        // Aborted for DAP `cancel` rather than for its timeout.
+        let mut cancelled = false;
         let started = Instant::now();
         let finished = loop {
             let left = deadline.saturating_duration_since(Instant::now());
-            let msg = if left.is_zero() { Err(RecvTimeoutError::Timeout) } else { self.msgs.recv_timeout(left) };
+            let msg = if left.is_zero() { Err(RecvTimeoutError::Timeout) } else { self.msgs.recv_timeout(left.min(CANCEL_POLL)) };
             match msg {
+                // Not yet due: wait on, unless the request was cancelled (DAP `cancel`), which
+                // aborts the evaluation as its timeout would.
+                Err(RecvTimeoutError::Timeout) if Instant::now() < deadline && !(aborted == 0 && self.cancel.requested()) => {}
                 Ok(Msg::Event(ev)) => match self.during_eval(s, ev, &eval, eval_tid, &mut skipped, &mut cross_thread) {
                     DuringEval::Continue => {
                         if cross_thread.is_some() && aborted == 0 {
@@ -2968,6 +4371,9 @@ impl Controller {
                 Ok(Msg::Output(chunk)) => self.emit(DebugEvent::Output(chunk)),
                 Ok(request @ Msg::Request(..)) => self.postponed.push(request),
                 Err(RecvTimeoutError::Timeout) if aborted < 2 => {
+                    if aborted == 0 && Instant::now() < deadline {
+                        cancelled = true;
+                    }
                     // Stopped while the evaluation runs, then continued: `Stop` and
                     // `Continue` are counted, so the pair nets out around the abort.
                     let stopped = com_call!(process, Stop, 0);
@@ -3023,6 +4429,9 @@ impl Controller {
         if aborted > 0 {
             if let Some(v) = &value {
                 dispose(v);
+            }
+            if cancelled {
+                return Err(Error::Message(format!("{what} was {CANCELLED} and aborted; the program may have been left in a state it would not otherwise reach")));
             }
             return Err(Error::Message(format!(
                 "{what} did not finish within {ms} ms (funcEvalTimeoutMs) and was aborted; the program may have been left in a state it would not otherwise reach"
@@ -3098,9 +4507,13 @@ fn refresh_after_eval(s: &mut Stopped) {
     let walked: Vec<(u32, Vec<usize>)> = s.walked.iter().map(|(t, i)| (*t, i.clone())).collect();
     for (tid, indices) in walked {
         let Ok(thread) = s.thread_by_id(tid) else { continue };
-        let Ok(infos) = frames::walk(&thread, &s.process.modules) else { continue };
+        let Ok(mut infos) = frames::walk(&thread, &s.process.modules) else { continue };
+        let callers = frames::async_callers(&infos, &s.process.modules);
+        infos.extend(callers);
         for (i, (idx, mut info)) in indices.into_iter().zip(infos).enumerate() {
-            info.pseudo = s.pseudo_variables(tid, i == 0);
+            if info.logical.is_none() {
+                info.pseudo = s.pseudo_variables(tid, i == 0);
+            }
             s.frames[idx].1 = info;
         }
     }
@@ -3182,6 +4595,9 @@ fn write_fields(object: &ComPtr<ICorDebugObjectValue>, fields: &[funceval::Field
 enum SetterArg {
     Ready(funceval::CallArg),
     String(String),
+    /// A `decimal` the program does not hold, by its literal text: made in the program first,
+    /// as a box (`Controller::new_decimal`), which the runtime unboxes for the parameter.
+    Decimal(String),
 }
 
 fn release_handles(handles: &[ComPtr<ICorDebugHandleValue>]) {
@@ -3246,7 +4662,7 @@ fn call_values(eval: &ComPtr<ICorDebugEval>, args: &[funceval::CallArg]) -> Resu
 /// A made call's result, held so it outlives the next `Continue`: the strong handle the
 /// runtime hands back for an object (one is made where it is not a handle already), the
 /// bytes of a primitive, read now because a non-handle value is neutered by the next run.
-fn kept_answer(value: &ComPtr<ICorDebugValue>, name: &str) -> funceval::Answer {
+pub(crate) fn kept_answer(value: &ComPtr<ICorDebugValue>, name: &str) -> funceval::Answer {
     let et = values::element_type(value);
     if !matches!(et, Ok(ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR)) {
         if values::is_null_reference(value) {
@@ -3289,8 +4705,8 @@ fn unrun_initializers(noted: &[Pending], process: &Process) -> Vec<Pending> {
 
 /// What a lazy `evaluate` result shows: which initializer would run, hedged as the lazy
 /// static row is (`values::lazy_static_text`).
-fn lazy_eval_text(owners: &[String]) -> String {
-    format!("<not evaluated: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
+fn lazy_eval_text(owners: &[(String, bool)]) -> String {
+    format!("<not evaluated: this may need {} first; expand to run it>", funceval::missing_phrase(owners))
 }
 
 /// `System.Diagnostics.Debugger+CrossThreadDependencyNotification`, the class CoreLib's
@@ -3467,6 +4883,25 @@ fn make_stepper(thread: &ComPtr<ICorDebugThread>, kind: StepKind, range: Option<
     Ok(stepper)
 }
 
+/// A stepper for one instruction: over or into the native range `range`, or out.
+fn instruction_stepper(thread: &ComPtr<ICorDebugThread>, kind: StepKind, range: Option<(u32, u32)>) -> Result<ComPtr<ICorDebugStepper>> {
+    let stepper = com_get!(thread, CreateStepper => ICorDebugStepper)?;
+    com_call!(stepper, SetInterceptMask, INTERCEPT_NONE)?;
+    if let Ok(s2) = stepper.cast::<ICorDebugStepper2>() {
+        let _ = com_call!(s2, SetJMC, 0);
+    }
+    com_call!(stepper, SetUnmappedStopMask, STOP_PROLOG | STOP_EPILOG | STOP_NO_MAPPING_INFO | STOP_OTHER_UNMAPPED)?;
+    com_call!(stepper, SetRangeIL, 0)?;
+    match (kind, range) {
+        (StepKind::Out, _) | (_, None) => com_call!(stepper, StepOut)?,
+        (_, Some((start, end))) => {
+            let r = COR_DEBUG_STEP_RANGE { startOffset: start, endOffset: end };
+            com_call!(stepper, StepRange, i32::from(kind == StepKind::Into), &r, 1)?;
+        }
+    }
+    Ok(stepper)
+}
+
 /// Where a step landed, and whether that is a place to stop. `Some((kind, range,
 /// filtered))` is the follow-up step to issue instead; `None` means report the stop.
 fn step_follow_up(
@@ -3549,8 +4984,12 @@ struct AsyncContext<'a> {
     /// is an ordinary one (netcoredbg: `AsyncVoidMethodBuilder`).
     is_void: bool,
     /// Where the method completes: the hidden code after its last visible point, and
-    /// the catch handler.
+    /// the catch handler. For an async iterator also each `yield return`'s hand-over, where
+    /// the awaiting consumer gets its value and runs while this `MoveNext` is suspended.
     completion_offsets: Vec<u32>,
+    /// An async iterator's IP is on a `yield return`: a step over it hands the value to the
+    /// consumer, which runs inside the hand-over, so it is the step out of the method.
+    at_yield: bool,
 }
 
 fn async_context<'a>(frame: &FrameInfo, modules: &'a Modules) -> Option<AsyncContext<'a>> {
@@ -3566,7 +5005,56 @@ fn async_context<'a>(frame: &FrameInfo, modules: &'a Modules) -> Option<AsyncCon
         .unwrap_or(false);
     let mut completion_offsets: Vec<u32> = pdb.sequence_points(frame.method_token).iter().map(|p| p.il_offset).filter(|&o| o > last_user).take(1).collect();
     completion_offsets.extend(info.catch_handler);
-    Some(AsyncContext { module: module_idx, info, at_end: frame.ip >= last_user, is_void, completion_offsets })
+    let yields = iterator_yield_blocks(frame, module);
+    let at_yield = !yields.is_empty() && statement_range(frame, modules).is_some_and(|range| leaves_to(frame, range, &yields));
+    completion_offsets.extend(&yields);
+    Some(AsyncContext { module: module_idx, info, at_end: frame.ip >= last_user, is_void, completion_offsets, at_yield })
+}
+
+/// The `yield return` hand-overs of an async iterator's `MoveNext`, the IL offset of each
+/// `<>v__promiseOfValueOrEnd.SetResult(true)` (`ldarg.0; ldflda; ldc.i4.1; call`), which
+/// every `yield return` leaves to once it has stored `<>2__current`. Roslyn's lowering
+/// (`AsyncIteratorMethodToStateMachineRewriter`), read off the IL: the PDB records the
+/// awaits of an async iterator but not its yields. Empty for any other `MoveNext`.
+fn iterator_yield_blocks(frame: &FrameInfo, module: &Module) -> Vec<u32> {
+    use cil::opcode::Instr;
+    let meta = &module.metadata;
+    let is_promise = |fd: u32| fd >> 24 == 0x04 && meta.field_props(fd).is_ok_and(|f| f.name == "<>v__promiseOfValueOrEnd");
+    let is_set_result = |t: u32| t >> 24 == 0x0A && meta.member_ref_props(t).is_ok_and(|m| m.name == "SetResult");
+    let Some(il) = frame_il(frame) else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut last: Vec<(u32, Instr)> = Vec::new();
+    let mut offset = 0u32;
+    while (offset as usize) < il.len() {
+        let Ok(decoded) = cil::opcode::decode(&il, offset) else { break };
+        last.push((offset, decoded.instr));
+        if last.len() > 4 {
+            last.remove(0);
+        }
+        if let [(at, Instr::LdArg(0)), (_, Instr::LdFldA(fd)), (_, Instr::LdcI4(1)), (_, Instr::Call(call))] = last.as_slice() {
+            if is_promise(fd.0) && is_set_result(call.0) {
+                out.push(*at);
+            }
+        }
+        offset = decoded.next;
+    }
+    out
+}
+
+/// Whether the IL in `range` of the frame's method holds a `leave` to one of `targets`.
+fn leaves_to(frame: &FrameInfo, range: (u32, u32), targets: &[u32]) -> bool {
+    let Some(il) = frame_il(frame) else { return false };
+    let mut offset = range.0;
+    while offset < range.1 && (offset as usize) < il.len() {
+        let Ok(decoded) = cil::opcode::decode(&il, offset) else { return false };
+        if let cil::opcode::Instr::Leave(delta) = decoded.instr {
+            if targets.contains(&((decoded.next as i64 + delta as i64) as u32)) {
+                return true;
+            }
+        }
+        offset = decoded.next;
+    }
+    false
 }
 
 impl AsyncStep {
@@ -3690,19 +5178,98 @@ fn async_breakpoint(process: &mut Process, thread: &ComPtr<ICorDebugThread>, bp:
         }
         AsyncPhase::Completing => {
             // The method is about to complete. A user frame waiting below is a step out
-            // away (the caller ran `MoveNext` synchronously and has not awaited yet).
-            // Otherwise the awaiting caller's continuation runs inline inside `SetResult`,
-            // and a just-my-code step in through the runtime stops at its `MoveNext`
-            // entry; the prologue follow-up takes it to the resume label.
+            // away when the caller ran `MoveNext` synchronously and has not awaited yet.
+            // A method that was *resumed* has no caller on the stack: what is below it is
+            // whatever ran its continuation -- often the `SetResult` of the method it
+            // awaited, user code that has already finished. Its caller is the one awaiting
+            // its task, read off the heap as the `[Async]` frames are, and the step lands
+            // where that caller's continuation resumes, on whichever thread it runs.
+            // Resumed with no awaiting caller (a blocking wait on `async Main`'s task),
+            // there is nothing to step out to and the program runs on. Otherwise the
+            // awaiting caller's continuation runs inline inside `SetResult`, and a
+            // just-my-code step in through the runtime stops at its `MoveNext` entry; the
+            // prologue follow-up takes it to the resume label.
             let _ = process.async_step.take();
             let waiting_below = frames.iter().skip(1).any(|f| f.user_code);
+            if !(waiting_below && started_synchronously(&frames, &process.modules)) {
+                if let Some((caller, resume)) = awaiting_resume(top, &process.modules) {
+                    let bp = il_breakpoint(&caller, resume)?;
+                    let instance = caller.logical.as_ref().and_then(strong_handle);
+                    trace(|| format!("AsyncComplete: awaited by {} (IL_{:04X}), waiting at its resume IL_{resume:04X}", caller.name, caller.ip));
+                    process.async_step = Some(AsyncStep {
+                        thread_id: tid,
+                        kind: StepKind::Out,
+                        module: caller.module.unwrap_or(usize::MAX),
+                        method_token: caller.method_token,
+                        phase: AsyncPhase::Awaiter,
+                        instance,
+                        breakpoints: vec![(resume, bp)],
+                    });
+                    process.step_plan = None;
+                    return Ok(Some(None));
+                }
+                if waiting_below {
+                    trace(|| "AsyncComplete: resumed and awaited by nothing; running on".to_string());
+                    process.step_plan = None;
+                    return Ok(Some(None));
+                }
+            }
             let (kind, range) = if waiting_below { (StepKind::Out, None) } else { (StepKind::Into, statement_range(top, &process.modules)) };
             let stepper = make_stepper(thread, kind, range)?;
             process.steppers.push(stepper);
-            process.step_plan = Some(StepPlan { kind: StepKind::Out, start: None, filtered: false });
+            process.step_plan = Some(StepPlan { kind: StepKind::Out, start: None, filtered: false, target: None });
             Ok(Some(None))
         }
+        AsyncPhase::Awaiter => {
+            // The awaiting caller resumed: the step out lands here, in the hidden code
+            // after its await, which is shown as the await's statement.
+            let _ = process.async_step.take();
+            process.step_plan = None;
+            for s in process.steppers.drain(..) {
+                let _ = com_call!(s, Deactivate);
+            }
+            Ok(Some(Some((thread.clone(), StopReason::Step))))
+        }
     }
+}
+
+/// Whether the async `MoveNext` on top of `frames` is running its first segment, called
+/// synchronously through the builder's `Start` from its kickoff method (or, for an async
+/// iterator, from `MoveNextAsync`), rather than resumed as a continuation.
+fn started_synchronously(frames: &[FrameInfo], modules: &Modules) -> bool {
+    let (Some(top), Some(below)) = (frames.first(), frames.get(1)) else { return false };
+    if below.name.contains("AsyncMethodBuilderCore.Start<") {
+        return true;
+    }
+    let kickoff = top.module.and_then(|m| modules.get(m)).and_then(|m| m.pdb.as_ref()).and_then(|p| p.kickoff_method(top.method_token));
+    below.module == top.module && kickoff == Some(below.method_token)
+}
+
+/// The caller awaiting the async method on top of the stack -- its task's continuation,
+/// or for an async iterator the consumer awaiting its promise -- as `frames::async_callers`
+/// finds it, and the IL offset where that caller's continuation resumes.
+fn awaiting_resume(top: &FrameInfo, modules: &Modules) -> Option<(FrameInfo, u32)> {
+    let caller = frames::async_callers(std::slice::from_ref(top), modules).into_iter().next()?;
+    let pdb = modules.get(caller.module?)?.pdb.as_ref()?;
+    let resume = pdb.async_info(caller.method_token)?.awaits.iter().find(|a| a.yield_offset == caller.ip)?.resume_offset;
+    Some((caller, resume))
+}
+
+/// A strong handle on the object a reference points to (a state machine read off the heap).
+fn strong_handle(value: &ComPtr<ICorDebugValue>) -> Option<ComPtr<ICorDebugHandleValue>> {
+    let object = match value.cast::<ICorDebugReferenceValue>() {
+        Ok(r) => {
+            let mut is_null = 0i32;
+            com_call!(r, IsNull, &mut is_null).ok()?;
+            if is_null != 0 {
+                return None;
+            }
+            com_get!(r, Dereference => ICorDebugValue).ok()?
+        }
+        Err(_) => value.clone(),
+    };
+    let heap = object.cast::<ICorDebugHeapValue2>().ok()?;
+    com_get!(heap, CreateHandle => ICorDebugHandleValue, HANDLE_STRONG).ok()
 }
 
 /// `[DebuggerHidden]` or `[DebuggerStepThrough]` on the method, or `[DebuggerStepThrough]`
@@ -3743,6 +5310,137 @@ fn method_range(frame: &FrameInfo) -> Option<(u32, u32)> {
     Some((frame.ip.min(size), size))
 }
 
+/// A call `stepInTargets` lists: the method by its declaring type's name (generic arguments
+/// and arity dropped, so a call through `List<int>` matches `List`1`'s frame) and its name,
+/// and the label a client shows.
+struct CallTarget {
+    type_name: String,
+    method: String,
+    label: String,
+}
+
+/// The calls left in the statement `frame` stands on, in IL order -- the order they run
+/// (C# evaluates arguments first): every `call`, `callvirt` and `newobj` from the frame's IP
+/// to the statement's end. Under just-my-code only a method of the frame's own module (a
+/// step in stops nowhere else), and with step filtering no accessor or operator (a step in
+/// goes through those); never a compiler-generated name.
+fn call_targets(frame: &FrameInfo, process: &Process) -> Vec<CallTarget> {
+    let mut out = Vec::new();
+    let Some(module) = frame.module.and_then(|i| process.modules.get(i)) else { return out };
+    let Some((_, end)) = statement_range(frame, &process.modules) else { return out };
+    let Some(il) = frame_il(frame) else { return out };
+    let mut offset = frame.ip;
+    while offset < end && (offset as usize) < il.len() {
+        let Ok(decoded) = cil::opcode::decode(&il, offset) else { break };
+        let token = match decoded.instr {
+            cil::opcode::Instr::Call(t) | cil::opcode::Instr::CallVirt(t) | cil::opcode::Instr::NewObj(t) => Some(t.0),
+            _ => None,
+        };
+        offset = decoded.next;
+        let Some((type_name, method, own)) = token.and_then(|t| callee_name(module, t)) else { continue };
+        // A local function is the user's own method under a generated name; anything else
+        // with one (a lambda's body, a record's `<Clone>$`) is the compiler's.
+        let local = local_function_name(&method);
+        if (process.cfg.just_my_code && !own) || (method.contains('<') && local.is_none()) || type_name.contains('<') {
+            continue;
+        }
+        if process.cfg.step_filtering && (method.starts_with("get_") || method.starts_with("set_") || method.starts_with("op_")) {
+            continue;
+        }
+        let short = type_name.rsplit(['.', '/', '+']).next().unwrap_or(&type_name).to_string();
+        let label = match local {
+            Some(name) => format!("{short}.{name}"),
+            None if method == ".ctor" => format!("new {short}"),
+            None => format!("{short}.{method}"),
+        };
+        out.push(CallTarget { type_name, method, label });
+    }
+    out
+}
+
+/// The name a local function was written with, from the one Roslyn emits for it:
+/// `<Containing>g__Name|4_0` (`g` is the local function kind in Roslyn's generated names).
+fn local_function_name(method: &str) -> Option<&str> {
+    let rest = method.strip_prefix('<')?;
+    let (_, after) = rest.split_once(">g__")?;
+    let name = after.split('|').next()?;
+    (!name.is_empty()).then_some(name)
+}
+
+/// A method token's declaring type (generic arguments and arity dropped) and name, and
+/// whether it is defined in this module.
+pub(crate) fn callee_name(module: &crate::module::Module, token: u32) -> Option<(String, String, bool)> {
+    let meta = &module.metadata;
+    let plain = |name: String| {
+        let name = name.split('<').next().unwrap_or(&name).to_string();
+        crate::types::strip_arity(&name).to_string()
+    };
+    match token >> 24 {
+        0x06 => {
+            let props = meta.method_props(token).ok()?;
+            Some((plain(meta.type_def_full_name(props.class).ok()?), props.name, true))
+        }
+        0x0A => {
+            let mr = meta.member_ref_props(token).ok()?;
+            let parent = match mr.parent >> 24 {
+                0x01 => meta.type_ref_full_name(mr.parent).ok()?,
+                0x02 => meta.type_def_full_name(mr.parent).ok()?,
+                0x1B => crate::types::type_name_from_sig(meta, &meta.type_spec_sig(mr.parent).ok()?, &[], &[]),
+                _ => return None,
+            };
+            let own = mr.parent >> 24 == 0x02;
+            Some((plain(parent), mr.name, own))
+        }
+        0x2B => {
+            let (method, _) = meta.method_spec_props(token).ok()?;
+            callee_name(module, method)
+        }
+        _ => None,
+    }
+}
+
+/// The IL of a frame's method.
+pub(crate) fn frame_il(frame: &FrameInfo) -> Option<Vec<u8>> {
+    let function = frame.function.as_ref()?;
+    let code = com_get!(function, GetILCode => ICorDebugCode).ok()?;
+    let mut size = 0u32;
+    com_call!(code, GetSize, &mut size).ok()?;
+    let mut il = vec![0u8; size as usize];
+    let mut read = 0u32;
+    com_call!(code, GetCode, 0, size, size, il.as_mut_ptr(), &mut read).ok()?;
+    il.truncate(read as usize);
+    Some(il)
+}
+
+/// Where a step into a chosen call goes when the ordinary step would stop: nowhere, in the
+/// call; out, in any other callee (the return resumes the step, `filtered`); on into the
+/// statement, back in the frame it started from with the statement not finished; and
+/// nowhere once the statement is -- the call was never made, and the step stops where the
+/// next statement starts, as a plain step in would have.
+fn target_follow_up(process: &Process, thread: &ComPtr<ICorDebugThread>, target: &mut TargetPlan) -> Option<(StepKind, Option<(u32, u32)>, bool)> {
+    let frames = frames::walk(thread, &process.modules).ok()?;
+    let top = frames.first()?;
+    if frames.len() > target.depth {
+        let module = top.module.and_then(|i| process.modules.get(i))?;
+        let props = module.metadata.method_props(top.method_token).ok()?;
+        let type_name = module.metadata.type_def_full_name(props.class).ok()?;
+        let type_name = crate::types::strip_arity(type_name.split('<').next().unwrap_or(&type_name)).to_string();
+        // An override reached through a `callvirt` has another declaring type: the name
+        // decides then, at the depth the call was made from.
+        if props.name == target.method && (type_name == target.type_name || frames.len() == target.depth + 1) {
+            if target.skip == 0 {
+                return None;
+            }
+            target.skip -= 1;
+        }
+        return Some((StepKind::Out, None, true));
+    }
+    if frames.len() == target.depth && top.module == Some(target.module) && top.method_token == target.method_token && (target.range.0..target.range.1).contains(&top.ip) {
+        return Some((StepKind::Into, statement_range(top, &process.modules), false));
+    }
+    None
+}
+
 fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
     let module = modules.get(frame.module?)?;
     let pdb = module.pdb.as_ref()?;
@@ -3763,10 +5461,54 @@ fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
 /// A breakpoint condition, evaluated in the stopping thread's top frame from inside the
 /// callback. Nothing here resumes the process; the frame and every value read through it
 /// are dropped before the caller decides whether to.
+/// One logpoint `{hole}` with no code run in the program (`log_point`, `never`), and one cell
+/// of a trace's row in that mode (`agent.rs`): the evaluator `evaluate` uses, rendered as
+/// the value layer renders a watch; the refusal's text where it is refused.
+fn hole(expr: &str, top: Option<&FrameInfo>, modules: &Modules) -> std::result::Result<String, String> {
+    let Some(frame) = top else { return Err("no managed frame to evaluate in".to_string()) };
+    with_specifier(expr, |expr| match eval::evaluate(expr, frame, modules) {
+        Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| (d.value, d.type_name)).map_err(|e| e.to_string()),
+        Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
+        Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
+        Err(e) => Err(e.to_string()),
+    })
+}
+
+/// A logpoint's (or a trace's) hole with a Visual Studio format specifier after a comma --
+/// `{n, h}`, `{name, nq}` -- applied to the answer as a watch's is (`engine::format`), never
+/// inside the evaluation. Found 2026-10-24: `{n, h}` was evaluated as the expression
+/// `n, h` and refused. `eval` answers the text and its type.
+fn with_specifier(expr: &str, eval: impl FnOnce(&str) -> std::result::Result<(String, String), String>) -> std::result::Result<String, String> {
+    match format::split(expr) {
+        None => eval(expr).map(|(text, _)| text),
+        Some((inner, spec)) => {
+            let (text, type_name) = eval(inner)?;
+            Ok(match spec {
+                format::Specifier::Hex => format::hex(&text, &type_name).unwrap_or(text),
+                format::Specifier::NoQuotes => format::unquoted(&text, &type_name).unwrap_or(text),
+                format::Specifier::Decimal => text,
+            })
+        }
+    }
+}
+
 fn condition_holds(cond: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<bool> {
-    let frames = frames::walk(thread, modules)?;
-    let top = frames.first().ok_or_else(|| Error::State("no managed frame to evaluate the condition in".into()))?;
-    condition::holds(cond, top, modules)
+    let top = frames::top(thread, modules)?.ok_or_else(|| Error::State("no managed frame to evaluate the condition in".into()))?;
+    condition::holds(cond, &top, modules)
+}
+
+/// A stop's reason as a snapshot's heading and a trace's end name it.
+fn reason_text(reason: &StopReason) -> String {
+    match reason {
+        StopReason::Entry => "entry".into(),
+        StopReason::Breakpoint(_) => "breakpoint".into(),
+        StopReason::Step => "step".into(),
+        StopReason::Pause => "pause".into(),
+        StopReason::Exception { description } => format!("exception: {description}"),
+        StopReason::Goto => "goto".into(),
+        StopReason::Restart => "restart".into(),
+        StopReason::InstructionBreakpoint(_) => "instruction breakpoint".into(),
+    }
 }
 
 fn short_type_name(full: &str) -> String {
@@ -3789,7 +5531,7 @@ fn exception_details_with(exception: &ComPtr<ICorDebugValue>, modules: &Modules,
     } else {
         None
     };
-    ExceptionDetails { type_name: short_type_name(&full_type_name), full_type_name, message: text, inner }
+    ExceptionDetails { type_name: short_type_name(&full_type_name), full_type_name, message: text, inner, stack_trace: None }
 }
 
 /// The runtime's just-my-code status for the frame's method: what `apply_jmc` set from
@@ -3800,6 +5542,19 @@ fn is_user_code_frame(frame: &ComPtr<ICorDebugFrame>) -> bool {
     let Ok(f2) = function.cast::<ICorDebugFunction2>() else { return false };
     let mut jmc = 0i32;
     com_call!(f2, GetJMCStatus, &mut jmc).is_ok() && jmc != 0
+}
+
+/// Whether a catch handler found at IL `offset` of `frame` (`CATCH_HANDLER_FOUND`'s `nOffset`)
+/// is the one Roslyn wraps an `async void` method's `MoveNext` body in, which passes the
+/// exception to the builder's `SetException`; that rethrows it on the synchronization context
+/// or the thread pool, where nothing catches it (measured: the process dies, 134). The PDB
+/// records that handler's offset for async void methods only (`AsyncInfo::catch_handler`), so
+/// an `async Task` method's exception, which its task carries to whoever awaits it, stays
+/// handled, and a catch the method writes itself is at another offset.
+fn is_async_void_builder_catch(frame: &ComPtr<ICorDebugFrame>, offset: u32, modules: &Modules) -> bool {
+    let Ok(function) = com_get!(frame, GetFunction => ICorDebugFunction) else { return false };
+    let Ok((_, module, token)) = modules.for_function(&function) else { return false };
+    module.pdb.as_ref().and_then(|pdb| pdb.async_info(token)).and_then(|info| info.catch_handler) == Some(offset)
 }
 
 fn module_of_frame(frame: &ComPtr<ICorDebugFrame>, modules: &Modules) -> Option<String> {
@@ -3824,9 +5579,27 @@ fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
     code as i32
 }
 
-#[cfg(not(windows))]
+/// Linux: the status the PAL reaped, kept by `exitcode`'s `waitpid` -- waited for briefly,
+/// since `ExitProcess` can arrive before the reap. 0 when it is not known: a process this
+/// engine did not create (an attach, a launch in a terminal) is not its to reap.
+#[cfg(target_os = "linux")]
+fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
+    let Some(pid) = pid_of(process) else { return 0 };
+    let deadline = Instant::now() + Duration::from_millis(500);
+    loop {
+        if let Some(code) = crate::exitcode::exit_code(pid) {
+            return code;
+        }
+        if Instant::now() >= deadline {
+            return 0;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// macOS: not read (`exitcode.rs` says why).
+#[cfg(all(unix, not(target_os = "linux")))]
 fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
-    // dbgshim forked the child; its status is reaped by the PAL. Not reported yet.
     0
 }
 
@@ -3919,4 +5692,58 @@ mod tests {
         let err = filters.set(&[ExceptionFilter { id: "mda".into(), condition: None }]).unwrap_err();
         assert!(err.to_string().contains("unknown exception filter"), "{err}");
     }
+}
+
+/// A path as the expression a user would write for it, for a message: `byName["unit"]`,
+/// `byName["unit"].Inner`, `local.Field[2]`.
+fn source_text(source: &Source) -> String {
+    match source {
+        Source::Local { name, .. } => name.clone(),
+        Source::Expression { expression, .. } => expression.clone(),
+        Source::Member { parent, name } => format!("{}.{name}", source_text(parent)),
+        Source::Element { parent, indices } => {
+            let indices: Vec<String> = indices.iter().map(u32::to_string).collect();
+            format!("{}[{}]", source_text(parent), indices.join(", "))
+        }
+        Source::Proxy { parent } => source_text(parent),
+        Source::Walk { parent, field, steps } => {
+            let mut text = source_text(parent);
+            if *steps <= 4 {
+                (0..*steps).for_each(|_| text.push_str(&format!(".{field}")));
+            } else {
+                text.push_str(&format!(".{field}(x{steps})"));
+            }
+            text
+        }
+    }
+}
+
+/// The value a write's target is a part of, and how a user would write it: a row's parent,
+/// or what precedes `.Name` in a `setExpression` (`byName["unit"]` of `byName["unit"].X`).
+/// What `copy_receiver` asks about: whether that is a struct copy.
+/// Whether a write's target under a struct copy is a static of the copy's type -- a row of
+/// its `Static members` node -- which is a variable, written as any static is, not CS1612.
+fn copy_static(copy: &values::StructCopy, target: &Source, modules: &Modules, frame: &ComPtr<ICorDebugFrame>) -> bool {
+    matches!(target, Source::Member { name, .. } if values::static_named(&copy.ty, name, modules, Some(frame)).is_some())
+}
+
+fn copy_parent(source: &Source) -> Option<(Source, String)> {
+    match source {
+        Source::Member { parent, .. } => Some(((**parent).clone(), source_text(parent))),
+        Source::Expression { frame, expression } => {
+            let (prefix, last) = expression.trim().rsplit_once('.')?;
+            let (prefix, last) = (prefix.trim(), last.trim());
+            if prefix.is_empty() || last.is_empty() || !last.chars().all(|c| c.is_alphanumeric() || c == '_') || last.starts_with(|c: char| c.is_ascii_digit()) {
+                return None;
+            }
+            Some((Source::Expression { frame: *frame, expression: prefix.to_string() }, prefix.to_string()))
+        }
+        _ => None,
+    }
+}
+
+/// The OS process id of a debuggee.
+fn pid_of(process: &ComPtr<ICorDebugProcess>) -> Option<u32> {
+    let mut pid = 0u32;
+    com_call!(process, GetID, &mut pid).ok().map(|_| pid)
 }

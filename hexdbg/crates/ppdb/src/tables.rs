@@ -53,6 +53,16 @@ const KIND_HOISTED_LOCAL_SCOPES: [u8; 16] = [0x1e, 0xa6, 0xa9, 0x6d, 0xc7, 0xf8,
 /// CustomDebugInformation kind `AsyncMethodSteppingInformationBlob`
 /// (54FD2AC5-E925-401A-9C2A-F94F171072F8), as the #GUID heap stores it.
 const KIND_ASYNC_METHOD_STEPPING: [u8; 16] = [0xc5, 0x2a, 0xfd, 0x54, 0x25, 0xe9, 0x1a, 0x40, 0x9c, 0x2a, 0xf9, 0x4f, 0x17, 0x10, 0x72, 0xf8];
+/// CustomDebugInformation kind `EmbeddedSource`
+/// (0E8A571B-6926-466E-B4AD-8AB04611F5FE), as the #GUID heap stores it.
+const KIND_EMBEDDED_SOURCE: [u8; 16] = [0x1b, 0x57, 0x8a, 0x0e, 0x26, 0x69, 0x6e, 0x46, 0xb4, 0xad, 0x8a, 0xb0, 0x46, 0x11, 0xf5, 0xfe];
+/// CustomDebugInformation kind `SourceLink`
+/// (CC110556-A091-4D38-9FEC-25AB9A351A6A), as the #GUID heap stores it.
+const KIND_SOURCE_LINK: [u8; 16] = [0x56, 0x05, 0x11, 0xcc, 0x91, 0xa0, 0x38, 0x4d, 0x9f, 0xec, 0x25, 0xab, 0x9a, 0x35, 0x1a, 0x6a];
+/// `Document`'s tag in the `HasCustomDebugInformation` coded index.
+const TAG_DOCUMENT: u32 = 22;
+/// `Module`'s tag in the `HasCustomDebugInformation` coded index.
+const TAG_MODULE: u32 = 7;
 /// The line number that marks a hidden sequence point in the wire format.
 const HIDDEN_LINE: u32 = 0xFEEFEE;
 
@@ -60,7 +70,28 @@ const HIDDEN_LINE: u32 = 0xFEEFEE;
 pub struct Document {
     pub name: String,
     pub language: [u8; 16],
+    /// The checksum of the file as it was compiled, when the PDB records one in an
+    /// algorithm this reader names: what a downloaded copy is checked against.
+    pub checksum: Option<Checksum>,
 }
+
+/// A document's checksum: the bytes of the file the compiler read, hashed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checksum {
+    pub algorithm: HashAlgorithm,
+    pub hash: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HashAlgorithm {
+    /// ff1816ec-aa5e-4d10-87f7-6f4963833460
+    Sha1,
+    /// 8829d00f-11b8-4213-878b-770e8597ac16
+    Sha256,
+}
+
+const HASH_SHA1: [u8; 16] = [0xec, 0x16, 0x18, 0xff, 0x5e, 0xaa, 0x10, 0x4d, 0x87, 0xf7, 0x6f, 0x49, 0x63, 0x83, 0x34, 0x60];
+const HASH_SHA256: [u8; 16] = [0x0f, 0xd0, 0x29, 0x88, 0xb8, 0x11, 0x13, 0x42, 0x87, 0x8b, 0x77, 0x0e, 0x85, 0x97, 0xac, 0x16];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SequencePoint {
@@ -189,6 +220,12 @@ pub struct PortablePdb {
     hoisted_scopes: HashMap<u32, Vec<(u32, u32)>>,
     /// MoveNext MethodDef row -> its awaits.
     async_info: HashMap<u32, AsyncInfo>,
+    /// Document index -> its `EmbeddedSource` blob, as stored (the format int32 first).
+    /// Inflated only when asked for ([`PortablePdb::embedded_source`]).
+    embedded: HashMap<usize, Vec<u8>>,
+    /// The module's `SourceLink` blob (UTF-8 JSON), as stored. Parsed only when asked for
+    /// ([`PortablePdb::source_link`]).
+    source_link: Option<Vec<u8>>,
 }
 
 struct Heaps<'a> {
@@ -314,12 +351,19 @@ impl PortablePdb {
         let mut documents = Vec::with_capacity(rows[T_DOCUMENT] as usize);
         for _ in 0..rows[T_DOCUMENT] {
             let name = t.index(wide_blob)?;
-            let _hash_algorithm = t.index(wide_guid)?;
-            let _hash = t.index(wide_blob)?;
+            let hash_algorithm = t.index(wide_guid)?;
+            let hash = t.index(wide_blob)?;
             let language = t.index(wide_guid)?;
+            let algorithm = match heaps.guid(hash_algorithm)? {
+                HASH_SHA1 => Some(HashAlgorithm::Sha1),
+                HASH_SHA256 => Some(HashAlgorithm::Sha256),
+                _ => None,
+            };
+            let hash = heaps.blob(hash)?;
             documents.push(Document {
                 name: document_name(&heaps, name)?,
                 language: heaps.guid(language)?,
+                checksum: algorithm.filter(|_| !hash.is_empty()).map(|algorithm| Checksum { algorithm, hash: hash.to_vec() }),
             });
         }
 
@@ -381,11 +425,28 @@ impl PortablePdb {
         // for a debugger, the hoisted-local scopes and the async stepping information.
         let mut hoisted_scopes: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
         let mut async_info: HashMap<u32, AsyncInfo> = HashMap::new();
+        let mut embedded: HashMap<usize, Vec<u8>> = HashMap::new();
+        let mut source_link = None;
         for _ in 0..rows[T_CUSTOMDEBUGINFORMATION] {
             let parent = t.index(wide_coded)?;
             let kind = t.index(wide_guid)?;
             let value = t.index(wide_blob)?;
-            // HasCustomDebugInformation: 5 tag bits, tag 0 is MethodDef.
+            // HasCustomDebugInformation: 5 tag bits, tag 0 is MethodDef. A document's
+            // embedded source is the one kind read off another parent.
+            if parent & 0x1F == TAG_DOCUMENT {
+                let row = (parent >> 5) as usize;
+                if row >= 1 && row <= documents.len() && heaps.guid(kind)? == KIND_EMBEDDED_SOURCE {
+                    embedded.insert(row - 1, heaps.blob(value)?.to_vec());
+                }
+                continue;
+            }
+            // The SourceLink map hangs off the module row, the one row there is.
+            if parent & 0x1F == TAG_MODULE {
+                if heaps.guid(kind)? == KIND_SOURCE_LINK {
+                    source_link = Some(heaps.blob(value)?.to_vec());
+                }
+                continue;
+            }
             if parent & 0x1F != 0 {
                 continue;
             }
@@ -428,6 +489,8 @@ impl PortablePdb {
             state_machines,
             hoisted_scopes,
             async_info,
+            embedded,
+            source_link,
         })
     }
 
@@ -444,6 +507,33 @@ impl PortablePdb {
 
     pub fn documents(&self) -> &[Document] {
         &self.documents
+    }
+
+    /// Whether a document's text is embedded in the PDB.
+    pub fn has_embedded_source(&self, document: usize) -> bool {
+        self.embedded.contains_key(&document)
+    }
+
+    /// A document's embedded text, `None` when the PDB does not carry it.
+    ///
+    /// The blob is the `EmbeddedSource` format (the Portable PDB spec): an int32, then the
+    /// file's bytes -- as they are when the int32 is 0, DEFLATE-compressed to that many bytes
+    /// when it is positive. The bytes are the file as it was compiled, preamble included, so
+    /// a UTF-8 or UTF-16 byte order mark picks the decoding and is dropped; with none the
+    /// text is read as UTF-8, and a file in a legacy code page comes back with replacement
+    /// characters where its bytes are not UTF-8, rather than refused.
+    pub fn embedded_source(&self, document: usize) -> Option<Result<String>> {
+        let blob = self.embedded.get(&document)?;
+        Some(decode_embedded(blob))
+    }
+
+    /// The module's SourceLink map, `None` when the PDB carries none; an error when it
+    /// carries one that is not valid ([`crate::SourceLink::parse`]).
+    pub fn source_link(&self) -> Option<std::result::Result<crate::SourceLink, String>> {
+        let blob = self.source_link.as_ref()?;
+        // UTF-8, possibly with a byte order mark (Roslyn writes the file it was given).
+        let text = String::from_utf8_lossy(blob);
+        Some(crate::SourceLink::parse(text.trim_start_matches('\u{feff}')))
     }
 
     /// Index of the document `path` names, exactly or by netcoredbg's relative-spelling
@@ -601,7 +691,22 @@ impl PortablePdb {
         };
 
         let candidates = |method: usize| self.sequence_points[method].iter().filter(|p| visible(p) && p.end_line >= line);
-        let first_point = |method: usize| candidates(method).min_by_key(|p| (p.end_line, p.end_column)).copied();
+        // The point ending soonest is the statement on the line -- unless it starts *below*
+        // the line, which with a statement starting on (or spanning) the line means it is
+        // nested inside that statement: a switch expression's arm ends long before the
+        // `var r = x switch { ... };` holding it, and binding the arm meant a breakpoint on
+        // the statement's own line stopped only if that arm was taken (netcoredbg's rule,
+        // which this one was, has the same hole). The statement is what the line names:
+        // the outermost point starting on the line, else the innermost spanning it.
+        let first_point = |method: usize| {
+            let soonest = candidates(method).min_by_key(|p| (p.end_line, p.end_column)).copied()?;
+            if soonest.start_line <= line {
+                return Some(soonest);
+            }
+            let spanning = || candidates(method).filter(|p| p.start_line <= line);
+            let starting = spanning().filter(|p| p.start_line == line).min_by_key(|p| (p.start_column, p.il_offset));
+            starting.or_else(|| spanning().min_by_key(|p| (p.end_line, p.end_column))).copied().or(Some(soonest))
+        };
         let last_point = |method: usize| candidates(method).max_by_key(|p| (p.end_line, p.end_column)).copied();
         let Some(current) = first_point(result.method) else { return Vec::new() };
         let mut chosen = current;
@@ -628,6 +733,67 @@ impl PortablePdb {
                     document,
                 });
             }
+        }
+        out
+    }
+
+    /// The statements of `line` of `document`, by method: where execution could be moved to
+    /// on that line (DAP `gotoTargets`). Unlike [`resolve_line`](Self::resolve_line), which
+    /// picks one point of one method for a breakpoint, this keeps every visible point that
+    /// starts on the line -- a `for` header is three -- in every method with one, since the
+    /// method that matters is the one a thread is stopped in, which the caller knows and
+    /// this does not. A method with no point starting on the line answers the points whose
+    /// span covers it instead (the third line of a three-line call is that call). Nothing
+    /// moves down: a line without code has no statement to move to. One entry per span (a
+    /// span carried twice keeps its lowest offset, as `resolve_line` does), in method order,
+    /// then source order.
+    /// Where a breakpoint at `line`:`column` binds (DAP's inline breakpoint, VS Code's Shift+F9):
+    /// the statement starting exactly there, in whichever method holds it -- a lambda's body,
+    /// a `for` header's condition -- else the innermost statement whose span covers the
+    /// position; every method carrying that span (a field initialiser compiled into each
+    /// constructor). Empty when nothing on the line is there: the caller falls back to the
+    /// line's rule (`resolve_line`). Columns 1-based, as the PDB has them.
+    pub fn resolve_column(&self, document: usize, line: u32, column: u32) -> Vec<(u32, SequencePoint)> {
+        let on_line = self.statements_on_line(document, line);
+        let span = |p: &SequencePoint| (p.start_line, p.start_column, p.end_line, p.end_column);
+        let at = (line, column as u16);
+        let chosen = on_line
+            .iter()
+            .find(|(_, p)| p.start_line == line && u32::from(p.start_column) == column)
+            .or_else(|| {
+                on_line
+                    .iter()
+                    .filter(|(_, p)| (p.start_line, p.start_column) <= at && at <= (p.end_line, p.end_column))
+                    .min_by_key(|(_, p)| (p.end_line - p.start_line, i64::from(p.end_column) - i64::from(p.start_column)))
+            })
+            .map(|(_, p)| span(p));
+        match chosen {
+            Some(s) => on_line.into_iter().filter(|(_, p)| span(p) == s).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    pub fn statements_on_line(&self, document: usize, line: u32) -> Vec<(u32, SequencePoint)> {
+        let mut out = Vec::new();
+        for (i, points) in self.sequence_points.iter().enumerate() {
+            let visible = |p: &&SequencePoint| !p.hidden && p.document == document;
+            let starting: Vec<&SequencePoint> = points.iter().filter(visible).filter(|p| p.start_line == line).collect();
+            let chosen = if starting.is_empty() {
+                points.iter().filter(visible).filter(|p| p.start_line < line && line <= p.end_line).collect()
+            } else {
+                starting
+            };
+            let mut mine: Vec<SequencePoint> = Vec::new();
+            for p in chosen {
+                let same_span = |q: &SequencePoint| (q.start_line, q.start_column, q.end_line, q.end_column) == (p.start_line, p.start_column, p.end_line, p.end_column);
+                match mine.iter_mut().find(|q| same_span(q)) {
+                    Some(q) if p.il_offset < q.il_offset => *q = *p,
+                    Some(_) => {}
+                    None => mine.push(*p),
+                }
+            }
+            mine.sort_by_key(|p| (p.start_line, p.start_column, p.il_offset));
+            out.extend(mine.into_iter().map(|p| (0x0600_0000 | (i as u32 + 1), p)));
         }
         out
     }
@@ -882,4 +1048,56 @@ fn decode_sequence_points(blob: &[u8], document: u32) -> Result<Vec<SequencePoin
         });
     }
     Ok(out)
+}
+
+fn decode_embedded(blob: &[u8]) -> Result<String> {
+    let mut r = Reader::new(blob);
+    let format = r.u32()? as i32;
+    let rest = &blob[4..];
+    let bytes = match format {
+        0 => rest.to_vec(),
+        n if n > 0 => crate::inflate::inflate(rest, n as usize)?,
+        _ => return Err(Error::Malformed("embedded source with a negative format")),
+    };
+    Ok(decode_text(&bytes))
+}
+
+/// A source file's bytes as text: a UTF-8 or UTF-16 byte order mark picks the decoding and
+/// is dropped; with none the bytes are read as UTF-8, lossily. The rule for an embedded
+/// source and for one downloaded through SourceLink alike.
+pub fn decode_text(bytes: &[u8]) -> String {
+    let utf16 = |body: &[u8], unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = body.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    }
+}
+
+#[cfg(test)]
+mod embedded_tests {
+    use super::{decode_embedded, decode_text};
+
+    #[test]
+    fn uncompressed_and_compressed_blobs() {
+        let mut plain = 0u32.to_le_bytes().to_vec();
+        plain.extend_from_slice(b"\xEF\xBB\xBFclass A {}");
+        assert_eq!(decode_embedded(&plain).unwrap(), "class A {}");
+        // A stored DEFLATE block of "hello", behind its uncompressed length.
+        let mut packed = 5u32.to_le_bytes().to_vec();
+        packed.extend_from_slice(&[0x01, 0x05, 0x00, 0xfa, 0xff, b'h', b'e', b'l', b'l', b'o']);
+        assert_eq!(decode_embedded(&packed).unwrap(), "hello");
+        assert!(decode_embedded(&(-1i32).to_le_bytes()).is_err());
+    }
+
+    #[test]
+    fn a_byte_order_mark_picks_the_decoding() {
+        assert_eq!(decode_text(&[0xFF, 0xFE, b'h', 0, b'i', 0]), "hi");
+        assert_eq!(decode_text(&[0xFE, 0xFF, 0, b'h', 0, b'i']), "hi");
+        assert_eq!(decode_text(b"plain"), "plain");
+    }
 }

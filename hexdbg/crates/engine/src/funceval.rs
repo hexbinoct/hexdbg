@@ -53,6 +53,24 @@ pub enum Owner {
 pub struct Pending {
     pub owner: Owner,
     pub why: Why,
+    /// A `Default` read whose default was a null reference: what an interpreted body then
+    /// dereferences, so a `NullReferenceException` it throws may be this read's
+    /// ([`threw_null_reference`]).
+    pub null: bool,
+}
+
+/// Whether a refusal says the interpreted code threw a `NullReferenceException` -- the
+/// binder's and the getter's one wording for it ("the call threw ...", "the getter threw
+/// ..."). With a doubted static that read as null (`Pending::null`) it is offered as one
+/// initializer away rather than refused (`Controller::evaluate_at`): measured 2026-10-24,
+/// `small[1]` on a `Dictionary<int, string>` answered "the call threw
+/// System.NullReferenceException" under `onRequest` -- `EqualityComparer<int>.Default` is a JIT
+/// intrinsic the program never reads as a field, so its initializer never ran and its field
+/// is null -- where `always`, which runs the initializer, answers `"one"`. A false sentence
+/// about the program; the offer is a true one.
+pub(crate) fn threw_null_reference(error: &crate::Error) -> bool {
+    let text = error.to_string();
+    text.contains(" threw System.NullReferenceException")
 }
 
 thread_local! {
@@ -137,9 +155,14 @@ pub(crate) fn unwatched<T>(f: impl FnOnce() -> T) -> T {
 }
 
 pub(crate) fn note(owner: Owner, why: Why) {
+    note_read(owner, why, false);
+}
+
+/// [`note`], saying whether a `Default` read was a null reference.
+pub(crate) fn note_read(owner: Owner, why: Why, null: bool) {
     WATCHES.with(|w| {
         if let Some(top) = w.borrow_mut().last_mut() {
-            top.inits.push(Pending { owner, why });
+            top.inits.push(Pending { owner, why, null });
         }
     });
 }
@@ -229,16 +252,40 @@ pub(crate) fn doubts(noted: &[Pending], modules: &crate::module::Modules, initia
 }
 
 /// The types a refused read was waiting on, each once, in the order they were met.
-pub(crate) fn missing_owner_names(noted: &[Pending], modules: &crate::module::Modules) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
+pub(crate) fn missing_owner_names(noted: &[Pending], modules: &crate::module::Modules) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = Vec::new();
     for p in noted.iter().filter(|p| p.why == Why::Missing) {
-        if let Some((name, _)) = owner_identity(&p.owner, modules) {
-            if !out.contains(&name) {
-                out.push(name);
+        if let Some((name, declared)) = owner_identity(&p.owner, modules) {
+            if !out.iter().any(|(n, _)| *n == name) {
+                out.push((name, declared));
             }
         }
     }
     out
+}
+
+/// What a static read the runtime could not answer is waiting on, for "this may need {} first":
+/// a type's initializer to run -- or, for a type that declares none (`System.IntPtr`, whose
+/// `Zero` the JIT folds so the program never touches it), the type to be initialised, which is
+/// when the runtime allocates its statics. Measured 2026-10-25: `Delegate.Target`'s getter
+/// reads `IntPtr.Zero`, and the row said "the type initializer of 'nint'", which does not exist.
+pub(crate) fn missing_phrase(owners: &[(String, bool)]) -> String {
+    let undeclared: Vec<&str> = owners.iter().filter(|(_, d)| !d).map(|(n, _)| n.as_str()).collect();
+    if undeclared.is_empty() {
+        return format!("{} to run", initializers_phrase(&owners.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>()));
+    }
+    let quoted = |names: &[&str]| names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ");
+    let declared: Vec<&str> = owners.iter().filter(|(_, d)| *d).map(|(n, _)| n.as_str()).collect();
+    let none = if undeclared.len() == 1 {
+        format!("{} to be initialised (it declares no type initializer; the runtime allocates its statics then)", quoted(&undeclared))
+    } else {
+        format!("{} to be initialised (they declare no type initializer; the runtime allocates their statics then)", quoted(&undeclared))
+    };
+    if declared.is_empty() {
+        none
+    } else {
+        format!("{} to run and {none}", initializers_phrase(&declared.iter().map(|n| n.to_string()).collect::<Vec<_>>()))
+    }
 }
 
 /// "the type initializer of 'T'", for one or several types.
@@ -510,6 +557,27 @@ struct Replay {
     boxes: Vec<(String, ComPtr<ICorDebugHandleValue>)>,
     /// A struct copy a call of this run needs boxed, which the pool does not have.
     wanted_box: Option<BoxSpec>,
+    /// The type initializers a read was waiting on have run (or had), and the read still
+    /// fails: a `Missing` note no longer closes escalation ([`spend_inits`]).
+    inits_spent: bool,
+}
+
+/// The session ran every initializer this request's reads were waiting on, and a read
+/// still fails the same way: what is missing is not an initializer's to supply. Measured
+/// 2026-10-20: `CultureInfo.s_currentThreadCulture`, a `[ThreadStatic]`, answers
+/// `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` on a thread that has never set it, before and after
+/// `CultureInfo`'s initializer runs -- the thread has no storage for it, so the program reads
+/// `null` there -- and while the note stood, escalation stayed closed, the request ended on
+/// the read's refusal, and every `DateTime.ToString()` (which reaches `CurrentCulture`) was
+/// refused. From now on in this request the read's refusal is escalated like any other.
+pub(crate) fn spend_inits() -> bool {
+    REPLAY.with(|r| {
+        r.borrow_mut().as_mut().is_some_and(|replay| {
+            let first = !replay.inits_spent;
+            replay.inits_spent = true;
+            first
+        })
+    })
 }
 
 impl Replay {
@@ -787,9 +855,10 @@ pub(crate) fn mark() -> Option<usize> {
 /// other call is waiting to be made this round (one per round, as at the leaf), and no
 /// read is waiting on a type initializer, which the session runs first.
 pub(crate) fn escalation_open() -> bool {
+    let spent = REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.inits_spent));
     replaying()
         && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| !replay.busy()))
-        && !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing)))
+        && (spent || !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing))))
 }
 
 /// Whether this round already has a call waiting to be made.

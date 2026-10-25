@@ -95,7 +95,7 @@ fn basics_pdb_matches_its_assembly_and_names_its_source() {
 
 #[test]
 fn every_break_marker_resolves_to_a_sequence_point_on_its_own_line() {
-    for project in ["Basics", "Stepping", "Graphs"] {
+    for project in ["Basics", "Stepping", "Graphs", "Modern"] {
         let dll = built(project, "net10.0");
         let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
         let program = repo_root().join("difftest/corpus").join(project).join("Program.cs");
@@ -113,6 +113,33 @@ fn every_break_marker_resolves_to_a_sequence_point_on_its_own_line() {
                 assert_eq!(back.document, doc);
             }
         }
+    }
+}
+
+#[test]
+fn a_switch_expression_statement_binds_to_the_statement_not_to_an_arm() {
+    // Modern.Classify: `var result = o switch { ... };` spans eight lines, and each arm's
+    // point ends before the statement's does. Binding the line to the point ending soonest
+    // put the breakpoint on the first arm, which stops only when that arm is taken (and
+    // here it never is). The statement's own line, and its brace lines, bind to the
+    // statement; an arm's line still binds to the arm.
+    let dll = built("Modern", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Modern/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let marker = |name: &str| markers(&program).into_iter().find(|(n, _)| n == name).unwrap().1;
+    let statement = marker("switch_statement");
+    let first = &pdb.resolve_line(doc, statement)[0];
+    let point = pdb.location(first.method_token, first.il_offset).unwrap();
+    assert_eq!((point.start_line, point.end_line), (statement, marker("switch_return") - 1), "the whole statement, from its first line to its closing line");
+    let lowest = pdb.sequence_points(first.method_token).iter().filter(|p| !p.hidden && p.start_line == statement).map(|p| p.il_offset).min().unwrap();
+    assert_eq!(first.il_offset, lowest, "the statement's first point, not the switch expression's inside it");
+    for line in [statement + 1, marker("switch_return") - 1] {
+        let hit = &pdb.resolve_line(doc, line)[0];
+        assert_eq!(hit.line, statement, "line {line}, inside the statement's span, binds to the statement");
+    }
+    for arm in ["arm_origin", "arm_when", "arm_tall", "arm_point", "arm_other"] {
+        assert_eq!(pdb.resolve_line(doc, marker(arm))[0].line, marker(arm), "{arm} binds to its own line");
     }
 }
 
@@ -308,5 +335,30 @@ fn the_implicit_global_usings_are_in_every_methods_import_chain() {
     assert!(with_code > 20, "only {with_code} methods with code");
     // A method that does not exist has no imports, rather than someone else's.
     assert!(pdb.imports(0x0600_ffff).is_empty());
+}
+
+#[test]
+fn an_embedded_source_is_the_file_that_was_compiled() {
+    // `corpus/Embedded` embeds every source and maps its directory to `/_/Embedded`: the
+    // documents are named for a path that exists nowhere, and the text is in the PDB.
+    let dll = built("Embedded", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let names: Vec<&str> = pdb.documents().iter().map(|d| d.name.as_str()).collect();
+    for file in ["Program.cs", "Helper.cs"] {
+        let doc = pdb.find_document(&format!("/_/Embedded/{file}")).unwrap_or_else(|| panic!("no /_/Embedded/{file} in {names:?}"));
+        assert!(pdb.has_embedded_source(doc), "{file} is not embedded");
+        let text = pdb.embedded_source(doc).unwrap().expect("the embedded text decodes");
+        let on_disk = std::fs::read_to_string(repo_root().join("difftest/corpus/Embedded").join(file)).unwrap();
+        assert_eq!(text, on_disk.trim_start_matches('\u{feff}'), "{file}");
+    }
+    // Every document of the build is embedded, the generated ones included.
+    assert!((0..names.len()).all(|d| pdb.has_embedded_source(d)), "{names:?}");
+    // An ordinary build embeds only what the SDK generated under obj/ (its default
+    // `EmbedUntrackedSources`), never a source of the project's own.
+    let (_, basics) = ppdb::find_for_assembly(&built("Basics", "net10.0")).unwrap();
+    let embedded: Vec<&str> = (0..basics.documents().len()).filter(|&d| basics.has_embedded_source(d)).map(|d| basics.documents()[d].name.as_str()).collect();
+    assert!(!embedded.is_empty() && embedded.iter().all(|n| n.replace('\\', "/").contains("/obj/")), "{embedded:?}");
+    let program = basics.find_document(&repo_root().join("difftest/corpus/Basics/Program.cs").to_string_lossy()).unwrap();
+    assert!(!basics.has_embedded_source(program) && basics.embedded_source(program).is_none());
 }
 

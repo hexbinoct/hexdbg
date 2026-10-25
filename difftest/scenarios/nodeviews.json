@@ -1,0 +1,77 @@
+{
+  "name": "nodeviews",
+  "project": "../corpus/NodeViews",
+  "source": "Program.cs",
+  "variables_depth": 3,
+  "breakpoints": [
+    {
+      "marker": "nodeviews"
+    }
+  ],
+  "evaluate": [
+    "linked",
+    "sortedSet",
+    "between",
+    "sortedDict",
+    "queue",
+    "stack",
+    "concurrent",
+    "immArray",
+    "defaultArray",
+    "immList",
+    "immDict",
+    "segment",
+    "pq",
+    "points",
+    "immSorted",
+    "immHash",
+    "bag",
+    "plainKeys",
+    "sortedValues",
+    "segment[0]",
+    "segment[3]",
+    "immList[3]",
+    "immList[9]",
+    "immArray[2]",
+    "immArray[3]",
+    "defaultArray[0]",
+    "immSorted[1]",
+    "immSorted[4]",
+    "immSorted.Count",
+    "bag.Count",
+    "plainKeys.Count",
+    "concurrent[\"a\"]",
+    "concurrent[\"b\"]",
+    "concurrentInt[2]",
+    "concurrentInt[4]",
+    "sortedDict[\"a\"]",
+    "sortedDict[\"c\"]",
+    "sortedInt[20]",
+    "sortedInt[25]",
+    "sortedOrdinal[\"c\"]",
+    "concurrentIgnoreCase[\"a\"]"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0",
+      "func_eval": "always"
+    }
+  ]
+}

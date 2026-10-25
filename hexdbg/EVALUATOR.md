@@ -74,7 +74,8 @@ crates/engine/src/eval/ binder + AST evaluator + the Memory impl over ICorDebug 
 **`csharp-expr`.** The C# *expression* grammar: literals, identifiers, member access,
 invocation, indexing, `new`, casts, unary/binary/conditional operators, `is`/`as`, `?.`,
 `??`, lambdas, string interpolation, tuples, `default`, `nameof`, `typeof`, generic
-arguments, the `$exception` / `$returnValue` pseudo-variables. Not statements, not
+arguments, patterns after `is` and `switch` expressions (2026-10-25), the `$exception` /
+`$returnValue` pseudo-variables. Not statements, not
 declarations, not queries in `from … select` form (the method-chain form is invocation).
 Produces an AST with spans; produces diagnostics Roslyn would recognise. **Oracle: Roslyn,
 offline** (§5).
@@ -1495,7 +1496,11 @@ netcoredbg#239.
    user; step 4 (rendering) built 2026-10-20 (below, "Built ... step 4"); step 5 (writes, and
    the struct values a made call takes) built the same day (below, "Built ... step 5"); the
    user's two decisions of 2026-10-20 -- writing calls, and breakpoint conditions as requests --
-   built the same day (below, "Built ... the user's two decisions").**
+   built the same day (below, "Built ... the user's two decisions"); and the bugs those two
+   slices found, fixed the same day (below, "Built ... the bugs the two slices found"); a
+   user-defined conversion in a set, a struct in place boxed for an object parameter, logpoint
+   holes rendered, and a program `Type` compared with a type handle, 2026-10-24 (below, "Built
+   2026-10-24").**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -1948,7 +1953,9 @@ netcoredbg#239.
    through one (`Inner.Sum`). A getter that throws is the program's answer and takes the
    fragment's place as `<error: ...>`, as a null on the path does; anything this evaluator
    cannot do still abandons the whole display, as before. A fragment with arguments or an
-   operator is unchanged (abandoned): not this step.
+   operator is unchanged (abandoned): not this step. *(Built 2026-10-24: evaluated as a C#
+   expression with the value as `this`, under these rules -- "Built 2026-10-24 ... display
+   fragments", below.)*
 
    **`[DebuggerTypeProxy]`.** The attribute on the type or the nearest base (`Inherited`),
    its type resolved by name (nested types by `+`, the declaring module first, then every
@@ -2069,7 +2076,7 @@ netcoredbg#239.
    - **The response is the read-back**, read as a request (a getter that needs a call makes
      it). The harness's own read-back, a separate request after the set, agrees: every set
      step that succeeds reads back the written value (below).
-   Not built: a user-defined conversion (`op_Implicit`, above), a whole struct from a computed
+   Not built: a user-defined conversion (`op_Implicit`, above; **built 2026-10-24**, below), a whole struct from a computed
    one, a `decimal` or `Nullable` setter parameter from a literal, an interface parameter, a
    static property of a generic type named with its arguments (`TestGeneric<int,string>.P =
    ...`: a write resolves no written type arguments yet), an indexer's setter.
@@ -2177,7 +2184,9 @@ netcoredbg#239.
    managed pointer with an object this evaluation built", `ExecError::Invalid`, which is never
    escalated by design) -- most likely `constrained. callvirt Equals` on a struct that does not
    override it, where ECMA-335 III.2.1 boxes `this` and the interpreter passes the pointer; not
-   verified. An interpreter follow-up.
+   verified. An interpreter follow-up. **Verified and fixed 2026-10-20** (below, "Built ... the
+   bugs the two slices found"): `ObjectEqualityComparer<MyInt>.Equals` ran `Object.Equals` with
+   the pointer; the value is boxed now and dispatched to `ValueType.Equals`.
 
    *Tests.* `cargo test` 302 -> 310 -> **311**, warning-free: `tests/funceval_writes.rs` +8 (`never`
    refuses a setter and a string word for word; a setter and a string set in both `onRequest`
@@ -2200,7 +2209,8 @@ netcoredbg#239.
    `ReadOnlySpan` keep `{Ns.Type}` as their value (their `[DebuggerDisplay("{ToString(),raw}")]`
    is a display fragment with a call and a format specifier, not built) but list a `Proxy View`;
    `DateTime` 1 (`usings`' `DateTime.MaxValue`) is still `{System.DateTime}` under `always`,
-   not looked into. The harness half, with every class and verdict, is difftest/README.md
+   not looked into (looked into and fixed 2026-10-20: three interpreter walls, below, "Built
+   ... the bugs the two slices found"). The harness half, with every class and verdict, is difftest/README.md
    "Func-eval's second slice, step 5".
 
    **Built 2026-10-20 (linux-x64): the user's two decisions** (`eval/memory.rs` `escalate`,
@@ -2311,7 +2321,9 @@ netcoredbg#239.
    of the method body" (`Attributes`, `ReturnTypeCustomAttributes`), a refusal sentence that
    lost its start ("or on an object reference and a 32-bit integer"), and a shadowed base
    getter interpreted non-virtually that throws `NotImplementedException`. Interpreter
-   follow-ups.
+   follow-ups. **All four fixed the same day** (below, "Built ... the bugs the two slices
+   found"): the wrong answer was not the QCall's read-back -- no call was made at all; the
+   override walk read `mdFinal` as `mdNewSlot`.
 
    *difftest* (difftest/README.md, "The user's two decisions"): `gates` gains two conditions
    that make a call and a logpoint hole that does -- all three oracles agree with hexdbg where
@@ -2321,6 +2333,970 @@ netcoredbg#239.
    with netcoredbg and 415 with sharpdbg. Whole suite on the triaged tree: green (one per-run
    row re-opened in `graphs` and was given a narrow rule; re-run live green). vscode-smoke
    104/104. Commits `fd75ab8` (engine), `672a255` (difftest, smoke).
+
+   **Built 2026-10-20 (linux-x64): the bugs the two slices found** (`eval/memory.rs`
+   `override_on_type`/`constrained_target`/`parameterized_type`/`same_type`, `eval/getter.rs`
+   `interpret`, `cil` `interp.rs` `run`/`invoke_with`/`load_through`/`cast`/the comparisons,
+   `funceval.rs` `spend_inits`; `tests/funceval_dispatch.rs`, `corpus/FuncEval`'s `Dispatch`).
+   Each root-caused from evidence (a probe at the stop with `HEXDBG_TRACE` and
+   `HEXDBG_EVAL_TRACE`, then the runtime source), fixed as its class.
+
+   *1. The wrong answer, `IsCollectible` true.* **Not the QCall's read-back.** The trace showed
+   no call made at all: `RuntimeMethodInfo.get_IsCollectible` reached `callvirt
+   MemberInfo::get_IsCollectible` on its reflected `RuntimeType`, and the override walk ran
+   `MemberInfo`'s body, `=> true`. The walk read `mdNewSlot` as **0x0020, which is `mdFinal`**
+   (corhdr.h: `mdNewSlot` is 0x0100), so `RuntimeType`'s `sealed override IsCollectible`
+   (attributes 0x8e6) was skipped as if it hid the slot. The class, all fixed: (a) every
+   `sealed override` was skipped and the next override up -- or the base body -- ran: a silent
+   wrong answer wherever a `sealed override` answers (CoreLib has them in 30 files:
+   `RuntimeType`, the encodings, ...; the corpus's own code has none); (b) a `new virtual`
+   (newslot) of the same name was taken as an override, so a call through the base reached the
+   hiding method; (c) and below it, an override of the hiding slot; (d) a C# 9 covariant
+   override (`newslot` + `.override`, a signature of its own) was never found; (e) a boxed
+   value never reached `System.ValueType`'s or `System.Enum`'s overrides
+   (`ValueType.Equals`/`GetHashCode`, `Enum.ToString`), because `values::hierarchy` stops short
+   of them, so `Object`'s body ran (`GetHashCode` hashed the box's identity). The walk now
+   follows the slot from the declaration down: an override (`virtual`, not `newslot`, same name
+   and signature, or a `MethodImpl` naming the slot's holder) takes it, a `virtual newslot` of
+   the same name and signature ends it, and `ValueType`/`Enum` are walked for a receiver.
+   *Did a recorded row carry a wrong answer for this reason?* Searched: every hexdbg value the
+   fix changed from one answer to another, scenario by scenario, between `captures-linux-x64`
+   (re-dumped on `f075b7f` this morning) and the fixed engine's whole-suite dump (below), and
+   every listing's `P (Base)` row beside its `P` row in the archive: **only the five
+   `IsCollectible` rows** (`graphs`, both arms; recorded `gap` as a wrong answer). The
+   return-width hypothesis was checked anyway: a made call's enum return comes back boxed
+   (`funceval.cpp`: a `VALUETYPE` return whose normalized type differs is `RetValueType`, a
+   box), is held as an object and unboxed at its underlying type; a `bool` one is read at its
+   own size. Nothing on that path was wrong.
+
+   *2. The three interpreter refusals.* (a) **A shadowed base getter run without dispatch**:
+   a listing's `ReturnType (System.Reflection.MethodInfo)` row ran `MethodInfo.get_ReturnType`
+   itself -- `throw NotImplemented.ByDesign` -- because `getter::interpret` entered with `run`,
+   which is a `call`. A property read through a value is a `callvirt`, and both oracles'
+   func-evals dispatch it (`funceval.cpp` `GetCallTarget(&objRef, ...)`), so the base row shows
+   the override's answer: `interpret` now enters with `invoke` and dispatches on the receiver.
+   (b) **"Execution ran past the end of the method body"** was the same rows reaching an
+   `abstract` getter (`MethodBase.Attributes`, `MethodInfo.ReturnTypeCustomAttributes`) whose
+   body is empty; `Interpreter::run` entered an empty body where a nested call hands it to
+   `call_out`. `run` is now `invoke_with` without dispatch: the intrinsic, the placeholder and
+   `call_out` as for any call. (c) **"or on an object reference and a 32-bit integer"** is the
+   opcode `or` (the sentence had not lost its start; it read as if), reached because **every
+   value type named by a `TypeDef` or `TypeRef` resolved as a class**: `parameterized_type` tried
+   `GetParameterizedType(ELEMENT_TYPE_CLASS)` first and the runtime does not check what it is
+   told (measured: `MethodBase.InvokerArgFlags`, an enum, and `RuntimeFieldHandleInternal`, a
+   struct, came back `ELEMENT_TYPE_CLASS`). So `new InvokerArgFlags[n]` held null references
+   and `flags[i] |= ...` refused; the same resolution fed `box`, `initobj`, `constrained.`'s
+   value-type test and a field's owner type. It now decides by what the type extends, as
+   `instantiate` does. Refusals at an arithmetic or bitwise instruction quote it (`'or' on
+   ...`).
+
+   *3. `ceq` between a managed pointer and the interpreter's box* (`dictmims[myInts[k]]`):
+   verified -- `ObjectEqualityComparer<MyInt>.Equals` reaches `constrained. !T callvirt
+   Object::Equals(object)` with `MyInt`, which does not override `Equals`; the interpreter
+   passed the pointer, and `Object.Equals` compared it with the argument's box. III.2.1 is now
+   followed: where `T` does not provide the virtual method itself (`Memory::constrained_target`),
+   the value is boxed and the call dispatched on the box (`ValueType.Equals`). A `callvirt`
+   whose receiver is a struct value -- a box the program holds, read unboxed -- is boxed and
+   dispatched too. `dictmims[myInts[1]].s` answers `"one"`, as both oracles (always).
+
+   *4. `DateTime.MaxValue` `{System.DateTime}` under `always`: three walls, each a bug, no
+   limit.* (a) `DateTime.ToString` is `ldarg.0; ldobj DateTime; ...`, and the receiver of an
+   entry is the program's value itself (no pointer of the interpreter's exists for it), so
+   `ldobj` refused "through an object reference" (`Invalid`, never escalated); `ldobj` through a
+   reference to a value now copies it. (b) `CultureInfo.CurrentCulture` reads the
+   `[ThreadStatic]` `s_currentThreadCulture`, which answers `CORDBG_E_STATIC_VAR_NOT_AVAILABLE`
+   on a thread that never set it, before and after `CultureInfo`'s initializer: the read noted a
+   missing initializer every round, a noted one closes escalation, so the request ended on the
+   read's refusal. Once the session has run every initializer a request waits on and a read
+   still fails, the round runs again with that read open to escalation
+   (`funceval::spend_inits`, once a request); `CurrentCulture` is then made. (c)
+   `CultureInfo.GetFormat` compares `typeof(...)`s with `Type.op_Equality`: two type handles,
+   compared now by the type they name (`Memory::same_type`; a handle is never null), and `left
+   is RuntimeType` on a handle answered (`Memory::runtime_type`). `touched` and
+   `DateTime.MaxValue` render `{12/31/9999 23:59:59}` (this box's culture), sharpdbg's text;
+   under `never` nothing runs and they stay `{System.DateTime}`.
+
+   *Also reached by the same fixes:* `Span<T>`/`ReadOnlySpan<T>`'s `[DebuggerDisplay
+   ("{ToString(),raw}")]` (wall (a): a struct receiver) is offered under `onRequest` and made
+   under `always` -- `"System.Span<Int32>[4]"`, `"hello"`, quoted as a display fragment is
+   (sharpdbg never quotes).
+   *Found, not fixed:* `myInts[1].GetHashCode()` (`always`) answers "the call threw
+   NullReferenceException": the binder takes `ValueType.GetHashCode` with the struct in place as
+   `this`, and its `RuntimeHelpers.GetMethodTable(this)` placeholder is made with the in-place
+   struct for an `object` parameter -- the case step 5 recorded as "not refused, not measured
+   wrong", now measured wrong. Not in any scenario.
+
+   *Tests.* `cargo test` 317 -> **328**, warning-free: `cil` +3 (an entry with no IL is a
+   `call_out`; a refused instruction quoted; two type handles compare by type, a handle is
+   never null), `tests/funceval_dispatch.rs` +8 (the `IsCollectible` row; the slot walk --
+   sealed, hidden, covariant -- under `never`; a listing's base rows, in the corpus and under
+   `TargetSite`; an enum array named by a `TypeDef`; `dictmims` and a struct key compared
+   boxed, a boxed struct's hash the program's; a boxed struct's dispatch under `never`;
+   `DateTime` by mode). Every one fails on the engine before the fix (run with the source
+   reverted).
+
+   *difftest* (the pass was stopped mid-run on 2026-10-20 and its triage applied and verified
+   2026-10-24): 196 entries in seven scenarios, recorded class by class -- `graphs` 30 (rows
+   under `TargetSite`/`_exceptionMethod` that the dispatch fix moved: 14 `expected`, 16 `gap`),
+   `nc-exceptionbreakpoint` 77 and `nc-nojmcexceptionbreakpoint` 59 (the always arm's
+   `TargetSite` listing, `gap`; one `SerializationStackTraceString` offered past the budget),
+   `nc-evaluate` 18 (a delegate's `Method`/`_methodBase` listing, `gap`), `collections` 6
+   (`Span`/`ReadOnlySpan`'s display now offered or made), `usings` 3 and `nc-variables` 3 plus
+   one rule (`DateTime` and `DateTime?` rendered by `ToString`). Whole suite 2026-10-24 on the
+   applied tree: **40 of 41 green**; the 41st, `nc-nojmcasyncstepping`, was sharpdbg failing to
+   stop within 30 s while this box was compiling (did not reproduce quietly, not recorded), and
+   its quiet re-run opened sharpdbg's decompiled line `470` for two runtime frames that already
+   carried 473, 485 and 773 under the same `gap` note (recorded there). `cargo test` 328,
+   vscode-smoke 104/104. The `IsCollectible` `gap` entries no longer match anything and are
+   left for the prune.
+
+   **Built 2026-10-24 (linux-x64): four follow-ups** (`eval/conversion.rs`, new;
+   `session.rs` `write`/`convert_through`/`new_decimal`/`Stopped::user_conversion`/
+   `log_point_with_calls`; `eval/memory.rs` `plan_call`/`same_call`/`type_object`; `cil`
+   `settle_type_handles` and `Memory::type_object`).
+
+   *1. A user-defined implicit conversion in a set* (11 `nc-variables` sets the record named,
+   13 more C# makes). A `setVariable`/`setExpression` whose value's type or target's type is
+   one of the program's own classes or structs, with no standard conversion between them,
+   runs C# 10.5.4: `D` is the source type and its bases and the target type; `U` the
+   `op_Implicit`s they declare from a type encompassing the source to one encompassed by the
+   target; the most specific source and target types; exactly one operator or CS0457. The
+   operator is made in the program with its argument converted as a setter's is (a literal
+   by the literal rules, a value of the parameter's type as it is, a string made first), and a
+   `decimal` the program does not hold is made as a box (`NewParameterizedObjectNoConstructor`
+   on `System.Decimal`, its fields written as a literal is; the runtime unboxes it for the
+   parameter) -- which also lets a `decimal` property setter take a literal, listed above as
+   not built. What it returns is stored in the target, read again first (the call was a
+   `Continue`), and converted on by a standard conversion (`float f = testClass` runs
+   `op_Implicit(TestImplicitCast1) : int`, then widens). Under `onRequest` and `always` (a
+   set is the user's own act); `never` keeps the old sentence. **Checked against the
+   compiler**: every assignment the scenario makes was compiled on a copy of its three types
+   with the .NET 10 SDK -- C# accepts the 24 hexdbg performs (23 compiled; `varClass.
+   GetDecimal()` is a `decimal` as `testDecimal` is) and stores the values hexdbg stores, and
+   rejects exactly the 8 it refuses (`float`, `double`, `bool`, `string`: CS0266, CS0029).
+   netcoredbg performs 11 of the 24 and refuses the 13 that need a standard conversion first
+   (`310u`, `testByte`, ..., `varLong = testClass`): gap on netcoredbg.
+   Interfaces and nullable lifting are not considered; generic types' operators are not
+   looked at.
+
+   *2. A struct in place passed where an object is taken* (the "found, not fixed" of the
+   pass above). `myInts[1].GetHashCode()` (`always`) threw `NullReferenceException`: the
+   binder takes `ValueType.GetHashCode` with the struct in place as `this`, and its
+   `RuntimeHelpers.GetMethodTable(this)` placeholder was made with the live struct for an
+   `object` parameter, whose bytes the runtime read as a reference. `plan_call` now boxes a
+   copy (step 5's box) where the callee takes an object -- an `object`, class or interface
+   parameter, a generic parameter instantiated as a reference type, or `this` of a method a
+   reference type declares (`System.Enum` included, though it extends `ValueType`) -- as C#'s
+   `constrained.` does (III.2.1); the placeholder is then refused as a box to a method with
+   no IL body (the recorded FCall measurement) and the enclosing `ValueType.GetHashCode` is
+   made with the box. `Keys[0].GetHashCode()` equals the program's own `BoxedHash`.
+
+   *3. Logpoint holes rendered as an evaluate renders* (the decisions' "not done"). Under
+   `onRequest` and `always` a hole's value is the step-4 presentation -- a `ToString`
+   override or a `[DebuggerDisplay]` with a body, its calls made in the hole's own replay:
+   `spot={(5,6)} locked={locked 3}`; under `never` nothing runs, `{FuncEval.Spot}` as before.
+   No difftest row moved (`gates`' holes are all primitives).
+
+   *4. A program `Type` compared with a type handle* (the 9 `linq` rows, "Type identity").
+   LINQ's `TryGetSpan` asks `source.GetType() == typeof(TSource[])`; under `always`
+   `GetType()` is made in the program and comes back a `RuntimeType`, while `typeof` is the
+   interpreter's handle, and `ceq` (in `ReferenceEquals`, not `Type.op_Equality` as the record
+   had it) refused. One `RuntimeType` per type handle, so the object is the handle's object
+   exactly when it names the handle's type: `Memory::type_object` reads its `m_handle` and maps
+   it back with `ICorDebugProcess5::GetTypeForTypeID` (a value type comes back boxed, which
+   `type_identity` treats as the type); refused for a non-`RuntimeType`, a null handle and
+   CoreCLR's type-descriptor tag (bit 1). `nums.Sum()`/`Max()`/`Min()` answer 25/9/1 under
+   `always`, sharpdbg's values. A side effect, measured: the `graphs` `TargetSite` listing
+   spends past one request's 64 calls on both engines (74), and with the comparison answered
+   a different row lands past the budget (the base `ReturnType` row, offered by name; its
+   expansion answers `{System.Void}`).
+
+   *Tests.* `cargo test` 328 -> **340**, warning-free: `eval::conversion` +4 (C#'s pick for
+   each of the scenario's assignments, a base class's operator, ambiguity, built-in types),
+   `tests/funceval_conversions.rs` +4 (into a class, a struct and another class; out of a class
+   and on; what C# refuses; `never`), `funceval_dispatch.rs` +2 (the struct in place boxed;
+   `Sum`/`Max`/`Min`), `funceval_conditions.rs` +1 (the logpoint), `cil` +1 (a program `Type`
+   against a handle, both orders, `ceq`/`cgt.un`/`bne.un`, unmapped refused). Each fails with
+   its change switched off. `a_runtime_method_infos_base_rows_are_its_own` now expands an
+   offered row (the budget above).
+
+   **Built 2026-10-24 (linux-x64): a struct copy the evaluation holds, shown read-only --
+   decided by the user the same day** (`values::StructCopy`, carried as `Error::Copy` beside
+   `Error::Synthetic`; `eval/memory.rs` `struct_copy`; `binder.rs` `Carried::Copy`;
+   `session.rs` `refuse_copy_write`/`copy_receiver`/`copy_parent`). The question: an answer
+   that is a *copy* of a struct the interpreter read out of the program (`views`'
+   `byName["unit"]`, a `Point` the interpreted indexer `ldobj`'d from an entry; `dictmsmi[k]`'s
+   `MyInt`) has no live value -- nothing in the program holds that copy -- and was refused
+   "it returns a 'Views.Point', which is not rendered yet". Two ways were put to the user:
+   (a) show the copy read-only with its fields, nothing made in the program; (b) box it in the
+   program and show the box as a live value. **Visual Studio's behaviour decided it** (asked
+   the same day; from its documented C# semantics, not measured -- vsdbg is not an oracle
+   here): it func-evals the indexer, shows the struct result with its presentation and its
+   fields, and refuses an edit of a field with C#'s **CS1612** ("Cannot modify the return
+   value of ... because it is not a variable"), since the copy is not a variable. (b) would
+   have let a `setVariable` write a box nobody reads -- a silent no-op where Visual Studio
+   says CS1612. **(a), built:** the copy is shown by its `[DebuggerDisplay]` where every
+   fragment names one of its fields (`Point`'s `({X}, {Y})` -> `(1, 1)`, sharpdbg's text),
+   else `{Ns.Type}`; typed; expandable to its fields (an auto-property's backing field under
+   the property's name, a number at the field's declared type, an enum by name, an object as
+   the live value, a decimal/nullable as its value, a struct field as a copy of its own); a
+   field of it reads through it (`byName["unit"].X`); a write into it -- a row of its
+   expansion or a `setExpression` naming a field -- is refused with CS1612's words (naming the
+   expression, where Roslyn names the member), in every mode, the receiver read as the
+   request reads it (`byName["unit"]` hashes its key with a call under `always`). A node of a
+   copy re-reads its path, as every node does. Nothing else is done with a copy yet: not an
+   argument, a receiver, or an operand (refused by name); its *properties* are not listed
+   (their getters would run against the copy) and no `ToString` is run on it
+   (`KeyValuePair`'s `[one, 1]`). **Also built: an enum a getter or a call returns is shown by
+   name** (`BindingFlags`, `MemberType`, `InvocationFlags` -> `Initialized`, both oracles'
+   value), where it was "not rendered yet" too.
+
+   *Measured.* `views`: `byName["unit"]` `(1, 1)` under `always` (sharpdbg's text; netcoredbg
+   ignores the attribute), `sorted._set.Min`/`Max`/... `KeyValuePair` copies with two fields
+   (netcoredbg lists four, its func-eval adding the properties; and spells the type
+   `<System.__Canon, int>`); `graphs`: the `RuntimeMethodHandle(Internal)` rows expand to their
+   field; `nc-evalarraysindexers`: the five `dictmsmi[...].i` always-arm rows now answer 1 and 4,
+   **both oracles' values** -- their recorded `gap` entries no longer match. *Tests:* `cargo
+   test` 340 -> **343**, warning-free: `tests/funceval_copies.rs` +3 (a copy shown with its
+   display and its fields, read through; both writes CS1612 and the value unchanged; an enum
+   a getter returns, by name), each failing with the change off;
+   `a_value_type_named_by_a_typedef_is_a_value_type` now asserts `InvocationFlags` reads
+   `Initialized`.
+
+   **Built 2026-10-24 (linux-x64): display fragments with arguments or operators**
+   (`display.rs` `expression_value`/`is_member_path`/`programs_answer`; `frames.rs`
+   `TypeScope`, `FrameInfo::type_scope`/`declaring_class`; `eval/mod.rs` `implicit_this`;
+   the scope's branches in `frames::locals`, `instantiate::frame_type_parameters`,
+   `binder::enclosing_types` and its chain root, `type_prefix`, `static_imports`;
+   `getter::has_instance_property`). NEXT.md's item 4, the fragment step 4 left abandoned.
+
+   *What.* A fragment that is not a member path -- an index (`{Items[0]}`, `{Names[1]}`), an
+   operator (`{Count + 1}`, `{A == B}`), a conditional, a call with arguments (`{Pick(1)}`) --
+   is evaluated by the evaluator as a C# expression with the value as `this`, in the scope
+   Visual Studio gives one: an instance method of the value's type (the most derived, where
+   the member path's walk starts too). `this` is the only local -- the stopped method's
+   locals are **not** in scope (`{Value + local}` is refused, though `Main` has a `local`);
+   a simple name is a field of `this` (a static through it), else an instance property of it,
+   read as `this.Name` and walked exactly as that spelling is, else a static of the type; a
+   bare call binds on the type, its bases and the types enclosing it, `this` the implicit
+   receiver; a type name resolves in the type's namespace, then by full name, with no
+   `using` (a type has none; a method's file does). The scope is a `FrameInfo` carrying the
+   value (`FrameInfo::type_scope`) on the stopped frame, so every read and call is the one an
+   evaluation in that frame makes; no second evaluator, and no frame has a scope.
+
+   *The rules are step 4's, by reuse.* Under `never`, `funceval::rendering` is false and the
+   fragment answers the old sentence, so the display falls back byte for byte. Otherwise the
+   evaluation runs inside `funceval::rendering_code`, as `display_member` does: interpreted
+   first, and a call it cannot make recorded on the listing's replay by the existing
+   escalation -- made there under `always`, the row offered by name under `onRequest`
+   (`values::variable`, unchanged), a call proved to write offered saying so and made under
+   `always` (the user's decision of 2026-10-20). What the evaluation answers is the
+   fragment: a live value rendered as any is (its own display composing), a computed one by
+   its text (a string unquoted under `,nq`). A throw or a null on the way is the program's
+   answer and takes the fragment's place as `<error: ...>` -- the member path's rule, by the
+   same test; **anything else the evaluator refuses abandons the display**, a name it cannot
+   find included: its property lookup stops at a generic base (`find_on_class`), so its "does
+   not exist" is not proof -- the trap `values::has_accessor_named` records.
+
+   *Counted first: no recorded row moves.* The corpus's 20 `[DebuggerDisplay]`s (before this) are all
+   member paths; CoreLib's source (`refs/`, 10.0.13) has none with arguments or operators
+   (`{ToString(),raw}` and the like, parameterless), nor do the 10.0.13 shared framework's
+   assemblies (their strings scanned: only parameterless `Name()` fragments). So the corpus
+   case is new: `corpus/FuncEval`'s `Fragments`, appended, touched by a module initializer so
+   every mode lists the same values. Measured there: **`never`** every row `{FuncEval.X}`,
+   nothing run. **`onRequest`**, with no call: `first 4, last 6, b` (array, an index by an
+   expression, `List<string>`), `7 false less` (`Count` a property with a body), `picked
+   second`, `7` (a struct in place, `{X + Y}`), `ok <error: 'Divide(0)' is not evaluated: the
+   call threw System.DivideByZeroException> 5`; `{FuncEval.Scoped}`; offered: `Add(3)` behind a
+   lock (`<not evaluated: this needs a call to 'FuncEval.LockedArgument.Add' ...>`, expanded
+   `sum 10`) and `Bump(2)`, which writes (`... (which writes to the program: a store to
+   'FuncEval.Bumping.Count') ...`; `Count` 0 until the expansion, `bumped 2`, then 2).
+   **`always`**: the same, `sum 10` and `bumped 2` made in the listing's replay.
+
+   *Not done.* A member path that runs through a computed value (`{Full.Length}`) still
+   abandons (the path walk is unchanged; it is not an expression by shape). A property a
+   generic base declares is not read by a simple name, as `this.Count` is not. A specifier
+   after a space (`{GetDisplayType(), nq}`, a string the framework scan met) is not split
+   off, so the fragment is not a path and does not parse: abandoned, as before.
+
+   *Found, not fixed (the evaluator's, not this item's; it predates it).* A Phase 1 chain
+   that reaches a property whose getter *computes* its value drops every member after it:
+   `FuncEval.Dispatch.Polygonal.Kind.Length` answers `"polygon"` (string), and
+   `FuncEval.Fragments.Sample.Operators.Count.Length` answers `6` (int), measured under
+   `always` -- **wrong answers**, not refusals. `walk_steps` returns the getter's
+   `Error::Synthetic` with `?` as the whole result (`read?`; read from the code, and a root
+   static property read through `resolve_bare_identifier` looks likely to do the same --
+   unmeasured); the binder's walk (`continue_chain`) refuses a member of a computed
+   primitive ("read from a computed value") but, read from the code, returns a computed
+   string's `Synthetic` the same way. In a display it reaches a fragment only through an
+   operand of a primitive-returning property (`{Count.X + 1}`), but a watch reaches it as
+   written. No difftest row was looked at for it. **Fixed the same day** (`eval/mod.rs`
+   `after_computed`; the binder's walk reads a computed string back with `string_literal`):
+   `walk_steps` carries on from a computed result -- a string's `Length`, a struct copy's
+   field read through it, anything else refused, never dropped -- and the binder's walk
+   answers a computed string's `Length` and refuses a computed value it cannot carry when
+   links follow. `Polygonal.Kind.Length` and `KindOf(Polygonal).Length` answer 7
+   (`funceval_dispatch.rs` `a_member_after_a_computed_property_is_read_not_dropped`, failing
+   before); `Operators.Count.Length` is refused (an `int` has no `Length`). **The root static
+   property route the record suspected: measured, the same wrong answer, fixed** --
+   `FuncEval.StaticChains.Computed.Length` (a static property computing `"abcde"`, appended to
+   the corpus) answered `"abcde"` under `always`: `type_static`'s `?` returned the getter's
+   computed result as the whole chain, and a bare identifier naming a computed static of the
+   frame's class went down the not-found path carrying it. Both now hand the rest of the chain
+   to `after_computed` (`StaticRead::Computed`); `Computed.Length` answers 5
+   (`a_member_after_a_computed_static_property_is_read_not_dropped`, failing before).
+
+   *Tests.* `cargo test` 340 -> **344**, warning-free: `display` +2 (the path/expression
+   split, which refusals are the program's answer), `tests/funceval_fragments.rs` +2
+   (`always` evaluates each fragment, making `Add` and the writing `Bump`; `never` falls back
+   word for word and `onRequest` interprets what it can and offers the two that need a call,
+   each expansion making it). Both integration tests fail with `expression_value` switched
+   off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
+
+   **Built 2026-10-24 (linux-x64): a struct copy's properties, its `ToString`, and a copy
+   passed on** (`values::Held`/`HeldField`/`HeldValue`, `StructCopy::ty`/`held`,
+   `copy_text`/`copy_properties`/`copy_statics`/`static_named`; `eval/memory.rs`
+   `hold`/`import`; `getter.rs` `This`, `interpret_on`, `copy_member`, `copy_receiver`,
+   `read_row`; `binder.rs` `CallThis`, `Receiver::Copy`, `copy_arg`, `type_names_of`;
+   `render.rs` `copy_to_string_text`; `session.rs` `render_read`, `copy_static`; `cil`
+   `invoke_with`'s outward receiver). The "not done" of the entry above, all three parts,
+   under the user's decision as it stands: a copy is read-only and never made in the
+   program to be shown.
+
+   *The design question, decided by what the copy is.* A copy kept only rendered fields; a
+   getter, a `ToString` or a call needs the struct as a `cil::Value::Struct`. Of the options
+   -- property rows computed eagerly when the copy is built, or the path re-run and the
+   getter run in the same `DebuggeeMemory` -- neither was taken, because a third is what the
+   rest of the engine already does: the copy now carries the struct itself (`Held`), its
+   interpreter ids replaced by what they stand for (the `ICorDebugType`, each field's class
+   and token, the live object values, numbers as stacked, strings built, nested structs), and
+   any interpretation at the stop takes it back (`DebuggeeMemory::import`: `intern_field`
+   keys an instance field by its token, `intern` an object by its address, so a `ldfld` in
+   the getter finds the field under the id it resolves). The copy is still rebuilt by
+   re-reading its path on every read, so `Held` never outlives a `Continue`: a replay round
+   re-reads the path and re-imports, as every value is re-read. Eager rows were rejected on
+   evidence of the step-4 machinery: a getter's call must be recorded in the round of the
+   *row* that needs it -- inside the copy's build, an `onRequest` offer would have made the
+   copy itself the lazy row.
+
+   *What is built.* (1) **Properties**: a copy expands to its fields, then the instance
+   properties its type declares that no field stands for (`listed_on`, as a live struct's),
+   each read by `property_row` -- the live rows' function, with `This::Copy` -- so a getter
+   that needs a call is recorded for the replay under `always` and offered by name under
+   `onRequest`, never under `never`; then its type's `Static members` where it has statics,
+   as a live struct's expansion offers them. A member read through a copy (`x.Key`, a row
+   re-read) is its field, else its property interpreted against it, else a static field of its
+   type. (2) **A receiver, an argument**: a call, an indexer or `ToString()` on a copy binds on
+   its type and runs with the copy as `this` -- the `&` a value type's own method takes,
+   pinned (`Interpreter::pin`, kept for exactly this and unused until now), or the value for a
+   method a reference type declares, which the `callvirt` boxes in the interpreter's heap; a
+   copy as an argument is typed as its struct (assignable to its type and interfaces, not
+   `object`, as for a struct the program holds) and passed as the `Value::Struct` it was.
+   **Escalation reaches the copy**: where the outermost frame of such an interpretation is
+   made in the program (no IL, or step 3), its receiver is the copy as it was on entry, which
+   step 5 boxes in the program (`invoke_with`'s outward receiver; a frame inside it is never
+   handed the copy, since what it did to the copy would be lost to the frames reading it
+   after). The box is an argument of a made call, as step 5 boxes a copy argument today; the
+   copy is never shown as a box. (3) **`ToString` as the presentation**: where the copy's type
+   has no `[DebuggerDisplay]`, its `ToString` override interpreted against the copy, rendered
+   inside the request's round (`render_read`; an evaluate's and a lazy expansion's copy used
+   to be rendered after the replay had closed), offered by name under `onRequest` where it
+   needs a call, nothing run under `never`. Logpoint holes render a copy the same way.
+   **As an operand** a copy is what a struct the program holds is: the fold binds no
+   user-defined operator for either, so both are refused with one sentence (tested) -- the
+   remaining gap is operators, not copies.
+
+   *Found and fixed on the way*: a row an expansion listed through a **generic base** could
+   not be read again -- `SortedSet<T>.Min` under a `TreeSet<T>` answered "does not contain a
+   field named 'Min'" when expanded, because `read_instance`'s walk stops at a TypeSpec base.
+   Rows are now re-read as they were listed (`getter::read_row`: that walk first, then the
+   type hierarchy with each level's arguments). The expression path is unchanged (a watch of
+   `sorted._set.Min` still refuses; recorded in the fragments entry as not done).
+
+   *Measured.* `views` (`onRequest`): the four `SortedSet<KeyValuePair<string,int>>.Min`
+   rows are offered by name for `KeyValuePair.ToString` (the recorded class "a struct's
+   presentation that needs a call, offered", `expected`); the offer makes it with the copy
+   boxed, `{[a, 1]}`, and expands to `key`, `value`, `Key`, `Value` -- netcoredbg's four.
+   `graphs`: the `MethodHandle` (`RuntimeMethodHandle`, 2 rows) and
+   `System.IRuntimeMethodInfo.Value` (`RuntimeMethodHandleInternal`: `m_handle`, `Value`,
+   `Static members`, 3) copies now **agree with netcoredbg's counts** in both hexdbg arms --
+   the recorded "expands to its FIELDS, not its properties" `gap` entries no longer match (left
+   for the prune). The note there guessed netcoredbg's third row was `IsNullHandle`; that is a
+   method, and from the source the third is the `Static members` node for the static property
+   `EmptyHandle` (netcoredbg's own row not seen: its adapter exits expanding that deep).
+   `collections`, `generics`, `shapes`, `nc-variables`, `nc-evalarraysindexers`: green, nothing
+   moved. In the corpus (`FuncEval`'s `Copies`, appended): `Copies.Prices["tea"]` is
+   `{3 EUR}`, expanding to `Amount 3`, `Currency "EUR"`, `Doubled 6`, `Locked 103` (a lock:
+   made with the copy boxed); `.Plus(2)` `{5 EUR}`, `[4]` 12, `.ToString()` `"3 EUR"`,
+   `.GetHashCode()` made as `ValueType.GetHashCode` on a box, `Copies.Total(tea, cake)` 8;
+   `Copies.Purse.Cash` under `onRequest` `{7 EUR}` with `Locked` offered, under `never`
+   `{FuncEval.Money}`.
+
+   *Tests.* `cargo test` 370 -> **375**, warning-free: `tests/funceval_copies.rs` +5 (a
+   copy's properties against the copy and CS1612 on a property row; a receiver, an indexer,
+   `ToString`, `GetHashCode`, an argument, an operand; the rows by mode; `views`' `Min`
+   through a generic base, offered, made, expanded; `graphs`' statics), each failing with the
+   change switched off. *Not done*: a `[DebuggerDisplay]` fragment naming a copy's property or
+   method (the display still renders from fields only, else `{Ns.Type}`); a property declared
+   by a generic base read by name in an expression; user-defined operators (for any struct).
+
+   **Built 2026-10-24 (linux-x64): user-defined operators** (`eval/binder.rs`, the
+   "User-defined operators" section: `overloadable`, `operand_type`, `user_operator`,
+   `run_operator`, `predefined`; `declared_on` split out of `candidates_on_type`, the
+   result-reading tail of `run_call` out as `returned`; `eval/mod.rs` `evaluate_in`'s
+   not-primitive arm; `eval/conversion.rs` `Operator` carries its method;
+   `eval/primitive.rs` `narrows`).
+
+   *Chosen by count.* `difftest/tools/survey_evaluator_gaps.py` and a per-sentence ranking of
+   every refusal in `captures-run4` (the engine as of 2026-10-24, both hexdbg arms; the
+   `--walls` table's `offered call` rows are offers by the mode rules, not refusals). Rows
+   where at least one oracle answers, per arm (onRequest / always): the Phase 1 catch-all
+   sentence **76 / 76**, of which **45 are a user-defined operator** (`testClass + 1`,
+   `!testStruct`, ...), 23 a null-conditional (`child?.i_child`, `array1?[0]`), 7 `??` over
+   class operands, 1 `null + null` typed `string`; then `the call threw
+   IndexOutOfRangeException` 6 / 10 (the throw-presentation class), `KeyNotFoundException`
+   0 / 10, `NullReferenceException` 6 / 4, a built result not shown 5 / 5, the
+   `GetArrayDataReference` placeholder 0 / 4 (held for the user), and nothing else above 4.
+   No recorded decision touches an operator: it is user code, interpreted, so no
+   placeholder, no call made in the program, and the same answer in every mode. M1b's "what
+   it deliberately will not answer" (§5) named it M3's; this is that.
+
+   *What.* An operator expression the fold hands back (an operand is not a primitive) over a
+   value of a class or struct of the program's own binds as C# §12.4.4-§12.4.6 says: each
+   operand type's own `op_X` (static, `specialname`) that apply, else its nearest base's;
+   applicability counts a user-defined implicit conversion of an operand (§10.5.4, chosen by
+   `eval::conversion` as a set's is); among several, an operand that matches its parameter
+   exactly decides it, else the better conversion target, else CS0034. None applies: the
+   predefined operator over what each program-type operand converts to, through the one
+   `implicit operator` to a C# primitive it declares (`testStruct2 - 1` is `(int)testStruct2 -
+   1` = 776), and with no such conversion C#'s CS0019/CS0023, operand types as written. The
+   operator and each conversion run in one interpretation, so a `TestOperators1` the
+   conversion builds is the interpreter's own and never escapes. An operator over a program
+   type is also an argument (`Math.Max(testClass + 1, 7)`). Handed back, the sentence
+   unchanged, wherever a rule is not modelled: `null` or a string operand, an enum, a
+   delegate, `Nullable<T>` (lifting), `==`/`!=` with no user operator over a reference
+   (reference equality), a type converting to `string`, a nullable or more than one primitive.
+
+   *Found on the way, fixed: a binder bug.* `narrows` called two types of one width
+   equal, so `uint` -> `int`, `ulong` -> `long`, `ushort` -> `short`, `byte` -> `sbyte` and
+   `char` -> `short` were implicit to overload resolution, and `1u + testClass` bound
+   `operator +(int, T)` and answered 66 where C# says CS0019. A method call with such an
+   argument could pick a wrong overload the same way; no recorded row did (the scenarios that
+   call methods ran green, below). `char` -> `ushort` and some widenings below `int`
+   (`byte` -> `short`) are still answered *no* (`convert_to` has no such arms): a refusal at
+   worst, not touched.
+
+   *Checked against the compiler.* The 55 operator expressions `nc-evaluate` asks at
+   `BREAK2` were compiled and run on a copy of the three types with the .NET 10 SDK: it
+   rejects exactly 10 (CS0019) and prints the other 45's values; hexdbg answers those 45 with
+   the compiler's values and types and refuses the 10 with its CS0019 text, in every mode.
+   netcoredbg agrees on 42 and refuses `testStruct2 ^`/`&`/`|` (a predefined operator through
+   a user-defined conversion); sharpdbg agrees on all 45.
+
+   *Measured, difftest* (`nc-evaluate` live, both hexdbg arms): **159 divergences per arm
+   closed** (732 -> 573, 628 -> 469), and two classes triaged per arm: the ten CS0019s, word
+   for word netcoredbg's without its `error CS0019: ` prefix (`expected`, the M1b note's
+   reasoning), and the three `TestOperators3` rows (`gap` on netcoredbg). The `gap` entries
+   the closed rows carried are stale (526 stale of 2113, from 164 of 2069), left for the prune.
+
+   *Tests.* `cargo test` 370 -> **373**, warning-free: `tests/operators.rs` +2 (the 55
+   expressions in all three modes against the compiler's table; comparisons the class
+   declares, parentheses, an operator as an operand and as an argument, an unreadable operand
+   reported as itself, `== null` handed back), `primitive` +1 (one width, unsigned to signed).
+   Each fails with its change switched off.
+
+   *Not done.* An operator over a program type *inside* a primitive expression
+   (`(testClass + 1) * 2`): the fold recurses into its own operands and does not ask the
+   binder, so it is refused as before. `&&`/`||` through `operator true`/`false`; `++`/`--`;
+   lifted operators over `T?`; an operator a generic type declares through
+   `eval::conversion` (its conversions are not looked at, as for a set); an interface's
+   static operators. The null-conditional (23 rows) and `??` over objects (7) are the next
+   two by the same count.
+
+   **Built 2026-10-24 (linux-x64): null-conditional access, `??` over a class, and an
+   operator over a program type inside a primitive expression** (`eval/binder.rs`: the
+   "Null-conditional access" section -- `lifted`, `null_receiver`, `short_circuited`,
+   `static_step`, `return_type` -- and the "`??` over a class" section -- `coalesce`,
+   `coalesce_rule`, `static_side`; `Carried::Typed`, `Root::Group`; `eval/primitive.rs`
+   `Operand::null_of`; `eval/mod.rs` `read_operand`, `folded`).
+
+   *Chosen by count.* The remaining Phase 1 catch-all rows in `captures-run4` where an oracle
+   answers (the operators entry above): 23 null-conditional (`child?.i_child`,
+   `array1?[0]`, `sinull?[0]`), 7 `??` over class operands, 1 `testString1 + testString1`.
+   Plus `(testClass + 1) * 2`, which that entry left.
+
+   *What, as C# says it.* **`?.` and `?[`** (§12.8.8, §12.8.13) are links of the binder's
+   chain walk, which now takes a chain with no call in it when it has one. On a null receiver
+   **the whole rest of the chain short-circuits**: nothing after it is read, called, indexed
+   or has its arguments evaluated, and the answer is a null *of the type the rest of the chain
+   has*, worked out from the receiver's static type (a live null carries the type it was
+   declared as) through the members' declarations -- a field's type, a property getter's,
+   method's or indexer's return type (overloads of one arity must agree on it, else refused
+   by name), a generic method's under the type arguments written. When it does not
+   short-circuit, a value-type answer is **lifted to `T?`**: `child?.i_child` is `402` typed
+   `int?`, rendered as a `Nullable<int>` the program holds renders; a reference, a string, or
+   a `Nullable<T>` already is its type. Parentheses end the short-circuit: `(a?.b).c` on a
+   null `a` is the null dereference C# makes it. The compiler's rejections are refused with
+   its sentences: an `int?` index into an array (CS0266, `array1?[conditional_access?.member
+   .index]`), a member the type does not declare even when the receiver is null (CS1061,
+   `methodCallTest2Null?.member.Calc2()`), a static method through an instance (CS0176).
+   **`a ?? b` with a class operand** (§12.12): `a` is evaluated, **`b` only when `a` is
+   null**; when it is not, `b`'s type is read from declarations as a short-circuited chain's
+   is (a literal, a local or a field of `this`, then members, indexes and calls; another
+   `??`), and an operand typed no other way is refused by name rather than evaluated. With
+   `A` the type of `a`: a non-nullable value type is CS0019; else the result type is `A` if
+   `b` converts to it, else `B` if `a` converts to that, else CS0019 -- reference conversions
+   only. A null answer is a null of the result type (`test_null ?? test_null` is a null
+   `coalesce_test_A`). **A `string` local that holds null is a `string` to the operators**
+   (`Operand::null_of`): `testString1 + testString1` is concatenation, `""`, where `null +
+   null` stays refused. **An operator over a program type inside a primitive expression**
+   (`(testClass + 1) * 2` = 110): the binder already made each operand once through
+   `argument` (the nested operator is one); when every operand is then a C# primitive the
+   predefined operator applies to them, so nothing runs twice. Nothing in any of this runs in
+   the program beyond what each operand already needs, so every `funcEval` mode answers the
+   same.
+
+   *Checked against the compiler, not an oracle.* Every `?.`, `?[` and `??` expression the
+   scenarios ask (86, harvested from `scenarios/ported/*.json`), `testString1 + testString1`,
+   and 54 more of the same shapes (nested operators, struct and enum members through `?.`,
+   `??` with `object`, a base class, a cast, a nested `??`) were compiled and run on a copy
+   of the corpus types with the .NET 10 SDK (`Show<T>(() => expr)` printing `typeof(T)` and
+   the value; a rejected line's error read off the build). hexdbg's answers in the live dumps
+   of `nc-evaluate`, `nc-evalarraysindexers` and `nc-generic` agree with that table on all 88
+   rows asked there, value, type and refusal. netcoredbg agrees on 61 of 87: it never lifts
+   to `T?`, types a short-circuited null as the *receiver*, answers `20` for the CS0266
+   expression and `null` for the CS1061 one. sharpdbg agrees on 81: it types a null of a
+   class `object` (4 rows) and refuses `"first".ToString()??"second".ToString()`.
+
+   *Measured, difftest* (`nc-evaluate`, `nc-evalarraysindexers`, `nc-generic` live, both
+   hexdbg arms): `nc-evaluate` **88 divergences per arm closed** (573 -> 485 onRequest,
+   469 -> 381 always); the rest is triaged in seven classes (difftest/README.md
+   "Null-conditional access and ?? over a class"), every one a `gap` on netcoredbg except the
+   26 CS0019 rows, which carry the `??` rows' recorded verdict. The Phase 1 catch-all now
+   answers no row an oracle answers (11 rows remain, all refused by both oracles too:
+   `array1[]`, `sizeof(a)`, `+enumUnary`). `linq`, `display`, `usings`, `nc-variables` and
+   `nc-extensionmethods` ran live: nothing new.
+
+   *Tests.* `cargo test` -> **408** (from ~397 on this base), warning-free:
+   `tests/null_conditional.rs` +5 (every row above against the compiler in all three modes;
+   `??` not evaluating its right side; a null string operand; nested operators; a
+   short-circuit typed through an indexer and a generic method), `binder` +1 (the chain
+   shape and the parenthesis), `primitive` +1 (a null `string` operand). Each fails with its
+   change switched off (checked in two rounds: `?.`, null string and nested operators off;
+   `??` off).
+
+   *Not done.* The lifted rules: an operator or a `??` over a `T?` operand (`child?.i_child
+   + 1`, `child?.i_child ?? 0`) and `Nullable<T>`'s own members (`(x?.i).HasValue`) are
+   handed back or refused by name, never answered unlifted. A struct or enum the program
+   holds, reached through `?.`, stays the live value typed as itself, not `S?` (lifting it
+   would cost its expansion). `??` through a boxing or a user-defined conversion is handed
+   back. The right operand of `??` **in the primitive fold** (`A_string.ToString() ?? x`,
+   strings only) is still evaluated whatever the left holds -- the fold types by
+   evaluating, as before this entry. A short-circuited call on an extension method, or over
+   overloads that differ in return type at one arity, is refused by name. `&&`/`||` through
+   `operator true`/`false` (`!testClass && true`) remains the operators entry's.
+
+
+   **Fixed 2026-10-24 (linux-x64): a doubted null dereferenced is an offer, not a throw.**
+   Found probing everyday watches on a scratch program: `small[1]` on a
+   `Dictionary<int, string>` answered "the call threw System.NullReferenceException" under
+   `onRequest` -- a false sentence about the program -- where `always` answered `"one"`.
+   `EqualityComparer<int>.Default` is a JIT intrinsic: the program's JIT-compiled code had
+   loaded `EqualityComparer<int>` without ever reading the static, so the type initializer had
+   not run and `<Default>k__BackingField` read null (a `Default` doubt, question 3's), and the
+   interpreted `FindValue` dereferenced it. The refusal kept its words because the offer rule
+   (`Controller::evaluate_at`) offered a failed evaluation only for a `Missing` read or a refusal
+   the doubted read *grew*, so that an unrelated doubt (a globalization switch read `false`)
+   would not turn a placeholder refusal into an offer. That rule stands; one case joins it:
+   **an interpreted `NullReferenceException` with a doubted static that read as a null
+   reference** (`Pending::null`, `funceval::threw_null_reference`) is offered as one
+   initializer away, and expanding the offer runs it and answers. `comparer`'s corpus is the
+   other half (the type not loaded at all, `Missing`, already offered). Engine test
+   `tests/preloaded.rs` on a new corpus `Preloaded` (the scratch program as it was, not
+   minimised: a `Dictionary` built with an initializer did not reproduce it alone), failing with
+   the rule off. This is plausibly the ranking's "bare `NullReferenceException`" row (6 / 4);
+   the live scenarios say which rows moved.
+
+   **Built 2026-10-24 (linux-x64): a chain through what it built -- question 8's stage 1 as it
+   was written** (`eval/binder.rs`: `Carried::Built`, `Kept`, `continue_chain_kept`,
+   `built_member`, `built_index`, `carry_value`, `extension_receiver_arg`, `lambda_parameters`,
+   `lambda_result_type`, `declared_chain_type`, `declared_member_type`; `run_call`'s `kept`;
+   `cil::Interpreter::next_call`; `eval/memory.rs` `next_call`, `live_type`, `implements`'s
+   argument-carrying walk, `invoke_delegate`'s object answer; `eval/mod.rs`
+   `lambda_body_object`, `built_sentence`).
+
+   *The defect.* Question 8 admits "the iterator `Where` returns to `Count`" as stage 1, and
+   the binder refused exactly that: it walks a chain link by link with a fresh interpreter per
+   call, so the iterator the inner link returned was that link's final result, refused "its
+   result is a new 'ListWhereIterator<Linq.Person>' that this evaluation built" -- under both
+   `onRequest` and `always`, for `people.Where(p => p.Age > 30).Count()`, `nums.OrderBy(n =>
+   n).First()` and every chain like them. *What.* A call whose result is an object the
+   interpretation built hands back `Carried::Built` and **its interpretation** (`Kept`: the
+   `DebuggeeMemory` and the `Interpreter`, heap and all) to the chain walk, which passes both to
+   the next link: a call on it (its receiver, or an extension method's first argument), a
+   property (its getter, with the object as `this`), an indexer, an array's `Length` and
+   element. `Interpreter::next_call` and `DebuggeeMemory::next_call` forget what one call's run
+   learnt (a refused store, a catching frame, a settled escalation, the instruction count and
+   clock) and keep the heap, its budget and every id the heap's objects carry, so each link is
+   budgeted and escalated as a fresh call would be. The interpretation lives exactly as long as
+   an object of its own is in hand; **a chain that ends at one is refused by its type, with the
+   sentence it always had** (stage 2 is not decided): `nums.Where(n => n > 3)` and
+   `list.FindAll(v => v > 998)` refuse word for word as before. A field of a built object is not
+   read (it would show state only this evaluation wrote). Nothing new is made in the program.
+
+   *Found on the way, each a wrong answer or a refusal the chain exposed, each fixed:* (1) **a
+   bare call's links were dropped**: `walk_chain` returned `Calc1()`'s result as the whole
+   chain's, so `Calc1().ToString()` answered the int 15 (no scenario asks one); it now walks
+   on. (2) **An instance method of the name hid every extension method**, where C# tries
+   extensions when no instance method *applies* (§12.8.10.3): `OrderedIterator<T>` declares a
+   private `Last(T[])`, and `nums.OrderBy(n => n).Last()` answered "No overload for method
+   'Last' takes 0 arguments"; it is `Enumerable.Last`, 9. Where no extension applies either the
+   type's own refusal is reported, as C# reports it. (3) **The interface walk gave up at every
+   generic base interface**: `x is ICollection<T>` -- `Enumerable.Count`'s first question --
+   refused "needs more of the interface table" for any generic class not implementing it,
+   because a base interface's arguments were not carried; a row rendered under a closed
+   instantiation now carries them (`IEnumerable<int>` walks under `int`), so the `false` is
+   proven (`words.Where(w => w.Length > 2).Count()` is 2). (4) **Output type inference typed a
+   lambda only over C# primitives** (§12.6.3.7): `people.Select(p => p.Age)` was CS0411 and
+   `people.Max(p => p.Age)` ambiguous between all ten `Max` overloads; a parameter of a declared
+   type now types its body's member chain from declarations (a field's type, a getter's return
+   type, `Length`), and an operator over such members by the promotion rules (`p.Age * 2`),
+   never by running it. (5) **A lambda that comes to an object** (`p => p.Home`, `p => p`)
+   was refused "a lambda's body is evaluated only when it comes to a C# primitive"; a chain of
+   members from a parameter that ends at a reference the program holds now answers that object
+   (`people.Select(p => p.Home).First().City` is "Oslo").
+
+   *Checked against the compiler.* Every expression below, and the rows measured failing that
+   evening, were compiled and run on a copy of the `Linq` and `Collections` corpus types with the .NET 10 SDK.
+   Answered, under `onRequest` (REPL) and `always`: `nums.OrderBy(n => n).First()` 1,
+   `people.OrderBy(p => p.Age).First().Name` "Bo", `OrderByDescending(...).First().Name`
+   "Cyd", `people.Select(p => p.Name).First()` "Ann", `.Select(p => p.Home).First().City`
+   "Oslo", `.Select(p => p).Last().Name` "Cyd", `people.Where(p => p.Age > 30).Select(p =>
+   p.Name).First()` "Ann", `nums.Select(n => n * 2).First()`/`.Count()`/`.ElementAt(1)` 10/5/6,
+   `nums.OrderBy(n => n).Last()` 9, `nums.Take(2).First()` 5, `nums.Skip(1).First()` 3,
+   `nums.Skip(1).Take(2).Last()` 9, `words.Where(w => w.Length > 2).Count()`/`.First()`
+   2/"delta"; in every mode `people.Max(p => p.Age)` 41, `list.FindAll(v => v > 995).Count` 4,
+   `[1]` 997, `.Capacity` 4, `.FindAll(v => v > 997).Count` 2. Under `never` a LINQ iterator's
+   constructor still stops at `Environment.CurrentManagedThreadId` (this thread has no `Thread`
+   object), as recorded.
+
+   *What still refuses, by name, and why.* `nums.Where(n => n > 2).Sum()`,
+   `people.Where(p => p.Age > 30).Count()`, `people.Select(p => p.Age).Max()`, `.ToList()` and
+   `.ToArray()` of any LINQ chain now stop at the **terminal
+   operator's own walls**, not at the intermediate: `Sum`/`Max`/`Min` over an iterator ask
+   `source.GetType() == typeof(TSource[])` (`TryGetSpan`), and `Object.GetType()`'s body is
+   `RuntimeHelpers.GetMethodTable`, a JIT placeholder that cannot be made in the program for a
+   receiver the program does not have; `Count()`, `Any()`, `First()` over a `Where` and every
+   `ToList`/`ToArray` span the list's array through `MemoryMarshal.GetArrayDataReference`, the
+   placeholder held for the user (`wip/spans-2026-10-24/`). **A question for the user, not
+   answered here:** `Object.GetType()` on an object *the interpretation built* is a question
+   about a value it holds in its own representation (the 2026-09-24 line), but answering it
+   means handing back a type handle where the program would see a `RuntimeType`, and
+   `eval::intrinsic`'s rule names three families "and nothing else"; admitting it would answer
+   `Sum`/`Max`/`Min`/`Average` over every iterator. **Decided by the user 2026-10-25: answer it,
+   in the interpreter** -- `Object.GetType()` on an object the interpretation built is answered
+   from the type the interpretation already holds for it, as a type value comparable by
+   identity with `typeof(...)` and with a program `RuntimeType` (the existing `type_identity`,
+   "A program `Type` compared with a type handle", below). Nothing is made or run in the
+   program. This admits a fourth intrinsic family, *type identity of a value the interpretation
+   holds*, and nothing wider: not `GetType()` on a program object (that is the program's own
+   answer, made under `funcEval` as today), not reflection over the type value (members, names
+   beyond what `type_identity` already reads) unless asked for separately. The reasoning the user
+   accepted: the answer is the one the program's own code computes -- the interpreter runs
+   `Enumerable.Sum`'s real IL over the program's real data, checked against the compiler and
+   runtime as every built answer is -- and it changes nothing in the program, which is what a
+   watch re-read at every stop must not do. Not built yet; it is NEXT.md's next evaluator item
+   after the queued binder defects. *Considered and not chosen:* recreating the built iterator in
+   the program and calling `Sum` there (breaks "never made in the program", and the user's own
+   lambda has no code in the program to call), and Visual Studio's way, compiling the whole
+   expression and running it in the program. **Recorded as a planned phase, not decided:** an
+   opt-in "run it in my app" evaluation for an explicit request (the Debug Console under
+   `always`, or a per-expression suffix, the inverse of Visual Studio's `, nse`), which would
+   compile the expression -- lambdas included -- to IL from the binder's tree, load it into the
+   program and call it there, for a user who wants its side effects or the app's own execution
+   as the ground truth. The default stays interpreted. `nums.Where(...).Where(...)` stops at
+   `ldftn` (predicate combining), `OrderBy(...).Select(...)` at a delegate comparison; both
+   refused by name.
+
+   *Measured, difftest* (live): `linq` -- 7 always-arm rows moved, two classes triaged
+   (`OrderBy(...).First()` answered 1, `gap` on netcoredbg; three refusals whose wall moved to
+   the terminal operator, `gap` on hexdbg); the onRequest arm's watch rows still offer
+   `CurrentManagedThreadId` (an implicit read never runs program code), unchanged.
+   `collections`, `graphs`, `views`, `generics`, `comparer`, `members`, `display`, `shapes`,
+   `nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic`, `nc-evaluate`: green, nothing
+   moved (the interface walk and the extension fallback change no recorded row).
+
+   *Tests.* `cargo test` 445 -> **449**, warning-free: `tests/built_chains.rs` +4 (a built
+   `List<int>`'s property, indexer and method and the final refusal, all three modes; LINQ over
+   built iterators against the compiler's table under `onRequest` and `always`, the walls named,
+   `never`'s first-link refusal; inference through a class-typed lambda in all three modes; a
+   bare call's links). Each fails with its change switched off (checked: the kept
+   interpretation off -- three fail; class-typed inference off; the bare-call walk off; the
+   extension fallback, the interface walk and the object-answering lambda off together, the
+   three rows they carry probed failing).
+
+   **Built 2026-10-24 (linux-x64): `nameof` and `default`** (`eval/names.rs`; `eval/fold.rs`
+   `Default`, `is_default_literal`, `default_operand`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s
+   `NameOf`, `default_rooted`; `eval/memory.rs` `zeroed_copy_of`). Two everyday Debug Console
+   staples that fell to the Phase 1 catch-all; **no scenario asks either** (the scenarios were
+   grepped for every form in this entry and the next: none), so nothing recorded moves and the
+   order is the user's list.
+
+   *What, as C# says it.* **`nameof(x)`** (§12.8.23) is the constant string of `x`'s last
+   identifier; `x` is *bound* and never evaluated -- a parameter, a local (one that shadows a
+   field included), a member through `this`, a static, a method group, a type (by C#'s lookup,
+   `type_prefix`), a namespace, a member of a value or a type -- walked from declarations as
+   the null-conditional walk types a chain: a local's type is its value's, a field's or a
+   getter's is its declaration's, and no getter runs. It is a constant operand
+   (`nameof(arg_test) + "!"`). Refused in C#'s words: CS0103, CS1061, CS0117, CS8081 for a
+   literal, `this`, a call or a parenthesised name. **`default(T)`** (§9.3): a primitive's zero
+   as a constant (`default(char)` is `0 '\0'`, `default(string)` a null *string*), a null of a
+   reference type or of a `T?`, and **a struct's zero as a copy the evaluation holds**, shown
+   as the user's 2026-10-24 decision shows every struct copy -- read-only, expandable to its
+   fields, read through (`default(test_struct1_t).field_i1` is 0); a member of a null default
+   is the program's NullReferenceException. **The `default` literal** takes its type from a
+   cast (`(int)default`, `(string)default`) or from the other operand of `==`/`!=`
+   (`this_i == default`), and from nothing else: every other operator is CS8310 over it, `&&`,
+   `||` and a unary operator give it no target (CS8716), `default == default` is CS8315, bare
+   `default` CS8716 -- each measured against the compiler, which is how the first version's
+   `default + 1` = 1 was caught (C# refuses it). Nothing runs in the program for any of it, so
+   every mode answers alike.
+
+   *Checked against the compiler.* 54 expressions at `nc-evaluate`'s `BREAK4`
+   (`test_this_t.func`), compiled and run on a copy of the corpus types with the .NET 10 SDK, the
+   rejected lines' errors read off the build: hexdbg agrees on every value, type and refusal
+   but two, both deliberate. **`nameof(System.Console)`** is `"Console"` to the compiler (the
+   assembly is referenced) and **`nameof(System.nosuch)`** CS0234; at that stop
+   `System.Console.dll` is not loaded, so a debugger cannot tell the two apart and refuses both
+   with a sentence saying so ("no module the program has loaded declares ..."). And CS1061's
+   trailing "(are you missing a using directive or an assembly reference?)" is left off, as
+   the binder's own CS1061 leaves it.
+
+   *Approximation, recorded:* `nameof(local.Member)` types the local by the value it holds, the
+   runtime type, where C# uses the declared type; a member declared only on a subclass the
+   variable is not declared as is answered where C# says CS1061. A name with type arguments
+   (`nameof(List<int>)`) is refused by name.
+
+   *Tests.* `cargo test` 449 -> **450**: `tests/names.rs` +1 (the compiler's table in all three
+   modes; the namespace refusal; the zeroed copy expands), failing with `nameof` switched off
+   and again with `default(T)` of a primitive switched off. No scenario moves.
+
+   **Built 2026-10-24 (linux-x64): interpolated strings** (`eval/binder.rs`, the "Interpolated
+   strings" section: `interpolate`, `alignment_width`, `hole_text`, `carried_text`;
+   `eval/mod.rs` `DebuggeeLeaves::leaf`'s `Interpolation`). No scenario asks one.
+
+   *The design question, decided by what the compiler emits.* `$"x{local}"` lowers to
+   `String.Concat` when every hole is a string and to a `DefaultInterpolatedStringHandler`
+   otherwise (M3a's distinction, above); neither is run. The handler rents its buffer from
+   `ArrayPool<char>.Shared` -- program state, which the interpreter refuses to write -- and
+   its `AppendFormatted<T>(value)` writes nothing for a null, the string for a string, and for
+   anything else the value's own formatting. So each hole is evaluated as a call's argument is
+   and turned into the text **this evaluator answers for `hole.ToString()`**: a primitive by
+   `eval::intrinsic`, an object or a struct by its `ToString`, interpreted, with what that needs
+   offered or made by the mode's rules. **The culture question is inherited, not re-decided**:
+   `eval::intrinsic` formats a number invariantly and records that as a named divergence under
+   a culture that overrides the number format; a hole's number is the same text. **An
+   alignment** (`{x,5}`, `{x,-5}`) is padding to the width -- no culture in it -- and C#
+   requires a constant (CS0150 otherwise). **A format string** (`{x:F2}`) is the value's
+   `IFormattable.ToString(format, provider)` under the program's current culture, CoreLib's
+   number formatting: **refused by name** rather than reimplemented (the compiler answers
+   `"004"` for `{this_i:D3}`); on a string, which is not `IFormattable`, the handler ignores it
+   and so does this. The result is a string operand (`$"{arg_test}" + "!"`).
+
+   *Checked against the compiler.* 25 expressions at `BREAK4`, compiled and run on a copy of
+   the corpus types: every value and refusal agrees, `{this_i:D3}` refused where the compiler
+   answers. *Not done, found on the way*: a verbatim interpolated string (`$@"..."`, `@$"..."`)
+   is refused with the Phase 1 sentence, not looked into; a hole that is a call returning `void` (`$"{TestVoidReturn()}"`)
+   is C#'s compile-time CS1503, but here the call is evaluated first -- under `always` it is
+   made in the program before the refusal -- which is the argument path's existing behaviour
+   for any `void` argument, not this entry's; a hole that is `default(S)` of a struct is refused
+   ("the hole ... is not evaluated").
+
+   *Tests.* `cargo test` 450 -> **451**: `tests/interpolation.rs` +1 (the compiler's table in
+   all three modes), failing with the interpolation switched off.
+
+   **Built 2026-10-24 (linux-x64): `x is T`** (`eval/binder.rs` `is_type_test`; `eval/memory.rs`
+   `is_instance_of`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s `Is`). The type test the grammar
+   already parsed (§12.12.12): the operand is evaluated as an argument is, and the answer is
+   whether its value is non-null and its **runtime** type converts to `T` by a reference,
+   boxing or unboxing conversion -- `T?` tests `T`, every non-null value is an `object`, every
+   value type a `System.ValueType`, a primitive is tested as its framework struct
+   (`arg_test is IComparable`), and an interface is the interface walk's answer, which refuses
+   rather than answer `false` from an incomplete walk (`is_assignable`'s rule). `System.Enum`
+   is refused by name (the hierarchy walk does not list it). A bool operand like any
+   (`(arg_test is int) && this_i > 3`). Nothing runs. **Not built: patterns** (built
+   2026-10-25, the "patterns" entry below) -- `is null`, `is
+   not null`, `is not T`, and the declaration pattern `o is string s && s.Length > 3`, whose
+   variable is in scope for the rest of the `&&`. The parser takes only a type after `is`
+   (`ast::ExprKind::Is` says so), so these are refused as a parse with the Phase 1 sentence;
+   they need the pattern grammar (with its Roslyn oracle corpus re-read) and a scope for the
+   declared variable, the lambda scope's mechanism. *Checked against the compiler*: 22
+   expressions at `BREAK4`, every one agreeing (`CS0837` for a lambda operand). *Tests.* `cargo
+   test` 451 -> **452**: `tests/is_type.rs` +1, all three modes, failing with the test switched
+   off. No scenario asks one.
+
+   **Built 2026-10-24 (linux-x64): array creation, consumed** (`eval/binder.rs`, "Array
+   creation": `Root::NewArray`, `new_array`, `best_common_type`, `Root::Refused`;
+   `cil::Interpreter::build_array`; `eval/memory.rs` `type_id`, `zero_value`). `new int[] { 1, 2
+   }`, `new[] { a, b }`, `new int[3]` (zeroed) and `new int[n] { ... }` build a
+   single-dimensional array **in an interpretation's heap** -- each element evaluated as an
+   argument is and converted to the element type as an argument is to a parameter, a
+   constant by C#'s constant conversion (`new byte[] { 1, 2 }`) -- and hand it to the chain
+   walk with its interpretation, exactly as `Where`'s iterator is (the entry above): `.Length`,
+   `[i]`, a member of an element, a call on it (`new[] { 3, 1, 2 }.OrderBy(x => x).First()` is
+   1). `new[]`'s element type is the elements' best common type, narrowly: one element's type
+   that every element converts to implicitly, else CS0826.
+
+   **How an array the interpreter holds renders, decided by the struct-copy rule's
+   reasoning, not by a new rule.** The user's 2026-10-24 decision shows a struct copy read-only
+   because a copy has no identity: what is shown is a value the program could equally hold.
+   An array is an object, with identity; showing one shows an object the program does not have,
+   which is question 8's stage 2 and is not decided. So **an array the expression built is
+   consumed and never an answer**: `new int[] { 1, 2 }` alone is refused with the sentence every
+   built object gets ("its result is a new 'int[]' that this evaluation built and the program
+   does not have"), never shown as if the program held it. If stage 2 is decided, this follows
+   it with no change of its own.
+
+   *Checked against the compiler* (the `Linq` corpus types, .NET 10): 21 expressions agree,
+   value and type, and the refusals are its sentences -- CS0847 (`new int[3] { 4, 5 }`), CS0826,
+   CS0031 (`new byte[] { 300 }`), and **CS0178 for `new int[3][2]`**, which this parser read as an
+   index into `new int[3]` and C# reads as a jagged array's (invalid) rank specifier: found by the
+   compiler check, refused with its sentence (`(new int[3])[2]` is the index, 0). An index past
+   the end is the program's IndexOutOfRangeException sentence. `new[] { 1, 2, 3 }.Sum()` stops at
+   `Sum`'s `GetType()` wall (the LINQ entry). *Not built*: multi-dimensional and jagged
+   creation, an array as a call's argument (it is the end of its own chain there, so refused),
+   object creation (`new T(...)`), collection initializers.
+
+   *Tests.* `tests/built_chains.rs` +1 (all three modes; the LINQ rows under `onRequest` and
+   `always`), failing with the creation switched off. No scenario asks one.
+
+   **Built 2026-10-24 (linux-x64): tuple literals** (`eval/binder.rs` `Root::Tuple`,
+   `tuple_literal`; `eval/mod.rs` `is_tuple_equality`). `(a, 2)` is a `System.ValueTuple<A, B>`
+   built from metadata's zero (`zero_value`) with each element evaluated as an argument is and
+   put in its `ItemN` field -- **a struct copy the evaluation holds**, so shown exactly as the
+   user's 2026-10-24 decision shows every copy: read-only, expandable to its fields (an edit is
+   CS1612), `ValueTuple.ToString` as its presentation where the mode makes what that needs
+   (`{(4, 2)}` under `always`, the span inside it a placeholder; `{System.ValueTuple<int,
+   int>}` under `never`), a member read through it. A written element name and one C# infers
+   from a name element (§12.8.6's projection initializers) are aliases for `ItemN`:
+   `(x: this_i, y: "s").y`, `(this_i, 2).this_i`. Two to seven elements (eight nest a `Rest`).
+   *Refused by name*: tuple equality (`(a, b) == (c, d)`, §12.12.11, element by element -- the
+   compiler answers `true`), an element with no type (`(null, 2)`). *Divergences, recorded*: the
+   type is spelt `System.ValueTuple<int, int>` where C# says `(int this_i, int)`, and CS1061 for
+   `(this_i, 2).Item3` is the binder's member sentence without the extension clause. *Checked
+   against the compiler*: 11 expressions at `BREAK4`. *Tests.* `tests/tuples.rs` +1, all three
+   modes, failing with the literal switched off. No scenario asks one.
+
+   **Built 2026-10-25 (linux-x64): patterns after `is`, and `switch` expressions**
+   (`csharp-expr` `ast::Pattern`, `parser.rs` "patterns"; `eval/patterns.rs`; small hooks in
+   `eval/mod.rs` -- the fold's leaf, the scope around `evaluate_in`, `LambdaScope::visible` --
+   and `eval/binder.rs` `pattern_input`, `declared_type`). The staples' `x is T` entry left
+   patterns as a parse refusal; this is them.
+
+   *The grammar, as Roslyn reads it.* Constants, types, declarations and `var`, `not`/`and`/
+   `or` with parentheses, relational patterns, property patterns (extended `{ A.B: 1 }`
+   included), positional, list and slice patterns, and `x switch { p when g => v, ... }`
+   binding between unary and `*`. Every ambiguity is decided by Roslyn's own reading, probed
+   with the oracle rather than recalled: a bare type or name after `is` stays the old
+   `IsExpression` (`x is Color.Red` too) and everything else is a pattern; inside a combinator a
+   dotted name is a constant (`not Color.Red`) and `int?` a type; `(1)` is a parenthesised
+   *constant*, `(> 1)` a parenthesised pattern, `(Shade)1` a cast and `(A) or B` two patterns;
+   **a `?` after a pattern's type is `Nullable` unless the token after the identifier that
+   follows it would continue an expression** (`x is int? n` against `x is int ? a : b` and
+   `x is A? b && c`, which Roslyn reads as a conditional), `and`/`or` after the `?` being
+   combinators when an identifier follows them; `as` gets the same `?` rule. Found on the way
+   and fixed: `}}` inside an interpolation hole closed two braces in C# and was an escape in
+   the lexer (`$"{x switch { _ => 0 }}"`), and `int?[]` never parsed (`?[` is one token). The
+   oracle (`tools/roslyn-oracle/Canonical.cs`) renders patterns; it was first checked to
+   reproduce both committed readings byte for byte. Grammar corpus +145 lines: **1,536
+   expressions compared**; swapping `and` and `or` precedence fails 20.
+
+   *Bound, then matched -- the compiler's split.* A pattern is bound against the **static**
+   type of what it tests before anything is compared: its constants are read (a literal, an
+   enum member, a `const`, `nameof`, a cast to an enum, operators over those) and converted to
+   that type with the compiler's sentence where they do not convert (CS0029, CS0031, CS0266,
+   CS0664, CS0037; a value that is no constant is CS9135, `default` CS8505, a `null` operand
+   CS8117), its types resolved and checked for a value that could ever pass (CS8121; `T?` in a
+   pattern is CS8116), its members looked up (CS0117), relational patterns allowed on ordered
+   types only (CS8781; NaN CS8782). Binding first is what makes `x is 1 or "a"` a refusal on an
+   `int` even though the `1` matches, as it fails to compile. On `object`, an interface or an
+   unknown type a constant is a test of the runtime type and then of the value (`boxed is 42L`
+   is `false` for a boxed `int`). Matching reads and compares; a property pattern's getter is
+   interpreted as every getter is, so nothing runs in the program and every mode answers alike.
+   A `T?` is matched through `hasValue`/`value`, an enum by its `value__`.
+
+   **Measured, and it overturned the first version: the static type of a local is its
+   signature's, not `GetExactType`'s.** `ICorDebugValue2::GetExactType` on a reference answers
+   the type of the object it points at, so `object boxed = 42` read as an `int` (and `boxed is
+   string s` was refused CS8121) and a `test_parent` local holding a `test_child` as the child.
+   `patterns::declared_slot_type` reads the local's LocalVarSig slot (named by the PDB), a
+   captured local's field of the display class, a parameter's method signature; fields and
+   chains are typed from their declarations as the null-conditional walk types them. Where
+   nothing declares a type -- a lambda's parameter, a bare call, a display's scope, an awaiting
+   caller -- the value's own type stands in and **no static refusal is made from it**, so such an
+   operand is answered as an `object` would be (an approximation, recorded).
+
+   *A declared variable* (`o is string s && s.Length > 2`) is in scope for the rest of the
+   expression. Before evaluation `patterns::check` runs C#'s definite assignment (§9.4.4) over
+   the whole expression -- `&&`, `||`, `!`, `?:`, C# 10's `== true`/`!= false`, the literal
+   `true`/`false`, an irrefutable pattern's unreachable `false` state (`test_int is int i || i ==
+   1` compiles), `not` swapping the states -- and refuses what C# refuses: CS0165, CS0841 (a use
+   before its declaration), CS0128, CS0136 (a frame local or a lambda parameter of the same
+   name), CS0103 (a name declared only in another `switch` arm), and **CS8780 exactly where the
+   compiler puts it**, measured: a variable may be declared under `not` only while nothing but
+   `not` and parentheses enclose it (`x is not string s`, `x is not (string s and { })` are
+   legal, `x is (not string s) and { }` is not) and never under `or`. At evaluation the variable
+   is bound when its pattern matches, in a scope keyed by the expression's text like the lambda
+   scope, unbound before the pattern is tested again (a lambda body's second invocation, the
+   next `switch` arm) and after its arm, and read as a lambda's parameter is. The fold still
+   types the right side of a short-circuited `&&` and both branches of a `?:`; a variable that
+   path reaches unassigned answers `PrimError::Unassigned`, which the short circuit takes as the
+   value it was not going to use, and which a `?:` answers by its taken branch at that branch's
+   own type (an approximation where the two branch types differ, recorded).
+
+   *What never matches* is refused as the compiler refuses it -- CS8518 for `is`, CS8510 for a
+   `switch` arm the arms before it cover or that cannot match -- by a value-set analysis: every
+   integral type, `char`, `bool` and enum as integer ranges, `float` and `double` as ranges over
+   their ordered bit patterns (so `> 2.02` is `>= next_up(2.02)`, NaN its own key, `±0` one
+   value), `string` as finite or co-finite sets, and null. A type test is "every non-null value"
+   when the static type converts to it and unknown otherwise, so the analysis refuses only what
+   it proves. *Approximation, recorded:* a `decimal` is placed by its nearest double.
+
+   *`switch`.* The governing value is bound against every arm first (the errors are the
+   compiler's whichever arm is taken), the first arm whose pattern matches and whose guard holds
+   is chosen, and the answer is at the arms' **best common type** (§12.11), typed from
+   declarations and never by evaluating an arm not taken: `1 => 1, _ => 2.5` answers the double
+   `1`, `1 => null, _ => "x"` a null `string`, `1 => "a", 2 => 3` CS8506. A switch that is the
+   whole expression evaluates its chosen arm as any expression is, so an object stays live;
+   inside a larger expression it is the fold's operand. An arm whose type cannot be worked out
+   (a bare call) is refused by name when the answer is a primitive. No matching arm answers
+   `SwitchExpressionException`'s own sentence ("Non-exhaustive switch expression failed to
+   match its input."), carried as an `Error::Message` as a read through a null is -- **for the
+   presentation work** (d249c41, not in this branch's base when it was written), which owns how
+   a throw is answered.
+
+   *Not built, refused by name:* positional patterns (`(1, 2)`, `Point(1, 2)` -- `Deconstruct` or
+   `ITuple`), list and slice patterns, a parenthesised designation (`var (a, b)`). *Also
+   recorded:* where the compiler reports two errors (`A_string is > 1`: CS0029 and CS8781) the
+   first is answered; enum equality (`e == Shade.Dark`) is not built anywhere in the evaluator,
+   so an enum-typed pattern variable is bound without a primitive reading; a pattern variable
+   used outside its arm whose name is also a field of `this` is CS0103 here where C# reads the
+   field.
+
+   *Checked against the compiler.* 342 expressions compiled and run with the .NET 10 SDK at the
+   three stops the tests use (`nc-evaluate`'s `BREAK14`: 243; `memory`'s `look`: 66;
+   `generics`: 33), the refusals' sentences read off the build: every value, type and refusal
+   the tests hold agrees.
+
+   *Tests.* `tests/patterns.rs` +3: 280 rows (195, 57, 28), all three `funcEval` modes; each
+   fails with its part switched off -- pattern evaluation (447/138/78 rows), definite assignment
+   (the 15 scope rows, 45), `switch` (90/18/6), the never-match analysis (48). `csharp-expr`'s
+   `tests/parse.rs` +5 (the readings above, a hole's spans). The workspace: 510, warning-free,
+   on the tree merged with the working branch. *difftest*: `linq`, `gates`, `nc-evaluate`,
+   `collections`, `display`, `generics`, `members`, `views`, `shapes`, `usings`, `modern`,
+   `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` green live,
+   untriaged 0 in every pairing: no scenario asks a pattern or a `switch` expression, and the
+   lexer, `as` and fold changes moved no recorded row. No scenario was added, as for the staples.
 
 ## 9. Kick-off checklist, 2026-09-11
 

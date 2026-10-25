@@ -160,6 +160,42 @@ pub fn read_instance(
     Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName))
 }
 
+/// A row an expansion listed, read again by its name (`Session::resolve`): [`read_instance`],
+/// and where that walks away -- its walk stops at a generic base, which a TypeSpec names --
+/// the property found as the listing found it, level by level through the type hierarchy
+/// with each level's own arguments (`listed_on` over `values::hierarchy`). Without this a
+/// row the listing showed could not be expanded: `SortedSet<T>.Min` under a `TreeSet<T>`
+/// answered "does not contain a field named 'Min'" (found 2026-10-24, when that row became a
+/// struct copy that expands).
+pub fn read_row(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Option<Result<ComPtr<ICorDebugValue>>> {
+    if let Some(read) = read_instance(value, name, modules, frame) {
+        return Some(read);
+    }
+    let peeled = values::peel(value).ok()?;
+    for (t, _, module_idx, td) in values::hierarchy(&peeled.ty, modules).ok()? {
+        let module = modules.get(module_idx)?;
+        let inst = types::type_parameters(&t).ok()?;
+        let Some(found) = find_on_type_def(module, module_idx, td, name, &inst) else { continue };
+        if found.is_static {
+            return None;
+        }
+        if peeled.is_null {
+            return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
+        }
+        return Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName));
+    }
+    None
+}
+
+/// Whether [`read_instance`] reads this name on this value: an instance property, found as
+/// that finds one. A display's scope asks it to read a simple name as `this.Name`.
+pub fn has_instance_property(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> bool {
+    let Ok(peeled) = values::peel(value) else { return false };
+    let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return false };
+    let Ok(inst) = types::type_parameters(&peeled.ty) else { return false };
+    find_on_class(&class, name, modules, &inst).is_some_and(|found| !found.is_static)
+}
+
 /// Interpret the getter and render what it left on the stack.
 /// Where the answer is going, which is the only thing that decides how a refusal is worded.
 ///
@@ -195,10 +231,57 @@ fn run(
         Asked::ByName => format!("'{qualified}' is not evaluated: "),
         Asked::AsRow => String::new(),
     };
-    match interpret(found.module_idx, found.getter, &found.class_inst, receiver, modules, frame, &lead, "getter")? {
+    let this = match &receiver {
+        Some(v) => This::Live(v),
+        None => This::None,
+    };
+    run_on(found, modules, frame, this, &lead)
+}
+
+fn run_on(found: &Found, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>, this: This<'_>, lead: &str) -> Result<ComPtr<ICorDebugValue>> {
+    match interpret_on(found.module_idx, found.getter, &found.class_inst, this, modules, frame, lead, "getter")? {
         Got::Live(value) => Ok(value),
         Got::Computed { value, type_name, .. } => Err(Error::Synthetic { value, type_name }),
     }
+}
+
+/// What an interpreted method runs against: nothing (a static), a value the program holds,
+/// or a struct copy the evaluation holds (`values::StructCopy`, 2026-10-24) -- taken back
+/// into the interpretation as the `cil::Value::Struct` it was, so a getter, a `ToString` or a
+/// call runs against the copy exactly as it would against the struct it was copied from.
+#[derive(Clone, Copy)]
+pub enum This<'a> {
+    None,
+    Live(&'a ComPtr<ICorDebugValue>),
+    Copy(&'a values::Held),
+}
+
+/// A copy's member by name, as a member of a live value is read: its field first, then an
+/// instance property of its type, whose getter is interpreted against the copy (2026-10-24;
+/// until then only the fields). The answer comes back as every read's does: a live value,
+/// or the computed markers (`Error::Synthetic`, `Error::Copy`).
+pub(crate) fn copy_member(copy: &values::StructCopy, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
+    let no_field = match copy.field(name) {
+        Err(Error::Message(m)) if !copy.fields.iter().any(|(n, _)| n == name) => Error::Message(m),
+        other => return other,
+    };
+    let Some(found) = copy_property(copy, name, modules) else {
+        // A static field of its type, as a live value's member walk reads one: a row of the
+        // copy's `Static members` node, read again.
+        return values::static_named(&copy.ty, name, modules, frame).unwrap_or(Err(no_field));
+    };
+    let held = copy.held.as_ref().map_err(|why| Error::Unsupported(format!("'{}.{name}' is not evaluated: the copy cannot be read back: {why}", copy.type_name)))?;
+    let module = modules.get(found.module_idx).ok_or_else(|| Error::State("module went away".into()))?;
+    let props = module.metadata.method_props(found.getter)?;
+    let qualified = module.metadata.type_def_full_name(props.class).map(|ty| format!("{ty}.{}", found.property.name)).unwrap_or_else(|_| found.property.name.clone());
+    run_on(&found, modules, frame, This::Copy(held), &format!("'{qualified}' is not evaluated: "))
+}
+
+/// The instance property `name` of a copy's type, found as [`read_instance`] finds one.
+fn copy_property(copy: &values::StructCopy, name: &str, modules: &Modules) -> Option<Found> {
+    let class = com_get!(copy.ty, GetClass => ICorDebugClass).ok()?;
+    let inst = types::type_parameters(&copy.ty).ok()?;
+    find_on_class(&class, name, modules, &inst).filter(|f| !f.is_static)
 }
 
 /// What an interpreted method answered: a value the program holds, or one this evaluation
@@ -225,22 +308,53 @@ pub(crate) fn interpret(
     lead: &str,
     what: &str,
 ) -> Result<Got> {
+    let this = match &receiver {
+        Some(v) => This::Live(v),
+        None => This::None,
+    };
+    interpret_on(module_idx, token, class_inst, this, modules, frame, lead, what)
+}
+
+/// [`interpret`] against any receiver [`This`] names: a struct copy is taken back into the
+/// interpretation (`DebuggeeMemory::import`) and handed to a method its type declares as the
+/// `&` a value type's `this` is, pinned for the whole interpretation (`Interpreter::pin`, what
+/// the interpreter keeps for exactly this); to one a reference type declares, as the value,
+/// which the `callvirt` boxes in the interpreter's heap.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn interpret_on(
+    module_idx: usize,
+    token: u32,
+    class_inst: &[ComPtr<ICorDebugType>],
+    receiver: This<'_>,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    lead: &str,
+    what: &str,
+) -> Result<Got> {
     let module = modules.get(module_idx).ok_or_else(|| Error::State("module went away".into()))?;
     let props = module.metadata.method_props(token)?;
     let mut memory = DebuggeeMemory::new(modules, frame);
-    let arguments = match &receiver {
-        Some(value) => vec![Value::Obj(memory.intern(value))],
-        None => Vec::new(),
-    };
     let method = super::memory::method_id(module_idx, token);
+    let mut interpreter = Interpreter::new(Budget::default());
+    let arguments = match receiver {
+        This::Live(value) => vec![Value::Obj(memory.intern(value))],
+        This::Copy(held) => vec![copy_receiver(&mut memory, &mut interpreter, method, held).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?],
+        This::None => Vec::new(),
+    };
     // The receiver's type arguments, which is §8 question 2's first source and the whole
     // of what a getter declared by a generic type needs: `get_p_i1` on
     // `TestGeneric<int, string>` reads `<p_i1>k__BackingField` through a TypeSpec that
     // says `!0`, and this is what `!0` means.
     let instantiation = memory.instantiation(class_inst, &[]);
 
-    let mut interpreter = Interpreter::new(Budget::default());
-    let outcome = interpreter.run(&mut memory, method, instantiation, arguments);
+    // `invoke`, as a `callvirt` does it, not `run`: a property read through a value is a
+    // virtual call (C# emits `callvirt`, and the runtime's func-eval dispatches a virtual
+    // method on its `this` -- funceval.cpp, `GetCallTarget(&objRef, ...)`, which is what
+    // both oracles' rows show). Run as `run` runs it, a listing's base-class row --
+    // `ReturnType (System.Reflection.MethodInfo)` on a `RuntimeMethodInfo` -- ran the base
+    // body: `throw NotImplemented.ByDesign` for a `virtual`, and "ran past the end of the
+    // method body" for an `abstract` (`MethodBase.Attributes`), whose body is empty.
+    let outcome = interpreter.invoke(&mut memory, method, instantiation, arguments, !matches!(receiver, This::None));
 
     let value = match outcome {
         Ok(Some(value)) => value,
@@ -310,11 +424,52 @@ pub(crate) fn interpret(
             if memory.nullable_is_null(&other) == Some(true) {
                 return Ok(Got::Computed { value: "null".into(), type_name: declared, text: None });
             }
+            // An enum: by name, as the value layer shows a field of that enum (2026-10-24;
+            // until then `BindingFlags`, `MemberTypes`, ... were "not rendered yet").
+            if let Some(text) = enum_return_text(module, &props.signature, &other, modules) {
+                return Ok(Got::Computed { value: text, type_name: declared, text: None });
+            }
+            // Any other struct: the copy the interpreter holds, shown read-only with its
+            // fields (`values::StructCopy`).
+            if let Some(copy) = memory.struct_copy(&other).map_err(|e| Error::Unsupported(format!("{lead}{e}")))? {
+                return Err(Error::Copy(copy));
+            }
             Err(Error::Unsupported(format!(
                 "{lead}its value is of type '{declared}', which is not rendered yet"
             )))
         }
     }
+}
+
+/// A struct copy as the receiver of `method`: the `&` to it, pinned, where the method takes
+/// `this` by reference (one its own type declares); the value itself otherwise, which a
+/// `callvirt` boxes. The binder hands a copy to a call it binds the same way.
+pub(crate) fn copy_receiver(memory: &mut DebuggeeMemory<'_>, interpreter: &mut Interpreter, method: cil::MethodId, held: &values::Held) -> std::result::Result<Value, String> {
+    use cil::Memory as _;
+    let value = memory.import(held).map_err(|e| e.to_string())?;
+    if memory.takes_this_by_reference(method).map_err(|e| e.to_string())? {
+        return Ok(Value::ByRef(interpreter.pin(value)));
+    }
+    Ok(value)
+}
+
+/// A number a method returned at the enum its signature declares, by name; `None` where the
+/// return type is not an enum named by a `TypeDef` or `TypeRef` (a generic one is not read).
+pub(crate) fn enum_return_text(module: &Module, signature: &[u8], value: &Value, modules: &Modules) -> Option<String> {
+    let n = value.as_i64()?;
+    let (ret, _) = types::method_sig_shapes(&module.metadata, signature)?;
+    if ret.et != ELEMENT_TYPE_VALUETYPE {
+        return None;
+    }
+    let (_, class) = super::instantiate::class_of_token(module, ret.token?, modules).ok()?;
+    let (owner, td) = modules.for_class(&class).ok()?;
+    let width = match values::enum_underlying(owner, td)? {
+        ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 | ELEMENT_TYPE_BOOLEAN => 1,
+        ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_CHAR => 2,
+        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => 8,
+        _ => 4,
+    };
+    values::enum_text_of(&n.to_le_bytes()[..width], owner, td).ok()
 }
 
 /// A computed value as the value layer renders a read one (`eval::synthetic`).
@@ -331,7 +486,7 @@ fn computed(value: &super::primitive::CsValue, text: Option<String>) -> Got {
 /// value takes, so a property's `3` and a field's `3` cannot drift apart — difftest
 /// fingerprints its entries on the exact text, and two renderers that agree today are two
 /// renderers that disagree after the next edit.
-fn narrow(value: &Value, declared: &str) -> Option<super::primitive::CsValue> {
+pub(crate) fn narrow(value: &Value, declared: &str) -> Option<super::primitive::CsValue> {
     use super::primitive::CsValue;
     let i = value.as_i64();
     let f = value.as_f64();
@@ -456,9 +611,10 @@ pub fn read_listed(
     listed: &Listed,
     modules: &Modules,
     frame: Option<&ComPtr<ICorDebugFrame>>,
-    receiver: Option<ComPtr<ICorDebugValue>>,
+    receiver: This<'_>,
 ) -> Result<ComPtr<ICorDebugValue>> {
-    run(&listed.found, modules, frame, receiver, Asked::AsRow)
+    // A row's refusal is only the reason: its own name is the subject (`Asked::AsRow`).
+    run_on(&listed.found, modules, frame, receiver, "")
 }
 
 // ------------------------------------------------- what a value's presentation runs
@@ -662,7 +818,7 @@ fn setter_on_type_def(module: &Module, td: u32, name: &str, inst: &[ComPtr<ICorD
 }
 
 /// What a setter parameter of this signature shape takes.
-fn setter_param(module: &Module, shape: types::SigShape, name: &str, inst: &[ComPtr<ICorDebugType>], modules: &Modules) -> SetterParam {
+pub(super) fn setter_param(module: &Module, shape: types::SigShape, name: &str, inst: &[ComPtr<ICorDebugType>], modules: &Modules) -> SetterParam {
     let of_struct = |class: Option<ComPtr<ICorDebugClass>>| -> SetterParam {
         let Some((m, td)) = class.as_ref().and_then(|c| modules.for_class(c).ok()) else { return SetterParam::Struct(name.to_string()) };
         if let Some(et) = m.metadata.type_def_full_name(td).ok().and_then(|full| types::primitive_element_type(&full)) {

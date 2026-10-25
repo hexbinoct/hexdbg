@@ -36,6 +36,9 @@ use crate::{Error, Result};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LineBreakpoint {
     pub line: u32,
+    /// An inline breakpoint's column (1-based): the statement starting there, in whatever
+    /// method holds it (`PortablePdb::resolve_column`). `None`: the line's rule.
+    pub column: Option<u32>,
     pub condition: Option<String>,
     pub hit_condition: Option<String>,
     /// A logpoint: written at the hit, in place of a stop.
@@ -48,6 +51,35 @@ pub struct FunctionBreakpoint {
     pub name: String,
     pub condition: Option<String>,
     pub hit_condition: Option<String>,
+}
+
+/// An instruction breakpoint as the client asked for it (DAP `setInstructionBreakpoints`):
+/// an address in a method's jitted code, its `instructionReference` plus `offset`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InstructionBreakpoint {
+    pub address: u64,
+    pub condition: Option<String>,
+    pub hit_condition: Option<String>,
+}
+
+/// What an instruction breakpoint's address resolved to: the method's native code, the
+/// instruction's native offset in it, and the method's name for the status.
+pub(crate) struct NativeSite {
+    pub code: ComPtr<ICorDebugCode>,
+    pub offset: u32,
+    pub method: String,
+}
+
+/// An instruction breakpoint set, bound or refused.
+struct InstructionSet {
+    id: u32,
+    address: u64,
+    condition: Option<String>,
+    hit: HitGate,
+    hits: u64,
+    raw: Option<ComPtr<ICorDebugFunctionBreakpoint>>,
+    /// Why it is not bound, or what it is bound in.
+    message: String,
 }
 
 /// A hit condition as set: parsed, absent, or refused with the reason the breakpoint
@@ -86,6 +118,8 @@ pub struct Gate {
     pub condition: Option<String>,
     pub hit: HitGate,
     pub log_message: Option<String>,
+    /// The agent surface's trace (`agent.rs`): a hit collects a row in place of a stop.
+    pub trace: bool,
 }
 
 /// A position a source breakpoint can bind to: the span of the sequence point the
@@ -231,6 +265,8 @@ pub struct BreakpointStatus {
     pub verified: bool,
     /// The line the breakpoint will stop on, when known.
     pub line: Option<u32>,
+    /// The column of the statement an inline breakpoint bound to.
+    pub column: Option<u32>,
     pub message: Option<String>,
     /// The document a line breakpoint bound to, as the PDB names it. A request may spell
     /// the file relatively (`../Program.cs`) and two documents may share a name, so the
@@ -242,6 +278,7 @@ pub struct BreakpointStatus {
 struct Requested {
     id: u32,
     line: u32,
+    column: Option<u32>,
     condition: Option<String>,
     hit: HitGate,
     log_message: Option<String>,
@@ -288,7 +325,8 @@ pub struct FunctionBound {
 
 /// What binding one requested line in one module came to.
 enum Binding {
-    Bound(u32),
+    /// The line it binds to, and the column where it was asked for one.
+    Bound(u32, Option<u32>),
     /// Resolved to code the debugger will not stop in (`skipped_by_jmc`).
     Skipped,
     None,
@@ -301,9 +339,14 @@ const SKIPPED_MESSAGE: &str = "The breakpoint is in code the debugger does not s
 pub struct Breakpoints {
     next_id: u32,
     sources: Vec<SourceSet>,
+    /// The one line a `Request::Trace` collects at (`agent.rs`), kept apart from `sources`
+    /// so the client's own breakpoints on the same file neither replace it nor are replaced
+    /// by it; its ids are in the same space, and it binds and is hit like any line.
+    trace: Option<SourceSet>,
     bound: Vec<Bound>,
     functions: Vec<FunctionRequested>,
     function_bound: Vec<FunctionBound>,
+    instructions: Vec<InstructionSet>,
     /// The session's setting, for the skip rule; set by every `set_source`.
     just_my_code: bool,
 }
@@ -370,12 +413,13 @@ impl Breakpoints {
     fn function_status(&self, f: &FunctionRequested, any_symbols: bool) -> BreakpointStatus {
         let first = self.function_bound.iter().find(|b| b.id == f.id);
         match first {
-            Some(b) => BreakpointStatus { id: f.id, verified: true, line: Some(b.line), message: f.hit.message(), source: None },
+            Some(b) => BreakpointStatus { id: f.id, verified: true, line: Some(b.line), column: None, message: f.hit.message(), source: None },
             None => BreakpointStatus {
                 id: f.id,
                 verified: false,
                 source: None,
                 line: None,
+                column: None,
                 message: Some(match &f.error {
                     Some(e) => e.clone(),
                     None if any_symbols => format!("No function matching '{}' was found in a module with symbols.", f.name),
@@ -439,21 +483,89 @@ impl Breakpoints {
         Ok(())
     }
 
+    /// Replace the instruction breakpoints. An address already set keeps its id and its
+    /// binding and takes the new condition and hit condition, its count starting again; one
+    /// no longer asked for is deactivated. A new address is bound through `resolve` -- the
+    /// code of a method the stop can name, at an instruction's first byte -- with
+    /// `ICorDebugCode::CreateBreakpoint` on the method's native code, whose offset is then
+    /// a native offset (`CordbCode::CreateBreakpoint`: "if this is a native code object,
+    /// units are bytes of native code"); otherwise it is answered unverified with why.
+    pub(crate) fn set_instructions(&mut self, requests: &[InstructionBreakpoint], mut resolve: impl FnMut(u64) -> std::result::Result<NativeSite, String>) -> Vec<BreakpointStatus> {
+        let mut kept: Vec<InstructionSet> = Vec::with_capacity(requests.len());
+        let mut old = std::mem::take(&mut self.instructions);
+        for r in requests {
+            let set = match old.iter().position(|o| o.address == r.address && o.raw.is_some()) {
+                Some(pos) => {
+                    let mut o = old.remove(pos);
+                    o.condition = r.condition.clone();
+                    o.hit = HitGate::parse(r.hit_condition.as_deref());
+                    o.hits = 0;
+                    o
+                }
+                None => {
+                    self.next_id += 1;
+                    let (raw, message) = match resolve(r.address) {
+                        Ok(site) => match com_get!(site.code, CreateBreakpoint => ICorDebugFunctionBreakpoint, site.offset) {
+                            Ok(raw) => (Some(raw), format!("{}+0x{:x}", site.method, site.offset)),
+                            Err(e) => (None, format!("The runtime refused a breakpoint at 0x{:x} ({}+0x{:x}): {e}", r.address, site.method, site.offset)),
+                        },
+                        Err(why) => (None, why),
+                    };
+                    InstructionSet { id: self.next_id, address: r.address, condition: r.condition.clone(), hit: HitGate::parse(r.hit_condition.as_deref()), hits: 0, raw, message }
+                }
+            };
+            kept.push(set);
+        }
+        for o in old {
+            if let Some(raw) = o.raw {
+                let _ = com_call!(raw, base.Activate, 0);
+            }
+        }
+        self.instructions = kept;
+        self.instructions
+            .iter()
+            .map(|i| BreakpointStatus {
+                id: i.id,
+                verified: i.raw.is_some(),
+                line: None,
+                column: None,
+                message: if i.raw.is_some() { i.hit.message().or_else(|| Some(i.message.clone())) } else { Some(i.message.clone()) },
+                source: None,
+            })
+            .collect()
+    }
+
+    /// Whether every id is an instruction breakpoint's: the stop is then DAP's
+    /// `instruction breakpoint`.
+    pub fn all_instructions(&self, ids: &[u32]) -> bool {
+        !ids.is_empty() && ids.iter().all(|id| self.instructions.iter().any(|i| i.id == *id))
+    }
+
     /// What gates a stop at a breakpoint id, line or function; `None` for an id this
     /// session no longer owns.
     pub fn gate_of(&self, id: u32) -> Option<Gate> {
         if let Some(r) = self.sources.iter().flat_map(|s| s.lines.iter()).find(|r| r.id == id) {
-            return Some(Gate { condition: r.condition.clone(), hit: r.hit.clone(), log_message: r.log_message.clone() });
+            return Some(Gate { condition: r.condition.clone(), hit: r.hit.clone(), log_message: r.log_message.clone(), trace: false });
         }
-        self.functions.iter().find(|f| f.id == id).map(|f| Gate { condition: f.condition.clone(), hit: f.hit.clone(), log_message: None })
+        if let Some(i) = self.instructions.iter().find(|i| i.id == id) {
+            return Some(Gate { condition: i.condition.clone(), hit: i.hit.clone(), log_message: None, trace: false });
+        }
+        if let Some(r) = self.trace.iter().flat_map(|s| s.lines.iter()).find(|r| r.id == id) {
+            return Some(Gate { condition: r.condition.clone(), hit: HitGate::None, log_message: None, trace: true });
+        }
+        self.functions.iter().find(|f| f.id == id).map(|f| Gate { condition: f.condition.clone(), hit: f.hit.clone(), log_message: None, trace: false })
     }
 
     /// Count one hit of a breakpoint id that passed its condition; returns the count,
     /// from 1, that its hit condition is tested against.
     pub fn count_hit(&mut self, id: u32) -> u64 {
-        if let Some(r) = self.sources.iter_mut().flat_map(|s| s.lines.iter_mut()).find(|r| r.id == id) {
+        if let Some(r) = self.sources.iter_mut().chain(self.trace.iter_mut()).flat_map(|s| s.lines.iter_mut()).find(|r| r.id == id) {
             r.hits += 1;
             return r.hits;
+        }
+        if let Some(i) = self.instructions.iter_mut().find(|i| i.id == id) {
+            i.hits += 1;
+            return i.hits;
         }
         match self.functions.iter_mut().find(|f| f.id == id) {
             Some(f) => {
@@ -469,7 +581,15 @@ impl Breakpoints {
     /// identity, which is what the callback carries reliably; a line breakpoint on a
     /// method's first line and a function breakpoint on the method share an offset and
     /// are both reported.
+    ///
+    /// An instruction breakpoint is matched by COM identity instead -- the callback hands
+    /// back the object `CreateBreakpoint` made -- because its offset is a native offset,
+    /// which may equal some IL offset of the same method by chance.
     pub fn hit_ids(&self, bp: &ComPtr<ICorDebugBreakpoint>, modules: &Modules) -> Vec<u32> {
+        let native: Vec<u32> = self.instructions.iter().filter(|i| i.raw.as_ref().is_some_and(|raw| raw.same_object(bp))).map(|i| i.id).collect();
+        if !native.is_empty() {
+            return native;
+        }
         let Ok(fbp) = bp.cast::<ICorDebugFunctionBreakpoint>() else { return Vec::new() };
         let Ok(function) = com_get!(fbp, GetFunction => ICorDebugFunction) else { return Vec::new() };
         let mut offset = 0u32;
@@ -488,9 +608,28 @@ impl Breakpoints {
 
     /// Every ICorDebug breakpoint this session created, taken out, for a detach that must
     /// leave nothing of ours in the process.
+    /// A `restart`: everything bound in the old process is gone with it; what the client
+    /// asked for stays, to bind as the new process's modules load, its hit counts from zero.
+    /// Instruction breakpoints and a trace named code of the old process only, and go too.
+    pub fn forget_process(&mut self) {
+        self.bound.clear();
+        self.function_bound.clear();
+        self.instructions.clear();
+        self.trace = None;
+        for set in &mut self.sources {
+            for r in &mut set.lines {
+                r.hits = 0;
+            }
+        }
+        for f in &mut self.functions {
+            f.hits = 0;
+        }
+    }
+
     pub fn take_all(&mut self) -> Vec<ComPtr<ICorDebugFunctionBreakpoint>> {
         let mut out: Vec<ComPtr<ICorDebugFunctionBreakpoint>> = self.bound.drain(..).map(|b| b.raw).collect();
         out.extend(self.function_bound.drain(..).map(|b| b.raw));
+        out.extend(self.instructions.drain(..).filter_map(|i| i.raw));
         out
     }
 
@@ -530,6 +669,7 @@ impl Breakpoints {
                 Requested {
                     id: self.next_id,
                     line: r.line,
+                    column: r.column,
                     condition: r.condition.clone(),
                     hit: HitGate::parse(r.hit_condition.as_deref()),
                     log_message: r.log_message.clone(),
@@ -537,11 +677,43 @@ impl Breakpoints {
                 }
             })
             .collect();
-        let set = SourceSet { path: path.to_string(), lines: requested.clone() };
+        let statuses = self.bind_requests(path, &requested, modules, program_symbols);
+        self.sources.push(SourceSet { path: path.to_string(), lines: requested });
+        statuses
+    }
 
+    /// Set the agent surface's trace line (`agent.rs`), replacing the last one: bound, and
+    /// answered, exactly as a line breakpoint is, with a condition and no hit condition.
+    pub fn set_trace(&mut self, path: &str, line: u32, condition: Option<String>, modules: &Modules, program_symbols: Option<&(String, PortablePdb)>, just_my_code: bool) -> BreakpointStatus {
+        self.clear_trace();
+        self.just_my_code = just_my_code;
+        self.next_id += 1;
+        let requested = vec![Requested { id: self.next_id, line, column: None, condition, hit: HitGate::None, log_message: None, hits: 0 }];
+        let status = self.bind_requests(path, &requested, modules, program_symbols).remove(0);
+        self.trace = Some(SourceSet { path: path.to_string(), lines: requested });
+        status
+    }
+
+    /// Unbind the trace line, if there is one.
+    pub fn clear_trace(&mut self) {
+        let Some(old) = self.trace.take() else { return };
+        let ids: Vec<u32> = old.lines.iter().map(|l| l.id).collect();
+        self.bound.retain(|b| {
+            if ids.contains(&b.id) {
+                let _ = com_call!(b.raw, base.Activate, 0);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    /// Bind requested lines of one document in every loaded module that owns it, and answer
+    /// each against the program's PDB before its module has loaded.
+    fn bind_requests(&mut self, path: &str, requested: &[Requested], modules: &Modules, program_symbols: Option<&(String, PortablePdb)>) -> Vec<BreakpointStatus> {
         let mut statuses: Vec<BreakpointStatus> = requested
             .iter()
-            .map(|r| BreakpointStatus { id: r.id, verified: false, line: None, message: None, source: None })
+            .map(|r| BreakpointStatus { id: r.id, verified: false, line: None, column: None, message: None, source: None })
             .collect();
 
         // Bind against every loaded module that owns the document.
@@ -551,9 +723,10 @@ impl Breakpoints {
             let document = module.pdb.as_ref().map(|pdb| pdb.documents()[doc].name.clone());
             for (r, status) in requested.iter().zip(statuses.iter_mut()) {
                 match self.bind_line(module_idx, module, doc, r) {
-                    Binding::Bound(line) => {
+                    Binding::Bound(line, column) => {
                         status.verified = true;
                         status.line = Some(line);
+                        status.column = column;
                         status.source = document.clone();
                     }
                     Binding::Skipped => skipped.push(r.id),
@@ -571,7 +744,13 @@ impl Breakpoints {
                         if status.verified {
                             continue;
                         }
-                        if let Some(hit) = pdb.resolve_line(doc, r.line).first() {
+                        let at_column = r.column.and_then(|c| pdb.resolve_column(doc, r.line, c).first().map(|(_, p)| (p.start_line, p.start_column as u32)));
+                        if let Some((line, column)) = at_column {
+                            status.verified = true;
+                            status.line = Some(line);
+                            status.column = Some(column);
+                            status.source = Some(pdb.documents()[doc].name.clone());
+                        } else if let Some(hit) = pdb.resolve_line(doc, r.line).first() {
                             status.verified = true;
                             status.line = Some(hit.line);
                             status.source = Some(pdb.documents()[doc].name.clone());
@@ -581,7 +760,7 @@ impl Breakpoints {
             }
         }
 
-        for (status, r) in statuses.iter_mut().zip(&requested) {
+        for (status, r) in statuses.iter_mut().zip(requested) {
             if !status.verified {
                 status.message = Some(if skipped.contains(&status.id) {
                     SKIPPED_MESSAGE.to_string()
@@ -597,7 +776,6 @@ impl Breakpoints {
             }
         }
 
-        self.sources.push(set);
         statuses
     }
 
@@ -629,6 +807,18 @@ impl Breakpoints {
                         out.push(location);
                     }
                 }
+                // Every other statement starting on the line, in whatever method holds it --
+                // a lambda's body, a `for` header's parts: where an inline breakpoint
+                // (`LineBreakpoint::column`) can go, and what VS Code offers one at.
+                for (_, point) in pdb.statements_on_line(doc, l) {
+                    if point.start_line != l {
+                        continue;
+                    }
+                    let location = location_of(&point);
+                    if !out.contains(&location) {
+                        out.push(location);
+                    }
+                }
             }
         };
         for (module_idx, doc) in modules.find_document(path) {
@@ -652,7 +842,7 @@ impl Breakpoints {
     pub fn bind_module(&mut self, module_idx: usize, module: &Module) -> Vec<BreakpointStatus> {
         let Some(pdb) = &module.pdb else { return Vec::new() };
         let mut changed = Vec::new();
-        let sources = self.sources.clone();
+        let sources: Vec<SourceSet> = self.sources.iter().chain(self.trace.iter()).cloned().collect();
         for set in &sources {
             let Some(doc) = pdb.find_document(&set.path) else { continue };
             for r in &set.lines {
@@ -660,16 +850,17 @@ impl Breakpoints {
                     continue;
                 }
                 match self.bind_line(module_idx, module, doc, r) {
-                    Binding::Bound(line) => changed.push(BreakpointStatus {
+                    Binding::Bound(line, column) => changed.push(BreakpointStatus {
                         id: r.id,
                         verified: true,
                         line: Some(line),
+                        column,
                         message: r.hit.message(),
                         source: Some(pdb.documents()[doc].name.clone()),
                     }),
                     // Answered verified from the PDB before the module loaded; now that
                     // the method's just-my-code status is known the answer changes.
-                    Binding::Skipped => changed.push(BreakpointStatus { id: r.id, verified: false, line: None, message: Some(SKIPPED_MESSAGE.to_string()), source: None }),
+                    Binding::Skipped => changed.push(BreakpointStatus { id: r.id, verified: false, line: None, column: None, message: Some(SKIPPED_MESSAGE.to_string()), source: None }),
                     Binding::None => {}
                 }
             }
@@ -686,18 +877,29 @@ impl Breakpoints {
 
     fn bind_line(&mut self, module_idx: usize, module: &Module, doc: usize, r: &Requested) -> Binding {
         let Some(pdb) = module.pdb.as_ref() else { return Binding::None };
-        let hits = pdb.resolve_line(doc, r.line);
+        // An inline breakpoint binds to the statement at its column; the line's rule when
+        // nothing on the line is there.
+        let at_column: Vec<(u32, u32, u32, u32)> = r
+            .column
+            .map(|c| pdb.resolve_column(doc, r.line, c).into_iter().map(|(token, p)| (token, p.il_offset, p.start_line, p.start_column as u32)).collect())
+            .unwrap_or_default();
+        let column = at_column.first().map(|&(_, _, _, c)| c);
+        let hits: Vec<(u32, u32, u32)> = if at_column.is_empty() {
+            pdb.resolve_line(doc, r.line).into_iter().map(|h| (h.method_token, h.il_offset, h.line)).collect()
+        } else {
+            at_column.iter().map(|&(t, o, l, _)| (t, o, l)).collect()
+        };
         let mut outcome = Binding::None;
-        for hit in hits {
-            if skipped_by_jmc(module, hit.method_token, self.just_my_code) {
+        for (method_token, il_offset, line) in hits {
+            if skipped_by_jmc(module, method_token, self.just_my_code) {
                 if matches!(outcome, Binding::None) {
                     outcome = Binding::Skipped;
                 }
                 continue;
             }
-            match self.create(module, module_idx, r.id, hit.method_token, hit.il_offset, hit.line) {
-                Ok(()) => outcome = Binding::Bound(hit.line),
-                Err(e) => eprintln!("hexdbg: breakpoint {} at {}:{} did not bind: {e}", r.id, module.name, hit.line),
+            match self.create(module, module_idx, r.id, method_token, il_offset, line) {
+                Ok(()) => outcome = Binding::Bound(line, column),
+                Err(e) => eprintln!("hexdbg: breakpoint {} at {}:{} did not bind: {e}", r.id, module.name, line),
             }
         }
         outcome

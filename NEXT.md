@@ -1,11 +1,311 @@
 # Resume here
 
-**Resume point, 2026-10-20 (cloud session paused by the user):** the branch is green through
-the user's two decisions (`cargo test` 317, linux-x64 41/41). **Unfinished:** the bug-fix pass
-for what that slice found -- including a **wrong answer** (`IsCollectible` true, really false)
--- was stopped mid-run; its engine fix and partial triage are saved as patches in
-`wip/bugfixes-2026-10-20/` (README there says how to apply and verify). That is the first thing
-to do on resume; then the remaining items below.
+## Session end, 2026-10-25 (cloud, linux-x64) -- start here
+
+Branch `ccr-5f45fa7f-cxdpzh`, everything merged is pushed. The session was stopped by the user
+after the overnight run (the summary below is everything it built). **State:** `cargo test`
+**510** green on `f0d8456` (`--no-fail-fast`; `funceval_conversions::a_set_runs_the_operator_csharp_picks`
+timed out once under three agents' load and passed twice alone); vscode-smoke **237/237**
+(sixteen sessions); the extension's VS Code test **22/22**; every scenario touched since the last
+whole-suite run is green live (listed below). **The last whole-suite run is run7** (42 of 42 on
+`75be068`); run8 was started on `ceaed39` and stopped after 3 of 46 at the session's end, all
+green -- **do run8 first** on whichever machine resumes (`cargo build --release` first; four
+scenarios are new since run7: `nodeviews`, `modern`, `asyncvoid`, and the Enumerators corpus
+has none yet).
+
+**For a reader new to the project:** `hexdbg/FEATURES.md` (what works, with its limits) and
+`hexdbg/COMPARISON.md` (measured against netcoredbg and sharpdbg, 2026-10-25,
+`difftest/tools/bench_adapters.py`).
+
+**Next, in order:**
+1. Run the whole suite (run8) and triage what moved, per class.
+2. Take or leave `wip/throws-2026-10-25/` (the throw shape, §8 q4 -- the rule is the user's own,
+   recorded; the work is unverified after its merge; its README says how). Then its follow-ups:
+   `walked::threw` as a typed throw, `SwitchExpressionException` as a throw.
+3. The four binder defects queued below ("Found 2026-10-25"): boxing in argument conversion,
+   casts to reference types, `System.Array` members on arrays, member lookup by the static type
+   (corpus `Enumerators`). An agent was started on them and stopped before its first commit.
+4. `Object.GetType()` on an object the interpretation built, as the user decided 2026-10-25
+   (question 14; EVALUATOR.md §8, the LINQ intermediates entry): unlocks `Sum`/`Max`/`Min`/
+   `Average` over an iterator. Each answer checked against the .NET 10 compiler and runtime,
+   tests failing with it off, `linq` re-triaged.
+5. The other platforms: Windows and the Mac pull this branch, `cargo build --release`,
+   `cargo test`, vscode-smoke, and their own whole-suite runs -- tonight was linux-x64 only, and
+   several features say "Linux" (exit codes, paused attach, child processes, `console:
+   integratedTerminal`).
+6. The questions below (fourteen open; 14 decided), then `wip/spans-2026-10-24/` (question 1).
+
+## Morning summary, 2026-10-25 (the overnight session; details in the wave paragraphs below)
+
+Branch `ccr-5f45fa7f-cxdpzh`, everything merged and pushed. **Built overnight**, each with
+engine tests that fail with it switched off, its record in ROADMAP / DESIGN / EVALUATOR /
+difftest README, and vscode-smoke checks where it is DAP surface:
+
+- **DAP surface:** value formatting (`format.hex`, `, h` `, d` `, nq`); completions;
+  step-in targets; modules / loaded sources / embedded and **SourceLink** sources; a
+  **symbol-server client**; set next statement (goto); **restartFrame** (top frame) and
+  **restart** (same session); **cancel**; **inline (column) breakpoints**;
+  **readMemory / writeMemory / memoryReference**; **disassemble**, instruction stepping and
+  instruction breakpoints; **async causality stacks** (`[Async]` frames); **`$returnValue`
+  rows after a step over**; exceptionInfo `stackTrace`; console lines for exceptions thrown.
+- **Launch / attach:** `sourceFileMap`; `envFile`; `console: integratedTerminal`
+  (runInTerminal); attach by `processName`; attach to a process **paused at startup**;
+  **child-process debugging** (`autoAttachChildProcesses`, opt-in); real **exit codes** on
+  Linux; **`hexdbg --server`** (DAP over TCP). Every setting: `hexdbg/CONFIGURATION.md`.
+- **Evaluator:** user-defined implicit conversions in a set; **user-defined operators**;
+  **null-conditional `?.` `?[` and `??`**; struct copies (read-only, the user's choice) with
+  their properties, `ToString` and calls; enums by name; program `Type` identity; a false
+  "the call threw NullReferenceException" fixed (an uninitialised comparer static).
+- **Agent surface (experimental):** `Request::Snapshot`, `Request::Trace`, `hexdbg mcp`
+  (DESIGN.md §11).
+- **Fixed on the way:** a stdio race the cancel thread exposed (the debuggee's EOF taken as
+  the client's); stale diagnostics sockets after a pid reuse; attach-by-name tests colliding
+  with other checkouts' processes; MCP arguments silently dropped.
+
+**Numbers:** `cargo test` 453 green on `9686ee4` (full run); vscode-smoke **224/224** in
+fourteen sessions on `be8efa6`; whole difftest suite **42 of 42 green twice** (run6 on
+`265d64d`, run7 on `75be068`); after the step-over return values merged, `stepping`,
+`nc-stepping`, `nc-asyncstepping`, `nc-break` green (`stepping` on a re-run: the first hit the
+recorded netcoredbg net10-vs-net9 continuation race).
+
+**Later the same night (merged, pushed):** **`noDebug`** -- VS Code's Ctrl+F5 used to debug the
+program and stop at its breakpoints; it now runs it plainly (`crates/hexdbg/src/nodebug.rs`).
+Settings the adapter does not read are now **named on the console** instead of silently
+dropped (CONFIGURATION.md said they refused the launch, which was false). **The VS Code
+extension, first cut** (ROADMAP Phase 8, `vscode-extension/`): the schema checked against the
+adapter's settings list, a process picker, F5 with no launch.json building the project, a
+3.3 MB `.vsix` bundling the adapter and dbgshim, and `pipeTransport` (ssh / docker exec) with
+`pickRemoteProcess`. **Walked collection views** (agent): `LinkedList`, `SortedSet`,
+`SortedDictionary`, `ImmutableList`/`Dictionary`/`Array`, `ConcurrentDictionary`/`Queue`/`Stack`
+and `ArraySegment`, read field by field, so they show the same under every `funcEval` mode; new
+scenario `nodeviews`. **A modern-C# bug hunt** (agent): a switch-expression breakpoint that never
+stopped, local functions missing from step-in targets, a step out of a resumed async method that
+landed in the awaited method, async-iterator steps, and a rethrown exception's throw site; new
+scenario `modern`. **Evaluator staples** (agent): **LINQ chains through their intermediates**
+(EVALUATOR.md §8 q8 stage 1 as written: `people.OrderBy(p => p.Age).First().Name`,
+`people.Where(..).Select(p => p.Name).First()`, `list.FindAll(..).Count`; a chain that *ends* at
+a built object is still refused), lambda return-type inference over classes, `nameof`,
+`default`, interpolated strings, `x is T`, array creation inside a chain, tuple literals.
+Logpoint holes take `, h` / `, nq`; four stale ROADMAP §4A rows corrected. Numbers after these
+merges (`4898f4d`): `cargo test` **490** green; vscode-smoke **232/232** (fifteen sessions); the
+extension's own VS Code test **20/20**; live and green on the merged binaries: `modern`,
+`stepping`, `asynciter`, `asyncchain`, `basics`, `gates`, `graphs`, `linq`, `collections`,
+`display`, `views`, `generics`, `members`, `shapes`, `comparer`, `nodeviews`, `nc-evaluate`,
+`nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic`, `nc-nojmcasyncstepping`,
+`nc-stepping`, `nc-breakpoint`, `nc-srcbreakpointresolve`, `nc-exceptionbreakpoint`,
+`nc-unhandledexception`, and `nc-asyncstepping` on a re-run (the first run's netcoredbg net9 arm
+timed out at its third step, oracle against oracle, under three agents' builds).
+
+**Later still (merged, pushed):** **walked views, second batch** (agent): indexing through the
+views from fields (`seg[0]`, `immList[3]`, `immArray[2]`, past either end the indexer's own
+exception), key lookups on `ConcurrentDictionary`/`SortedDictionary` under the recorded comparer
+rule, `ImmutableSortedSet`, `ImmutableHashSet`, `ConcurrentBag`, `Dictionary.Keys`/`Values`;
+**a delegate's value links to its lambda** (DAP `valueLocationReference`/`locations`: VS Code
+renders `twice` as a link that opens `v => v * 2`); an offer that named **"the type initializer
+of 'nint'"**, which does not exist, now says what is missing (18 rows re-triaged, same verdict);
+the extension's **`debugServer`** (a live `hexdbg --server` through `ssh -L`) and a
+**`hexdbg: build`** task; **`tools/package_release.py`** (the adapter's own archive, checked
+unpacked with no NuGet cache); a **conditional breakpoint's per-hit cost measured** (~1 ms, of
+which `GetActiveFrame` is 0.6 ms -- the runtime's, every ICorDebug debugger pays it; ROADMAP §4A).
+**Patterns** (agent): `is null`, `is not`, type and declaration patterns with C#'s
+definite assignment, `and`/`or`/`not`, relational and property patterns, and `switch`
+expressions with `when` -- 1,536 expressions agree with Roslyn's parser, 342 answers checked
+against the .NET 10 compiler; positional, list and slice patterns refused by name. **An
+exception escaping `async void` is now user-unhandled** (the PDB's async catch offset; new
+scenario `asyncvoid`, where both oracles miss the stop). `cargo test` **510** green on `f0d8456`;
+vscode-smoke **237/237** (sixteen sessions); the extension's test **22/22**.
+The throw presentation (EVALUATOR.md §8 q4) was stopped by the user at the session's end, before
+its merge was re-verified: held as `wip/throws-2026-10-25/` (a patch on `0de19df`, a README on
+what was and was not verified, how to take it).
+
+**Waiting for you:** the questions in "Questions waiting for the user" below -- none
+blocks anything merged; each default is recorded where it was chosen.
+
+
+**Overnight 2026-10-24/25 (cloud, linux-x64, the user asleep; coordinator plus agents in
+worktrees).** Built and merged, each with engine tests failing before and the record in its
+document: **value formatting** (DAP `format.hex`, watch specifiers `, h` `, d` `, nq`);
+**completions**; **stepInTargets**; **modules / loadedSources / source** (embedded sources
+read from the PDB; corpus `Embedded`); **set next statement** (`gotoTargets`/`goto`, corpus
+`Goto`); the **same dropped-member wrong answer at a chain's root** (a computed static
+property) fixed. `cargo test` 370, vscode-smoke 133/133 (seven sessions). **Held for the
+user:** `wip/spans-2026-10-24/` -- two more JIT placeholders answered (`GetArrayDataReference`,
+`Unsafe.Add`), which crosses the 2026-09-24 decision "the rest stay refused"; its README says
+how to take or leave it. Later entries of this paragraph's night follow below as they merge.
+
+**Overnight, second wave (merged, pushed):** whole suite **41 of 41** on wave 1 (run5). Then:
+**DAP `cancel`** (a reader thread; a running func-eval aborted as at its timeout, a queued
+read-only request refused) -- which exposed a race the single-threaded loop had hidden (a
+launch's stdio swap let the reader take the debuggee's EOF as the client's; the protocol now
+reads and writes through duplicated handles); **`sourceFileMap`**; **`console:
+integratedTerminal`** (`runInTerminal` with a launcher that execs the program once the engine
+is registered for its startup; Unix; corpus `Terminal`); **`exceptionInfo` `stackTrace`**
+under `always`; **readMemory / writeMemory / memoryReference** (agent; writeMemory accepted
+only inside a primitive value this stop has shown -- **the user's call whether writeMemory
+should be offered at all**; dropping the capability switches it off). `cargo test` 379+ green,
+vscode-smoke **165/165** (ten sessions).
+
+**Overnight, third wave (merged, pushed):** **user-defined operators** in the evaluator (agent;
+C# 12.4.4-12.4.6 binding, every answer checked against the .NET 10 compiler; `nc-evaluate` 159
+divergences closed per arm, two classes triaged); **a struct copy's properties, `ToString`,
+methods, and a copy as argument or operand** (agent; under `always` a copy can be boxed as a
+call's argument by the existing step-5 escalation -- **flagged for the user**: it is how every
+struct argument is made, but say if it crosses "never made in the program"); **async causality
+stacks** (agent; `[Async]` caller frames read off the heap, new scenario `asyncchain`);
+**exit codes on Linux** (an interposed `waitpid`, as netcoredbg does); **`envFile`**;
+**inline (column) breakpoints**; **console lines for exceptions thrown** (vsdbg's
+`logging.exceptions`; `logging.moduleLoad` off by default here). The container restarted once,
+out of memory, with five agents building at once; agents resumed from their worktrees, now at
+most three at a time. difftest: `nc-evaluate`, `views`, `graphs`, `generics`, `gates` green on
+the merges.
+
+**Overnight, fourth wave (merged, pushed):** **SourceLink and a symbol-server client** (agent;
+both off by default, `sourceLinkOptions` / `symbolOptions` as the C# extension names them,
+checksums verified; verified live against a NuGet package's GitHub source and CoreLib's PDB from
+msdl); **`disassemble`, `instructionPointerReference`, instruction stepping and instruction
+breakpoints** (agent; iced-x86 / yaxpeax-arm, arm64 unrun); **`restartFrame`** for the top frame
+(a deeper frame refused: ICorDebug cannot drop frames). `cargo test` **427**, vscode-smoke
+**204/204** (thirteen sessions). The attach-by-name tests now run a copy named for the run (an
+agent's concurrent smoke run's `Smoke` was a second match). The disk filled once with agents'
+build directories; merged agents' `target/` folders are deleted.
+
+**Overnight, fifth wave (merged, pushed):** whole suite **42 of 42 green** (run6) on the
+fourth wave; then **the agent surface, experimental** (agent; ROADMAP §5: `Request::Snapshot` --
+a frame's locals to a depth, cut to a character budget, read through the same `variables` path
+as the DAP tree, byte-for-byte; `Request::Trace` -- a line's hits collected as a table without
+visible stops, cells through the logpoint evaluator; `hexdbg mcp`, an MCP server over stdio with
+seven tools; DESIGN.md §11); **attach to a process paused at startup**
+(`DOTNET_DefaultDiagnosticPortSuspend=1`: registered for its runtime's startup, released with the
+diagnostics protocol's `ResumeRuntime`, caught before its first line); **`hexdbg --server[=PORT]`**
+(DAP over TCP, loopback); symbol-server misses remembered for a day; managed data breakpoints
+found to be Windows-only in the runtime source. vscode-smoke **207/207**.
+
+**Then:** **DAP `restart` in the same session** (`supportsRestartRequest`; VS Code's restart is
+now the request, not a new adapter); **null-conditional `?.` / `?[`, `??` over a class, and an
+operator inside a primitive expression** (agent; every answer checked against the .NET 10
+compiler; `nc-evaluate` 88 more divergences closed per arm -- the Phase 1 catch-all now covers no
+row an oracle answers). `cargo test` 437+ green, vscode-smoke 207/207.
+
+**Then:** **child-process debugging** (agent; `autoAttachChildProcesses`, opt-in: a .NET child
+the program starts is held at its runtime's startup and VS Code opens a child session through
+`startDebugging`, which stops on the child's first line; Linux); **a false "the call threw
+NullReferenceException" fixed** (`small[1]` on a `Dictionary<int,string>` under `onRequest`,
+where `EqualityComparer<int>` was loaded but never initialised: now offered as one initializer
+away; corpus `Preloaded`; seven evaluator scenarios live, green, no row moved). vscode-smoke
+**222/222** (fourteen sessions).
+
+**Found tonight, queued for the next evaluator agent (measured on the Linq corpus and a
+scratch program, alt build of `e9ff1c5`):** (1) a LINQ chain refuses at its *intermediate*:
+`nums.Where(n => n > 2).Sum()`, `people.Where(...).Select(...).ToList()` (ROADMAP §4B's own
+verification target), `big.Take(3).ToArray()` -- "its result is a new
+`ListWhereIterator<int>` that this evaluation built ... not shown". EVALUATOR.md §8 question 8
+admits exactly this as stage 1 ("the iterator `Where` returns to `Count`"); the binder walks a
+chain link by link, so the iterator is treated as a final result. A defect against the recorded
+design, not a new decision. (2) `people.Select(p => p.Age).Max()` and `people.OrderBy(p =>
+p.Age)`: "the type arguments for method ... cannot be inferred" -- an inference gap (C# 12.6.3,
+the lambda's return type as an output type). (3) `people.Count(p => ...)` on an array or a list
+stops at `GetArrayDataReference`, the held placeholder (question 1 below). Performance probed
+on the same program: an 802-frame stack in 8 ms, a 200,000-element list's first page in under
+1 ms, a 50,000-entry dictionary's in 2 ms.
+
+**Found 2026-10-25, queued for the next evaluator agent (binder; after the patterns work
+merges):** (1) a false CS1503 -- `Basics.Probes.Id<object>(7)` refused "cannot convert from
+'int' to 'object'", where C# boxes (§10.2.9); (2) a cast to a reference type, `(object)5`,
+`((System.Collections.IEnumerable)numbers).GetEnumerator()`, falls to the old "Phase 1
+supports identifiers..." catch-all; (3) `System.Array`'s members are not bound on an array
+(`numbers.GetEnumerator()`: "'int[]' does not contain a definition"); (4) member lookup ignores
+the static type: `iterator.Current` on an `IEnumerator` local holding a compiler-generated
+iterator is refused "does not contain a field named 'Current'", where C# binds the interface
+property and dispatches to the explicit implementation `System.Collections.IEnumerator.Current`.
+Measured on corpus `Basics` (`probe`) and the new corpus `Enumerators` (`current`), where
+`boxed.Current` already answers 4.
+
+**Questions waiting for the user (none blocks anything merged):**
+1. `wip/spans-2026-10-24/` -- two more JIT placeholders, which cross "the rest stay refused".
+2. writeMemory: offered, but only inside a primitive value the stop has shown. Keep, or drop the capability?
+3. A struct copy under `always` can be boxed as a call's argument (the existing step-5 escalation). Does that cross "never made in the program"?
+4. SourceLink: fetch by default (vsdbg does)? It is off. And the new dependency tree (`ureq`, rustls, ring; `iced-x86`, `yaxpeax-arm`) -- acceptable?
+5. `logging.moduleLoad` defaults to off here (vsdbg: on); `logging.exceptions` on.
+6. Disassembly: `symbol` carries the containing method and a call target goes in the text, as VS shows it; just-my-code does not apply at instruction granularity.
+7. The listing call budget (64, `graphs`' `TargetSite` spends 74) -- still open from before.
+8. The agent surface (ROADMAP §5), experimental, merged: its tool names and set (`launch`,
+   `set_breakpoint`, `continue`, `snapshot`, `evaluate`, `trace`, `terminate`; add `step`,
+   `clear_breakpoints`, `threads`, `exception_info`?); `launch` stopping at entry by default; the
+   snapshot text format and defaults (3 frames, depth 1, 8,000 characters, 50 children, 400 per
+   value); a trace leaving the program stopped at `max_hits` (default 100); refused cells as
+   `<error: ...>`; MCP `evaluate` counting as an explicit request (`repl`) and a snapshot as an
+   implicit read; structured rows (`structuredContent`). DESIGN.md §11.
+11. `autoAttachChildProcesses` defaults to off (js-debug's defaults to on; vsdbg has none). A child
+   of a launched program is terminated with it on disconnect, one of an attached program detached.
+10. difftest verdicts: netcoredbg's `error CS0019: ` prefix on an identical refusal is `expected`
+   in the user-defined-operators rows and `gap` (on hexdbg) in the neighbouring `??` rows of
+   `nc-evaluate.json` -- one cause, two verdicts. Which should both be?
+9. Assignment in the Debug Console (`x = 5`): EVALUATOR.md says "no assignment inside expressions
+   beyond what `setExpression` already routes to `set`" -- routing a top-level assignment typed in
+   the REPL to that same `set` is the user's call.
+12. A rethrown exception's throw site (the bug hunt's fifth fix, `614d3a5`): under `onRequest`
+   and `never`, `exceptionInfo` now gives the stack trace from the exception's own recorded frames
+   (`ICorDebugExceptionObjectValue::EnumerateExceptionCallStack` -- read, nothing runs), where
+   `render.rs` used to document that nothing is put in its place. The agent read the rule as
+   "never rebuild from the stop's frames", which this does not do. Keep it? Reverting `614d3a5`
+   alone undoes it.
+13. The VS Code extension (`vscode-extension/`): the publisher name `hexdbg` is a placeholder
+   until you claim an Open VSX namespace; the repo has no LICENSE file (the crates say MIT, and
+   so does `package.json`; the copyright line is yours to write); nothing is published.
+14. ~~`Object.GetType()` on an object the evaluation built~~ **Decided by the user 2026-10-25:
+   answer it in the interpreter** (option (a): a type value comparable by identity, a fourth
+   intrinsic family and nothing wider; nothing run or made in the program). Not built; it is
+   item 4 of "Next, in order" above. Still open alongside it: **stage 2**, how a chain that
+   *ends* at a built object (`nums.Where(...)`) is shown -- the recommendation on record is a
+   read-only "Results View" enumerated by the interpreter. And recorded as a planned, opt-in
+   phase, not decided: "run it in my app" (compile the expression, load it into the program,
+   run it there) for an explicit request. EVALUATOR.md §8, the LINQ intermediates entry.
+15. `SortedSet<T>` / `HashSet<T>` elements are writable through their views (`setVariable`), though a
+   write breaks the set's order or hashing; the immutable sets' and dictionaries' keys are refused for
+   that reason. Refuse these too?
+
+**Resume point, 2026-10-24, end of session (cloud, linux-x64):** branch `ccr-5f45fa7f-cxdpzh`, green:
+whole suite **41 of 41** on the final engine (`a1b6243`), `cargo test` **348**, vscode-smoke
+104/104. Since the paragraph below: the struct copy shown read-only (the user's choice), enums by
+name, display fragments with arguments or operators (merged from an agent's worktree), and the
+wrong answer that work found (a member after a computed property was dropped) fixed.
+
+**Earlier the same day:**
+The 2026-10-20 bug-fix pass (the `wip/` patches) is applied, verified and the folder removed;
+four follow-ups built and triaged on top (below). `cargo test` **340**, warning-free;
+`test_diffing` all controls; whole suite green after triage (last full run 39 of 41, the two
+that moved triaged and confirmed live); vscode-smoke 104/104. **Next, in order:** (1) ~~the
+user's call on rendering a struct copy~~ decided and built (below); (2) a lambda as a delegate in the program -- the wall that six `linq` always-arm rows now
+stop at (`GetArrayDataReference` with the lambda in every enclosing frame); (3) a listing's
+call budget (`graphs`' `TargetSite` listing spends 74 of 64); (4) ~~display fragments with
+arguments or operators~~ built 2026-10-24 by an agent in a worktree, merged (`cecceb2`), and the
+wrong answer it found fixed (`e953173`); (5) the other machines re-dump (they have none of 2026-10-20's or
+today's rows).
+
+**Latest: 2026-10-24 (linux-x64): four follow-ups.** EVALUATOR.md section 8 question 10,
+"Built 2026-10-24", has the record; difftest/README.md "Four follow-ups" the harness half.
+(1) **A user-defined implicit conversion in a set** (`eval/conversion.rs`, C# 10.5.4's
+choice, made in the program; a `decimal` argument made as a box): every assignment
+`nc-variables` makes was checked against the .NET 10 compiler -- hexdbg performs exactly the
+24 C# accepts with C#'s values and refuses the 8 it rejects; netcoredbg performs 11. (2) **A
+struct in place boxed where an object is taken** (`myInts[1].GetHashCode()` threw NRE). (3)
+**Logpoint holes rendered** as an evaluate renders (`ToString`, `[DebuggerDisplay]`) under
+`onRequest`/`always`. (4) **A program `Type` compared with a type handle** (`m_handle` ->
+`ICorDebugProcess5::GetTypeForTypeID`): `linq`'s `Sum`/`Max`/`Min`/`words.Count(...)` answer
+sharpdbg's values. Triage: `nc-variables` 168 entries, `linq` 9 rows, `graphs` 15 rows, each by
+class. Two read-only agents scoped Type identity (built as item 4, its row movement predicted
+and then measured) and a struct a made call returns; the latter found lifting
+`struct_return` alone moves **no** recorded row (below).
+
+**Decided by the user and built, 2026-10-24 -- a struct copy the interpreter holds is shown
+read-only** (option (a): its display and fields, a write into it refused with C#'s CS1612, as
+Visual Studio refuses it; nothing made in the program). Also an enum a getter returns, by
+name. EVALUATOR.md section 8 question 10, "Built 2026-10-24 ... a struct copy". `cargo test`
+343. The `dictmsmi` always rows now agree with both oracles. Not done with a copy: its
+properties, a `ToString` on it, passing it on (argument, receiver, operand). (The scoping
+also found, from runtime source only, that a made call's struct return comes back boxed in a
+strong handle; unmeasured, and it needs the three-machine probe matrix before anything relies
+on it.)
 
 **Latest: 2026-10-20 (linux-x64): the user's two decisions merged (`fd75ab8`..`75e1d86`) and
 `captures-linux-x64` re-dumped whole on them (the always arm in seventeen scenarios): 41 of

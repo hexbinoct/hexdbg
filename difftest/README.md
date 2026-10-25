@@ -175,7 +175,12 @@ tests/                  negative controls for the differ and the capture loop
 | `Graphs` | deep chain, self-referencing and mutually cyclic graphs, exception in flight (`$exception` and the caught local) |
 | `Stepping` | where a step lands: into a static method, a local function, a lambda, a property getter, an `await`, a `foreach` |
 | `Display` | `[DebuggerDisplay]`, one shape per local: `,nq`, escaped braces, an empty string, a fragment naming nothing, a fragment needing a call, inheritance, `Name`/`Type`, a generic, a self-reference, a struct, displayed array and list elements |
+| `Goto` | **no scenario** (2026-10-24): set next statement, which neither oracle implements (netcoredbg does not advertise `supportsGotoTargetsRequest`, sharpdbg sets it false), so there is nothing to diff; driven by `hexdbg/crates/engine/tests/goto.rs` and vscode-smoke's session 6 instead. A statement to jump over, one to jump back to, a one-line `for` header, a line a lambda shares, a two-line call, and a `try`/`catch`/`finally` for the runtime's refusals |
+| `Memory` | **no scenario** (2026-10-24): `readMemory` / `writeMemory` and `memoryReference`, which neither oracle implements (their `initialize` responses, read live, carry neither capability, and neither sends `memoryReference`), so there is nothing to diff; and the field moves no captured row, since capture keeps named fields only (`collections`, `shapes`, `basics` re-run green, nothing to triage). Driven by `hexdbg/crates/engine/tests/memory.rs` and vscode-smoke's session 8. One local per kind of memory reference: an `int[]`, an empty one, a `string[]`, a struct array, a string, an object, a box, a reference-free struct and one holding a string, an `int`, an enum, a pointer, null, and a `ref` parameter. Built with `AllowUnsafeBlocks` for the pointer |
 | `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
+| `Embedded` | built as a CI package is: every source embedded in the PDB (`EmbedAllSources`) and the build directory mapped to `/_/Embedded` (`PathMap`), so the text exists only in the PDB. No scenario (below, "Modules, loaded sources and embedded source"); the engine's `modules.rs`, `ppdb`'s corpus test and vscode-smoke use it |
+| `SourceLinked` | built as a package whose sources are linked, not embedded: the build directory mapped to `/_/SourceLinked`, the SDK's own SourceLink generation off and `sourcelink.json` given to the compiler instead, sending `/_/SourceLinked/*` to `http://127.0.0.1:28461/hexdbg/SourceLinked/*` -- a server the tests run, so nothing needs the internet. Three documents: one the server has, one it answers with another revision, one it does not have. No scenario (below, "SourceLink"); the engine's `sourcelink.rs` and vscode-smoke's eighth session use it |
+| `Modern` | added 2026-10-25 (below, "Modern C#: a bug hunt"): a multi-line switch expression with a `when` arm, a static and a capturing local function in one statement, an async chain whose continuations run inline inside the completion of the method each awaited (`Task.Delay` underneath, so every await suspends), and an async iterator consumed by `await foreach`; the synchronous shapes run last; with the argument `rethrown` only, an exception that faults a task and is rethrown, unhandled, by `Main`'s await. Scenario `modern.json`; the engine's `modern.rs` and `ppdb`'s corpus test use it too |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
@@ -4316,6 +4321,575 @@ its fingerprint changes every run. Recorded as a path rule scoped to that path a
 202, all pass; vscode-smoke **104/104** (session 5 sets two conditional breakpoints whose
 conditions make a P/Invoke: one holds and stops with nothing said, one does not and the
 program runs to its end).
+
+### Four follow-ups: conversions in a set, a struct boxed for an object, logpoint holes, Type identity (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8 question 10, "Built 2026-10-24". First the
+2026-10-20 bug-fix pass, stopped mid-run then, was applied and verified: whole suite 40 of
+41 green, the 41st a sharpdbg step in `nc-nojmcasyncstepping` that got no stop within 30 s
+while this box was compiling -- it did not reproduce on a quiet re-run, and is not recorded
+-- and whose re-run opened sharpdbg's decompiled CoreLib line `470` for two frames already
+carrying 473, 485 and 773 under the same note (recorded there: the decompiled line is not
+stable run to run). **Keep the box quiet during a whole-suite run**: a compile beside it is
+what pushed sharpdbg's first-step decompilation past the 30 s wait.
+
+**Whole suite on the engine with conversions, the boxed struct and logpoint holes: 40 of
+41 green, `nc-variables` the one that moved** -- 168 entries (both hexdbg arms), four
+classes: a set through a user-defined conversion netcoredbg refuses (13 sets that need a
+standard conversion before the operator: `310u`, `testByte`, ..., `varLong = testClass`;
+`gap` on netcoredbg), **each checked against the .NET 10 compiler** on a copy of the three
+types -- C# accepts the 24 hexdbg performs with the values hexdbg stores and rejects exactly
+the 8 it refuses; the read-back after a set both refuse (it shows what the earlier
+conversions stored; `gap` on netcoredbg); the response's `type` (the recorded `expected`
+class); the converted values rendered by their `ToString` (the recorded step-4 class). The
+boxed struct and the logpoint holes moved no row (no scenario asks `GetHashCode` on a struct
+in place; `gates`' holes are primitives).
+
+**Whole suite with Type identity added: 39 of 41 green, `linq` and `graphs` moved.**
+`linq` (always arm), three classes: `nums.Sum()`/`Max()`/`Min()` answer 25/9/1 and
+`words.Count(w => w.Length < 3)` answers 2 -- **all four sharpdbg's values** (`gap` on
+netcoredbg, which answers a `TargetParameterCountException` or does not parse the lambda);
+the five lambda rows on a `List<int>` and `toSort.Sort` move to the next wall,
+`MemoryMarshal.GetArrayDataReference` (a managed-pointer placeholder) with the lambda in
+every enclosing frame (`gap` on hexdbg) -- the movement predicted before the run by reading
+the source, then measured. `graphs` (always arm), two classes: a `RuntimeParameterInfo`
+rendered by its `ToString`, `{Void}`, sharpdbg's text (`gap` on netcoredbg); and
+`$exception`'s `TargetSite` listing, which spends past one request's 64 calls both before
+and after (74 measured), now offering `Module` and `ReturnType` by name because earlier rows
+answer by making their calls (`gap` on hexdbg; the offers expand to the answers). Both
+confirmed live, with `nc-variables`.
+
+**A struct copy shown read-only, and enums by name (2026-10-24, the user's decision).**
+EVALUATOR.md section 8 question 10, "Built 2026-10-24 ... a struct copy". `graphs`, `views`
+and `nc-evalarraysindexers` live: `views` 12 + 1 rows and `graphs` 10, three classes -- a
+copy expands to its fields and not its properties (`gap` on hexdbg; netcoredbg lists the
+properties its func-eval reads), a `KeyValuePair` copy spelled by its instantiation where
+netcoredbg says `__Canon` (`gap` on netcoredbg), and `byName["unit"]` shown `(1, 1)` by its
+`[DebuggerDisplay]` from the copy, sharpdbg's text (the recorded display class).
+`nc-evalarraysindexers` stayed green because its `dictmsmi[...].i` always-arm rows now agree
+with both oracles outright -- the `gap` entries that held them are stale, left for the prune.
+
+**A struct copy's properties, its `ToString`, a copy passed on (2026-10-24, linux-x64).**
+EVALUATOR.md section 8 question 10, "Built 2026-10-24 ... a struct copy's properties". Run
+live: `views`, `graphs`, `nc-evalarraysindexers`, `collections`, `generics`, `shapes`,
+`nc-variables`. One class to triage: `views` 4 rows (onRequest arm), the `Min`/`MinInternal`/
+`Max`/`MaxInternal` copies offered by name for `KeyValuePair.ToString`, the recorded class "a
+struct's presentation that needs a call, offered" (`expected`). `graphs` went green with
+fewer divergences: the copies' row counts now agree with netcoredbg (2 and 3), so the "expands
+to its FIELDS" `gap` entries and `views`' two-row counts no longer match anything -- stale,
+left for the prune. The rest green with nothing new. `nc-evalarraysindexers`' always arm once
+failed to stop within 60 s while this box ran other suites; the quiet re-run was green (not
+recorded).
+
+### User-defined operators (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8, "Built 2026-10-24 ... user-defined operators",
+chosen by count: in `captures-run4` the Phase 1 catch-all sentence was the largest refusal
+an oracle answers (76 rows per hexdbg arm), and 45 of those were an operator over a class or
+struct of the program's own. **`nc-evaluate` live, both hexdbg arms: 159 divergences per arm
+closed** (732 -> 573 onRequest, 628 -> 469 always) -- the 45 expressions now answer what
+netcoredbg and sharpdbg answer -- and two classes triaged per pairing, 22 rows each:
+
+- the ten expressions the compiler rejects (`1u + testClass`, `testClass << testClass`, ...)
+  now refused with C#'s CS0019, word for word netcoredbg's without its `error CS0019: `
+  prefix: `expected`, the M1b note's reasoning (the information a client gets is identical);
+- `testStruct2 ^`/`&`/`|` `testStruct2`: `TestOperators3` declares no such operator but an
+  `implicit operator int`, so C# binds the predefined `int` operator (0, 777, 777);
+  netcoredbg says CS0019, hexdbg and sharpdbg answer the values: `gap` on netcoredbg.
+
+**Every answer and every refusal was checked against the .NET 10 compiler** on a copy of the
+three types (compiled, run, and the rejected ten read off its errors), not taken from either
+oracle. The `gap` entries the closed rows carried are stale (526 stale of 2113 entries in
+`nc-evaluate`, from 164 of 2069), left for the prune. The binder fix found on the way
+(`uint` reaching an `int` parameter) moved no row: `nc-evalarraysindexers`, `nc-generic`,
+`nc-extensionmethods`, `linq`, `usings`, `display` and `nc-variables` ran live, green with
+nothing new.
+
+### Null-conditional access and ?? over a class (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8, "Built 2026-10-24 ... null-conditional access":
+the next walls by the same count, the last 31 rows of the Phase 1 catch-all an oracle
+answers (23 `?.`/`?[`, 7 `??` over class operands, `testString1 + testString1`), and
+`(testClass + 1) * 2`. **Every answer and refusal was checked against the .NET 10 compiler**
+on a copy of the corpus types, not against either oracle; hexdbg agrees with the compiler on
+all 88 such rows the three scenarios ask, netcoredbg on 61, sharpdbg on 81.
+
+**`nc-evaluate` live, both hexdbg arms: 88 divergences per arm closed** (573 -> 485
+onRequest, 469 -> 381 always). What remains was triaged per class, the same note for both
+arms (the always arm's prefixed as usual), every one `gap`:
+
+- **netcoredbg does not lift** (8 rows per arm, `.type`, `'int'` vs `'int?'`): the existing
+  note for the oracle pair, extended -- C# types `child?.i_child` `int?`, as sharpdbg and the
+  compiler do;
+- **the type of a short-circuited null** (12): netcoredbg reports the *receiver's* type
+  (`test_child`, `conditional_access2[]`, `int[]`, `MethodCallTest1`); hexdbg the compiler's,
+  from declarations. The same class in `nc-evalarraysindexers` (2 per arm, `sinull?[0]`,
+  `siq?[0]`: `int?` from the indexer's return type) and `nc-generic` (2, `test3<string>`:
+  `string`, where netcoredbg names the receiver and sharpdbg says `object`; the two arms had
+  *agreed* on the receiver's type before, so nothing was recorded);
+- **CS0266** (4): `array1?[conditional_access?.member.index]` indexes an array with an `int?`,
+  which the compiler rejects; hexdbg and sharpdbg refuse with its sentence, netcoredbg answers
+  20. The three result/success/type entries per arm the Phase 1 refusal carried matched the
+  row by value with a note that no longer said why, so they were dropped and re-recorded
+  under this one;
+- **CS1061 after a short-circuit** (4): `methodCallTest2Null?.member.Calc2()` names a member
+  `MethodCallTest2` does not have; the existing note ("netcoredbg does not check the rest of an
+  expression once a null-conditional has short-circuited") already said so for the oracle
+  pair. hexdbg used to answer `null` exactly as netcoredbg does -- the two arms agreed on a
+  wrong answer, so no divergence existed to record it;
+- **`??` CS0019** (26): word for word netcoredbg's without its `error CS0019: ` prefix. These
+  carry the verdict and wording this file already records for the `??` rows that re-opened
+  at M3a (`gap` on hexdbg for the missing code). **The user-defined-operators entry above
+  recorded the same shape (`testClass >> testClass`) as `expected`**, so one file now holds
+  both verdicts for one cause; the `??` rows were kept consistent with their own
+  neighbours rather than re-judged, and reconciling the two is left as a decision.
+
+`linq`, `display`, `usings`, `nc-variables` and `nc-extensionmethods` ran live on the change:
+green, nothing new. The closed rows' old entries are stale, left for the prune. The Phase 1
+catch-all now answers no row an oracle answers.
+
+### Modules, loaded sources and embedded source: no knob (2026-10-24, linux-x64)
+
+hexdbg now answers `modules`, `loadedSources` and `source` (ROADMAP §4A, DESIGN.md §7). Before
+deciding whether the harness should capture them, both oracles were asked by hand with this
+client at a stop in `corpus/Embedded` (scratch script, not committed): **netcoredbg 3.2.0-1092
+fails all three** (`Failed command 'modules' : 0x80004001`, E_NOTIMPL, and advertises neither
+capability), **sharpdbg fails all three** ("Request 'modules' is not supported."). A knob would
+diff hexdbg against nothing, so there is none, and no negative control. Both oracles emit
+`module` events, but their ids are different things by design (netcoredbg the MVID, sharpdbg
+the path, hexdbg the session index) and the harness has never recorded module events; not
+added either. What both oracles do with a frame in an embedded document whose path exists
+nowhere (`/_/Embedded/Helper.cs`): the path only, sharpdbg with `sourceReference: 0` -- a client
+cannot show the code. hexdbg gives the frame a reference and serves the text.
+
+Nothing in the suite moves: every corpus document is a file on disk, so no frame or breakpoint
+gains a reference, and capabilities are not captured. `basics` and `threads` run live on the
+change, green with nothing new (the recorded `threads` count race only). `corpus/Embedded`
+is new and has no scenario. The coverage is the engine's `tests/modules.rs` (two live tests),
+`ppdb`'s corpus test, and vscode-smoke's sixth session, where VS Code itself sends the `source`
+request when it opens the stop.
+
+### Awaiting callers: hexdbg's `[Async]` frames, and a scenario where they are deterministic (2026-10-24, linux-x64)
+
+hexdbg now lists an async method's awaiting callers below the physical frames, read off the
+heap (ROADMAP §4E, DESIGN.md §7), as `[Async] Ns.Type.Method(params)` at the await each is
+suspended on. That moves `frames` rows wherever an async continuation runs on a pool thread
+and the capture's 20 frames reach the bottom; the five async scenarios were run live on the
+change (`asynciter`, `stepping`, `nc-asyncstepping`, `nc-nojmcasyncstepping`,
+`nc-asynclambdaevaluate`) and triaged per class:
+
+- **`nc-asyncstepping`, 4 rows, `expected`**: at steps 11, 17, 23 and 29 hexdbg lists 12
+  frames against netcoredbg's 9 -- the two-against-one bottom of the pool thread (Dispatch,
+  StartCallback) and `[Async] ...Program.Main(string[] args)` on lines 40, 43, 46, 47, the
+  same lines sharpdbg's synthetic caller frame shows at the same steps. The other steps reach
+  the 20-frame cap first and their recorded counts still hold; on this platform the old 9-vs-11
+  entries at those four steps no longer match (stale, for `difftest.stale`; the other
+  platforms' archives still carry them until they re-dump).
+- **`asynciter`, `flaky`**: at `after_await` (after `Task.Yield`) whether `Main` has
+  registered its continuation when the pool thread stops is the debuggee's timing -- the
+  race already recorded for sharpdbg's synthetic frame on this path, both shapes `flaky` --
+  so hexdbg lists 6 or 7 frames. The new 5-vs-7 entry is `flaky`, and the 5-vs-6 entry is
+  flipped from `expected` to `flaky` so neither shape prunes the other, as was done for
+  sharpdbg on 2026-09-15.
+- `stepping`, `nc-nojmcasyncstepping`, `nc-asynclambdaevaluate`: nothing moved on the hexdbg
+  pairing (`stepping`'s async `Main` is awaited by the synthesized entry point blocked in
+  `GetResult`, not a state machine, so it has no caller; the others reach the cap). The six
+  untriaged `stepping` rows of this run are on the netcoredbg-vs-sharpdbg pairing (sharpdbg
+  ran `Main`'s continuation inline, 4 frames) and are not this change's.
+
+**`asyncchain` is new** (`corpus/AsyncChain`): `Inner` stopped 200 ms after a `Task.Delay`,
+awaited by `Middle` (its second await), `Outer` (its third, after one in a `try` and one in
+its `finally`) and `Main`; then `Fanned`, awaited through `Task.WhenAll`'s promise. 36 entries
+and 3 rules, each class's wording taken from `asynciter`'s where the class is the same: the
+.NET 9 bottom of stack under a timer (`expected`); sharpdbg's pending-breakpoint wording and
+frame naming (rules, `expected`), its `success: true` for a failed lookup (`gap`); hexdbg's
+early-verified breakpoints, the `error: ` prefix and frame naming (`expected`). The frame
+counts are the finding. **At `inner` sharpdbg's three synthetic callers and hexdbg's three
+`[Async]` frames agree line and column for line and column (`Middle` 48, `Outer` 40, `Main`
+24)** -- two independent reconstructions of the same heap. **At `fanned` sharpdbg lists no
+caller**: its walk follows `StateMachine`/`m_stateMachine`/`m_action` fields and delegate
+targets, not a promise's own `m_continuationObject`, so `Main` awaiting `WhenAll` is not found;
+hexdbg lists `Main` on the `WhenAll` line. Against netcoredbg, which lists no logical frames,
+sharpdbg's `fanned` rows differ only in the physical bottom (`expected`), and hexdbg's frame
+counts at all three stops are `expected`: the frames are right and netcoredbg's list is not
+wrong, only less. Confirmed by a live re-run of `asyncchain`, `asynciter` and
+`nc-asyncstepping`, all three green -- and that `asynciter` run caught the other shape of the
+race (hexdbg 6 frames, no `[Async] Main`), the flipped entry matching. The chain itself is checked where it is deterministic by
+`engine/tests/async_stack.rs`, including the locals of the `[Async]` frames, which no scenario
+captures (the harness reads scopes on the top frame only).
+
+### SourceLink: no knob (2026-10-24, linux-x64)
+
+hexdbg now serves a document through its PDB's SourceLink map when `sourceLinkOptions` allows
+the URL (ROADMAP §4D, DESIGN.md §6). Neither oracle has SourceLink, read from their source
+rather than asked: netcoredbg 3.2.0-1092's source never sets a `sourceReference` and has no
+SourceLink reader, and sharpdbg 293d77f always sends `sourceReference: 0` (it decompiles a
+module that has no PDB instead). A knob would diff hexdbg against nothing, so there is none.
+Nothing in the suite moves: the corpus documents are files on disk (every corpus PDB already
+carries the SDK's generated SourceLink map to this repository's GitHub remote, which is never
+consulted for a document that is a file), and nothing is allowed by default. `basics` and
+`stepping` run live on the change, green with nothing new. `corpus/SourceLinked` is new and
+has no scenario.
+
+### Return values on a step over: nothing moves (2026-10-24, linux-x64)
+
+After a step over, hexdbg's `Locals` now lists what the stepped statement's calls returned
+-- `$returnValue` (the last call's) and a `<Type>.<Method> returned` row per call -- read at
+native breakpoints on each call's return address during the step (ROADMAP §4C,
+`engine/src/returns.rs`). **Neither oracle reports a return value** (the 10-04 entry above),
+so there is no knob and nothing to diff the rows against; the evidence is
+`engine/tests/step_returns.rs` on the new `corpus/Returns`, which has no scenario. **No
+recorded row moved**, for two reasons that are the harness's shape, not luck: a landing
+records position and not the variables tree (the Stepping section), so the new rows never
+reach a capture; and the only landings that evaluate `$returnValue` after a step over
+(`stepping`'s `call_add` and `call_local` scripts) step over `var sum = a + b;` and
+`var doubled = value * 2;`, which make no call -- hexdbg still says the name does not exist
+there, as the 10-19 rows record. `stepping`, `nc-stepping`, `nc-asyncstepping`,
+`nc-nojmcasyncstepping`, `nc-nojmcnofilterstepping` and `nc-break` run live on the change,
+all green with nothing to triage; the hexdbg `stepping` landings still read 5 (`10`), 8, 8,
+12 at the step outs.
+
+### Walked collection views (2026-10-24, linux-x64)
+
+The second half of "Collection views, and the `Raw View` node": the node-backed BCL
+collections that section left raw on purpose are now walked (`engine/src/walked.rs`,
+ROADMAP §4C "Walked collection views"), still a hardcoded reading with nothing run, so the
+`onRequest` and `always` arms show the same view. New corpus `NodeViews` and scenario
+`nodeviews` (five arms), twenty-two locals each built so a naive reading is plausibly wrong:
+a linked list whose head is not the first node added and with a middle node unlinked;
+trees filled out of order with removals, one with a descending comparer (a debugger that
+sorted would be caught), one `GetViewBetween` subset; a `ConcurrentQueue` across two
+segments, dequeued from; an `ImmutableDictionary` whose comparer forces a hash collision;
+an `ArraySegment` from slot 2; the default `ImmutableArray` and `ArraySegment`; a
+`PriorityQueue`.
+
+**The harness cannot pair hexdbg with sharpdbg**, the one arm that also views these (it runs
+each type's `[DebuggerTypeProxy]` in its interpreter) -- every pairing is against
+netcoredbg, which views nothing. So the element-by-element check was made from the dumps
+directly: **every walked view's elements equal sharpdbg's, in order**, for all nineteen
+viewed locals where sharpdbg's proxy works, the thousand-element ones over their first fifty
+(the harness's truncation) and with sharpdbg's `[a] = 1` folding (its recorded `Name =`
+defect) taken off the dictionaries. The orders that could have gone wrong did not:
+`0, 1, 3` from the moved head, `9, 6, 2` from the comparer, `x, xx, y` with the collision
+after its bucket's first pair, `c, a` in bucket order.
+
+**Two decisions, measured rather than argued.** `GetViewBetween`'s `TreeSubSet` is a
+`SortedSet<T>` subclass, so the hierarchy walk would have found the `SortedSet` layout --
+and with the refusal switched off it read **`Count = 0`** with no elements, a plausible
+empty set: its `count` is a cache only a call brings up to date, and its `root` is the
+whole set's tree. It is refused by name (`collections::refuses_derived`) and presented as
+before (offered under `onRequest`, its proxy made under `always`: 4, 5, 6, sharpdbg's).
+`PriorityQueue` is **not viewed**: its array is a heap, and its proxy sorts by the queue's
+comparer, which is program code -- the `always` arm shows the proxy's `(a, 1), (b, 2), (c,
+3), (d, 4)` where the 4-ary heap the four enqueues (c, a, d, b) sift into holds `a, c, d, b`
+-- worked from `PriorityQueue.cs`, the scenario's depth stops above the tuples' fields.
+Array order under `[0]`, `[1]`, … would
+have been the wrong sequence with the right first element.
+
+**Triage, `nodeviews`, 329 divergences, one note per class and pairing:**
+
+- netcoredbg against hexdbg (112) and hexdbg-always (102): **the collection-views class**
+  (87 each, `gap` on netcoredbg; the recorded note extended with the walked types); the
+  pending-breakpoint class (3 each, `expected`); **the display class** for the three values
+  that are not views -- `TreeSubSet`, `PriorityQueue`, the default `ImmutableArray`
+  (`'Uninitialized'`) -- (5 and 6, `gap` on netcoredbg); `TreeSubSet`'s offer under
+  `onRequest` (3, `expected`, the writing-call offer's contract) and the proxies made under
+  `always` (4, `gap` on netcoredbg); `PriorityQueue`'s `Proxy View` offer (2), its tuples'
+  `ToString` offers (8) and its array's paging field (2), all `expected`, recorded classes;
+  the default `ImmutableArray`'s indexer rows (2 each, `gap` on hexdbg, the recorded
+  indexer class).
+- netcoredbg against sharpdbg (80): its views (33, `gap` on netcoredbg), its displays (18,
+  `gap` on netcoredbg), no `namedVariables` (22, the recorded class), the breakpoint wording
+  and frame name (1 each, `expected`), and **a tenth sharpdbg defect** (5, `gap` on
+  sharpdbg, unfiled): for a value-type collection it constructs the proxy with null --
+  `ArraySegment<int>`'s `ICollectionDebugView` ("Value cannot be null. (Parameter
+  'collection')") and `ImmutableArray<int>`'s results node ("... 'enumerable'") -- and lists
+  the thrown `ArgumentNullException`'s members as the value's children, real values and
+  default ones alike; `PriorityQueue`'s proxy fails the same way with a
+  NullReferenceException. The elements are not shown at all.
+- netcoredbg on .NET 10 against .NET 9 (35, `expected`): the BCL's own members differ
+  between the runtimes (`ConcurrentDictionary._initialCapacity` is new in 10, the immutable
+  nodes' explicit `IBinaryTree` members are gone, `PriorityQueue._unorderedItems` became
+  `Capacity`). The fields the walks read are in both.
+
+**`views`**: its `linked`, `sorted` and `sortedSet`, there to measure the fallback, are views
+now -- 9 divergences per hexdbg pairing, the same collection-views class. About 95 entries in
+`views.json` (mostly the old raw expansions of those three) are stale on this platform and
+were left for a prune over every platform's archive, as `difftest.stale` asks. `collections`
+re-ran green. The engine test that walked `sorted._set.Min` (`funceval_copies`) now goes
+through two `Raw View`s, the same object's path.
+
+### Walked views, second batch, and indexing through them (2026-10-25, linux-x64)
+
+The previous section's "not done" list (ROADMAP §4C, "Walked views, second batch"). New in
+`corpus/NodeViews`: an `ImmutableSortedSet` filled out of order and one under a descending
+comparer, an `ImmutableHashSet` whose comparer forces a collision, a `ConcurrentBag` filled
+from two threads and taken from once, a `Dictionary`'s `.Keys`/`.Values` across a removed
+entry and a `SortedDictionary`'s, and four dictionaries for the key lookups -- an `int`-keyed
+`ConcurrentDictionary`, an `OrdinalIgnoreCase` one, a `long`-keyed `SortedDictionary` and an
+`Ordinal` one. **The program prints its own enumeration of each new view before the stop**
+(`[nodeviews] orders ...`), and every view equals it and sharpdbg's proxy-made one:
+`1,3,5,7`; `9,6,2`; `x,xx,y`; `20,10,2,1` (the newer queue first, each queue tail first, as
+`ToArray` copies it); `c,a,d`; `3,1,4`; `a,b,d`; `1,2,4`. `nodeviews` now also evaluates every
+indexer the views answer, in range and past the end, and every lookup, including the two the
+view declines.
+
+**Measured before building:** in range, every positional indexer was already answered in
+every mode -- by the interpreter running the getter. Past the end, `never` refused and
+`onRequest` offered, because the indexer's message is formatted from `System.SR`, whose
+initializer the program had not run; only `always` threw. String-keyed lookups were offers
+or refusals outside `always` (the interpreter cannot hash a string it built). Now each is the
+same answer under every mode, from the fields.
+
+**A netcoredbg defect the corpus tripped, and why the bag's thread is not a local.** The
+first live run lost the `netcoredbg/net9.0` arm twice ("adapter exited before responding to
+variables"): `DIFFTEST_DAP_LOG` showed it func-evaluating the finished `Thread` local's
+`IsBackground` during the locals expansion, which throws `ThreadStateException`, and on .NET 9
+that exception escaped as the *debuggee's* unhandled exception and killed it (exit 1,
+`Program.cs` line of `Main`). The .NET 10 arm survived the same evaluation. The thread now
+lives in a helper, which the scenario does not need to see. Unfiled.
+
+**Triage, 99 new divergences per hexdbg pairing, one note per class and pairing:**
+
+- netcoredbg .NET 10 against .NET 9 (26, `expected`): the recorded member-list class --
+  `ImmutableSortedSet`/`ImmutableHashSet` lost `Root` and their nodes the explicit
+  `IBinaryTree` members in .NET 10, `ConcurrentDictionary` gained `_initialCapacity`. The
+  fields the walks read are in both.
+- netcoredbg against sharpdbg (69): the views (13), `namedVariables` (13) and display (18)
+  classes, `gap` on netcoredbg / sharpdbg as recorded; **the throw class** (16, `gap` on
+  netcoredbg, comparer's `dict[7]` note): both name the program's exception, netcoredbg as a
+  success with the exception as the value; **`defaultArray[0]`** (2, `gap` on netcoredbg,
+  new): the program throws `NullReferenceException` (`array![index]`), sharpdbg agrees, and
+  netcoredbg answers `InvalidOperationException` -- which only the *explicit interface*
+  indexers throw (`ThrowInvalidOperationIfNotInitialized`): it bound a member C# cannot reach
+  by `defaultArray[0]`; **`sortedInt[20]`/`[25]`** (7, `gap` on netcoredbg): `error: 0xADDR`,
+  it does not convert the `int` literal to the `long` key.
+- netcoredbg against hexdbg (99) and hexdbg-always (99): the views class extended with the
+  new types (57 each, `gap` on netcoredbg); **the throw presented as a refusal** (28 and 32,
+  `gap` on hexdbg, basics' `FiveAsLong` class): the same exception and the indexer's own
+  message, in hexdbg's refusal shape until the typed throw reaches the surface
+  (`walked::threw` is where that changes; value-keyed, so it re-opens); under `always` it
+  includes `sortedDict["c"]`, where the view declines and the indexer's call is made and
+  throws; `defaultArray[0]` (4 each, `gap` on netcoredbg for the exception, on hexdbg for the
+  shape); `sortedInt` (5 each, `gap` on netcoredbg); **the two declined lookups**
+  (`concurrentIgnoreCase["a"]`, `sortedDict["c"]`, 4 under onRequest, `expected`): offered by
+  name, the mode's contract -- under `OrdinalIgnoreCase` a text match would wrongly say "not
+  found", and under the culture comparer not found by text is not proved absent; the
+  breakpoint line, moved by the corpus (1 each, `expected`, the recorded class; the old
+  130/137 entry is stale on this platform).
+
+`nodeviews`, `views`, `collections`, `comparer` and `nc-evalarraysindexers` green live on the
+release build; `tests/test_diffing.py` passes.
+
+### Modern C#: a bug hunt over the non-evaluator surface (2026-10-25, linux-x64)
+
+An agent drove hexdbg and netcoredbg side by side over DAP (a scratch client on
+`dapclient.py`, transcripts diffed as text) through scratch programs using records and
+`with`, `init`/`required` members, primary constructors, multi-line switch expressions with
+`when`, static and capturing local functions, static lambdas, lambdas capturing loop
+variables, iterators, `IAsyncEnumerable`/`await foreach`, `using` and `await using`
+declarations, `catch when`, `try`/`finally` with a return, constrained generics, `ref
+struct`/`Span<T>`/`stackalloc`, tuples and deconstruction, interpolation, `checked`, LINQ
+query syntax, collection expressions, top-level statements and file-scoped namespaces --
+comparing which lines bind, where each step (in, over, out, step-in targets, set next
+statement, just-my-code and step filtering off) lands, the stack, the locals and the
+exception stops. A difference was a lead, decided from the C# semantics, the PDB
+(`tools/pdbdump`, and the IL) and the runtime, not from netcoredbg. Five were hexdbg's and
+are fixed, with engine tests that fail with the fix switched off
+(`hexdbg/crates/engine/tests/modern.rs`, and two in `ppdb/tests/corpus.rs`) on a new corpus
+program, `corpus/Modern`, and a standing scenario, `modern.json`:
+
+- **A breakpoint on the first line of a multi-line switch expression's statement never
+  stopped** (`var result = o switch { ... };`). `resolve_line` took the point ending soonest
+  at or after the line -- netcoredbg's rule (`SymbolReader.ResolveBreakPoints`,
+  `Position.First`) -- and every arm's point ends before the statement's, so the line bound
+  to the first arm and stopped only when that arm was taken. Now a soonest point that starts
+  *below* the line, inside a statement starting on (or spanning) it, gives way to that
+  statement: the outermost point starting on the line, else the innermost spanning it. An
+  arm's own line still binds to the arm. netcoredbg has the same hole (recorded `gap` on it
+  in `modern.json`); sharpdbg binds the statement, as hexdbg now does. The binding-sensitive
+  scenarios (`nc-srcbreakpointresolve`, `nc-breakpoint`, `collections`, `gates`, `basics`,
+  `shapes`) re-ran live, green, nothing moved.
+- **`stepInTargets` left out local functions** -- any callee with a generated name was
+  dropped, and a local function is the user's own method under one
+  (`<Compute>g__Twice|4_0`). Listed now by the name it was written with (`Program.Twice`);
+  a lambda's body and a record's `<Clone>$` still are not. Neither oracle has the request.
+- **A step out of an async method that had been resumed landed in the method it awaited**,
+  at that method's `}`: `Middle` resumes after `await Inner()` inside `Inner`'s `SetResult`,
+  so the frame below `Middle`'s `MoveNext` is `Inner`'s, already finished, and the completion
+  breakpoint's rule ("a user frame waiting below is a step out away") took it for the
+  caller. The same for a step over the resumed method's `}` (a step out), and for `async
+  Main`'s continuation run inline under another method. The rule now holds only when the
+  `MoveNext` is in its first, synchronous segment (`AsyncMethodBuilderCore.Start` below it);
+  a resumed method's caller is the one awaiting its task, read off the heap by
+  `frames::async_callers` (the `[Async]` frames' walk), and the step waits for that caller's
+  continuation at its await's resume offset, on whichever thread it runs, filtered on the
+  instance; resumed with nobody awaiting (a blocking wait on `async Main`'s task) there is
+  nothing to step out to and the program runs on, as netcoredbg's does. netcoredbg landed in
+  the awaiting caller all along (`SetNotificationForWaitCompletion`); the arms now agree.
+  `nc-asyncstepping`, `nc-nojmcasyncstepping`, `asyncchain`, `stepping`, `asynciter`,
+  `nc-stepping` and `nc-nojmcnofilterstepping` re-ran live, green, nothing moved -- the
+  awaiting-caller landing is the same resume label the old step-in-through-the-runtime route
+  reached when the continuation ran inline.
+- **An async iterator's step out ran past every `yield return`** -- to the next iteration's
+  breakpoint, or the end -- and a step over a `yield return` went on into `Produce`'s next
+  iteration: an async iterator hands each value over at `<>v__promiseOfValueOrEnd
+  .SetResult(true)`, which the PDB does not mark (it records the awaits, not the yields), so
+  only the method's end was a completion point. The hand-overs are read off the IL now
+  (`ldarg.0; ldflda <>v__promiseOfValueOrEnd; ldc.i4.1; call SetResult`, Roslyn's lowering)
+  and are completion points; a step over a statement that leaves to one is a step out; and
+  the consumer awaiting the iterator is found through the promise's `_continuationState`
+  (the consumer's state-machine box), so the step lands in the `await foreach` -- and the
+  `[Async]` frames now continue below an async iterator to its consumer. netcoredbg's step
+  out of `Produce` did not come back within 30 s in the scratch runs, and its step over the
+  `yield return` landed in the next iteration as hexdbg's did; not in `modern.json`, whose
+  scripts stay where both oracles answer.
+- **Where an exception was thrown was nowhere, under `onRequest` and `never`, for a
+  rethrown one** -- every unhandled exception out of `async Main`, any fault an `await`
+  rethrows: the stop has no user frame (above), and `exceptionInfo`'s `details.stackTrace`
+  was absent outside `always`, because the `StackTrace` getter is a call (render.rs, which
+  said "nothing is put in its place"). It is now the exception's own captured frames read
+  through `ICorDebugExceptionObjectValue::EnumerateExceptionCallStack` (the DAC decoding the
+  `_stackTrace` its throws filled, every segment an `await` carried; the binding existed,
+  unused), each native IP mapped back to IL and through the PDB to a line: `   at
+  Modern.Program.Fail(string message) in .../Program.cs:line 89`, a state machine's `MoveNext`
+  named for the method the user wrote, `[StackTraceHidden]` frames dropped, and the
+  property's "--- End of stack trace from previous location ---" where it would put one (not
+  after an async method's frame) -- the property's shape, in the debugger's naming. Nothing
+  runs in the program, so `never` has it too; under `always` the property's own text still
+  wins. Still never the stop's frames. `difftest` does not capture `stackTrace` (a rendered
+  text, capture.py), so no scenario moves; the engine test (`modern.rs`, launched with
+  `rethrown`) and the updated `funceval_rendering.rs` test (which asserted it absent under
+  `onRequest` and `never`) fail with it switched off.
+
+`modern.json` runs netcoredbg, sharpdbg and hexdbg on .NET 10 only: under a timer-woken
+continuation the stack is twenty frames of runtime plumbing whose composition is the runtime
+axis's recorded difference, and the scenario is about where the user's frames are. Its
+classes: the two recorded naming rules and the pending wording (reused verbatim);
+verified-before-launch (`expected`, reused); netcoredbg's switch-statement binding (`gap`
+on netcoredbg, both pairings); and at `middle_after` the frame count, hexdbg's and
+sharpdbg's pool-thread bottom and awaiting-caller frames against netcoredbg's physical
+stack (`expected`, value-keyed). The program runs its synchronous shapes last so that the
+stop netcoredbg never makes does not shift the stops both make out of comparison (stops are
+compared where their markers line up).
+
+Left, each with why:
+
+- **A breakpoint on a query clause** (`where d > 1`, `orderby d`, `select d * 10` on lines
+  below `from`) binds to the query statement's first line in hexdbg and netcoredbg alike;
+  the clause's lambda wholly inside the statement's span is the "lambda passed as an
+  argument" case `resolve_line` binds to the call. Roslyn's breakpoint spans (what Visual
+  Studio uses) put such a breakpoint in the clause's lambda, but they decide by the token
+  at the position: for `.Where(x => x > 1)` on a continuation line the same rule picks the
+  statement. Telling the two apart needs the source text, which binding does not read
+  today. Shared, so no divergence; a deliberate change, not a fix.
+- **The frames of a stop on a rethrown exception stay the physical ones**: the unhandled
+  stop out of `async Main` is `EDI.Throw` under `TaskAwaiter` under the `<Main>` stub, with
+  no user source, on both hexdbg and the runtime. netcoredbg *replaces* the stack with frames
+  parsed from a func-eval'd `$exception.StackTrace` whenever the top frame has no line
+  (`GetManagedStackTrace`), which is how its stop shows the throw site -- frames that are not
+  the thread's, whose scopes answer nothing. hexdbg keeps the thread's frames and puts the
+  throw site in `exceptionInfo` instead (the fifth fix, below), which is where VS Code's
+  exception widget shows it. Replacing the frames would be a new rule, not taken here.
+- **"User-unhandled" for an exception escaping an `async Task` method**: neither arm stops,
+  and that is right -- the handler is `MoveNext`'s own catch, user code, and Roslyn records
+  the async catch-handler offset (the debugger's marker for "this catch is the builder's")
+  only for `async void`: measured, absent on every `Task`-returning `MoveNext` of the scratch
+  programs and present (IL_0079) on the one `async void`. An `async void`'s throw then ends
+  unhandled on a pool thread with no user frame on both arms (netcoredbg shows the throw line
+  through the stack-trace substitution above). Stopping user-unhandled at the throw from that
+  offset is possible and not built.
+- **A step out of an `async void` that throws** lands on the `throw` line (the stepper stops in
+  `MoveNext`'s generated catch, hidden code shown as the line before it); netcoredbg stops on
+  the unhandled exception. Minor; not changed.
+- **netcoredbg defects, no hexdbg change**: in a `catch` block (and the `finally` and filter
+  cases alike) netcoredbg's stack lists the frames the exception already unwound --
+  `Thrower.Sync` at its `throw` and the parent again at its call -- above the parent, where the
+  logical stack (hexdbg's) has the catching frame and its callers only; a step over a `throw`
+  inside a `try` with a `catch when` visits the `throw` and the `when` twice each (hexdbg:
+  `throw`, `when`, `{`, the catch body); and a step out of a record's copy constructor
+  (`point with { Y = 5 }`, through `<Clone>$`) lands on the next statement rather than back in
+  the unfinished `with` expression.
+- **Rendering under `onRequest`, the recorded design rather than defects**: a `ValueTuple`,
+  a record and a `Span<T>` local read "not evaluated: this needs a call to ... ToString", and
+  a span's expansion is that `ToString` (`System.Span<Int32>[4]`), not its elements -- a
+  span's elements need the held JIT placeholders (`wip/spans-2026-10-24`, NEXT.md question
+  1); netcoredbg shows `_reference`/`_length` and no elements either.
+- **Evaluator-side, left to that work** (`eval/`): a delegate's `Target` row reads "may need the
+  type initializer of 'nint' to run first" (`System.IntPtr` has no type initializer; the
+  getter's read of `IntPtr.Zero` answers with no storage), and `IEnumerator.Current` of a LINQ
+  iterator, an `object` holding a boxed `int`, reads "its value is of type 'object', which is
+  not rendered yet" (`eval/getter.rs`).
+
+Agreed on, and so not leads: records' generated members (the copy constructor through
+`<Clone>$`, `Deconstruct` not entered), `init` and `required` setters stepped through under
+step filtering and entered without it, primary-constructor captures and field initialisers,
+local functions and lambdas entered and left alike, a closure's captured loop variable (the
+shared `i` and the per-iteration `copy`) in its locals, iterators, `using` disposal entered
+from the `}` (twice, inner first), `await using`, `try`/`finally` with a `return`, `checked`
+overflow caught, collection expressions, tuples and deconstruction, filters' frames during the
+filter (the filter's frame and the throw's frame, both live), every other line of the
+binding probe (40 lines across the shapes), and just-my-code off stepping from `ToList()`
+into the query's lambdas. Set next statement (hexdbg only) moved within a switch, an
+iterator, an async method and around a `stackalloc`, and refused out of a `catch` and a
+`finally` with the runtime's own HRESULT.
+
+### A chain through what it built: LINQ intermediates (2026-10-24, linux-x64)
+
+The engine half is EVALUATOR.md section 8 question 8, "Built 2026-10-24 ... a chain through
+what it built": an object the interpretation built (an iterator, a `List<int>` from
+`FindAll`) is handed to the next link of the chain in the same interpretation instead of
+being refused as that link's result; only a chain that *ends* at one is refused, with the
+sentence it always had. Every answer was checked against the .NET 10 compiler on a copy of
+the corpus types. Five more fixes the chain exposed are in that entry (a bare call's dropped
+links, extension methods behind an inapplicable instance method, the generic interface walk,
+inference through a class-typed lambda, a lambda answering an object); none of them moved a
+recorded row on its own.
+
+**`linq` live: 7 always-arm rows moved, two classes, both `gap`:**
+
+- **`nums.OrderBy(n => n).First()` answered** (4 rows, `netcoredbg/net10.0 vs
+  hexdbg-always/net10.0`): 1, the program's `orderedFirst`, sharpdbg's value and the
+  compiler's. netcoredbg cannot evaluate a lambda at all. `gap` on netcoredbg.
+- **The wall moved to the terminal operator** (3 rows, `.message` of `nums.Select(n => n *
+  2).Sum()`, `nums.Take(2).Sum()`, `nums.Where(n => n > 3).Count()`): no longer the
+  built-intermediate refusal but the next wall the terminal operator's body reaches, named --
+  `Sum`'s `source.GetType()` on an object only this evaluation has (`Object.GetType` is
+  `RuntimeHelpers.GetMethodTable`, a placeholder; answering it for a built object is raised
+  for the user), and `ListWhereIterator.GetCount`'s span over the list's array (the held
+  `GetArrayDataReference` decision). sharpdbg answers 50, 8 and 3. `gap` on hexdbg.
+
+The onRequest arm's rows are unchanged: a watch read never runs program code, so they still
+offer `CurrentManagedThreadId`; the REPL, or the offer's expansion, answers what the always
+arm answers. `collections`, `graphs`, `views`, `generics`, `comparer`, `members`, `display`,
+`shapes`, `nc-extensionmethods`, `nc-evalarraysindexers`, `nc-generic` and `nc-evaluate` ran
+live on the change: green, nothing new. The four always-arm entries the moved rows carried
+(the "wall moved to the built-intermediate rule" note) no longer match and are left for the
+prune.
+
+### Debug Console staples: nothing recorded moves (2026-10-24, linux-x64)
+
+EVALUATOR.md section 8's entries for `nameof`, `default`, interpolated strings, `x is T`,
+array creation and tuple literals: Debug Console expressions that fell to the Phase 1
+catch-all. **No scenario asks any of them** -- every `evaluate` list in `scenarios/*.json` and
+`scenarios/ported/*.json` was searched for each form, and the 2026-10-24 ranking of refusals
+(`captures-run5`) has none -- so each answer and refusal was checked against the .NET 10
+compiler on copies of the corpus types, and there is nothing to triage. No scenario was added
+for them in this sitting; one that asks them is how both oracles would be put beside the
+compiler. `linq`, `collections`, `display`, `gates` and `nc-evaluate` ran live on the final tree
+(all six entries in): green.
+
+### Patterns and `switch` expressions: nothing recorded moves (2026-10-25, linux-x64)
+
+EVALUATOR.md section 8's "patterns after `is`, and `switch` expressions". No scenario asks a
+pattern or a `switch` expression (every `evaluate` list was searched for ` is ` and `switch`),
+so the 342 expressions behind `hexdbg/crates/engine/tests/patterns.rs` were checked against the
+.NET 10 compiler instead. The change also touches three things recorded rows could reach -- the
+lexer (`}}` in an interpolation hole), the `?` after a type in `as`, and the fold's `?:` -- so
+fifteen scenarios ran live on the tree merged with the working branch: `linq`, `gates`,
+`nc-evaluate`, `collections`, `display`, `generics`, `members`, `views`, `shapes`, `usings`,
+`modern`, `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` --
+green, untriaged 0 in every pairing. No scenario was added, as for the staples.
 
 ## Reported upstream
 

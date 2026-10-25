@@ -56,6 +56,10 @@
               "funcEvalTimeoutMs": {
                 "type": "integer",
                 "description": "How long one evaluation may run before it is aborted (default 5000)."
+              },
+              "autoAttachChildProcesses": {
+                "type": "boolean",
+                "description": "Debug the .NET processes the program starts, each in a session of its own (default false)."
               }
             }
           }
@@ -69,7 +73,7 @@
     ]
   },
   "scripts": {
-    "pretest": "dotnet build debuggee -v q -nologo && dotnet build ../difftest/corpus/Linq -v q -nologo && dotnet build ../difftest/corpus/FuncEval -v q -nologo",
+    "pretest": "dotnet build debuggee -v q -nologo && dotnet build ../difftest/corpus/Linq -v q -nologo && dotnet build ../difftest/corpus/FuncEval -v q -nologo && dotnet build ../difftest/corpus/Embedded -v q -nologo && dotnet build ../difftest/corpus/Goto -v q -nologo && dotnet build ../difftest/corpus/Memory -v q -nologo && dotnet build ../difftest/corpus/SourceLinked -v q -nologo && dotnet build ../difftest/corpus/Disasm -v q -nologo && dotnet build ../difftest/corpus/Children/Parent -v q -nologo && dotnet build ../difftest/corpus/Stepping -v q -nologo",
     "test": "node ./test/runTest.js"
   },
   "devDependencies": {
