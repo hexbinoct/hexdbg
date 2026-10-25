@@ -15,6 +15,8 @@ mod children;
 mod dap;
 mod envfile;
 mod mcp;
+mod nodebug;
+mod settings;
 mod srcmap;
 mod terminal;
 

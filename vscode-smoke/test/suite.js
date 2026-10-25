@@ -1402,12 +1402,47 @@ async function childrenSession(check) {
   }
 }
 
+// ---- session 15: Run Without Debugging (noDebug) -----------------------------------------
+
+/**
+ * Ctrl+F5: VS Code starts the same configuration with `noDebug: true`, and the program runs
+ * past a breakpoint it would stop at, its output in the debug console and its exit code
+ * reported (crates/hexdbg/src/nodebug.rs). A setting the adapter does not read is named on
+ * the console (src/settings.rs).
+ */
+async function noDebugSession(check) {
+  const dir = path.join(REPO, "difftest", "corpus", "Terminal");
+  const source = path.join(dir, "Program.cs");
+  const program = path.join(dir, "bin", "Debug", "net10.0", "Terminal.dll");
+  check("program is built", fs.existsSync(program), program);
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "BREAK: read"))]);
+  const from = ext.traffic.length;
+  const started = await vscode.debug.startDebugging(
+    vscode.workspace.workspaceFolders[0],
+    { type: "hexdbg", request: "launch", name: "hexdbg smoke: noDebug", program, cwd: dir, stopAtEntyr: true },
+    { noDebug: true }
+  );
+  check("startDebugging accepted", started);
+  const launch = await until("the launch request", () => ext.traffic.slice(from).find((t) => t.dir === "->" && t.m.type === "request" && t.m.command === "launch"), 30000);
+  check("VS Code sends noDebug: true", launch.m.arguments.noDebug === true, launch.m.arguments);
+  await waitForEnd(from);
+  check("the program ran past its breakpoint", stopsAfter(from).length === 0, stopsAfter(from));
+  check("its output is in the debug console", /\[terminal\] hello \(end of input\)/.test(outputsAfter("stdout", from).map((o) => o.output).join("")), outputAfter(from));
+  const exited = eventAfter("exited", from);
+  check("its exit code is reported", exited && exited.body.exitCode === 14, exited);
+  const console_ = outputsAfter("console", from).map((o) => o.output).join("");
+  check("a setting the adapter does not read is named", console_.includes("'stopAtEntyr' is not a launch setting"), console_);
+  check("VS Code's own keys are not", !/__sessionId|__configurationTarget|'name'|'type'/.test(console_), console_);
+  clearBreakpoints();
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession], ["nodebug", noDebugSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
     prefix = `${name}: `;
     try {
       await session(check);

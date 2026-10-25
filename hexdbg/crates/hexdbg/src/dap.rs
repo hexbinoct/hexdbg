@@ -285,6 +285,8 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
         child_settings: Mutex::new(None),
         memory_references: std::sync::atomic::AtomicBool::new(false),
         invalidated_event: std::sync::atomic::AtomicBool::new(false),
+        plain_pending: Mutex::new(None),
+        plain: Mutex::new(None),
     });
 
     // Engine events → DAP events, until the engine hangs up.
@@ -421,6 +423,10 @@ struct Adapter {
     /// child's session inherits its settings from (`children::INHERITED`), and whether it was
     /// a launch.
     child_settings: Mutex<Option<(Value, bool)>>,
+    /// `noDebug` (`nodebug.rs`): the launch to start at `configurationDone`, then the
+    /// program running without the debugger.
+    plain_pending: Mutex<Option<LaunchConfig>>,
+    plain: Mutex<Option<Arc<crate::nodebug::Run>>>,
 }
 
 /// One file, one key: Windows paths compare without case and with either separator;
@@ -639,6 +645,67 @@ impl Adapter {
         }
     }
 
+    /// `noDebug` (`nodebug.rs`): the program is run, not debugged. Under the internal
+    /// console it starts at `configurationDone`, as a debugged launch is released there; in a
+    /// terminal the client starts it now, with no launcher in front of it, and the session
+    /// ends when the process the client reports does.
+    fn launch_plain(&self, request: &Value, cfg: LaunchConfig) {
+        let argv = match engine::program_argv(&cfg) {
+            Ok(argv) => argv,
+            Err(e) => return self.writer.fail(request, &e.to_string()),
+        };
+        let kind = match request["arguments"]["console"].as_str().unwrap_or("internalConsole") {
+            "internalConsole" => None,
+            "integratedTerminal" => Some("integrated"),
+            "externalTerminal" => Some("external"),
+            other => return self.writer.fail(request, &format!("console \"{other}\" in the launch configuration is not one of internalConsole, integratedTerminal, externalTerminal")),
+        };
+        let Some(kind) = kind.filter(|_| self.run_in_terminal.load(Ordering::Relaxed)) else {
+            if kind.is_some() {
+                self.writer.event("output", json!({ "category": "console", "output": "hexdbg: the client does not run programs in a terminal (supportsRunInTerminalRequest); the program's output is shown here instead.\n" }));
+            }
+            *self.plain_pending.lock().unwrap() = Some(cfg);
+            return self.writer.respond(request, None);
+        };
+        let cwd = cfg.cwd.clone().or_else(|| cfg.program.parent().map(|p| p.to_path_buf())).unwrap_or_default();
+        let env: serde_json::Map<String, Value> = cfg.env.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
+        let title = cfg.program.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let answer = self.ask_client("runInTerminal", json!({ "kind": kind, "title": title, "cwd": cwd.to_string_lossy(), "args": argv, "env": env }), crate::terminal::CALL_BACK);
+        match answer {
+            Some(a) if a["success"] == true => {
+                self.writer.respond(request, None);
+                let pid = a["body"]["processId"].as_u64().map(|p| p as u32);
+                let writer = self.writer.clone();
+                // The session lasts as long as the process the client started, when it says
+                // which one; otherwise it ends now and the program runs on in its terminal.
+                let _ = std::thread::Builder::new().name("hexdbg-nodebug-terminal".into()).spawn(move || {
+                    if let Some(pid) = pid {
+                        while engine::process_alive(pid) {
+                            std::thread::sleep(std::time::Duration::from_millis(200));
+                        }
+                    }
+                    writer.event("terminated", json!({}));
+                });
+            }
+            Some(a) => self.writer.fail(request, &format!("the client could not run the program in a terminal: {}", a["message"].as_str().unwrap_or("no reason given"))),
+            None => self.writer.fail(request, &format!("the client did not answer runInTerminal within {} s", crate::terminal::CALL_BACK.as_secs())),
+        }
+    }
+
+    /// The `noDebug` program started, its output and its end sent to the client.
+    fn start_plain(&self, cfg: &LaunchConfig) {
+        let writer = self.writer.clone();
+        let emit: crate::nodebug::Emit = Arc::new(move |name, body| writer.event(name, body));
+        let started = engine::program_argv(cfg).map_err(|e| e.to_string()).and_then(|argv| crate::nodebug::start(&argv, cfg.cwd.as_deref(), &cfg.env, emit).map_err(|e| e.to_string()));
+        match started {
+            Ok(run) => *self.plain.lock().unwrap() = Some(run),
+            Err(e) => {
+                self.writer.event("output", json!({ "category": "console", "output": format!("hexdbg: could not run {}: {e}\n", cfg.program.display()) }));
+                self.writer.event("terminated", json!({}));
+            }
+        }
+    }
+
     /// `console: integratedTerminal` / `externalTerminal` (`terminal.rs`): the client runs
     /// this binary as a launcher in a terminal, the launcher calls back with its pid and
     /// waits, and the engine launches into it.
@@ -781,6 +848,13 @@ impl Adapter {
                     }
                 };
                 *self.configuration.lock().unwrap() = Some(args.clone());
+                if let Some(line) = crate::settings::ignored_line(args, true) {
+                    self.writer.event("output", json!({ "category": "console", "output": line }));
+                }
+                if args["noDebug"] == true {
+                    self.launch_plain(request, cfg);
+                    return false;
+                }
                 if let Err(e) = self.child_watching(args, true) {
                     self.writer.fail(request, &e);
                     return false;
@@ -813,6 +887,9 @@ impl Adapter {
                 false
             }
             "attach" => {
+                if let Some(line) = crate::settings::ignored_line(args, false) {
+                    self.writer.event("output", json!({ "category": "console", "output": line }));
+                }
                 // `processId` as a number or, as some clients send it, a numeric string.
                 let pid = args["processId"].as_u64().or_else(|| args["processId"].as_str().and_then(|s| s.trim().parse().ok()));
                 // Or by `processName`: the one process that answers to it (`engine::procs`).
@@ -966,6 +1043,11 @@ impl Adapter {
                 false
             }
             "configurationDone" => {
+                if let Some(cfg) = self.plain_pending.lock().unwrap().take() {
+                    self.writer.respond(request, None);
+                    self.start_plain(&cfg);
+                    return false;
+                }
                 self.reply(request, self.engine.request(Request::ConfigurationDone), |_| None);
                 false
             }
@@ -1121,6 +1203,12 @@ impl Adapter {
                 // was attached"; the engine knows which this session was, so the default
                 // here follows how it began.
                 let terminate = args["terminateDebuggee"].as_bool().unwrap_or(!self.attached_by_pid.load(Ordering::Relaxed));
+                if let Some(run) = self.plain.lock().unwrap().clone() {
+                    // Run without the debugger: ended here, its exit reported by its waiter.
+                    if terminate {
+                        run.kill_and_wait(std::time::Duration::from_secs(5));
+                    }
+                }
                 let _ = self.engine.request(Request::Disconnect { terminate });
                 self.writer.respond(request, None);
                 command == "disconnect"
@@ -1305,6 +1393,27 @@ impl Adapter {
                     Value::Object(_) => args["arguments"].clone(),
                     _ => previous.clone().unwrap_or(Value::Null),
                 };
+                if let Some(run) = self.plain.lock().unwrap().clone() {
+                    // Run without the debugger: the program again, the same way.
+                    let shaped = json!({ "arguments": config.clone() });
+                    let cfg = match self.launch_config(&shaped) {
+                        Ok(cfg) => cfg,
+                        Err(e) => {
+                            self.writer.fail(request, &e.unwrap_or_else(|| "the restart's configuration was refused".into()));
+                            return false;
+                        }
+                    };
+                    if let Err(e) = engine::program_argv(&cfg) {
+                        self.writer.fail(request, &e.to_string());
+                        return false;
+                    }
+                    run.silence();
+                    run.kill_and_wait(std::time::Duration::from_secs(5));
+                    *self.configuration.lock().unwrap() = Some(config);
+                    self.writer.respond(request, None);
+                    self.start_plain(&cfg);
+                    return false;
+                }
                 let attached = self.attached_by_pid.load(Ordering::Relaxed);
                 let launch = if attached {
                     None

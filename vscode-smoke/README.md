@@ -227,6 +227,14 @@ code, 7. The tracker now records each message's session (`sid` in `traffic.json`
 run holds two adapters at once. With the watcher switched off the session fails waiting for
 `startDebugging`.
 
+**Session 15, `difftest/corpus/Terminal` run without debugging** (2026-10-25, `noDebug`):
+started with VS Code's own `{ noDebug: true }` option, as Ctrl+F5 starts it, with a breakpoint
+on a line the program runs. The launch carries `noDebug: true`; the program runs past the
+breakpoint (no `stopped`), its output arrives as `stdout` output events, its exit code (14) is
+reported, and the session ends. The configuration also carries `stopAtEntyr`, which the console
+names as a setting the adapter does not read; VS Code's own keys (`__sessionId`, `name`,
+`type`) are not named. Before the fix the launch was debugged and stopped at the breakpoint.
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the

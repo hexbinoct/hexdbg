@@ -3,9 +3,15 @@
 What a `launch.json` (or any DAP client's launch/attach request) can say to hexdbg, and how
 the adapter itself is started. The names follow the C# extension's (`coreclr` /
 `vsdbg`) where hexdbg has the same setting, so moving a configuration over is mostly changing
-`"type"`. A setting this version does not know, or a value of the wrong shape, refuses the
-launch and says which -- a typo silently ignored is a setting the user believes in and does
-not have. Each entry names the record that says how it behaves and why; this page says what
+`"type"`. A setting this version does not read is named on the debug console when the session
+starts (`hexdbg: 'stopAtEntyr' is not a launch setting this version reads, and is ignored`) --
+not refused, because a configuration moved over from the C# extension carries settings with no
+counterpart here (`requireExactSource`, `launchBrowser`), and not silently dropped, because a
+typo silently ignored is a setting the user believes in and does not have
+(`crates/hexdbg/src/settings.rs` holds the list). A value of the wrong shape refuses the launch
+and says which, for the settings whose shape is read: `funcEval`, `funcEvalTimeoutMs`,
+`console`, `sourceFileMap`, `symbolOptions`, `sourceLinkOptions`, `suppressJITOptimizations`,
+`autoAttachChildProcesses`, and the file `envFile` names. Each entry names the record that says how it behaves and why; this page says what
 to write.
 
 ## Starting the adapter
@@ -34,6 +40,7 @@ dbgshim is found through `$HEXDBG_DBGSHIM`, beside the binary, or the
 | `envFile` | none | A dotenv file of more variables, relative to `cwd`; `env` wins where both name one. `#` comments, `export `, quotes. ROADMAP §4A. |
 | `console` | `internalConsole` | `integratedTerminal` / `externalTerminal`: the program runs in the client's terminal (DAP `runInTerminal`), so it can read its console. Unix; elsewhere, and with a client that cannot, the internal console, said so. ROADMAP §4A. |
 | `stopAtEntry` | `false` | Stop at the program's entry point. |
+| `noDebug` | `false` | Run the program without the debugger -- what the client sends for "Run Without Debugging" (Ctrl+F5). Its output is relayed and its exit reported; breakpoints and the debugging settings do not apply. With `console: integratedTerminal` the client runs it directly. |
 | `justMyCode` | `true` | Step and stop only in code with symbols that is not marked non-user; exception stops follow it. |
 | `enableStepFiltering` | `true` | Step over property accessors and operators instead of into them. |
 | `funcEval` | `onRequest` | When code may run in the program to show a value: `never`, `onRequest` (an explicit request runs it; a watch or hover offers it), `always`. EVALUATOR.md §8 question 3. |

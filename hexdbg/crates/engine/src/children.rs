@@ -430,14 +430,16 @@ fn newest_pid() -> String {
     String::new()
 }
 
+/// Whether `pid` is a running process (not a zombie). Linux reads `/proc`; elsewhere `ps`,
+/// which Windows does not have, so there it answers false.
 #[cfg(target_os = "linux")]
-fn alive(pid: u32) -> bool {
+pub fn alive(pid: u32) -> bool {
     // A zombie has exited: its stat's state is `Z`.
     std::fs::read_to_string(format!("/proc/{pid}/stat")).ok().and_then(|s| s.rsplit_once(')').map(|(_, rest)| !rest.trim_start().starts_with('Z'))).unwrap_or(false)
 }
 
 #[cfg(not(target_os = "linux"))]
-fn alive(pid: u32) -> bool {
+pub fn alive(pid: u32) -> bool {
     std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().map(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).trim_start().starts_with('Z')).unwrap_or(false)
 }
 
