@@ -262,22 +262,19 @@ fn an_exception_message_is_its_message_property_under_always() {
     }
 }
 
-/// `exceptionInfo`'s `details.stackTrace` is the `StackTrace` property, read only where the
-/// setting lets `exceptionInfo` make a call (`always`): the getter builds it with a
+/// `exceptionInfo`'s `details.stackTrace` is the `StackTrace` property where the setting lets
+/// `exceptionInfo` make a call (`always`): the getter builds it with a
 /// `System.Diagnostics.StackTrace`, whose frames come from the runtime. Under `onRequest` and
-/// `never` it is absent, not rebuilt from the stop's frames.
+/// `never` it is the runtime's record of the same frames, read without a call
+/// (`render::exception_call_stack`, 2026-10-25; until then absent) -- never the stop's frames.
+/// Either way it names the throw's method, file and line.
 #[test]
 fn an_exception_stack_trace_is_its_stack_trace_property_under_always() {
     for mode in ["never", "onRequest", "always"] {
         let s = Stop::at_first_exception("ported/VSCodeTestExceptionBreakpoint", mode);
         let Reply::ExceptionInfo(info) = s.engine.request(Request::ExceptionInfo { thread_id: s.thread_id }).unwrap() else { panic!() };
-        let trace = info.details.stack_trace;
-        if mode == "always" {
-            let trace = trace.expect("a stack trace under always");
-            assert!(trace.trim_start().starts_with("at VSCodeTestExceptionBreakpoint."), "{trace}");
-            assert!(trace.contains("Program.cs:line "), "with file and line: {trace}");
-        } else {
-            assert_eq!(trace, None, "{mode}");
-        }
+        let trace = info.details.stack_trace.unwrap_or_else(|| panic!("{mode}: a stack trace"));
+        assert!(trace.trim_start().starts_with("at VSCodeTestExceptionBreakpoint."), "{mode}: {trace}");
+        assert!(trace.contains("Program.cs:line "), "{mode}: with file and line: {trace}");
     }
 }

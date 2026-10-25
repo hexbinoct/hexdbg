@@ -328,8 +328,10 @@ pub struct ExceptionDetails {
     pub inner: Option<Box<ExceptionDetails>>,
     /// The `StackTrace` property, as the program would answer it, on the outermost exception
     /// only, and only where `exceptionInfo` may read it (`render::exception_stack_trace`): a
-    /// call under `always`; absent otherwise, never rebuilt from the frames, which are the
-    /// stop's and not the exception's once it has been rethrown.
+    /// call under `always`. Where it is not read, `exceptionInfo` gives the exception's own
+    /// captured frames as the runtime records them (`render::exception_call_stack`, since
+    /// 2026-10-25), nothing run; never the stop's frames, which are not the exception's once
+    /// it has been rethrown.
     pub stack_trace: Option<String>,
 }
 
@@ -3307,7 +3309,17 @@ impl Controller {
             Some(info) if matches!(s.reason, StopReason::Exception { .. }) || s.thread_id != thread_id => info.clone(),
             Some(_) | None => return Err(Error::State(format!("thread {thread_id} is not stopped on an exception"))),
         };
-        if s.process.func_eval.mode == FuncEvalMode::Never || thread_id != s.thread_id {
+        if thread_id != s.thread_id {
+            return Ok(info);
+        }
+        // Where it was thrown, from the runtime's record when the `StackTrace` property is
+        // not read (`render::exception_call_stack`: nothing runs in the program).
+        let thrown_at = |s: &Stopped| {
+            let exception = com_get!(s.thread, GetCurrentException => ICorDebugValue).ok()?;
+            render::exception_call_stack(&exception, &s.process.modules)
+        };
+        if s.process.func_eval.mode == FuncEvalMode::Never {
+            info.details.stack_trace = info.details.stack_trace.or_else(|| thrown_at(s));
             return Ok(info);
         }
         let allow = Self::allow(s, false);
@@ -3324,6 +3336,9 @@ impl Controller {
         if let Ok(details) = read {
             info.description = exception_description(&info.text, &details);
             info.details = details;
+        }
+        if info.details.stack_trace.is_none() {
+            info.details.stack_trace = thrown_at(s);
         }
         Ok(info)
     }

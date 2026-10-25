@@ -180,7 +180,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
 | `Embedded` | built as a CI package is: every source embedded in the PDB (`EmbedAllSources`) and the build directory mapped to `/_/Embedded` (`PathMap`), so the text exists only in the PDB. No scenario (below, "Modules, loaded sources and embedded source"); the engine's `modules.rs`, `ppdb`'s corpus test and vscode-smoke use it |
 | `SourceLinked` | built as a package whose sources are linked, not embedded: the build directory mapped to `/_/SourceLinked`, the SDK's own SourceLink generation off and `sourcelink.json` given to the compiler instead, sending `/_/SourceLinked/*` to `http://127.0.0.1:28461/hexdbg/SourceLinked/*` -- a server the tests run, so nothing needs the internet. Three documents: one the server has, one it answers with another revision, one it does not have. No scenario (below, "SourceLink"); the engine's `sourcelink.rs` and vscode-smoke's eighth session use it |
-| `Modern` | added 2026-10-25 (below, "Modern C#: a bug hunt"): a multi-line switch expression with a `when` arm, a static and a capturing local function in one statement, an async chain whose continuations run inline inside the completion of the method each awaited (`Task.Delay` underneath, so every await suspends), and an async iterator consumed by `await foreach`; the synchronous shapes run last. Scenario `modern.json`; the engine's `modern.rs` and `ppdb`'s corpus test use it too |
+| `Modern` | added 2026-10-25 (below, "Modern C#: a bug hunt"): a multi-line switch expression with a `when` arm, a static and a capturing local function in one statement, an async chain whose continuations run inline inside the completion of the method each awaited (`Task.Delay` underneath, so every await suspends), and an async iterator consumed by `await foreach`; the synchronous shapes run last; with the argument `rethrown` only, an exception that faults a task and is rethrown, unhandled, by `Main`'s await. Scenario `modern.json`; the engine's `modern.rs` and `ppdb`'s corpus test use it too |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
@@ -4544,7 +4544,7 @@ query syntax, collection expressions, top-level statements and file-scoped names
 comparing which lines bind, where each step (in, over, out, step-in targets, set next
 statement, just-my-code and step filtering off) lands, the stack, the locals and the
 exception stops. A difference was a lead, decided from the C# semantics, the PDB
-(`tools/pdbdump`, and the IL) and the runtime, not from netcoredbg. Four were hexdbg's and
+(`tools/pdbdump`, and the IL) and the runtime, not from netcoredbg. Five were hexdbg's and
 are fixed, with engine tests that fail with the fix switched off
 (`hexdbg/crates/engine/tests/modern.rs`, and two in `ppdb/tests/corpus.rs`) on a new corpus
 program, `corpus/Modern`, and a standing scenario, `modern.json`:
@@ -4594,6 +4594,23 @@ program, `corpus/Modern`, and a standing scenario, `modern.json`:
   out of `Produce` did not come back within 30 s in the scratch runs, and its step over the
   `yield return` landed in the next iteration as hexdbg's did; not in `modern.json`, whose
   scripts stay where both oracles answer.
+- **Where an exception was thrown was nowhere, under `onRequest` and `never`, for a
+  rethrown one** -- every unhandled exception out of `async Main`, any fault an `await`
+  rethrows: the stop has no user frame (above), and `exceptionInfo`'s `details.stackTrace`
+  was absent outside `always`, because the `StackTrace` getter is a call (render.rs, which
+  said "nothing is put in its place"). It is now the exception's own captured frames read
+  through `ICorDebugExceptionObjectValue::EnumerateExceptionCallStack` (the DAC decoding the
+  `_stackTrace` its throws filled, every segment an `await` carried; the binding existed,
+  unused), each native IP mapped back to IL and through the PDB to a line: `   at
+  Modern.Program.Fail(string message) in .../Program.cs:line 89`, a state machine's `MoveNext`
+  named for the method the user wrote, `[StackTraceHidden]` frames dropped, and the
+  property's "--- End of stack trace from previous location ---" where it would put one (not
+  after an async method's frame) -- the property's shape, in the debugger's naming. Nothing
+  runs in the program, so `never` has it too; under `always` the property's own text still
+  wins. Still never the stop's frames. `difftest` does not capture `stackTrace` (a rendered
+  text, capture.py), so no scenario moves; the engine test (`modern.rs`, launched with
+  `rethrown`) and the updated `funceval_rendering.rs` test (which asserted it absent under
+  `onRequest` and `never`) fail with it switched off.
 
 `modern.json` runs netcoredbg, sharpdbg and hexdbg on .NET 10 only: under a timer-woken
 continuation the stack is twenty frames of runtime plumbing whose composition is the runtime
@@ -4616,13 +4633,14 @@ Left, each with why:
   at the position: for `.Where(x => x > 1)` on a continuation line the same rule picks the
   statement. Telling the two apart needs the source text, which binding does not read
   today. Shared, so no divergence; a deliberate change, not a fix.
-- **An exception rethrown through `ExceptionDispatchInfo` stops with no user frame** -- every
-  unhandled exception out of `async Main`, or any awaited fault: the stop is `EDI.Throw`
-  under `TaskAwaiter` under the `<Main>` stub, and under `onRequest` and `never`
-  `exceptionInfo` has no `stackTrace` (the `StackTrace` getter is a call, render.rs).
-  netcoredbg replaces the stack with frames parsed from a func-eval'd `$exception.StackTrace`
-  whenever the top frame has no line (`GetManagedStackTrace`), which is how its stop shows the
-  throw site. Not changed in this pass.
+- **The frames of a stop on a rethrown exception stay the physical ones**: the unhandled
+  stop out of `async Main` is `EDI.Throw` under `TaskAwaiter` under the `<Main>` stub, with
+  no user source, on both hexdbg and the runtime. netcoredbg *replaces* the stack with frames
+  parsed from a func-eval'd `$exception.StackTrace` whenever the top frame has no line
+  (`GetManagedStackTrace`), which is how its stop shows the throw site -- frames that are not
+  the thread's, whose scopes answer nothing. hexdbg keeps the thread's frames and puts the
+  throw site in `exceptionInfo` instead (the fifth fix, below), which is where VS Code's
+  exception widget shows it. Replacing the frames would be a new rule, not taken here.
 - **"User-unhandled" for an exception escaping an `async Task` method**: neither arm stops,
   and that is right -- the handler is `MoveNext`'s own catch, user code, and Roslyn records
   the async catch-handler offset (the debugger's marker for "this catch is the builder's")

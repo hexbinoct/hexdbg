@@ -146,6 +146,53 @@ fn a_step_out_of_a_resumed_async_method_lands_in_its_awaiting_caller() {
     run.at(thread, "Outer", "outer_await");
 }
 
+/// `await Faulting()` in `Main`, unhandled: the task faulted on a pool thread and `Main`'s
+/// await rethrew it through `ExceptionDispatchInfo`, so the stop is `ExceptionDispatchInfo
+/// .Throw` under the awaiter under the `<Main>` stub, no user source anywhere on the stack.
+/// Where it was thrown is in `exceptionInfo`'s stack trace, from the runtime's record of the
+/// exception (nothing run, so under `never` too): `Fail` at its throw, `Faulting` at its
+/// call, `Main` at its await. It used to be absent
+/// in every mode but `always`.
+#[test]
+fn a_rethrown_exception_says_where_it_was_thrown() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let dll = built("Modern");
+    let source = repo_root().join("difftest/corpus/Modern/Program.cs");
+    let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
+    engine
+        .request(Request::Launch(LaunchConfig {
+            program: dll.clone(),
+            args: vec!["rethrown".into()],
+            cwd: Some(dll.parent().unwrap().to_path_buf()),
+            env: vec![],
+            stop_at_entry: false,
+            just_my_code: true,
+            step_filtering: true,
+            func_eval: FuncEvalOverrides { mode: Some("never".into()), timeout_ms: None },
+        }))
+        .expect("launch");
+    engine.request(Request::ConfigurationDone).unwrap();
+    let (reason, thread_id) = wait_stopped(&events, WAIT);
+    assert!(matches!(reason, StopReason::Exception { .. }), "{reason:?}");
+    let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 20 }).unwrap() else { panic!() };
+    assert!(frames.iter().all(|f| f.line == 0 || f.name.starts_with("[Async]")), "no user frame with a line: {:?}", frames.iter().map(|f| (&f.name, f.line)).collect::<Vec<_>>());
+    let Reply::ExceptionInfo(info) = engine.request(Request::ExceptionInfo { thread_id }).unwrap() else { panic!() };
+    let trace = info.details.stack_trace.expect("a stack trace from the runtime's record");
+    eprintln!("{trace}");
+    let lines: Vec<&str> = trace.lines().collect();
+    let at = |method: &str, marker: &str| {
+        let wanted = format!("Program.cs:line {}", marker_line(&source, marker));
+        lines.iter().position(|l| l.contains(method) && l.ends_with(&wanted)).unwrap_or_else(|| panic!("no `{method}` at {marker} ({wanted}) in\n{trace}"))
+    };
+    let (fail, faulting, main) = (at("Modern.Program.Fail(string message)", "fail_throw"), at("Modern.Program.Faulting()", "faulting_call"), at("Modern.Program.Main(string[] args)", "await_faulting"));
+    assert!(fail < faulting && faulting < main, "{trace}");
+    // The property's text, which this follows, marks a rethrow's boundary except after an
+    // async method's frame -- and here every boundary is an await's.
+    assert!(!trace.contains("--- End of stack trace"), "{trace}");
+    assert!(!trace.contains("ExceptionDispatchInfo") && !trace.contains("MoveNext"), "hidden frames left out, state machines named for their methods: {trace}");
+    let _ = engine.request(Request::Disconnect { terminate: true });
+}
+
 /// An async iterator hands each value over at its `yield return`, not at its end: a step
 /// out of `Produce` after it resumed from `Task.Delay` lands in the `await foreach`
 /// consuming it, and so does a step over the `yield return`. Both used to run on to the
