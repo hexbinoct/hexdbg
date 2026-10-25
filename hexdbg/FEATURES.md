@@ -7,10 +7,11 @@ Protocol. This page is what a user can expect to work, and the limits, stated ne
 they limit. Settings: `CONFIGURATION.md`. How it compares with netcoredbg and sharpdbg, measured:
 `COMPARISON.md`. Status as of 2026-10-25.
 
-**Platforms.** Linux x64 is where everything below was last built and tested (2026-10-25).
-Windows x64 and macOS arm64 run the same engine and were last tested on 2026-10-04; everything
-added since is untested there -- marked "Linux" where it depends on the platform, otherwise
-expected to work but not yet measured. Linux arm64: built, not tested. No 32-bit, no .NET Framework, no Mono.
+**Platforms.** Everything below was last built and tested on Linux x64, macOS arm64 and Linux
+arm64 (2026-10-25; Linux arm64 in a container on the Mac). Windows x64 runs the same engine and
+was last tested on 2026-10-04; everything added since is untested there -- marked by platform
+where it depends on one, otherwise expected to work but not yet measured. No 32-bit, no .NET
+Framework, no Mono.
 
 ## Getting it running
 

@@ -1,5 +1,33 @@
 # Resume here
 
+## Mac session, 2026-10-25 (osx-arm64, and linux-arm64 in Docker) -- start here
+
+Branch `mac-2026-10-25` (off `main` at `901bd34`, not pushed). The cloud session's work, run on
+the Mac for the first time since 2026-10-04. **Found and fixed (`31ddcb3`):**
+- **arm64 disassembly named no call target**, so `cargo test`'s three live `disasm` tests failed
+  here (501 of 504). The arm64 JIT calls through a register (`mov`/`movk`, `ldr`, `blr`; a
+  precode's `ldr`, `br`), which the decoder written against x64 never followed. Now each
+  register's known value is followed through a straight run of code; `blr`/`br` names its cell.
+- **Child processes never worked on macOS**: the watcher polled `ps` every 50 ms, and on the M4
+  the parent, its child and the child's exit fit between two looks. Now libproc
+  (`proc_listchildpids`, `proc_pidinfo`) at 1 ms as on Linux, `lsof` rate-limited. Tests on.
+- **Exit codes on macOS** (were 0): a kqueue `NOTE_EXITSTATUS` filter on the launched pid.
+- **Attach to a process paused at startup on macOS**: `KERN_PROCARGS2`, the transport pipe's
+  absence, the socket `$TMPDIR/dotnet-diagnostic-<pid>-<start seconds>-socket` (measured).
+
+**Numbers:** `cargo test` **513** green on osx-arm64, warning-free, and **513** green in the
+linux-arm64 container from a clean clone (so the arm64 decoder holds on Linux too);
+vscode-smoke **237/237** on the Mac (paused attach and children now run there); **run8** on the
+Mac **45 of 45** after one entry (`usings`, the Mac-culture DateTime, `f0ddff1`); the container
+suite (`ci_local --docker`, which rebuilt its image: CoreLib 10.0.13 now) 41 of 45, the four
+two recorded causes in linux-arm64 shapes, and the osx-vs-linux-arm64 axis five classes
+(`b722634`): both green. Archives packed (`captures-{osx,linux}-arm64.zip`; the 10-04
+generation kept as `-2026-10-04.zip`).
+
+**Next, in order:** merge `mac-2026-10-25` (the user's call); Windows: pull, `cargo build
+--release`, `cargo test`, vscode-smoke, run8, and the win-vs-osx axis -- the last item-5 platform
+left. Then the cloud list below from item 2.
+
 ## Session end, 2026-10-25 (cloud, linux-x64) -- start here
 
 Branch `ccr-5f45fa7f-cxdpzh`, everything merged is pushed. The session was stopped by the user
