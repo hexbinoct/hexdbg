@@ -72,6 +72,13 @@ the extension's **`debugServer`** (a live `hexdbg --server` through `ssh -L`) an
 **`hexdbg: build`** task; **`tools/package_release.py`** (the adapter's own archive, checked
 unpacked with no NuGet cache); a **conditional breakpoint's per-hit cost measured** (~1 ms, of
 which `GetActiveFrame` is 0.6 ms -- the runtime's, every ICorDebug debugger pays it; ROADMAP §4A).
+**Patterns** (agent): `is null`, `is not`, type and declaration patterns with C#'s
+definite assignment, `and`/`or`/`not`, relational and property patterns, and `switch`
+expressions with `when` -- 1,536 expressions agree with Roslyn's parser, 342 answers checked
+against the .NET 10 compiler; positional, list and slice patterns refused by name. **An
+exception escaping `async void` is now user-unhandled** (the PDB's async catch offset; new
+scenario `asyncvoid`, where both oracles miss the stop). `cargo test` **510** green on `f0d8456`;
+vscode-smoke **237/237** (sixteen sessions); the extension's test **22/22**.
 Two agents were stopped by an API session limit at 02:0x UTC and resumed at 03:31: the throw
 presentation (EVALUATOR.md §8 q4; its worktree had started from the default branch and is being
 brought up to date before merging) and pattern matching (parser done, binder in progress).
