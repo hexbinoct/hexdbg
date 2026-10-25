@@ -280,6 +280,10 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "debugServer": {
+                "type": "integer",
+                "description": "Connect to a hexdbg already serving DAP on this port (hexdbg --server=PORT, on 127.0.0.1) instead of starting one: for a debugger on another machine reached through ssh -L PORT:127.0.0.1:PORT."
               }
             }
           },
@@ -450,6 +454,10 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "debugServer": {
+                "type": "integer",
+                "description": "Connect to a hexdbg already serving DAP on this port (hexdbg --server=PORT, on 127.0.0.1) instead of starting one: for a debugger on another machine reached through ssh -L PORT:127.0.0.1:PORT."
               }
             }
           }

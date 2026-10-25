@@ -32,6 +32,9 @@ separate test fixture that drives the adapter through VS Code and is not shipped
   `sourceFileMap` maps its source paths to yours. `"processId": "${command:pickRemoteProcess}"`
   lists the far side's processes through the same pipe (`ps`, so a Linux or macOS far side). The
   far side needs hexdbg, dbgshim beside it, and .NET.
+- **A debugger that is already running** (`"debugServer": 4711`): VS Code connects to a
+  `hexdbg --server=4711` instead of starting one -- with `ssh -L 4711:127.0.0.1:4711 host`, the
+  debugger runs on the far side and only the port is forwarded.
 - The `hexdbg.adapterPath` setting runs a hexdbg of your own (a local build) instead of the
   bundled one; without it and without a bundle, `hexdbg` on `PATH`.
 
@@ -71,7 +74,9 @@ marker; it fetches the provided `hexdbg: build` task, checks the configuration "
 launch.json file" would write, and launches with `preLaunchTask: "hexdbg: build"`, whose build
 must end before the stop; and it runs a `pipeTransport` session through `test/fake-ssh.sh`, which runs its
 command line as ssh's far side does (one string, given to a shell), against a debugger whose
-path has a space in it, so the session stops at the breakpoint only if the path was quoted. `HEXDBG_ADAPTER=` (empty) runs the same against the bundled build instead of
+path has a space in it, so the session stops at the breakpoint only if the path was quoted;
+and it starts `hexdbg --server=0` and stops at the breakpoint through `debugServer` on the
+port it prints. `HEXDBG_ADAPTER=` (empty) runs the same against the bundled build instead of
 `target/release`. On Linux without a display, run it under `xvfb-run -a`. The portable
 VS Code is shared with vscode-smoke through a `.vscode-test` link when one is there.
 

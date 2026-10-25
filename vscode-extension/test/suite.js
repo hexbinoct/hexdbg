@@ -63,6 +63,7 @@ async function run() {
     await until("the session to end", () => !vscode.debug.activeDebugSession, 30000);
     await taskSession(api, check, traffic, folder);
     await pipeSession(api, check, traffic, folder, line);
+    await serverSession(api, check, traffic, folder);
   } catch (e) {
     check("the run completed", false, e && e.stack ? e.stack : String(e));
   }
@@ -96,6 +97,32 @@ async function taskSession(api, check, traffic, folder) {
   listener.dispose();
   await vscode.debug.stopDebugging(await sessionNamed("preLaunchTask"));
   await until("the task session to end", () => !vscode.debug.activeDebugSession, 30000);
+}
+
+/**
+ * `debugServer`: a hexdbg already serving DAP (`--server=0`, the port it prints), which VS Code
+ * connects to itself before any adapter factory is asked -- the remote half of `ssh -L`. The
+ * session stops at the same breakpoint over the socket.
+ */
+async function serverSession(api, check, traffic, folder) {
+  const cp = require("child_process");
+  const adapter = vscode.workspace.getConfiguration("hexdbg").get("adapterPath") || api.findAdapter(vscode.extensions.getExtension("hexdbg.hexdbg").extensionPath, "").path;
+  const server = cp.spawn(adapter, ["--server=0"], { stdio: ["ignore", "ignore", "pipe"] });
+  try {
+    let said = "";
+    server.stderr.on("data", (d) => (said += d));
+    const port = await until("the server's port", () => (said.match(/:(\d+)/) || [])[1], 15000);
+    const from = traffic.length;
+    const program = path.join(folder.uri.fsPath, "bin", "Debug", "net10.0", "Linq.dll");
+    const started = await vscode.debug.startDebugging(folder, { type: "hexdbg", request: "launch", name: "server", program, cwd: folder.uri.fsPath, debugServer: Number(port) });
+    check("a debugServer session starts", started, { port, said });
+    const stop = await until("the breakpoint over the socket", () => traffic.slice(from).find((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "stopped"), 120000);
+    check("it stops at the breakpoint through hexdbg --server", stop.m.body.reason === "breakpoint", stop.m.body);
+    await vscode.debug.stopDebugging(await sessionNamed("server"));
+    await until("the server session to end", () => !vscode.debug.activeDebugSession, 30000);
+  } finally {
+    server.kill();
+  }
 }
 
 /**
