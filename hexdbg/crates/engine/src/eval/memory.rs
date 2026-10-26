@@ -2971,6 +2971,42 @@ impl DebuggeeMemory<'_> {
         Ok(Value::Struct { ty: type_id, fields })
     }
 
+    /// A `System.Nullable<T>` struct for the interpreter's stack, from the value it holds (as
+    /// the stack holds a `T`) or none: a `T?` the evaluation computed, passed on to a parameter
+    /// declared `T?` (2026-10-26). `ty` is the constructed `Nullable<T>`. The field ids are
+    /// the ones a `ldfld` in the callee resolves to, as [`Self::decimal_value`]'s are.
+    pub(super) fn nullable_value(&mut self, ty: &ComPtr<ICorDebugType>, value: Option<Value>) -> R<Value> {
+        let class = com_get!(ty, GetClass => ICorDebugClass)?;
+        let (module, td) = self.modules.for_class(&class)?;
+        if module.metadata.type_def_full_name(td).ok().as_deref() != Some("System.Nullable`1") {
+            return err("a nullable argument's type is not System.Nullable`1");
+        }
+        let module_idx = self.module_index(module)?;
+        let mut tokens: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+        for fd in module.metadata.enum_fields(td).unwrap_or_default() {
+            let Ok(f) = module.metadata.field_props(fd) else { continue };
+            if f.attrs & fdStatic == 0 && f.attrs & fdLiteral == 0 {
+                tokens.insert(f.name, fd);
+            }
+        }
+        let (Some(&has_token), Some(&value_token)) = (tokens.get("hasValue"), tokens.get("value")) else {
+            return err("System.Nullable`1's fields are not the layout this engine expects");
+        };
+        let inner = types::type_parameters(ty)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| MemoryError("a Nullable<T> with no type argument".into()))?;
+        let has_value = value.is_some();
+        let held = match value {
+            Some(v) => v,
+            None => self.zero_of(&inner)?,
+        };
+        let type_id = self.intern_type(ty.clone());
+        let has_field = self.intern_field(module_idx, class.clone(), None, has_token);
+        let value_field = self.intern_field(module_idx, class, None, value_token);
+        Ok(Value::Struct { ty: type_id, fields: vec![(has_field, Value::I32(i32::from(has_value))), (value_field, held)] })
+    }
+
     /// Whether a value is a `System.Nullable<T>` with no value. `None` when it is not a
     /// nullable struct at all.
     pub fn nullable_is_null(&self, value: &Value) -> Option<bool> {

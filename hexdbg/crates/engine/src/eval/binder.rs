@@ -2228,6 +2228,12 @@ fn unify(pattern: &str, concrete: &str, out: &mut Vec<(usize, String)>) -> bool 
     if let Some((element, rank)) = split_array(pattern) {
         return split_array(concrete).is_some_and(|(c, r)| r == rank && unify(element, c, out));
     }
+    // A nullable parameter, `!!0?` (`Nullable<T>`, rendered as C# spells it): §12.6.3.9/.10
+    // infer from a `U?` argument by its `U`, so `Nullable.Compare(someInt, noneInt)` fixes `T`
+    // as `int` (2026-10-26; it was CS0411). A `U` that is not nullable binds nothing here.
+    if let Some(inner) = pattern.strip_suffix('?') {
+        return concrete.strip_suffix('?').is_some_and(|c| unify(inner, c, out));
+    }
     match (split_generic(pattern), split_generic(concrete)) {
         (Some((ph, pargs)), Some((ch, cargs))) => {
             ph == ch && pargs.len() == cargs.len() && pargs.iter().zip(&cargs).all(|(p, c)| unify(p, c, out))
@@ -2684,6 +2690,16 @@ fn resolve_overload<'a>(
                     )));
                 }
                 let shown = if b.candidate.extension { i - 1 } else { i };
+                // A `T?` the evaluation holds reaching a reference type -- `object`, an
+                // interface -- is a boxing conversion (§10.2.9: the `T`, or null), which is not
+                // built: refused by name, never answered as a CS1503 C# would not give.
+                let offending = &args[i - 1];
+                if offending.type_name.ends_with('?') && matches!(offending.value, Carried::Typed { .. }) && !param.ends_with('?') && cs_type(&param).is_none() {
+                    return Err(Error::Unsupported(format!(
+                        "{lead}its argument {shown} is a '{}' the evaluation holds, and boxing one to '{param}' is not built",
+                        offending.type_name
+                    )));
+                }
                 Err(Error::Message(format!(
                     "{lead}argument {shown}: cannot convert from '{}' to '{param}'",
                     args[i - 1].type_name
@@ -2762,6 +2778,20 @@ fn conversion(arg: &Arg, param: &str, delegate_arity: Option<usize>) -> Option<C
     // test gets wrong in exactly this place.
     if arg.type_name == "<null>" {
         return matches!(cs_type(param), None | Some(CsType::String)).then_some(Conversion::Implicit);
+    }
+    // §10.6.1, the implicit nullable conversions (2026-10-26): a `T` or a `T?` reaches a `U?`
+    // parameter where `T` reaches `U` -- identity, an implicit numeric conversion, or a constant
+    // that fits -- and a `T?` reaches nothing that is not nullable. Primitive `T` only.
+    if let Some(to) = param.strip_suffix('?').and_then(cs_type).filter(|t| *t != CsType::String) {
+        let from = arg.type_name.strip_suffix('?').unwrap_or(&arg.type_name);
+        let from = cs_type(from).filter(|t| !matches!(t, CsType::String | CsType::Null))?;
+        if from == to || primitive::implicit_numeric_conversion(from, to) {
+            return Some(Conversion::Implicit);
+        }
+        return match &arg.value {
+            Carried::Computed(v) if arg.constant => primitive::constant_converts(v, to).then_some(Conversion::Implicit),
+            _ => None,
+        };
     }
     let (Some(from), Some(to)) = (cs_type(&arg.type_name), cs_type(param)) else {
         // Nothing else unknown converts: refusing here is what keeps an unrelated overload
@@ -3099,9 +3129,10 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     }
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(expr, &mut leaves) {
-        // A `T?` the lifted rules computed is not an argument yet: it hands back, as it did
-        // before it had a reading (overload resolution would see its `T`).
-        Ok(operand) if operand.lifted => Err(Error::Unsupported(String::new())),
+        // A `T?` the lifted rules computed (`(long?)someInt`, `someInt + 1`): typed `T?`, so
+        // overload resolution sees a `T?` and not its `T` -- it reaches a `U?` parameter only
+        // (`conversion`), as the `Nullable<U>` `to_stack` makes (2026-10-26).
+        Ok(operand) if operand.lifted => Ok(typed_arg(nullable_carried(&operand), modules)),
         Ok(operand) => Ok(computed_argument(operand.value, operand.constant, modules)),
         Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
@@ -3112,6 +3143,11 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
             None => Err(Error::Unsupported(String::new())),
         },
     }
+}
+
+/// A lifted operand as the `T?` it is: its value, or none, under the `T?` name.
+fn nullable_carried(operand: &primitive::Operand) -> Carried {
+    Carried::Typed { value: (!operand.is_null()).then(|| operand.value.clone()), type_name: operand.type_name() }
 }
 
 /// What a walk or a call handed back, as an argument.
@@ -3175,11 +3211,15 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
             if type_args.is_empty() {
                 return Some(match (&arg.live, &arg.value) {
                     (Some(live), _) => argument_of_value(live.clone(), false, frame, modules),
-                    // A `T?` parameter would reach overload resolution as its `T`: not passed on.
-                    (None, Some(_)) if arg.type_name.ends_with('?') => Err(Error::Unsupported(format!(
-                        "'{}' is this lambda's parameter and holds a '{}', which is not passed on to a call yet",
-                        arg.name, arg.type_name
-                    ))),
+                    // A `T?` parameter is passed on as the `T?` it is, never as its `T`
+                    // (2026-10-26): `Nullable.Equals(m, 8)`.
+                    (None, Some(value)) if arg.type_name.ends_with('?') => Ok(typed_arg(
+                        Carried::Typed {
+                            value: (*value != CsValue::Null).then(|| value.clone()),
+                            type_name: arg.type_name.clone(),
+                        },
+                        modules,
+                    )),
                     (None, Some(value)) => Ok(computed_argument(value.clone(), false, modules)),
                     // A struct copy (2026-10-26) is passed on as the copy it is, as a struct a
                     // call computed is: `d > dates[0]`'s operator, `s.Dot(s)`'s argument.
@@ -3227,8 +3267,11 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
         }
     }
     Some(
-        super::fold_under_scope(expr, source, &visible, frame, modules)
-            .map(|operand| computed_argument(operand.value, operand.constant, modules)),
+        super::fold_under_scope(expr, source, &visible, frame, modules).map(|operand| match operand.lifted {
+            // `m + 1` over a `T?` parameter: the `T?` it is, as a lifted operand at the frame is.
+            true => typed_arg(nullable_carried(&operand), modules),
+            false => computed_argument(operand.value, operand.constant, modules),
+        }),
     )
 }
 
@@ -5176,6 +5219,32 @@ fn boxed_type_name(interpreter: &cil::Interpreter, memory: &mut DebuggeeMemory<'
 /// the call site: `Calc2(float,float,float)` called with `1` receives a `float`, and
 /// pushing an int32 would have the body's `mul` read two different stack types and refuse.
 fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, source: &str) -> Result<cil::Value> {
+    // A parameter declared `U?` of a C# primitive `U`, reached by a value the evaluation has
+    // as a `T` or a `T?` (2026-10-26): the implicit nullable conversion (§10.6.1) wraps it in
+    // the `Nullable<U>` the callee reads, its value converted to `U`, or none. A `Nullable<T>`
+    // the program holds is already that struct, and goes on as it is.
+    if let Some(inner) = param.strip_suffix('?').and_then(cs_type).filter(|t| !matches!(t, CsType::String | CsType::Null)) {
+        let held: Option<Option<CsValue>> = match &arg.value {
+            Carried::Computed(CsValue::Null) | Carried::Typed { value: None, .. } => Some(None),
+            Carried::Computed(v) | Carried::Typed { value: Some(v), .. } => Some(Some(v.clone())),
+            _ => None,
+        };
+        if let Some(held) = held {
+            let nullable = inferred_type_of(param, memory.modules())
+                .ok_or_else(|| Error::Unsupported(format!("{lead}the type '{param}' is not loaded")))?;
+            let value = match held {
+                None => None,
+                Some(v) => {
+                    let v = primitive::convert(&v, inner).map_err(|e| Error::Message(format!("{lead}{}", e.message())))?;
+                    Some(match &v {
+                        CsValue::Decimal(d) => memory.decimal_value(d).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?,
+                        _ => cs_value_to_stack(&v).ok_or_else(|| Error::Unsupported(format!("{lead}a '{param}' argument is not put on the interpreter's stack")))?,
+                    })
+                }
+            };
+            return memory.nullable_value(&nullable, value).map_err(|e| Error::Unsupported(format!("{lead}{e}")));
+        }
+    }
     match arg.value {
         Carried::Live(value) => {
             // A live value already has the declared type where the conversion is identity;

@@ -156,6 +156,35 @@ fn a_cast_to_a_nullable_primitive_is_a_nullable_conversion() {
     }
 }
 
+/// A `T?` passed on to a call that takes one (built 2026-10-26): `Nullable.Compare<T>(T?, T?)`
+/// infers `T` from a `U?` argument by its `U` (§12.6.3; it was CS0411), a `T` or a computed
+/// `T?` reaches a `T?` parameter by the implicit nullable conversion (§10.6.1) as the
+/// `Nullable<T>` the interpretation makes, and the compiler's CS1503/CS0411 otherwise. The
+/// interpretation runs `Comparer<int>.Default`'s type initializer only under `always`, so a
+/// row reaching it (two values to compare) is asked there; `never` answers the rest alike.
+#[test]
+fn a_nullable_is_passed_on_to_a_call_taking_one() {
+    let rows: &[(&str, Result<(&str, &str), &str>)] = &[
+        ("Nullable.Compare(someInt, noneInt)", Ok(("1", "int"))),
+        ("Nullable.Compare(noneInt, someInt)", Ok(("-1", "int"))),
+        ("Nullable.Compare(noneInt, null)", Ok(("0", "int"))),
+        ("Nullable.Compare(-someInt, noneInt ?? null)", Ok(("1", "int"))),
+        ("Nullable.Equals(someInt, noneInt)", Ok(("false", "bool"))),
+        ("Nullable.Compare(someInt, 3L)", Err("argument 2: cannot convert from 'long' to 'int?'")),
+        ("Nullable.Compare(3, 4)", Err("The type arguments for method 'System.Nullable.Compare' cannot be inferred from the usage")),
+    ];
+    for mode in ["never", "always"] {
+        Stop::at("Generics", "generics", mode).check(rows, mode);
+    }
+    let compared: &[(&str, Result<(&str, &str), &str>)] = &[
+        ("Nullable.Compare(someInt, 3)", Ok(("1", "int"))),
+        ("Nullable.Compare(someInt + 1, someInt)", Ok(("1", "int"))),
+        ("Nullable.Compare((long?)someInt, 9L)", Ok(("-1", "int"))),
+        ("Nullable.Equals(someInt + 0, 7)", Ok(("true", "bool"))),
+    ];
+    Stop::at("Generics", "generics", "always").check(compared, "always");
+}
+
 /// Corpus `Linq`: `maybes`, an `int?[]` of 4, null, 8. A lambda's `int?` parameter is a
 /// lifted operand, with `HasValue` and `Value`; `Where` reaches `CurrentManagedThreadId`,
 /// so `never` refuses at that wall as for every LINQ chain, and the Repl context runs it under
@@ -191,6 +220,13 @@ fn a_nullable_lambda_parameter_is_lifted() {
         ("maybes.Where(m => m.GetValueOrDefault(5L) > 3).Count()", Err("Argument 1: cannot convert from 'long' to 'int'")),
         ("maybes.Where(m => m.GetValueOrDefault(null) > 3).Count()", Err("Argument 1: cannot convert from '<null>' to 'int'")),
         ("maybes.Where(m => m.GetValueOrDefault(1, 2) > 3).Count()", Err("No overload for method 'GetValueOrDefault' takes 2 arguments")),
+        // A `T?` parameter passed on to a call taking `T?` (2026-10-26), as itself and
+        // computed; `16L` does not reach `int?` once `T` is `int` (CS1503).
+        ("maybes.Where(m => Nullable.Equals(m, 8)).Count()", Ok(("1", "int"))),
+        ("maybes.Where(m => Nullable.Compare(m, 5) > 0).Count()", Ok(("1", "int"))),
+        ("maybes.Where(m => Nullable.Compare(m, null) == 0).Count()", Ok(("1", "int"))),
+        ("maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count()", Ok(("1", "int"))),
+        ("maybes.Where(m => Nullable.Compare(m * 2, 16L) == 0).Count()", Err("argument 2: cannot convert from 'long' to 'int?'")),
     ];
     for mode in ["onRequest", "always"] {
         Stop::at("Linq", "linq", mode).check(rows, mode);

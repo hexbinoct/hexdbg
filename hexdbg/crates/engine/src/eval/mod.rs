@@ -1068,9 +1068,8 @@ impl LambdaScope {
 pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Result<Operand> {
     let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: visible };
     match fold::fold(expr, &mut leaves) {
-        // A `T?` argument is not handed on (overload resolution would see its `T`); it hands
-        // back, as it did before it had a reading.
-        Ok(operand) if operand.lifted => Err(Error::Unsupported(String::new())),
+        // A `T?` is handed on as one (`Operand::lifted`), and the caller types it `T?`
+        // (2026-10-26).
         Ok(operand) => Ok(operand),
         Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
