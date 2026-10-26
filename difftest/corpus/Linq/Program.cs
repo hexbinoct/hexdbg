@@ -172,6 +172,18 @@ public static class Program
         var spotIndexBeyond = spots.FindIndex(s => s > spots[0]);
         var spotsWideYSum = spots.Where(s => s.X > 3).Sum(s => s.Y);
         var datesMonthSum = dates.Select(d => d.Month).Sum();
+        // A copy's DECIMAL member, an operator over a copy NESTED in &&, a lambda that ANSWERS
+        // a struct, and a method of a COMPUTED int (2026-10-26): `s.Price` is a decimal as a
+        // decimal local is, and a pattern's constant converts to it; `s > spots[0]` is Spot's
+        // operator inside the `&&`; `s => s` hands the struct to the iterator, shown as a copy;
+        // `n.CompareTo(5)` runs Int32's own body with the computed int as `this`.
+        var spotIndexPriceOver10 = spots.FindIndex(s => s.Price > 10);
+        var spotsPriceSum = spots.Sum(s => s.Price);
+        var spotIndexPricePattern = spots.FindIndex(s => s.Price is > 10);
+        var spotIndexBeyondWide = spots.FindIndex(s => s > spots[0] && s.X > 3);
+        var spotsFirstCopy = spots.Select(s => s).First();
+        var datesLastCopy = dates.Select(d => d).Last();
+        var numsComparedSum = nums.Select(n => n.CompareTo(5)).Sum();
 
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
@@ -202,7 +214,11 @@ public static class Program
                           $"dateIndex2025={dateIndex2025} dateIndexAfterFirst={dateIndexAfterFirst} " +
                           $"spotIndexXOver3={spotIndexXOver3} spotIndexTotal11={spotIndexTotal11} " +
                           $"spotIndexDot={spotIndexDot} spotIndexBeyond={spotIndexBeyond} " +
-                          $"spotsWideYSum={spotsWideYSum} datesMonthSum={datesMonthSum}"); // BREAK: linq
+                          $"spotsWideYSum={spotsWideYSum} datesMonthSum={datesMonthSum} " +
+                          $"spotIndexPriceOver10={spotIndexPriceOver10} spotsPriceSum={spotsPriceSum} " +
+                          $"spotIndexPricePattern={spotIndexPricePattern} spotIndexBeyondWide={spotIndexBeyondWide} " +
+                          $"spotsFirstCopy={spotsFirstCopy.X},{spotsFirstCopy.Y} datesLastCopy={datesLastCopy:yyyy-MM-dd} " +
+                          $"numsComparedSum={numsComparedSum}"); // BREAK: linq
     }
 
     /// <summary>What a call threw, as the expected value for an expression that throws.</summary>
