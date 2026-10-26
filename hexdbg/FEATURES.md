@@ -83,7 +83,9 @@ answers need no code to run in the program at all. When something does need the 
 What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
 `checked` rules, lifted operators over nullable values (`someInt > 3`, `noneInt + 1` is
 `null`, `someInt ?? 0`, `(int)someInt`; an `int?` lambda parameter, `maybes.Where(m => m >
-100)`, with its `HasValue` and `Value`), a nullable result shown as its value or `null`,
+100)`, with its `HasValue`, `Value` and `GetValueOrDefault()`), casts to a nullable type
+(`(long?)someInt`, `(int?)null`), a nullable passed on to a method taking one
+(`Nullable.Compare(someInt, noneInt)`, `maybes.Where(m => Nullable.Equals(m, 8))`), a nullable result shown as its value or `null`,
 casts between numeric types and to reference types (`(object)5`,
 `((IEnumerable)numbers).GetEnumerator()`; a failed one is InvalidCastException or C#'s CS0030),
 boxing a value where `object` or an interface is taken (`Id<object>(7)`), `System.Array`'s
