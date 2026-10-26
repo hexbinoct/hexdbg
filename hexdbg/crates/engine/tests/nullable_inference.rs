@@ -80,10 +80,37 @@ fn a_nullable_element_type_is_inferred_in_every_mode() {
         if mode != "never" {
             let v = stop.eval("maybes.Take(2).Count()").expect("Take<int?> then Count<int?>");
             assert_eq!((v.value.as_str(), v.type_name.as_str()), ("2", "int"), "under {mode}");
-            // The value is the program's `maybesSum`; its rendering as a `Nullable<int>` copy
-            // (`{12}`) is the struct-copy presentation, a gap recorded on its own.
+            // The value is the program's `maybesSum`.
             let v = stop.eval("maybes.Take(3).Sum()").expect("Sum(IEnumerable<int?>)");
             assert!(v.value.contains("12") && v.type_name == "int?", "under {mode}: {} {}", v.value, v.type_name);
+        }
+    }
+}
+
+/// A `Nullable<T>` a call returns renders as what it holds, or `null`, under `T?` -- as a
+/// `Nullable<int>` the program holds does, and as Visual Studio and sharpdbg show it. It was
+/// the struct copy it is: `{12}` (its `ToString()` in braces), expandable to `hasValue` and
+/// `value`. A member of it is still read from the copy. Values checked on the .NET 10
+/// runtime: `maybesSum` 12, `maybesMax` 8, `Max` over an empty `int?` sequence `null`, `Sum`
+/// over one 0.
+#[test]
+fn a_nullable_result_renders_as_its_value() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at(mode);
+        for (expression, value, type_name) in [
+            ("maybes.Take(3).Sum()", "12", "int?"),
+            ("maybes.Take(3).Max()", "8", "int?"),
+            ("maybes.Skip(3).Max()", "null", "int?"),
+            ("maybes.Take(0).Sum()", "0", "int?"),
+            ("maybes.Take(3).Sum().Value", "12", "int"),
+            ("maybes.Take(3).Sum().HasValue", "true", "bool"),
+            ("maybes.Skip(3).Max().HasValue", "false", "bool"),
+        ] {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode}: {e}"));
+            assert_eq!((v.value.as_str(), v.type_name.as_str()), (value, type_name), "{expression} under {mode}");
+            if type_name == "int?" {
+                assert_eq!(v.reference, 0, "{expression} under {mode}: an int? does not expand");
+            }
         }
     }
 }
