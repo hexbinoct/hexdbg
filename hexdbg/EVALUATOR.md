@@ -3474,6 +3474,19 @@ netcoredbg#239.
    message that names no cause; `((object)5) + 1` is still the Phase 1 sentence where C# says
    CS0019.
 
+   *5. A nullable type argument* (§12.6.3; found 2026-10-26 by the `Object.GetType()` work on
+   corpus `Linq`'s `maybes`, an `int?[]`). `bind`'s inference unified `TSource` with `int?` from
+   the array's `IEnumerable<int?>` and then asked `named_type_of` for a live type of that name,
+   which it has none for, so `maybes.Take(3)` -- and every LINQ operator over `int?` -- was
+   CS0411. `inferred_type_of` builds `System.Nullable<T>` over `T`'s type; any other constructed
+   name is still not inferred. Under `always` `maybes.Take(3).Sum()`/`.Max()` compute the
+   program's 12 and 8 but render as the `Nullable<int>` copy they are, `{12}` -- a presentation
+   gap of struct copies, triaged `gap`; `maybes.Where(m => m > 100).Max()` now stops at the
+   lambda's `int?` parameter (a lifted comparison over a Nullable parameter is not built),
+   `gap`; under `onRequest` all three are offered at `CurrentManagedThreadId` like every
+   neighbouring chain, `expected`. `tests/nullable_inference.rs` +1, all three modes, failing
+   with `inferred_type_of` switched off (CS0411 under `never`, the first mode run).
+
    *Tests.* `tests/binder_basics.rs` +3 (boxing, 18 rows; `System.Array`'s members, 15; casts,
    34) and `tests/enumerators.rs` +1 (9 rows, the file the corpus's header already named), all
    three `funcEval` modes; each fails at its own measured row with its change switched off

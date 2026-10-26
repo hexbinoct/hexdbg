@@ -2080,7 +2080,7 @@ fn bind<'a>(
                 if inferred[index].is_some() {
                     continue;
                 }
-                let Some(ty) = named_type_of(&spelt, modules) else { continue };
+                let Some(ty) = inferred_type_of(&spelt, modules) else { continue };
                 inferred[index] = Some((spelt, ty));
             }
         }
@@ -2111,7 +2111,7 @@ fn bind<'a>(
                     if inferred[index].is_some() {
                         continue;
                     }
-                    let Some(ty) = named_type_of(&spelt, modules) else { continue };
+                    let Some(ty) = inferred_type_of(&spelt, modules) else { continue };
                     inferred[index] = Some((spelt, ty));
                     progress = true;
                 }
@@ -2128,6 +2128,19 @@ fn bind<'a>(
     let params = types::method_param_types(&module.metadata, &candidate.signature, &candidate.class_names, &method_names);
     let param_delegate_arity = params.iter().map(|p| delegate_arity(p, modules)).collect();
     Ok(Bound { candidate, params, method_args, method_names, param_delegate_arity })
+}
+
+/// The live type an inferred type argument's rendered name denotes: [`named_type_of`], and a
+/// `T?` as `System.Nullable<T>` over it. `maybes.Take(3)` on an `int?[]` unifies `!!0` with
+/// `int?` from the array's `IEnumerable<int?>`, a name `named_type_of` has no type for, and
+/// the whole inference was refused as CS0411 (found 2026-10-26 on corpus `Linq`; C# §12.6.3
+/// infers `int?`). Any other constructed name still has no answer, and is still not inferred.
+fn inferred_type_of(spelt: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let Some(inner) = spelt.strip_suffix('?') else { return named_type_of(spelt, modules) };
+    let inner = inferred_type_of(inner, modules)?;
+    let (_, module, td) = modules.find_type("System.Nullable`1")?;
+    let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
+    instantiate::instantiate(&class, &[inner], modules).ok()
 }
 
 /// Every method type parameter a constructed parameter type binds, given one argument.
