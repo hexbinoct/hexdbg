@@ -208,6 +208,17 @@ fn operand(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> R
         // rendered exactly as the value layer renders a read one, so it is read back the
         // same way rather than assumed to be an integer, which is what it used to be.
         Err(Error::Synthetic { value, type_name }) => synthetic_value(&value, &type_name),
+        // The operand ran and threw (`EVALUATOR.md` section 8 question 4). The user's decision
+        // of 2026-10-26: a condition that throws behaves as vsdbg's does -- the stop is taken
+        // and the breakpoint says the condition failed to execute, the condition and the
+        // error -- and the error is the throw, said as Visual Studio says a throw (the watch
+        // window's `'<expr>' threw an exception of type '<T>'`, the operand as written), not
+        // the refusal sentence "is not evaluated". Kept typed, so a reader can tell it apart.
+        Err(Error::Thrown(mut thrown)) => {
+            let text = expr.span.slice(source).unwrap_or(source);
+            thrown.sentence = thrown.result_text(text);
+            Err(Error::Thrown(thrown))
+        }
         Err(e) => Err(e),
     }
 }

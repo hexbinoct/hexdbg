@@ -295,6 +295,7 @@ fn compare(case: &Expected, ours: &FoldResult) -> Verdict {
         // The corpus's leaves are a table of declared locals, so a leaf never fails with a
         // message of its own; the engine's do.
         Err(FoldError::Leaf(message)) => Verdict::Wrong(format!("a leaf failed: {message}")),
+        Err(FoldError::Thrown(thrown)) => Verdict::Wrong(format!("a leaf threw: {}", thrown.sentence)),
 
         Err(FoldError::NotPrimitive) => {
             if case.expression.starts_with("checked(") {

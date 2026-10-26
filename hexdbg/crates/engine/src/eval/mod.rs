@@ -123,6 +123,28 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
 /// It names the type, which is the one thing the reader can use: that the expression would
 /// have produced a `List<int>` is true and useful, and showing that `List<int>`'s fields
 /// would be showing state the program never wrote.
+/// An interpretation that threw (`cil::ExecError::Thrown`), as the engine carries a throw:
+/// typed, so the surface chooses the shape (`EVALUATOR.md` section 8 question 4), with
+/// `sentence` as its text wherever an error is rendered inline. The exception object is the
+/// program's where the program raised it -- a call made in the program threw, and the
+/// interpreter threw it on at the call -- and absent where the interpreter raised it itself.
+/// A throw whose type cannot be named at all stays a refusal: "threw an exception of type
+/// ''" would answer nothing.
+pub(super) fn interpreter_threw(
+    memory: &memory::DebuggeeMemory<'_>,
+    exception: cil::Ref,
+    type_name: Option<String>,
+    sentence: String,
+    modules: &Modules,
+) -> Error {
+    let live = memory.value_of(exception).cloned();
+    let type_name = type_name.or_else(|| live.as_ref().and_then(|v| values::describe(v, modules, None).ok()).map(|d| d.type_name));
+    match type_name {
+        Some(type_name) => Error::thrown(type_name, sentence, live),
+        None => Error::Message(sentence),
+    }
+}
+
 pub(super) fn built_result(memory: &mut memory::DebuggeeMemory<'_>, ty: cil::memory::TypeId) -> String {
     use cil::Memory;
     built_sentence(&memory.describe_type(ty))
@@ -360,8 +382,9 @@ fn evaluate_in(
     let mut leaves = DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(tree, &mut leaves) {
         Ok(operand) => Err(folded(&operand)),
-        Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
+        Err(FoldError::Prim(error)) => Err(error.into()),
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
+        Err(FoldError::Thrown(thrown)) => Err(Error::Thrown(thrown)),
         // `(a, b) == (c, d)`: tuple equality (C# §12.12.11) compares element by element, which
         // is not built; refused by name rather than as a missing operator (2026-10-24).
         Err(FoldError::NotPrimitive) if is_tuple_equality(tree) => Err(Error::Unsupported(format!(
@@ -372,7 +395,7 @@ fn evaluate_in(
         Err(FoldError::NotPrimitive) if default_rooted(tree).is_some() => {
             let (ty, steps) = default_rooted(tree).expect("checked just above");
             match names::default_of_type(ty, quoted, frame, modules) {
-                Error::Synthetic { value, .. } if value == "null" => Err(Error::Message(values::NULL_REFERENCE.to_string())),
+                Error::Synthetic { value, .. } if value == "null" => Err(Error::null_reference()),
                 computed => after_computed(computed, steps, quoted, frame, modules),
             }
         }
@@ -692,6 +715,17 @@ pub(super) fn explained<T>(r: Result<T>, note: &Option<UninitialisedStatic>) -> 
 /// The same, for a caller that is already holding the error.
 pub(super) fn grown(e: Error, note: &Option<UninitialisedStatic>) -> Error {
     match (&e, note) {
+        // The null read through is a static that may be showing an unrun initializer. Under
+        // `never` that doubt is the answer, and a doubt is a refusal: hexdbg will not run the
+        // initializer to find out. In a mode that runs it, the sentence says the default is
+        // the program's own, so the dereference is the program's `NullReferenceException`.
+        (Error::Thrown(t), Some(u)) if t.sentence == values::NULL_REFERENCE => {
+            if crate::funceval::mode() == crate::settings::FuncEvalMode::Never {
+                Error::Message(u.sentence())
+            } else {
+                Error::thrown(t.type_name.clone(), u.sentence(), None)
+            }
+        }
         (Error::Message(m), Some(u)) if m == values::NULL_REFERENCE => Error::Message(u.sentence()),
         _ => e,
     }
@@ -812,7 +846,7 @@ impl Leaves for LambdaLeaves<'_> {
             return match binder::evaluate_as_value_from_copy(copy, root, expr, self.inner.text, frame, modules) {
                 Some(Ok(value)) => Ok(Operand::live(value)),
                 Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
-                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                Some(Err(e)) => Err(leaf_failed(e)),
                 None => Err(FoldError::Leaf(format!(
                     "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
                 ))),
@@ -834,7 +868,7 @@ impl Leaves for LambdaLeaves<'_> {
             let (live, computed) = (arg.live.as_ref(), arg.value.as_ref());
             return match binder::evaluate_as_value_from(live, computed, root, expr, self.inner.text, frame, modules) {
                 Some(Ok(value)) => Ok(Operand::live(value)),
-                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                Some(Err(e)) => Err(leaf_failed(e)),
                 None => Err(FoldError::Leaf(format!(
                     "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
                 ))),
@@ -855,7 +889,7 @@ impl Leaves for LambdaLeaves<'_> {
             Err(Error::Synthetic { value, type_name }) => {
                 parse_primitive(&value, &type_name).map(Operand::live).ok_or(FoldError::NotPrimitive)
             }
-            Err(other) => Err(FoldError::Leaf(other.to_string())),
+            Err(other) => Err(leaf_failed(other)),
         }
     }
 }
@@ -1033,8 +1067,9 @@ pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], f
         // back, as it did before it had a reading.
         Ok(operand) if operand.lifted => Err(Error::Unsupported(String::new())),
         Ok(operand) => Ok(operand),
-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
+        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
     }
 }
@@ -1058,8 +1093,9 @@ pub(super) fn evaluate_lambda_body(
             operand.type_name()
         ))),
         Ok(operand) => Ok(operand.value),
-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
+        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         // An operator over a parameter held as a struct copy -- `d > dates[0]` -- is the one
         // its type declares, bound and run as for two locals (2026-10-26).
         Err(fold::FoldError::NotPrimitive) => match binder::operator_as_value(body, text, frame, modules) {
@@ -1149,7 +1185,7 @@ impl Leaves for DebuggeeLeaves<'_> {
                 .map(|name| Operand::constant(CsValue::String(name)))
                 .map_err(|e| match e {
                     Error::Message(m) => FoldError::Leaf(m),
-                    other => FoldError::Leaf(other.to_string()),
+                    other => leaf_failed(other),
                 });
         }
         // `$"x{local}"`: each hole's text, as the hole's own `ToString()` gives it (2026-10-24).
@@ -1158,7 +1194,7 @@ impl Leaves for DebuggeeLeaves<'_> {
                 .map(|text| Operand::live(CsValue::String(text)))
                 .map_err(|e| match e {
                     Error::Message(m) | Error::Unsupported(m) => FoldError::Leaf(m),
-                    other => FoldError::Leaf(other.to_string()),
+                    other => leaf_failed(other),
                 });
         }
         // `x is T` (2026-10-24), `x is <pattern>`, a `switch`, and a variable a pattern
@@ -1182,7 +1218,7 @@ impl Leaves for DebuggeeLeaves<'_> {
             return match binder::evaluate_as_value(expr, self.text, self.frame, self.modules) {
                 Some(Ok(value)) => Ok(Operand::live(value)),
                 Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
-                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                Some(Err(e)) => Err(leaf_failed(e)),
                 None => Err(FoldError::NotPrimitive),
             };
         }
@@ -1197,9 +1233,19 @@ impl Leaves for DebuggeeLeaves<'_> {
             // The leaf is a chain and failed on its own terms. That message names the
             // actual blocker — "it is a property or method, and those are Phase 3" — and
             // is more use than a sentence about operators, so it is carried out.
-            Err(other) => return Err(FoldError::Leaf(other.to_string())),
+            Err(other) => return Err(leaf_failed(other)),
         };
         described.map(read_operand).ok_or(FoldError::NotPrimitive)
+    }
+}
+
+/// A leaf that failed, as the fold carries it: a throw stays a throw (`EVALUATOR.md` section 8
+/// question 4) -- `Probes.FiveAsLong + 1` threw what its operand threw -- and anything else is
+/// the leaf's own sentence.
+fn leaf_failed(e: Error) -> FoldError {
+    match e {
+        Error::Thrown(thrown) => FoldError::Thrown(thrown),
+        other => FoldError::Leaf(other.to_string()),
     }
 }
 

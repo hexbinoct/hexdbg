@@ -29,9 +29,26 @@ SOURCE_PATH = re.compile(
 # difference worth *seeing*, so it is deliberately NOT normalised away here.
 
 
+def _presentation_hint(hint: Any) -> Any:
+    """A `presentationHint` with its empty members dropped, and none at all if nothing is left.
+
+    An empty list says nothing: sharpdbg sends `customUIVisualizers: []` (a vsdbg extension
+    field, not DAP's) inside the hint of every answer, and an arm that sends no hint at all
+    has said exactly as much. A member with content -- `attributes`, `lazy`, a visualizer
+    actually offered -- is kept and compared. Recorded 2026-10-26, when the hint entered the
+    capture.
+    """
+    if not isinstance(hint, dict):
+        return hint
+    kept = {k: v for k, v in hint.items() if v not in (None, [], {})}
+    return kept or None
+
+
 def normalize(value: Any, target: str | None = None) -> Any:
     """Recursively normalise a capture for comparison."""
     if isinstance(value, dict):
+        if "presentationHint" in value:
+            value = dict(value, presentationHint=_presentation_hint(value["presentationHint"]))
         # A `path` field is the scenario's own spelling of a document
         # (`./Dir/folder/../Program.cs`), recorded so the answer says what it was asked
         # under; it carries no machine and must survive the path folds below whole.

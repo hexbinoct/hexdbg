@@ -121,7 +121,15 @@ fn a_list_the_interpretation_built_is_read_by_the_next_link() {
         let err = stop.answer("list.FindAll(v => v > 995)._size").unwrap_err();
         assert!(err.contains("'_size' is not a property of the 'System.Collections.Generic.List<int>' this evaluation built"), "{mode}: {err}");
         // Past the end is the program's ArgumentOutOfRangeException, never an element.
-        assert!(stop.answer("list.FindAll(v => v > 995)[9]").is_err(), "{mode}");
+        // Answered as that throw (section 8 question 4), not as a refusal -- where the mode
+        // lets the throw be reached: under `never` building its message stops at `System.SR`'s
+        // static, which is not loaded, and that is a refusal.
+        let past = stop.answer("list.FindAll(v => v > 995)[9]");
+        if mode == "never" {
+            assert!(past.is_err(), "{mode}: {past:?}");
+        } else {
+            assert!(matches!(&past, Ok((_, t)) if t == "System.ArgumentOutOfRangeException"), "{mode}: {past:?}");
+        }
         if mode != "never" {
             // `GetRange` copies with `Array.Copy`, which is made in the program where a mode
             // allows it; its list is then read in the interpretation that built it.
@@ -225,10 +233,14 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
         let stop = Stop::at("Linq", "linq", mode);
         stop.check(mode, table);
         // ... and `Max`/`Min`/`Average` throw, as the program's own code does (the corpus's
-        // `emptyMax`), presented as the evaluator presents a throw.
+        // `emptyMax`), answered as a throw (section 8 question 4), not refused.
         for expression in ["nums.Where(n => n > 100).Max()", "nums.Where(n => n > 100).Min()", "nums.Where(n => n > 100).Average()", "ratios.Where(r => r > 100).Max()", "prices.Skip(3).Max()"] {
-            let err = stop.answer(expression).unwrap_err();
-            assert!(err.contains("System.InvalidOperationException"), "{expression} under {mode}: {err}");
+            let threw = "System.InvalidOperationException";
+            assert_eq!(
+                stop.answer(expression),
+                Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())),
+                "{expression} under {mode}"
+            );
         }
         // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path and stops
         // at the held `GetArrayDataReference` placeholder (question 1), not at `GetType()`.
@@ -357,10 +369,17 @@ fn an_array_the_expression_creates_is_consumed_and_never_shown() {
             ("new byte[] { 300 }", "Constant value '300' cannot be converted to a 'byte'"),
             // A rank specifier to C#, not an index into `new int[3]` (CS0178).
             ("new int[3][2]", "Invalid rank specifier: expected ',' or ']'"),
-            ("new int[] { 1, 2 }[5]", "Index was outside the bounds of the array."),
         ] {
             assert_eq!(stop.answer(expression), Err(sentence.to_string()), "{expression} under {mode}");
         }
+        // Past the end of an array this evaluation built: what the program's `ldelem` raises,
+        // answered as a throw (section 8 question 4), not refused.
+        let past = "new int[] { 1, 2 }[5]";
+        assert_eq!(
+            stop.answer(past),
+            Ok((format!("'{past}' threw an exception of type 'System.IndexOutOfRangeException'"), "System.IndexOutOfRangeException".to_string())),
+            "{mode}"
+        );
         if mode != "never" {
             stop.check(
                 mode,
