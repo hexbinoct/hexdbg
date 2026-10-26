@@ -186,6 +186,12 @@ pub struct StructCopy {
     /// says why it cannot be (a field holds an object the evaluation built, ...). Rebuilt with
     /// the copy, by re-reading its path, so it never outlives a `Continue`.
     pub held: std::result::Result<Held, String>,
+    /// A `System.Nullable<T>` (2026-10-26): shown as the value it holds, or `null`, under
+    /// its `T?` type -- as a `Nullable<T>` the program holds is (`nullable`), and as Visual
+    /// Studio shows a func-eval's `int?` -- never as a struct with `hasValue` and `value`.
+    /// `display` carries that text; a member of it (`.Value`, `.HasValue`) is still read from
+    /// the copy.
+    pub nullable: bool,
 }
 
 /// A struct copy's value, independent of the interpretation that read it: the live objects
@@ -299,7 +305,18 @@ pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &
         let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
         return Variable { name, value: text, type_name: copy.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None };
     }
-    let count = copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
+    // A `Nullable<T>` is its value: a struct's expands as that struct, under `S?` (what
+    // `nullable` does with a live one); anything else, and `null`, does not expand.
+    if copy.nullable {
+        let has_value = !matches!(copy.fields.iter().find(|(n, _)| n == "hasValue"), Some((_, CopyField::Computed { value, .. })) if value == "false");
+        if let (true, Some((field, CopyField::Copy(inner)))) = (has_value, copy.fields.iter().find(|(n, _)| n == "value")) {
+            let inner = StructCopy { type_name: copy.type_name.clone(), ..inner.clone() };
+            let child = Source::Member { parent: Box::new(source), name: field.clone() };
+            return copy_variable(name, &inner, child, modules, table, frame);
+        }
+        return Variable { name, value: text, type_name: copy.type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None };
+    }
+    let count =copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
     let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
     let named = (count > 0).then_some(count as u32);
     Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }

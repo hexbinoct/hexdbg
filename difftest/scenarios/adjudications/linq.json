@@ -1064,6 +1064,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "2543517023493200": {
+      "left": "<absent>",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Take(3).Max().result",
+      "right": "'8'",
+      "verdict": "gap"
+    },
     "2592649dccb6bd36": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
@@ -1478,14 +1486,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.int.MaxValue.result",
       "right": "'2147483647'",
-      "verdict": "gap"
-    },
-    "31f4590d62c4c30e": {
-      "left": "<absent>",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.maybes.Take(3).Max().result",
-      "right": "'{8}'",
       "verdict": "gap"
     },
     "32327839ad0a5739": {
@@ -3842,7 +3842,7 @@
     },
     "80c44b885f848aae": {
       "left": "'error: 0xADDR'",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Sum().message",
       "right": "<absent>",
@@ -4242,7 +4242,7 @@
     },
     "8d14e12c9922fe0c": {
       "left": "<absent>",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Sum().type",
       "right": "'int?'",
@@ -5138,7 +5138,7 @@
     },
     "a9ecb37fe04d7a28": {
       "left": "False",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Max().success",
       "right": "True",
@@ -5962,7 +5962,7 @@
     },
     "c539df13454c78fc": {
       "left": "'error: 0xADDR'",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Max().message",
       "right": "<absent>",
@@ -6408,14 +6408,6 @@
       "right": "'false'",
       "verdict": "gap"
     },
-    "d253963ad6ae6fb5": {
-      "left": "<absent>",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.maybes.Take(3).Sum().result",
-      "right": "'{12}'",
-      "verdict": "gap"
-    },
     "d2d951b3e8150c3c": {
       "left": "<absent>",
       "note": "The four LINQ iterator rows, unchanged in substance from their 2026-09-24 morning entry and re-recorded because the SENTENCE was wrong: a line continuation lost when the source was written through a shell heredoc put eighteen spaces in the middle of it, and the fingerprints were taken on that text. The same slip was in three new sentences of the lambda-member work and was caught there; tests/linq.rs now rejects a doubled space. The substance: Environment.CurrentManagedThreadId is admitted (EVALUATOR.md section 8) as a named read of the stopped thread's Thread._managedThreadId, and the linq corpus's main thread has no System.Threading.Thread object -- the runtime creates one lazily, on the first Thread.CurrentThread, and the id the FCall returns lives in the runtime's native thread, which ICorDebug does not expose -- so it is refused by name rather than guessed. netcoredbg cannot parse the lambdas (Take(2) has none; its row is absent); sharpdbg func-evals. gap on hexdbg.",
@@ -6466,7 +6458,7 @@
     },
     "d550586e2fa22517": {
       "left": "<absent>",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Max().type",
       "right": "'int?'",
@@ -7240,6 +7232,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f0d4297fbb326315": {
+      "left": "<absent>",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Take(3).Sum().result",
+      "right": "'12'",
+      "verdict": "gap"
+    },
     "f0e60b26b2495dbf": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -7394,7 +7394,7 @@
     },
     "f754be7bc3d40bbc": {
       "left": "False",
-      "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
+      "note": "A Nullable<T> result renders as its value, fixed 2026-10-26 (values::StructCopy.nullable, memory struct_copy; EVALUATOR.md section 8, the binder's follow-ups, item 1): maybes.Take(3).Sum() and .Max() on an int?[] compute the program's maybesSum 12 and maybesMax 8 (int? inference, the binder's fifth item) and now render as 12 and 8 typed int?, not expandable -- what a Nullable<int> the program holds renders as (values::nullable), and sharpdbg's answer word for word; until today they were the struct copy '{12}' / '{8}' (its ToString() in braces). Checked on the .NET 10 runtime with a scratch copy (12, 8). netcoredbg answers a bare HRESULT ('error: 0xADDR') for a LINQ operator with no lambda over an ARRAY local (its recorded class). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Sum().success",
       "right": "True",

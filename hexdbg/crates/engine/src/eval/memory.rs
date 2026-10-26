@@ -2666,7 +2666,22 @@ impl DebuggeeMemory<'_> {
             out.push((values::display_field_name(&props.name), self.copy_field(v, &declared, enum_of)?));
         }
         let held = self.hold(value);
-        let mut copy = values::StructCopy { type_name, fields: out, display: None, ty: t.clone(), held };
+        let is_nullable = com_get!(t, GetClass => ICorDebugClass)
+            .ok()
+            .and_then(|class| self.modules.for_class(&class).ok().and_then(|(module, td)| module.metadata.type_def_full_name(td).ok()))
+            .is_some_and(|full| full == "System.Nullable`1");
+        let nullable = if is_nullable { self.nullable_is_null(value) } else { None };
+        let mut copy = values::StructCopy { type_name, fields: out, display: None, ty: t.clone(), held, nullable: nullable.is_some() };
+        // A `Nullable<T>` shows as what it holds, or `null` (2026-10-26; it was `{12}`, its
+        // `ToString()` in braces, and `{int?}` under `never`): the text a live one has.
+        match nullable {
+            Some(true) => copy.display = Some("null".into()),
+            Some(false) => copy.display = copy.field_text("value", false, self.modules),
+            None => {}
+        }
+        if nullable.is_some() {
+            return Ok(Some(copy));
+        }
         // Its `[DebuggerDisplay]`, where every fragment names one of its fields; a fragment
         // that needs anything more leaves the type in braces (a copy runs no code).
         if let Some((_, Some(spec))) = crate::display::lookup(&t, self.modules) {

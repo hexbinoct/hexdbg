@@ -3493,6 +3493,28 @@ netcoredbg#239.
    (checked: `Basics.Probes.Id<object>(7)`, `numbers.GetLength(0)`, `(object)5`,
    `iterator.Current`, each under `never`, the first mode run).
 
+   **Built 2026-10-26 (linux-x64): the binder's follow-ups.** What the four defects' work left
+   ("Found, not fixed" above, and the fifth item's two gaps), in its order.
+
+   *1. A `Nullable<T>` result renders as its value.* A call the interpretation runs that
+   returns a `Nullable<T>` (`maybes.Take(3).Sum()`, `Max` over an empty `int?` sequence) hands
+   back a struct the interpretation holds, and a struct copy renders by the 2026-10-24 rule:
+   `{12}` (its `ToString()` in braces, under `onRequest`/`always`) or `{int?}` (under
+   `never`), expandable to `hasValue` and `value`. A `Nullable<T>` the program holds was
+   already right (`values::nullable`: the value, at `T?`, or `null`), and that is what sharpdbg
+   and Visual Studio show for a func-eval's result. Now `memory::struct_copy` marks a
+   `System.Nullable`1` copy (`StructCopy::nullable`, by the type's name, not by a field named
+   `hasValue`) and gives it the text a live one has: `null`, or its `value` field's text (a
+   number, an enum's name, a decimal, a struct's own text). `values::copy_variable` shows it
+   unexpandable at `T?`; a `Nullable<S>` with a value expands as the `S` it holds (the copy's
+   `value` field, re-read by path), as a live one does. A member of it is still read from the
+   copy, so `maybes.Take(3).Sum().Value` is 12 and `.HasValue` true; a nullable *field* of a
+   copy was already flattened (`copy_field`). Checked on the .NET 10 runtime: `Take(3).Sum()`
+   12, `Take(3).Max()` 8, `Skip(3).Max()` null, `Take(0).Sum()` 0. `tests/nullable_inference.rs`
+   +1 (7 rows, `onRequest` and `always`), failing with the mark off at its first row (`{12}`).
+   `linq`'s eight `gap on hexdbg` rows are re-triaged: the two `.result`s now agree with
+   sharpdbg, and the pairing with netcoredbg is its own recorded HRESULT, `gap on netcoredbg`.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
