@@ -1400,9 +1400,10 @@ netcoredbg#239.
      `youngest.Apply(p => p.Age / (p.Age - 27))`, inside `Person.Apply`'s `catch`, is still
      the refusal "the lambda failed inside a try block ...". The exception is one the
      evaluation raised itself, so no object, as for `walked::threw` and a built array's
-     `IndexOutOfRangeException`. Not covered: a body that is a member chain answering an
+     `IndexOutOfRangeException`. Not covered then: a body that is a member chain answering an
      object (`lambda_body_object`, `p => p.Home`) and throws through a null on the way --
-     no corpus value reaches it, so it is left a refusal rather than changed untested; and a
+     no corpus value reached it -- **built 2026-10-26** (section 8, "Built 2026-10-26 ... a
+     lambda through a null, and a struct through a live parameter"); and a
      body whose call made in the program threw loses that exception's object across the
      boundary (the type alone is carried). Tests (this branch):
      `built_chains::a_lambda_whose_body_throws_is_answered_as_a_throw` (every mode;
@@ -4021,8 +4022,10 @@ netcoredbg#239.
    ends at is shown as a struct copy, read-only as the user decided for every copy (`{Linq.Spot}`,
    expandable; `{01/02/2026 00:00:00}`; a member of it is read from the copy, so
    `spots.Select(s => s).Last().Price` is 10.0). A `T?` (the lifted work's) and a decimal (the
-   fold's) are not taken here. *Not built:* a body that comes to a struct the program holds
-   through a live parameter (`p => p.SomeStruct`), which `lambda_body_object` still declines.
+   fold's) are not taken here. *Not built then:* a body that comes to a struct the program holds
+   through a live parameter (`p => p.SomeStruct`), which `lambda_body_object` declined --
+   **built 2026-10-26** ("Built 2026-10-26 ... a lambda through a null, and a struct through
+   a live parameter", below).
 
    *4. A method of a computed primitive* (`binder.rs` `Receiver::Computed`, `CallThis::Computed`,
    `computed_receiver_type`, `run_call`). "only ToString() is answered on an int the evaluation
@@ -4099,6 +4102,109 @@ netcoredbg#239.
    (544 passed in the full run and `walked_views`' `positional_indexers_...` timed out waiting
    for its stop under two other agents' load and passed alone), warning-free, on the merge of
    this branch with the lifted/Nullable follow-ups and the throwing-getter work.
+
+   **Built 2026-10-26 (linux-x64): a lambda through a null, and a struct through a live
+   parameter** (`mod.rs` `lambda_body_object`, `LambdaLive`; `memory.rs` `invoke_delegate`;
+   `binder.rs` `struct_from_live`). The two lambda-the-expression-wrote cases the entries
+   above left refused, each now answered as the program answers it. Nothing is made, run or
+   written in the program for either beyond what the mode already makes (a `Select`'s
+   iterator still needs `CurrentManagedThreadId`, so those rows are `onRequest`/`always`).
+
+   *1. A body that is a member chain through a null* (`t => t.Next.Next` where `t.Next` is
+   null; `p => p.Home.City` where `p.Home` is). C# throws `NullReferenceException` where the
+   delegate is invoked. **The cause was not the throw**: a chain that reads through a null
+   already raised the program's throw on the fold's walk (`leaf_failed`, `delegate_threw`),
+   so `roamers.FindIndex(p => p.Home.City == "Lima")` and `roamers.Select(p =>
+   p.Home.City).Last()` were typed throws before this change. What kept the object-chain case
+   a refusal was the **null answer beside it**: `lambda_body_object` declined a chain that came
+   to a null, the fold then refused it ("'t.Next.Next' is a 'Linq.Trip', and a lambda's body
+   is evaluated only when it comes to a C# primitive"), and an operator that meets that element
+   before the one that throws -- `ConvertAll` from the first element, `Select(...).First()`,
+   and `Select(...).Last()`, which met it first here -- stopped at the refusal and never reached
+   the throw. Now a chain from a live parameter that comes to a null of a class type other than
+   `string` (a `string` stays the fold's) answers that null, `Value::Obj(NULL)`, as the
+   program's delegate returns it; and a throw on the walk is returned as the throw it is, so
+   `invoke_delegate` raises it through `delegate_threw` without walking the chain a second
+   time (the fold's walk would raise the same throw; this is the shortcut, not the fix). So
+   `trips.ConvertAll(t => t.Next.Next).Count` is the program's `NullReferenceException` in
+   every mode, `trips.Select(t => t.Next.Next).First()` is `null`. **A null answer's `type`**
+   reads `object`, as a call's null result already does (`people.Find(p => p.Age > 100)`
+   reads the same): a null the interpreter returns carries no type, where C#'s static type is
+   `Linq.Trip`. Recorded, not changed here (Visual Studio would show the declared type).
+
+   *2. A struct the program holds, reached through a live parameter* (`t => t.Start`, a
+   `DateTime` field of a class element). `lambda_body_object` declined any value type, and the
+   fold refused it ("'t.Start' is a 'System.DateTime', and a lambda's body is evaluated only
+   when it comes to a C# primitive"). Now a chain of members and literal indexes from a live
+   parameter that ends at a struct the program holds -- not a `T?` (the lifted reading's), a
+   decimal or an enum (the fold's) -- answers a copy of it, `DebuggeeMemory::to_stack`: the
+   struct's fields read once into the interpretation (§8 question 1's copy), which is the value
+   the delegate returns to the iterator the evaluation built. **Read-only, as the user decided
+   for every copy**: nothing is written back, the answer is shown as a struct copy
+   (`{06/01/2025 00:00:00}`, expandable, a write into it refused), and the program's
+   `trips[0].Start` reads what it did. A getter on the way that computes a struct (`t =>
+   t.Start.Date`) hands back the copy the walk came to (`Error::Copy`), taken back by `import`
+   as `d => d.Date` on a copy parameter is; a **call** on the way (`t => t.Start.AddDays(1)`)
+   is the binder's walk from the live root (`struct_from_live`), **typed first by the
+   declarations it binds to, never by running it** (`declared_chain_type`), so only a body
+   whose declared type is a non-primitive struct is walked there and anything else
+   (`p.IsOlderThan(30)`, `t.Start.AddDays(1).Year`) is walked once, by the fold, as before.
+   A throw on that walk (`t => t.Next.Start.AddDays(1)` where `t.Next` is null) is the throw.
+
+   *Checked against the runtime.* The corpus program (`difftest/corpus/Linq`, appended:
+   `roamers`, a `List<Person>` whose second element has no `Home`; `trips`, a `List<Trip>` of a
+   new class with a `DateTime` field and a `Next` link, the second's `Next` null; and the
+   answers `roamersIndexLima`, `roamersFirstCity`, `roamersLastCity`, `tripsNextNextLast`,
+   `tripsFirstStart`, `tripsLastStart`, `tripsConvertedNext`, `tripsFirstNextDay`) and a scratch
+   program over the same values, .NET 10.0.13. `NullReferenceException` from
+   `roamers.FindIndex(p => p.Home.City == "Lima")`, `roamers.Exists(...)` (the same body),
+   `roamers.Select(p => p.Home.City).Last()`, `trips.Select(t => t.Next.Next).Last()`, `(t =>
+   t.Next.Name).Last()`, `(t => t.Next.Start).Last()`, `(t => t.Next.Start.AddDays(1)).Last()`,
+   `trips.ConvertAll(t => t.Next.Next).Count`, `roamers.ConvertAll(p => p.Home.City).Count`,
+   `trips.FindIndex(t => t.Next.Next.Name == "x")`; `roamers.Select(p => p.Home.City).First()`
+   "Rome"; `roamers.Select(p => p.Home).Last()` and `trips.Select(t => t.Next.Next).First()`
+   null. `trips.Select(t => t.Start).First()` 06/01/2025, `.Last()` 02/14/2026, `.First().Year`
+   2025, `.Last().Month` 2, `.Count()` 2, `.Max()` 02/14/2026; `(t => (t.Start)).First()`
+   06/01/2025; `(t => t.Next.Start).First()` 02/14/2026; `(t => t.Start.Date).Last()`
+   02/14/2026; `(t => t.Start.AddDays(1)).First()` 06/02/2025 and its `.Day` 2; `trips.Max(t =>
+   t.Start)` 02/14/2026; `trips.ConvertAll(t => t.Start)[1]` 02/14/2026 (in every mode; under
+   `never` shown `{System.DateTime}`, no `ToString()` made, its `.Year` 2026). `trips.Max(t =>
+   t.Start)` under `never` stops at `Comparer<DateTime>.Default`'s unloaded static, as any
+   `Comparer<T>` read does there.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains 7 rows; 97 divergences in six classes,
+   all fingerprinted, the live run green: netcoredbg's lambda parse, `gap` on netcoredbg --
+   against sharpdbg (which answers all seven, each the runtime's: `error: Evaluation threw
+   System.NullReferenceException` and the three dates), against the always arm (the same seven)
+   and against the onRequest arm's two eager throw rows (`FindIndex`, `ConvertAll`); the
+   onRequest arm's five iterator rows offered at `CurrentManagedThreadId`, `expected`, with their
+   `presentationHint` `{"lazy": true}` under the recorded note (entry `01188d841099c633`),
+   `expected`; the breakpoint line re-opened by the longer statement (242/205), `expected`, once
+   per hexdbg arm. The corpus's throwing answers take their source as an argument (a
+   `Thrown<T>` overload) rather than capturing it: a captured local is hoisted into the closure
+   ahead of the recorded locals and moved those after it two places in the first capture; as
+   ordinary locals the two new lists come after the 50 the capture keeps, and no recorded path
+   moved. The previous breakpoint-line entries (221/188) are left stale, as earlier reorders
+   left theirs. `basics`: green live, nothing moved. `members`: one divergence untriaged,
+   netcoredbg against sharpdbg on `raised.Getters.Loaded` -- not this change's: sharpdbg's
+   `DllNotFoundException` message lists the probed directories, one of them the corpus's own
+   `bin` under the checkout, and the recorded entry spells the main checkout's path
+   (`/home/user/hexdbg/difftest/...`), so it re-opens in a worktree; the `.so`/`.dylib` path
+   fold (`9003145`) covers the file names, not that directory. Reported, not re-recorded here.
+   `tests/test_diffing.py`: 209 controls pass.
+
+   *Tests.* `built_chains::a_lambda_body_through_a_null_is_answered_as_a_throw` (every mode
+   for `FindIndex`/`Exists`/`ConvertAll`, the `Select` rows under `onRequest`/`always`, and the
+   two `null` answers) and `struct_lambda::a_lambda_answers_a_struct_the_program_holds_through_a_live_parameter`
+   (the table above under `onRequest`/`always`, `ConvertAll` under `never`, the write into the
+   copy refused and `trips[0].Start` unchanged). Each fails with its change switched off
+   (checked: the null answer off -- `trips.ConvertAll(t => t.Next.Next).Count` refused "is a
+   'Linq.Trip'" under `never`; the live-struct answer off -- `trips.ConvertAll(t =>
+   t.Start)[1]` no longer answers, and the null test's `trips.Select(t =>
+   t.Next.Start).Last()` is refused "'t.Next.Start' is a 'System.DateTime'" before its throw is
+   reached; the computed-copy
+   answer off -- `trips.Select(t => t.Start.Date).Last()` refused). The throw shortcut off
+   changes no answer (the fold raises the same throw), as said above.
 
 ## 9. Kick-off checklist, 2026-09-11
 
