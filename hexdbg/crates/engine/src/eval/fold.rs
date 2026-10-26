@@ -28,6 +28,9 @@ pub enum FoldError {
     Leaf(String),
     /// Outside the primitive subset. Not a failure — a handoff.
     NotPrimitive,
+    /// A leaf ran and the program's semantics raised (`EVALUATOR.md` section 8 question 4):
+    /// the whole expression's answer is that throw, not a refusal.
+    Thrown(Box<crate::Thrown>),
 }
 
 impl From<PrimError> for FoldError {

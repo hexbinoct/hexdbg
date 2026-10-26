@@ -24,6 +24,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0e30748cd15a4759": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.innerLocal.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "0eeb4b5997145445": {
       "left": "'System.Threading.Thread.StartCallback()'",
       "note": "linux-arm64 shape (container, 2026-10-25) of the runtime-version entry recorded on linux-x64 (9 against 11): netcoredbg/net10.0 here also lists System.Threading.Thread.StartCallback() at the bottom (10 frames), so frames[9] is StartCallback() where the .NET 9 arm, which ends at WorkerThreadStart(), has ThreadPoolWorkQueue.Dispatch(). The .NET 9 arm's TimerQueue.FireNextTimers() and Dispatch() above WorkerThreadStart are the recorded .NET 9 / .NET 10 composition; runtime frames only, the user's frames on top identical. expected.",
@@ -31,6 +39,14 @@
       "path": ".stops[2].frames[9:System.Threading.Thread.StartCallback()].name",
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
+    },
+    "120c4a2ee6b0a154": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.n.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "1569f8b06d2765ad": {
       "left": "False",
@@ -152,6 +168,14 @@
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
+    "6227d2db6728c2b1": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.innerLocal.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "6b833df102b8f02b": {
       "left": "10 items",
       "note": "linux-arm64 shape (container, 2026-10-25) of the count-keyed entries recorded on linux-x64 for this pairing: on linux-arm64 netcoredbg/net10.0 lists System.Threading.Thread.StartCallback() at the bottom of a pool thread's stack, one frame more than on linux-x64, so its count moves by one and every count-keyed entry re-opens. The other arm's frames are as recorded there (ThreadPoolWorkQueue.Dispatch() and Thread.StartCallback() at the bottom, sharpdbg's [Native to Managed Transition], then the awaiting callers: sharpdbg's synthetic frames, hexdbg's [Async] frames). Runtime frames at the bottom only; the user's frames on top agree name for name. expected, as on linux-x64.",
@@ -206,6 +230,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.input.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7ef5dfff241c744a": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.input.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "835adb0ee8b53aea": {
@@ -351,6 +383,14 @@
       "path": ".breakpoints[1].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "ec0d888dbb663d26": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.input.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "ef4785485cc1d758": {
       "left": "'System.Threading.Thread.StartCallback()'",

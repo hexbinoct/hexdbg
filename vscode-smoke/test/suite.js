@@ -702,6 +702,19 @@ async function funcEvalSession(check) {
   const answered = await session.customRequest("variables", { variablesReference: escalated.variablesReference });
   check("expanding it makes that call and answers", answered.variables.length === 1 && answered.variables[0].value === "40", answered.variables);
 
+  // Section 8 question 4 (built 2026-10-25): an expression that throws is answered, not
+  // refused -- success, the expression and the exception named, the `failedEvaluation`
+  // hint, and the program's exception behind the reference. The Debug Console is a
+  // request, so the call is made; the client must take the response as a value.
+  const threw = await session.customRequest("evaluate", { expression: "Calls.Throws()", frameId: top.id, context: "repl" });
+  check(
+    "a Debug Console evaluation that throws answers the throw, marked failed",
+    threw.result === "'Calls.Throws()' threw an exception of type 'System.DllNotFoundException'" &&
+      ((threw.presentationHint || {}).attributes || []).includes("failedEvaluation") &&
+      threw.variablesReference > 0,
+    threw
+  );
+
   const scopes = await session.customRequest("scopes", { frameId: top.id });
   const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
   const holder = locals.variables.find((v) => v.name === "holder");

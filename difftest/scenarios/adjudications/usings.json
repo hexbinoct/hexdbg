@@ -72,6 +72,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "11515d617dc0ecdc": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "118f6c0ae0e6be20": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
@@ -142,6 +150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.PI.result",
       "right": "'3.141592653589793'",
+      "verdict": "gap"
+    },
+    "19f7c4ae8d4bfecf": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Thing.Value.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "1af202d7307310b2": {

@@ -608,6 +608,14 @@
       "right": "'{(2,3)}'",
       "verdict": "gap"
     },
+    "e15e7e04d474e065": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "e8d927298a866a13": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",

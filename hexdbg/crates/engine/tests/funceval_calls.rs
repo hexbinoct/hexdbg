@@ -99,6 +99,16 @@ impl Stop {
         }
     }
 
+    /// A throw is an answer (section 8 question 4): the result names the expression and the
+    /// exception's type, and `thrown` says it is a throw. Answers the exception's type.
+    fn throw(&self, expression: &str, context: EvalContext) -> String {
+        let v = self.eval(expression, context).unwrap_or_else(|e| panic!("{expression} refused, not thrown: {e}"));
+        let thrown = v.thrown.clone().unwrap_or_else(|| panic!("{expression} answered {:?}, not a throw", v.value));
+        assert_eq!(v.value, format!("'{expression}' threw an exception of type '{thrown}'"));
+        assert!(!v.lazy, "{expression}: a throw is not an offer");
+        thrown
+    }
+
     fn offer(&self, expression: &str) -> Variable {
         let v = self.eval(expression, EvalContext::Watch).unwrap_or_else(|e| panic!("{expression}: {e}"));
         assert!(v.lazy && v.reference != 0, "{expression} was not offered: {v:?}");
@@ -181,7 +191,7 @@ fn a_native_call_with_pointers_into_the_programs_strings_is_made_with_them_pinne
     // enclosing call that takes only program values is made instead -- the generated
     // `SR` property behind the lock, which builds `KeyNotFoundException`'s message -- so
     // the lookup of a missing key throws what the program would throw.
-    assert_eq!(s.refusal("dictis[5]", EvalContext::Repl), "'dictis[5]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException");
+    assert_eq!(s.throw("dictis[5]", EvalContext::Repl), "System.Collections.Generic.KeyNotFoundException");
     drop(s);
 
     // `onRequest`: at this stop `str` is a static of `Program`, whose initializer may not
@@ -229,7 +239,7 @@ fn a_method_with_no_il_body_is_made_and_replayed_under_the_setting() {
 #[test]
 fn a_call_that_throws_in_the_program_throws_in_the_interpretation() {
     let s = Stop::at("FuncEval", "funceval", "always");
-    assert_eq!(s.refusal("Calls.Throws()", EvalContext::Watch), "'Calls.Throws()' is not evaluated: the call threw System.DllNotFoundException");
+    assert_eq!(s.throw("Calls.Throws()", EvalContext::Watch), "System.DllNotFoundException");
     // Under a `catch` the interpreter refuses (the catch rule), and since step 3 the
     // catching call is made in the program instead, where the program's own handler runs.
     assert_eq!(s.answer("Calls.Caught()", EvalContext::Watch), "-1");
@@ -284,5 +294,36 @@ fn a_breakpoint_condition_makes_its_call_by_the_setting() {
                 assert!(said.contains(wall), "{said}");
             }
         }
+    }
+}
+
+/// A condition whose call is made in the program and throws, by the user's decision of
+/// 2026-10-26 (vsdbg's answer, `EVALUATOR.md` section 8 question 4): the stop is taken, and
+/// the breakpoint says the condition failed to execute with the throw as its error, in Visual
+/// Studio's words for a throw -- not as a refusal ("is not evaluated: the call threw ...").
+/// Under `never` the same call cannot be made, and that refusal keeps its own sentence.
+#[test]
+fn a_breakpoint_condition_that_throws_stops_and_says_what_it_threw() {
+    for (mode, error) in [
+        ("always", "'Calls.Throws()' threw an exception of type 'System.DllNotFoundException'".to_string()),
+        ("never", "'Calls.Throws()' is not evaluated: ".to_string()),
+    ] {
+        let s = Stop::with("FuncEval", "funceval", mode, Some("Calls.Throws() == 1"));
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let mut said = None;
+        loop {
+            let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting for the stop");
+            match s.events.recv_timeout(left).expect("engine event") {
+                DebugEvent::Breakpoint(status) if status.message.is_some() => said = status.message,
+                DebugEvent::Stopped { reason, .. } => {
+                    assert!(matches!(reason, StopReason::Breakpoint(_)), "{mode}: {reason:?}");
+                    break;
+                }
+                _ => {}
+            }
+        }
+        let said = said.unwrap_or_else(|| panic!("{mode}: the breakpoint says why it stopped"));
+        let prefix = format!("The condition for a breakpoint failed to execute. The condition was 'Calls.Throws() == 1'. The error returned was '{error}");
+        assert!(said.starts_with(&prefix), "{mode}: {said}");
     }
 }

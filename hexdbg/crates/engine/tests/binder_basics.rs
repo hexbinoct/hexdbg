@@ -90,6 +90,12 @@ fn refused(sentence: &str) -> std::result::Result<(String, String), String> {
     Err(sentence.to_string())
 }
 
+/// A throw is an answer (`EVALUATOR.md` section 8 question 4): the expression and the
+/// exception named, the exception's type as the type.
+fn threw(expression: &str, exception: &str) -> std::result::Result<(String, String), String> {
+    Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
+}
+
 /// Boxing in argument conversion: the same answer in every mode, since nothing is made in the
 /// program -- the box is the interpretation's own.
 fn boxing() -> Vec<Row> {
@@ -234,8 +240,10 @@ fn casts() -> Vec<Row> {
         // answered `false` until the cast found it.
         ("numbers is System.Collections.Generic.IList<int>", ok("true", "bool")),
         // A cast that fails at run time is the program's InvalidCastException.
-        ("(string)(object)chain", refused("'(string)(object)chain' is not evaluated: the cast threw System.InvalidCastException")),
-        ("(Basics.ILabelled)(object)chain", refused("'(Basics.ILabelled)(object)chain' is not evaluated: the cast threw System.InvalidCastException")),
+        // A failed cast is the program's InvalidCastException, answered as a throw (EVALUATOR.md
+        // section 8 question 4).
+        ("(string)(object)chain", threw("(string)(object)chain", "System.InvalidCastException")),
+        ("(Basics.ILabelled)(object)chain", threw("(Basics.ILabelled)(object)chain", "System.InvalidCastException")),
         // One the compiler rejects is its CS0030, in its words: `Node` is sealed and does not
         // implement `ILabelled`; an array implements neither `IDisposable` nor
         // `IEnumerable<long>`; an `int` does not box to `IDisposable`.

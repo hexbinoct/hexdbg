@@ -1016,6 +1016,14 @@
       "right": "'112'",
       "verdict": "gap"
     },
+    "0c05faf9e82705bc": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.nullable_dt1.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "0c1a069c9a382d0f": {
       "left": "'-2'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -2159,6 +2167,14 @@
       "path": ".stops[0].set.Locals:varFloat = testSByte.message",
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
+    },
+    "1a48115da9d37db5": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.nullable_ts1.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "1a51521d8cb2b91f": {
       "left": "'-307'",
@@ -11800,6 +11816,14 @@
       "right": "'double'",
       "verdict": "expected"
     },
+    "94a21c02605df526": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.nullable_guid.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "94fcf9bea705389f": {
       "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
       "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a type that OVERRIDES ToString (declared below System.Object/ValueType, virtual and not newslot, no parameters, returning string; never an exception, whose ToString is its stack trace) and has no [DebuggerDisplay] is rendered by its ToString, in braces as Visual Studio shows one: '{12}'. Here the override (data.ToString() on an int) is INTERPRETED, nothing run in the program, so even onRequest shows it. sharpdbg shows the same text without braces; netcoredbg calls no ToString and shows '{Ns.Type}'. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). The override answers by interpretation alone, so neither mode makes a call for it, and the mode leaves it as it was.",
@@ -14423,6 +14447,14 @@
       "path": ".stops[0].set.Locals:varNullableDouble = testByte.value",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "b29090a578593d07": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.nullable_guid3.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "b2c9a40a82632a21": {
       "left": "''",

@@ -19,7 +19,7 @@ use crate::funceval;
 use crate::metadata::string_value;
 use crate::module::{Module, Modules};
 use crate::types::{is_primitive, type_name};
-use crate::{msg, Result};
+use crate::{msg, Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Variable {
@@ -42,6 +42,11 @@ pub struct Variable {
     /// initializer) and the func-eval setting is `onRequest`: the client's expansion is the
     /// user's request (`EVALUATOR.md` section 8 question 3, 2026-10-19).
     pub lazy: bool,
+    /// The evaluation threw (`EVALUATOR.md` section 8 question 4): `value` names the
+    /// expression and the exception, and this is the exception's type. A surface that
+    /// presents values marks it as a failed evaluation (DAP's
+    /// `presentationHint.attributes: ["failedEvaluation"]`); it is never an offer.
+    pub thrown: Option<String>,
     /// Where the value's bytes are in the debuggee, as of this stop (DAP's
     /// `memoryReference`, `memory.rs`): a reference's target -- an object's start, an
     /// array's first element, a string's first character --, a value type's home, a
@@ -126,6 +131,10 @@ pub enum Source {
     /// (`render::make_proxy`): a proxy is made again, through the request's replay, each
     /// time a path through it is read.
     Proxy { parent: Box<Source> },
+    /// The exception evaluating `parent` threw (`EVALUATOR.md` section 8 question 4): the
+    /// object behind a throw's `variablesReference`. Read again by evaluating `parent`
+    /// again and keeping what it throws, as every other path is read again.
+    Exception { parent: Box<Source> },
     /// The field `field` followed `steps` times from `parent`: a walked collection view's way
     /// to its element (`collections::Step::Walk`). A linked list's element 900 is `head` then
     /// `next` 900 times, and as nested `Member`s that path would be 900 deep -- resolved,
@@ -138,7 +147,7 @@ impl Source {
     pub fn frame(&self) -> usize {
         match self {
             Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
-            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => parent.frame(),
+            Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } | Source::Exception { parent } => parent.frame(),
         }
     }
 }
@@ -303,7 +312,7 @@ pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &
         let pending: Vec<funceval::Pending> = noted.into_iter().filter(|p| p.why == funceval::Why::Missing).collect();
         let text = if calls.is_empty() { lazy_row_text(&funceval::missing_owner_names(&pending, modules)) } else { lazy_call_text(&calls) };
         let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
-        return Variable { name, value: text, type_name: copy.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None };
+        return Variable { name, value: text, type_name: copy.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None };
     }
     // A `Nullable<T>` is its value: a struct's expands as that struct, under `S?` (what
     // `nullable` does with a live one); anything else, and `null`, does not expand.
@@ -319,7 +328,7 @@ pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &
     let count =copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
     let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
     let named = (count > 0).then_some(count as u32);
-    Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+    Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
 }
 
 /// A copy's presentation: its `[DebuggerDisplay]` where its type has one (rendered from its
@@ -357,7 +366,7 @@ pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, tabl
             match field {
                 CopyField::Live(v) => variable(name.clone(), v, child, modules, table, frame),
                 CopyField::Computed { value, type_name } => {
-                    Variable { name: name.clone(), value: value.clone(), type_name: type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+                    Variable { name: name.clone(), value: value.clone(), type_name: type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
                 }
                 CopyField::Copy(inner) => copy_variable(name.clone(), inner, child, modules, table, frame),
                 CopyField::Unavailable(why) => unavailable_row(name.clone(), why),
@@ -375,7 +384,7 @@ pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, tabl
     let statics = static_field_count(&copy.ty, modules);
     if statics > 0 {
         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
-        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
     }
     out
 }
@@ -401,7 +410,7 @@ pub fn copy_statics(copy: &StructCopy, source: &Source, modules: &Modules, table
 }
 
 fn unavailable_row(name: String, why: &str) -> Variable {
-    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
 }
 
 pub struct ValueTable {
@@ -508,7 +517,7 @@ impl ValueTable {
                 return true;
             }
             current = match s {
-                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } => Some(parent),
+                Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } | Source::Exception { parent } => Some(parent),
                 Source::Local { .. } | Source::Expression { .. } => None,
             };
         }
@@ -881,7 +890,7 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
         };
         let type_name = described.as_ref().map(|d| d.type_name.clone()).unwrap_or_default();
         let reference = table.add(Node::Lazy { source, name: name.clone(), pending });
-        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None };
+        return Variable { name, value: text, type_name, reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None };
     }
     match described {
         Ok(d) => {
@@ -895,9 +904,9 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
                 Expand::Object => crate::locations::delegate_target(v, modules).map(|l| table.add_location(l)),
                 _ => None,
             };
-            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false, lazy: false, memory_reference, value_location }
+            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false, lazy: false, memory_reference, value_location, thrown: None }
         }
-        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
+        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
     }
 }
 
@@ -960,7 +969,7 @@ fn raw_children(peeled: &Peeled, source: &Source, modules: &Modules, table: &mut
     let statics = static_field_count(&peeled.ty, modules);
     if statics > 0 {
         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
-        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
     }
     Ok(out)
 }
@@ -984,7 +993,7 @@ fn proxied_children(
     use crate::render::{Proxy, PROXY_ROW};
     let proxy_source = Source::Proxy { parent: Box::new(source.clone()) };
     let made = crate::render::make_proxy(spec, resolved);
-    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy, memory_reference: None, value_location: None };
+    let row = |value: String, reference: u32, lazy: bool| Variable { name: PROXY_ROW.into(), value, type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy, memory_reference: None, value_location: None, thrown: None };
     let mut out;
     match made {
         Proxy::Made(proxy) => {
@@ -993,7 +1002,7 @@ fn proxied_children(
             out = object_children(&object, &proxied.ty, &proxy_source, modules, table, frame, 0, true)?;
             let raw = instance_child_count(peeled.value.cast::<ICorDebugObjectValue>().ok().as_ref(), &peeled.ty, modules, 0).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let reference = table.add(Node::Raw { source: source.clone(), frame: frame.cloned() });
-            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
+            out.push(Variable { name: "Raw View".into(), value: String::new(), type_name: String::new(), reference, named: Some(raw.max(1)), indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
             return Ok(out);
         }
         Proxy::Closed => return raw_children(peeled, source, modules, table, frame),
@@ -1204,6 +1213,7 @@ fn collection_children(
         lazy: false,
         memory_reference: None,
         value_location: None,
+        thrown: None,
     });
     Ok(out)
 }
@@ -1625,7 +1635,7 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
 /// A child that exists but could not be read. It is listed rather than dropped so that the
 /// count a client was given still matches what it gets back.
 fn unreadable(name: String, why: &str) -> Variable {
-    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
 }
 
 /// How many static, non-constant fields the type (bases included) declares.
@@ -1902,7 +1912,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
                     let row = variable(name.clone(), &v, child.clone(), modules, table, frame);
                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
-                    out.push(Variable { name, value: lazy_default_text(&row.value, &[owner]), type_name: row.type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None });
+                    out.push(Variable { name, value: lazy_default_text(&row.value, &[owner]), type_name: row.type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None });
                 }
                 Ok(v) => {
                     let mut row = variable(name.clone(), &v, child, modules, table, frame);
@@ -1914,9 +1924,9 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                 Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
-                    out.push(Variable { name, value: lazy_static_text(&owner, has_cctor), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None });
+                    out.push(Variable { name, value: lazy_static_text(&owner, has_cctor), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None });
                 }
-                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
+                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
             }
         }
         // A static property has no receiver, so its getter is run with none. The unrun
@@ -2314,7 +2324,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
             let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
                 Ok(v) => v,
                 Err(e) => {
-                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None });
+                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None });
                     continue;
                 }
             };
@@ -2381,7 +2391,7 @@ fn property_row(
     let doubted = |table: &mut ValueTable, reads: &str, type_name: String, doubts: Vec<funceval::Pending>| {
         let owners = doubts.iter().filter_map(|p| funceval::owner_identity(&p.owner, modules)).map(|(n, _)| n).collect::<Vec<_>>();
         let reference = table.add(Node::Lazy { source: child.clone(), name: name.clone(), pending: doubts });
-        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
+        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None }
     };
     match read {
         Ok(value) if !doubts.is_empty() => {
@@ -2395,20 +2405,20 @@ fn property_row(
         Err(_) if table.lazy_statics && noted.iter().any(|p| p.why == funceval::Why::Missing) => {
             let owners = funceval::missing_owner_names(&noted, modules);
             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
-            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None }
+            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None }
         }
         // `onRequest`: the getter, interpreted, reached a call it cannot make (a JIT
         // placeholder, a method with no IL body). Offered; expanding it reads the getter
         // again as a replay with the calls made (section 8 question 10).
         Err(_) if (table.lazy_statics || table.offer_calls) && !calls.is_empty() => {
             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: Vec::new() });
-            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None }
+            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None }
         }
         Err(crate::Error::Synthetic { value, type_name }) if !doubts.is_empty() => doubted(table, &value, type_name, doubts),
         // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`
         // uses, and carries its own rendering and type.
         Err(crate::Error::Synthetic { value, type_name }) => {
-            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }
+            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
         }
         // A struct copy a getter computed: shown with its fields, read-only.
         Err(crate::Error::Copy(copy)) => copy_variable(name, &copy, child, modules, table, frame),
@@ -2423,6 +2433,7 @@ fn property_row(
             lazy: false,
             memory_reference: None,
             value_location: None,
+            thrown: None,
         },
     }
 }
@@ -2476,7 +2487,7 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules:
         let child = Source::Element { parent: Box::new(source.clone()), indices };
         match com_get!(array, GetElementAtPosition => ICorDebugValue, position as u32) {
             Ok(v) => out.push(variable(name, &v, child, modules, table, None)),
-            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
+            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
         }
     }
     Ok(out)
@@ -2494,6 +2505,13 @@ pub fn string_text(v: &ComPtr<ICorDebugValue>) -> Result<Option<String>> {
     Ok(Some(string_value(&s)?))
 }
 
+/// The program's `IndexOutOfRangeException`: an element outside an array's bounds is a
+/// throw the program's own `ldelem` would have raised (`EVALUATOR.md` section 8 question 4),
+/// not a refusal.
+fn index_out_of_range<T>() -> Result<T> {
+    Err(Error::thrown("System.IndexOutOfRangeException", "Index was outside the bounds of the array.", None))
+}
+
 /// Whether a reference value is null (a non-reference value is not).
 pub fn is_null_reference(v: &ComPtr<ICorDebugValue>) -> bool {
     peel(v).map(|p| p.is_null).unwrap_or(false)
@@ -2502,7 +2520,7 @@ pub fn is_null_reference(v: &ComPtr<ICorDebugValue>) -> bool {
 pub fn array_length(v: &ComPtr<ICorDebugValue>) -> Result<Option<u32>> {
     let peeled = peel(v)?;
     if peeled.is_null {
-        return msg(NULL_REFERENCE);
+        return Err(Error::null_reference());
     }
     let Ok(a) = peeled.value.cast::<ICorDebugArrayValue>() else { return Ok(None) };
     let mut n = 0u32;
@@ -2571,8 +2589,11 @@ pub fn view_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -
         };
     }
     let Layout::Prefix { array, .. } = view.layout else { return Ok(None) };
+    // `List<T>`'s indexer, the one `Prefix` layout, throws `ArgumentOutOfRangeException`
+    // past `Count` -- both oracles' answer for `lists[5]` in `nc-evalarraysindexers`. The
+    // sentence is the one this read has always given.
     if index as usize >= view.count {
-        return msg("Index was outside the bounds of the array.");
+        return Err(Error::thrown("System.ArgumentOutOfRangeException", "Index was outside the bounds of the array.", None));
     }
     let Some(module) = modules.get(view.module_idx) else { return Ok(None) };
     let peeled_array = peel(&field_of(&view.object, &view.class, module, view.token, array)?)?;
@@ -2606,7 +2627,7 @@ pub fn element_by_position(
     // A default `ImmutableArray<T>` has no array and so no view, and its indexer is
     // `array![index]`: a NullReferenceException whatever the index (2026-10-25).
     if !peeled.is_null && is_default_immutable_array(&peeled, modules) {
-        return msg(NULL_REFERENCE);
+        return Err(Error::null_reference());
     }
     let view = if peeled.is_null { None } else { backing(&peeled, modules).filter(|view| collections::indexes_by_position(view.layout)) };
     // A view's indexer takes one index; any other count is the indexer's overload question.
@@ -2618,11 +2639,11 @@ pub fn element_by_position(
     for i in indices {
         match u32::try_from(*i) {
             Ok(u) => flat.push(u),
-            Err(_) if peeled.is_null => return msg(NULL_REFERENCE),
+            Err(_) if peeled.is_null => return Err(Error::null_reference()),
             // A negative position: the walked and windowed views' indexers throw their own.
             Err(_) => match view.as_ref().and_then(|view| collections::out_of_range(view.layout)) {
                 Some((exception, message)) => return Err(crate::walked::threw(exception, message)),
-                None => return msg("Index was outside the bounds of the array."),
+                None => return index_out_of_range(),
             },
         }
     }
@@ -2769,13 +2790,13 @@ pub fn view_lookup(v: &ComPtr<ICorDebugValue>, key: &collections::KeyArg, module
 pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;
     if peeled.is_null {
-        return msg(NULL_REFERENCE);
+        return Err(Error::null_reference());
     }
     let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
     let mut n = 0u32;
     com_call!(a, GetCount, &mut n)?;
     if index >= n {
-        return msg("Index was outside the bounds of the array.");
+        return index_out_of_range();
     }
     Ok(com_get!(a, GetElementAtPosition => ICorDebugValue, index)?)
 }
@@ -2820,7 +2841,7 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: 
                 return static_field_value(&t, fd, frame);
             }
             let Some(object) = &object else {
-                return msg(NULL_REFERENCE);
+                return Err(Error::null_reference());
             };
             return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
         }
@@ -2864,7 +2885,13 @@ pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Mod
 /// `TestGeneric<int, string>.static_i1` has no storage under the open class at all.
 /// Bases come from `GetBase`, already instantiated, so the walk crosses a `TypeSpec` base
 /// and an assembly boundary where `static_of_class`'s `extends` walk stops.
-pub fn static_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<ComPtr<ICorDebugValue>>> {
+///
+/// Answered with what the engine can say about it beyond the value, as
+/// [`static_of_class`] answers: a static that reads as its default where the declaring type
+/// declares a `.cctor` carries that doubt (`EVALUATOR.md` section 8 question 3), so a chain
+/// through a type's static (`MethodCallTest2.member1.Calc2()`) grows a null dereference
+/// into the doubt's sentence exactly as a chain through a bare static name does.
+pub fn static_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<Resolved>> {
     let mut current = Some(ty.clone());
     while let Some(t) = current {
         let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { return Ok(None) };
@@ -2872,7 +2899,9 @@ pub fn static_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules,
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
             if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
-                return Ok(Some(static_field_value(&t, fd, frame)?));
+                let value = static_field_value(&t, fd, frame)?;
+                let may_be_uninitialised = uninitialised_static(module, token, &display_field_name(&f.name), &value);
+                return Ok(Some(Resolved { value, may_be_uninitialised }));
             }
         }
         current = com_get!(t, GetBase => ICorDebugType).ok();
@@ -2966,7 +2995,7 @@ pub fn display_field_name(name: &str) -> String {
 pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;
     if peeled.is_null {
-        return msg(NULL_REFERENCE);
+        return Err(Error::null_reference());
     }
     let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
     let mut rank = 0u32;
@@ -2984,7 +3013,7 @@ pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &M
     }
     for ((i, d), b) in indices.iter().zip(&dims).zip(&bases) {
         if *i < *b || *i - *b >= *d {
-            return msg("Index was outside the bounds of the array.");
+            return index_out_of_range();
         }
     }
     Ok(com_get!(a, GetElement => ICorDebugValue, rank, indices.as_ptr())?)

@@ -109,9 +109,19 @@ struct (`dates.FindIndex(d => d.Year == 2025)`); a lambda that answers a nullabl
 (`(long?)x`); `Array.FindIndex(prices, ...)` without its type argument (`<decimal>` written works); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
-struct by a cast. An expression that throws is currently answered as a
-refusal naming the exception (a change to answer it as Visual Studio does is held in
-`wip/throws-2026-10-25/`).
+struct by a cast.
+
+An expression that throws -- a null dereference, an index past the end, a division by zero, an
+invalid cast, a `switch` with no matching arm, a call that throws -- is answered as Visual Studio
+answers it, not refused: `'names[9]' threw an exception of type
+'System.ArgumentOutOfRangeException'`, the exception's type as the type, and DAP's
+`presentationHint.attributes: ["failedEvaluation"]`; where the program holds the exception (a call
+made in it threw), it expands to the exception object. A logpoint hole that throws prints the
+same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
+evaluated does, and the breakpoint says "The condition for a breakpoint failed to execute. The
+condition was '...'. The error returned was ''x' threw an exception of type '...''" (Visual
+Studio's behaviour; decided 2026-10-26). Not yet: a throw inside a lambda the expression wrote,
+or from a type initializer, is still a refusal naming the exception.
 
 ## Launching and attaching
 
