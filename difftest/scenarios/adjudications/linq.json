@@ -64,6 +64,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "014a31d16a55ac78": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "01a6061aff70ff24": {
       "left": "False",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -624,6 +632,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "0e71fa00713462e3": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "0e87f5b24c09a9bf": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -904,6 +920,14 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
+    "1773ee362d5cc59b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "177b7ec296cbe55d": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -926,6 +950,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 2).Average().type",
       "right": "'double'",
+      "verdict": "gap"
+    },
+    "180e08235da5645d": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "181640b9611231c1": {
@@ -990,6 +1022,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1a40c8635d96d578": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "1a4b4d1c38700fb4": {
@@ -1134,6 +1174,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.int.MaxValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1ce86f1e6b25a520": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "1cebc93d247e778b": {
@@ -1512,6 +1560,14 @@
       "right": "'10'",
       "verdict": "gap"
     },
+    "26447de2a483b939": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "265db69cc0b7b217": {
       "left": "'{System.Collections.Generic.List<double>}'",
       "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views. The locals the 2026-10-26 inference and struct-lambda rows added to the Linq corpus: dates (List<DateTime>) and spots (List<Spot>), which the new program lambdas capture, so the compiler hoists them into the closure and the locals list reorders -- toSort, bigs, ratios, prices and maybes move two places down (42-46 to 44-48), the rows recorded at their old paths. netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children and values a List 'Count = 3'. gap on netcoredbg.",
@@ -1544,6 +1600,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "26bb92a941e086d2": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "26c2fd62f3423c59": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -1565,6 +1629,14 @@
       "note": "hexdbg/net10.0 (funcEval onRequest): the eight rows that build no iterator (Array.FindIndex, List<T>.FindIndex) answered in this mode too, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. Before, the first two were CS0411 and the struct rows were refused at the lambda's parameter. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.Array.FindIndex(words, w => w.Length > 3).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "26f8d08aee1aeacf": {
+      "left": "False",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).success",
       "right": "True",
       "verdict": "gap"
     },
@@ -1646,6 +1718,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.prices.Skip(1).Average().message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "28def972854c634c": {
+      "left": "False",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().success",
+      "right": "True",
       "verdict": "gap"
     },
     "28fddf396e663f18": {
@@ -1856,6 +1936,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2dd5ecda9698ae93": {
+      "left": "221",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 188 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 221, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees. The same class as the 205/176 entries before it, re-opened only because the 2026-10-26 struct-copy follow-up locals lengthened the program and the statement.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "188",
+      "verdict": "expected"
+    },
     "2e0ca1aa1d516a36": {
       "left": "False",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -1910,6 +1998,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2f3dae5a7da7dd0b": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "2f4d13205ae18783": {
@@ -2064,6 +2160,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "31abc9e21e99f687": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "31b2f6b028af2fdc": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Under always, RuntimeHelpers.GetMethodTable (a placeholder: its body calls itself) is made in the program and answers the object's MethodTable*; the interpreted caller (Object.GetType, the span fast path of the LINQ operators, List<T>.Sort's) then reads a field of the MethodTable struct through that unmanaged pointer, which the interpreter does not do yet ('reading a field through an unmanaged pointer is not implemented'). The call was made; the wall moved to unfinished interpreter work, where CoreLib's own IL reads the runtime's structures. Both oracles' answers differ (sharpdbg answers the values, netcoredbg cannot bind the lambda or calls Sum's wrong overload). gap on hexdbg.",
@@ -2078,6 +2182,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "31c67de24ba2075f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "31d5eb02fca58ac1": {
@@ -2095,6 +2207,14 @@
       "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "3220a00b780ea7bf": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
+      "right": "'01/02/2026 00:00:00'",
+      "verdict": "gap"
     },
     "32327839ad0a5739": {
       "left": "13",
@@ -2118,6 +2238,30 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Sum().type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "32780f01b2e9609d": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "3283dbb8a2b0812e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "328b444c082637c6": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).result",
+      "right": "'27.5'",
       "verdict": "gap"
     },
     "3301ceee67c6cfff": {
@@ -2232,6 +2376,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "35a51ac4c0a44b18": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "35bfb57966eae335": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): the twelve answered, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. The first two were CS0411 ('cannot be inferred'): the binder's unify never descended an array parameter, and output type inference never typed a call in a lambda body. The struct rows were refused at the parameter ('holds a 'System.DateTime' ...'): a struct copy had no reading; now its members are the copy's (getter::copy_member), a call binds on it and an operator over it is its type's own. Nothing is made or run in the program for any of it beyond the iterator's CurrentManagedThreadId this mode makes. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -2272,6 +2424,14 @@
       "right": "'long'",
       "verdict": "gap"
     },
+    "3716492e522c5c97": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().type",
+      "right": "'Linq.Spot'",
+      "verdict": "gap"
+    },
     "3737556ea42d2690": {
       "left": "<absent>",
       "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse.",
@@ -2294,6 +2454,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.prices.Where(p => p > 2).Sum().result",
       "right": "'12.25'",
+      "verdict": "gap"
+    },
+    "37c137d914093fd6": {
+      "left": "False",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().success",
+      "right": "True",
       "verdict": "gap"
     },
     "37cd35b09ea1f5c2": {
@@ -2320,6 +2488,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "38462edc20a87f26": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "387ae26f244e8b08": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
@@ -2343,6 +2519,14 @@
       "path": ".stops[0].evaluate.youngest.AgePer(0).result",
       "right": "\"<not evaluated: this needs a call to 'Linq.Person.AgePer' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "38f6c7281c8df9d5": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).result",
+      "right": "'27.5'",
+      "verdict": "gap"
     },
     "39036d68d405ecfe": {
       "left": "\"error: The name 'Math.PI' does not exist in the current context\"",
@@ -2375,6 +2559,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[44:ratios].indexedVariables",
       "right": "3",
       "verdict": "gap"
+    },
+    "3a16b93ea4bba836": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "3aa4ec47c6735468": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -2510,6 +2702,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "3d21610dd73249ad": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().result",
+      "right": "'{Linq.Spot}'",
       "verdict": "gap"
     },
     "3d50282b0825efbb": {
@@ -2648,6 +2848,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "415a7bae574cf0cc": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "415f0d97d4533c0c": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -2710,6 +2918,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.String.Empty.result",
       "right": "'\"\"'",
+      "verdict": "gap"
+    },
+    "423cf09be1be4f2f": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).result",
+      "right": "'27.5'",
+      "verdict": "gap"
+    },
+    "425add77acae6be1": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "4295c17215de85fc": {
@@ -2872,6 +3096,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "4604ced6cae1c0b3": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "4644f7ea811c0c40": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -2952,6 +3184,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "48804468490bfaca": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "48be2255d9a0ff16": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
@@ -2968,6 +3208,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "48f925e5af02adda": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "495df1c8250423af": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -2982,6 +3230,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).message",
       "right": "\"'toSort.Sort((a, b) => a.Length / (b.Length - b.Length))' is not evaluated: comparing a an object reference with a a type handle\"",
+      "verdict": "gap"
+    },
+    "49a238b363607bdd": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "49ff1a3e2334a581": {
@@ -3070,6 +3326,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().message",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "4ba5d7852b919f24": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().success",
+      "right": "True",
       "verdict": "expected"
     },
     "4be4c09b5954af50": {
@@ -3248,6 +3512,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "5050f86b89ad2e2d": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "5051736f90292d5c": {
       "left": "False",
       "note": "Every LINQ-corpus expression that carries a lambda: sharpdbg answers all twelve and netcoredbg answers none. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. sharpdbg answers each with the program's value (it Roslyn-compiles a helper assembly and loads it INTO THE TARGET PROCESS). gap on netcoredbg.",
@@ -3350,6 +3622,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "52a96d462af6f827": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "52c0589bf77b77e8": {
@@ -3616,6 +3896,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "597e19fd25d4470d": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).type",
+      "right": "'decimal'",
+      "verdict": "gap"
+    },
     "59b4ad2dbb2b1ee4": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: hexdbg answers 7 and netcoredbg answers nothing. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. Last<TSource> is reachable where Any and First are not because it takes the IList<TSource> fast path and indexes backwards rather than going through TryGetSpan -- the same reason ElementAt and Count() answer. sharpdbg also answers 7, by loading a compiled assembly into the debuggee; hexdbg computes it with the program executing nothing. gap on netcoredbg.",
@@ -3800,6 +4088,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "5e4ff31598e5f2f0": {
+      "left": "False",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "5e77ea787f93cc1d": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -3813,6 +4109,22 @@
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Min().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "5fc68be71feeaef5": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().success",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "5fdcdbfe0f1797e7": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().success",
       "right": "True",
       "verdict": "gap"
     },
@@ -3838,6 +4150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dates.FindIndex(d => d > dates[0]).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "60ea35e281e21289": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "60fc6025309e7073": {
@@ -4160,6 +4480,14 @@
       "right": "'3'",
       "verdict": "gap"
     },
+    "6a13b2c2bbc0bcfe": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().success",
+      "right": "True",
+      "verdict": "expected"
+    },
     "6a244181c67777b4": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): the twelve answered, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. The first two were CS0411 ('cannot be inferred'): the binder's unify never descended an array parameter, and output type inference never typed a call in a lambda body. The struct rows were refused at the parameter ('holds a 'System.DateTime' ...'): a struct copy had no reading; now its members are the copy's (getter::copy_member), a call binds on it and an operator over it is its type's own. Nothing is made or run in the program for any of it beyond the iterator's CurrentManagedThreadId this mode makes. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -4205,6 +4533,14 @@
       "note": "Every LINQ-corpus expression that carries a lambda: sharpdbg answers all twelve and netcoredbg answers none. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. sharpdbg answers each with the program's value (it Roslyn-compiles a helper assembly and loads it INTO THE TARGET PROCESS). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.spots.FindIndex(s => s.Dot(s) > 50).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6b8689c1ffc09b01": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -4303,6 +4639,14 @@
       "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).success",
       "right": "True",
       "verdict": "gap"
+    },
+    "6d09c32d5442fd5d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().message",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "6d15a62001a4fd52": {
       "left": "True",
@@ -4488,6 +4832,14 @@
       "right": "'string'",
       "verdict": "gap"
     },
+    "6f7f60f66b2daf45": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "6fa29b90a49c9b4d": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -4518,6 +4870,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[44:ratios].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "704842c2615d8933": {
+      "left": "False",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).success",
+      "right": "True",
       "verdict": "gap"
     },
     "708148e8b8a4f1b2": {
@@ -4744,6 +5104,14 @@
       "right": "\"'nums.First(n => n > 4)' is not evaluated: comparing a an object reference with a a type handle\"",
       "verdict": "gap"
     },
+    "761bc2f44c7472de": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().type",
+      "right": "'Linq.Spot'",
+      "verdict": "gap"
+    },
     "762412fb318149fd": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Under always, RuntimeHelpers.GetMethodTable (a placeholder: its body calls itself) is made in the program and answers the object's MethodTable*; the interpreted caller (Object.GetType, the span fast path of the LINQ operators, List<T>.Sort's) then reads a field of the MethodTable struct through that unmanaged pointer, which the interpreter does not do yet ('reading a field through an unmanaged pointer is not implemented'). The call was made; the wall moved to unfinished interpreter work, where CoreLib's own IL reads the runtime's structures. Both oracles' answers differ (sharpdbg answers the values, netcoredbg cannot bind the lambda or calls Sum's wrong overload). gap on hexdbg.",
@@ -4824,12 +5192,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "771b9d24ea5ecb7e": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "7725545b88da69ce": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "778fef575a23fbda": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).success",
+      "right": "True",
       "verdict": "gap"
     },
     "779b893d260b269b": {
@@ -5109,6 +5493,14 @@
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "7efefaee6465cbcd": {
+      "left": "False",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).success",
       "right": "True",
       "verdict": "gap"
     },
@@ -5424,6 +5816,14 @@
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
+    "85bd62e15a6553c5": {
+      "left": "False",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "85d79d92e2fbec58": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -5488,6 +5888,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "8744570a3b6134f7": {
+      "left": "False",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "8777cc54952a7c8e": {
       "left": "<absent>",
       "note": "Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for a LINQ operator with no lambda over an ARRAY local (prices.Skip(1), maybes.Take(3)), where over the List nums it hands back a TargetParameterCountException object (the recorded class): an extension call on an array fails inside its func-eval path for a reason the HRESULT does not say. sharpdbg answers 12.25, 10, 6.125 (decimal) and 12, 8 (int?), the program's pricesSum, pricesMax, pricesAverage, maybesSum and maybesMax. gap on netcoredbg.",
@@ -5535,6 +5943,22 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).success",
       "right": "True",
       "verdict": "gap"
+    },
+    "895a23214e5bc03b": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "89749889a4bce731": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().type",
+      "right": "''",
+      "verdict": "expected"
     },
     "8980e3430870310c": {
       "left": "'error: 0xADDR'",
@@ -5824,6 +6248,22 @@
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
+    "8fc4a1c276243e77": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "8fd9f43f456af3f1": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).type",
+      "right": "'decimal'",
+      "verdict": "gap"
+    },
     "9014797cb6c7ded0": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -5896,6 +6336,14 @@
       "right": "3",
       "verdict": "gap"
     },
+    "92b768b9dabfdf21": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().result",
+      "right": "'0'",
+      "verdict": "gap"
+    },
     "92c99deda70f7cf2": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -5927,6 +6375,14 @@
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).type",
       "right": "''",
       "verdict": "expected"
+    },
+    "930d2dfdaced5639": {
+      "left": "False",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).success",
+      "right": "True",
+      "verdict": "gap"
     },
     "931eb36d7dc45d08": {
       "left": "<absent>",
@@ -6232,6 +6688,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "9ba43e5ca1722841": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "9bafe4768166c713": {
       "left": "False",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -6263,6 +6727,14 @@
       "path": ".stops[0].evaluate.nums.Contains(9).type",
       "right": "''",
       "verdict": "expected"
+    },
+    "9d05fd8f002a56e2": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "9d8c77fe38add8f3": {
       "left": "<absent>",
@@ -6383,6 +6855,14 @@
       "path": ".stops[0].evaluate.prices.Skip(1).Sum().presentationHint",
       "right": "{\"lazy\": true}",
       "verdict": "expected"
+    },
+    "a0403d61de4bcb62": {
+      "left": "False",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).success",
+      "right": "True",
+      "verdict": "gap"
     },
     "a04696c08485a477": {
       "left": "True",
@@ -6518,6 +6998,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").result",
       "right": "'\"ab\"'",
+      "verdict": "gap"
+    },
+    "a22e5e01e0f9dd1d": {
+      "left": "False",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).success",
+      "right": "True",
       "verdict": "gap"
     },
     "a24254c6abdbd25a": {
@@ -6656,6 +7144,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a509066b1186acfa": {
+      "left": "\"error CS1525: Invalid expression term '>'\\n\"",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "a5133597b357da3a": {
       "left": "<absent>",
       "note": "Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for a LINQ operator with no lambda over an ARRAY local (prices.Skip(1), maybes.Take(3)), where over the List nums it hands back a TargetParameterCountException object (the recorded class): an extension call on an array fails inside its func-eval path for a reason the HRESULT does not say. sharpdbg answers 12.25, 10, 6.125 (decimal) and 12, 8 (int?), the program's pricesSum, pricesMax, pricesAverage, maybesSum and maybesMax. gap on netcoredbg.",
@@ -6743,6 +7239,14 @@
       "path": ".stops[0].evaluate.spots.FindIndex(s => s.X > 3).message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "a7550e943797e941": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().message",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "a76ffe2799da5a7b": {
       "left": "False",
@@ -6870,6 +7374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Max().success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "a9faccefcb434e8f": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().result",
+      "right": "'0'",
       "verdict": "gap"
     },
     "aa2bc63bfee68122": {
@@ -7232,6 +7744,14 @@
       "right": "'false'",
       "verdict": "gap"
     },
+    "b294dc6b97b539c7": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "b3239214c06b9674": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -7279,6 +7799,14 @@
       "path": ".stops[0].evaluate.spots.Where(s => s.X > 3).Sum(s => s.Y).message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "b59b93c59e9ad65d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "b5c6682c37eb66e4": {
       "left": "False",
@@ -7528,6 +8056,14 @@
       "right": "'27.50'",
       "verdict": "gap"
     },
+    "bac5b1bdc251f89a": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().type",
+      "right": "'System.DateTime'",
+      "verdict": "gap"
+    },
     "bad17c507175a08d": {
       "left": "13",
       "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views. The locals the 2026-10-26 inference and struct-lambda rows added to the Linq corpus: dates (List<DateTime>) and spots (List<Spot>), which the new program lambdas capture, so the compiler hoists them into the closure and the locals list reorders -- toSort, bigs, ratios, prices and maybes move two places down (42-46 to 44-48), the rows recorded at their old paths. netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children and values a List 'Count = 3'. gap on netcoredbg.",
@@ -7549,6 +8085,22 @@
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "bb534a5bb671edfe": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bb65ba72f66ebe0f": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).type",
       "right": "'int'",
       "verdict": "gap"
     },
@@ -7622,6 +8174,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[42:toSort].indexedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "bd38fed07bdbcf5c": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "bd755310dc7353c2": {
@@ -7782,6 +8342,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.spots.FindIndex(s => s.Total == 11).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "c0ebb663a5f34edf": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "c11965df15b365bd": {
@@ -8064,6 +8632,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c6a564bd75c14da7": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "c6ae2fecb1e0c3b2": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -8160,6 +8736,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "c8510127f7e8a01c": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "c8601ca84e3ee519": {
       "left": "False",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -8175,6 +8759,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "c8c871e2c8225ad5": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "c8c9423d04349a57": {
       "left": "<absent>",
@@ -8270,6 +8862,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.bigs.Where(b => b > 4).Average().success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "cb37fd33d71c7eb3": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "cb575a8584c75619": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "cb5aab8612e532ca": {
@@ -8488,6 +9096,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "d1385638a554dded": {
+      "left": "221",
+      "note": "hexdbg-always/net10.0: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 188 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 221, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP. Re-opened (it was 205/176) by the 2026-10-26 struct-copy follow-up rows, which lengthen the program and the statement; same class as before.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "188",
+      "verdict": "expected"
+    },
     "d16fe0224568157d": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda: sharpdbg answers all twelve and netcoredbg answers none. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. sharpdbg answers each with the program's value (it Roslyn-compiles a helper assembly and loads it INTO THE TARGET PROCESS). gap on netcoredbg.",
@@ -8640,6 +9256,14 @@
       "right": "'int?'",
       "verdict": "gap"
     },
+    "d56ea09fc51e1e77": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "d5adc86ab45c2c6e": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
@@ -8784,6 +9408,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "da7393e2f76f8ea2": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).type",
+      "right": "'decimal'",
+      "verdict": "gap"
+    },
     "dae5dec028c0fbfe": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -8888,6 +9520,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "dda49ae4337a2a0e": {
+      "left": "\"error CS1525: Invalid expression term '>'\\n\"",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "ddfedc1891bc15cf": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -8984,6 +9624,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "dfb3312980035aa4": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "dfb699cc7e5e3afd": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -9006,6 +9654,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.spots.FindIndex(s => s.Total == 11).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "e003eab3dbbe6c75": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.spots.Select(s => s).First().result",
+      "right": "'{Linq.Spot}'",
       "verdict": "gap"
     },
     "e01e00b9ef71928d": {
@@ -9094,6 +9750,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "e22d935eac8c7d4c": {
+      "left": "<absent>",
+      "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().type",
+      "right": "'System.DateTime'",
       "verdict": "gap"
     },
     "e268dc9b7396c6cd": {
@@ -9286,6 +9950,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.people.Find(p => p.Age < 30).type",
       "right": "'Linq.Person'",
+      "verdict": "gap"
+    },
+    "e8b7c634355d7041": {
+      "left": "\"error CS1525: Invalid expression term '>'\\n\"",
+      "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price is > 10).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "e901a354b50be862": {
@@ -9704,6 +10376,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "f2057af17bb6f406": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "f27a6c00f7ba4611": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
@@ -9823,6 +10503,14 @@
       "path": ".stops[0].evaluate.youngest.AgePer(0).success",
       "right": "False",
       "verdict": "gap"
+    },
+    "f66eec2de58ce9fa": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.CompareTo(5)).Sum().type",
+      "right": "''",
+      "verdict": "expected"
     },
     "f674333d2b4efd35": {
       "left": "<absent>",
@@ -10008,6 +10696,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "fae2191b34709e58": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0] && s.X > 3).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "fb26828bc249f409": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -10045,6 +10741,14 @@
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "fbb96e51b231bdba": {
+      "left": "False",
+      "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Sum(s => s.Price).success",
       "right": "True",
       "verdict": "gap"
     },
@@ -10094,6 +10798,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Max().result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "fd2e1e8051ce0f16": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the six answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
+      "right": "'{01/02/2026 00:00:00}'",
       "verdict": "gap"
     },
     "fd77262c8d4ec641": {
