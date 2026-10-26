@@ -4957,6 +4957,22 @@ live re-run. `tests/test_diffing.py`: every control passes (208 checks). The cla
 prune were scratch tools (rules over the divergence and the two arms' evaluate records); a row
 no rule claimed was never recorded.
 
+**On the merge with the binder and `GetType` work** (2026-10-26, `33cc036`, the whole suite
+live again, 45 scenarios): two more throws take the shape -- a failed reference cast
+(`InvalidCastException`, no scenario asks one) and `Max`/`Average` over an empty sequence the
+interpretation built (`linq`, always arm: **empty-sequence throw**, 10, `gap` on netcoredbg,
+which cannot evaluate a lambda; 2 superseded entries pruned), with `linq`'s new rows' `lazy`
+(23) and sharpdbg-hint (2) rows in their classes. One row moved for a reason that is not a
+throw: the always arm's `SerializationStackTraceString` budget offer in `nc-exceptionbreakpoint`
+and `nc-nojmcexceptionbreakpoint` now names `SR.get_Word_At` where it named
+`SR.get_StackTrace_InFileLineNumber` -- the 64-call listing budget (question 7 in NEXT.md) runs
+out one call further on after the merge; same cause, same `gap`, re-recorded and the old entry
+pruned. 40 green live; `linq` and those two green once recorded; `threads` (sharpdbg naming a
+thread `<No Name>` that netcoredbg calls `<No name>`, one row) green on a live re-run; and
+`stepping` showed the recorded
+await-continuation race (frame counts only, the program's dispatched-or-inline continuation) on
+three of four runs today, green on the fourth.
+
 ### Patterns and `switch` expressions: nothing recorded moves (2026-10-25, linux-x64)
 
 EVALUATOR.md section 8's "patterns after `is`, and `switch` expressions". No scenario asks a
