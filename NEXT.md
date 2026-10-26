@@ -13,7 +13,7 @@ records `presentationHint`**.
 
 **State on ``5a3f93e``:** `cargo test --release` **549 of 549 green in one full run** (first try,
 after the test-suite fixes below); vscode-smoke **238/238**; `test_diffing` all controls pass;
-**run10 (linux-x64, whole suite): running at session end (see the commit after this one)**. Earlier today: run8 45/45 on `36075b8`, run9
+**run10 (linux-x64, whole suite): 46 of 46 green, no re-run**. Earlier today: run8 45/45 on `36075b8`, run9
 46/46 on `1a3d24e` (`enumerators` new).
 
 **Built and merged today** (each with tests that fail with it off, each answer checked against the
