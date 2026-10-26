@@ -9,7 +9,7 @@
 //!
 //! **The rule, so this file cannot grow into a second CoreLib.** A method belongs here only
 //! if its result is a pure function of values already in hand, fixed by the C# language or
-//! by a documented BCL contract that does not vary with program state. Three families
+//! by a documented BCL contract that does not vary with program state. Four families
 //! qualify and nothing else has been let in:
 //!
 //! * **`ToString()` on a primitive.** The BCL's own contract, and the one a watch window
@@ -22,6 +22,12 @@
 //!   we can answer because we can see that type. A generic type is handed back rather than
 //!   guessed at: `Type.ToString()` spells one `` List`1[System.Int32] `` and this engine
 //!   spells it `List<int>`, and inventing a third spelling would be worse than refusing.
+//! * **Type identity of a value the interpretation holds** (decided by the user 2026-10-25,
+//!   `EVALUATOR.md` section 8, the LINQ intermediates entry): `Object.GetType()` on an object
+//!   the interpretation *built* is the type it built it as, a type handle compared by identity
+//!   with `typeof` -- and nothing wider: not a program object's `GetType()`, not reflection over
+//!   the type value. It lives with the interpreter (`cil::JitIntrinsic::BuiltType`), because
+//!   only the interpreter can see the objects it built.
 //!
 //! **What is deliberately *not* here**, with the reason, because each looks tempting:
 //! `int.Parse` and `string.Format` (culture), `DateTime.Now` and `Environment.TickCount`

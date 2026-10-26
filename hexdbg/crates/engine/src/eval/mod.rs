@@ -498,6 +498,11 @@ fn evaluate_chain_reporting(
     modules: &Modules,
 ) -> Result<(ComPtr<ICorDebugValue>, Option<UninitialisedStatic>)> {
     let (name, mut steps) = phase1_chain(tree, expr)?;
+    // A member of a value whose static type is an interface declaring it is the interface's
+    // (`iterator.Current` on an `IEnumerator`), which the binder binds (2026-10-25).
+    if let Some(answer) = binder::through_interface(tree, expr, frame, modules) {
+        return answer.map(|value| (value, None));
+    }
     // A display's scope: `Count` is `this.Count`, walked as that is.
     if let Some(this) = implicit_this(&name, frame, modules) {
         steps.insert(0, Step::Member(name));

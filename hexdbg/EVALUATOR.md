@@ -3120,8 +3120,8 @@ netcoredbg#239.
    accepted: the answer is the one the program's own code computes -- the interpreter runs
    `Enumerable.Sum`'s real IL over the program's real data, checked against the compiler and
    runtime as every built answer is -- and it changes nothing in the program, which is what a
-   watch re-read at every stop must not do. Not built yet; it is NEXT.md's next evaluator item
-   after the queued binder defects. *Considered and not chosen:* recreating the built iterator in
+   watch re-read at every stop must not do. **Built 2026-10-26** ("Built 2026-10-26 ...
+   `Object.GetType()` on an object the interpretation built", below). *Considered and not chosen:* recreating the built iterator in
    the program and calling `Sum` there (breaks "never made in the program", and the user's own
    lambda has no code in the program to call), and Visual Studio's way, compiling the whole
    expression and running it in the program. **Recorded as a planned phase, not decided:** an
@@ -3149,6 +3149,88 @@ netcoredbg#239.
    interpretation off -- three fail; class-typed inference off; the bare-call walk off; the
    extension fallback, the interface walk and the object-answering lambda off together, the
    three rows they carry probed failing).
+
+   **Built 2026-10-26 (linux-x64): `Object.GetType()` on an object the interpretation built --
+   the user's 2026-10-25 decision above** (`cil/src/memory.rs` `JitIntrinsic::BuiltType`;
+   `cil/src/interp.rs` `invoke_with`; `eval/memory.rs` `jit_intrinsic`, `interface_target`,
+   `implementation_on`). *What.* `Object.GetType()` whose receiver is a `Value::Built` -- an
+   object, array or box this interpretation allocated -- is answered by the interpreter as
+   `Value::TypeHandle` of the type it built the object as (a box's is the value's type, as the
+   CLR's is; an array's is the array type). That is the type value `typeof` already makes, so
+   `source.GetType() == typeof(TSource[])` in `Enumerable.TryGetSpan` compares the two by the
+   identity `same_type` already settles (`Type.op_Equality` reaches `ceq` of two handles, then
+   `isinst RuntimeType` on a handle, as before). It is asked where the admitted JIT placeholders
+   are, after dispatch and on the argument *as it is* (a box, not what it holds); the method is
+   named by `Memory::jit_intrinsic`, the answer computed by the interpreter, because only it can
+   see its heap. Nothing is made or run in the program. **Not answered:** `GetType()` on a
+   program object (`Value::Obj`), which goes on to its body and the program as before -- under
+   `never`, `nums.Sum()` on the program's list still stops at `RuntimeHelpers.GetMethodTable`;
+   on a string the evaluation holds (`Value::Str`) or an expression lambda, which no LINQ path
+   asked; and the type value as a *result* -- `nums.Select(...).GetType()` is refused "it returns
+   a 'System.Type', which is not rendered yet" (no reflection over the value, as decided).
+
+   *A defect it uncovered, fixed* (`interface_target`): past `GetType()`, `Max`/`Min` call
+   `TMinMax.Compare(x, value)` -- a `constrained.` call of a **static abstract interface member**
+   (`IMinMaxCalc<T>.Compare`), and `double`'s and `decimal`'s reach `INumberBase<double>.IsNaN`
+   and `IAdditionOperators<decimal>.op_Addition` the same way. An implicit implementation of a
+   static member is a plain *static* method of the same name and parameters, never `virtual`;
+   the walk accepted only virtual methods, found nothing, and the call was refused on the
+   interface method's missing body. A static interface member is now implemented by a static
+   method (an explicit one was already found through `MethodImpl`, which is why `int`'s `Sum`,
+   explicit throughout, already ran).
+
+   *Checked against the runtime.* Every answer below is the .NET 10 runtime's, from the corpus's
+   own locals (`difftest/corpus/Linq`, new sources `bigs` `long[]`, `ratios` `List<double>`,
+   `prices` `decimal[]`, `maybes` `int?[]`) and a scratch copy of the corpus types run with the
+   .NET 10 SDK; under `onRequest` (REPL) and `always`: `nums.Select(x => x * 2).Max()` 18,
+   `.Min()` 2, `.Sum()` 50; `nums.Where(n => n > 2).Sum()` 24, `.Average()` 6;
+   `nums.Where(n => n > 3).Max()` 9; `nums.Take(2).Sum()` 8, `.Max()` 5; `nums.Skip(1).Average()`
+   5; `people.Select(p => p.Age).Max()` 41, `.Average()` 34; `words.Select(w => w.Length).Max()`
+   7; `bigs.Where(b => b > 4).Sum()` 3000000012, `.Max()` 3000000000, `.Min()` 5, `.Average()`
+   1000000004; `bigs.Skip(1).Sum()`/`Max()`/`Min()`/`Average()` 12/7/5/6;
+   `ratios.Where(r => r > 1).Sum()` 3.75, `.Max()` 2.25, `.Min()` 1.5, `.Average()` 1.875;
+   `prices.Skip(1).Sum()` 12.25, `.Max()` 10, `.Min()` 2.25, `.Average()` 6.125 (decimal); an
+   empty sequence's `Sum()` 0, and its `Max()`/`Min()`/`Average()` (int, double, decimal) the
+   program's own `InvalidOperationException` ("Sequence contains no elements"), presented as a
+   throw is presented today. The selector overloads (`people.Where(p => p.Age > 30).Sum(p =>
+   p.Age)` 75, `.Average(p => p.Age)` 37.5) ask no span question and answered before. A built
+   *array* answers `int[]`, so `new int[] { 4, 6 }.Sum()` now takes the span path and stops at
+   the held `GetArrayDataReference` placeholder (question 1) instead of at `GetType()`.
+
+   *What still refuses, by name.* `nums.OrderBy(n => n).Max()`/`.Sum()` get past `GetType()` and
+   stop at the recorded delegate comparison in the ordered iterator's enumeration ("comparing a
+   lambda from this expression rather than a delegate the debuggee holds with an object
+   reference") -- answering that comparison (an expression lambda is a new delegate, so never
+   reference-equal to one the program holds) is a separate decision, not taken here.
+   `prices.Where(p => p > 2)` stops inside the lambda (a decimal parameter is read on its own
+   only as a C# primitive). The `int?` operators never bind: `maybes.Take(3)` is CS0411 "cannot
+   be inferred", where C# infers `int?` from an `int?[]` -- a binder inference defect over a
+   `Nullable<T>` element, not this increment's (and the nullable operators never ask `GetType()`).
+   Under `never` every chain still stops at its first link (`CurrentManagedThreadId`), as
+   recorded.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains 23 rows (int, long, double, decimal and
+   `int?` sources, an empty sequence); sixteen classes, all fingerprinted: the always arm's
+   answers `gap` on netcoredbg (split by netcoredbg's failure: its lambda parse, a bare HRESULT
+   for an operator over an array, the recorded `TargetParameterCountException` on
+   `nums.Take(2).Sum()`, a row that moved with `nums.Select(n => n * 2).Sum()`); the empty
+   sequence's throws `gap` on netcoredbg; the three refusals above `gap` on hexdbg; the onRequest
+   arm's watch rows offer `CurrentManagedThreadId`, `expected` (the mode's contract); the
+   breakpoint line re-opened by the longer statement, `expected`; the new locals' collection
+   views and paging hints, `gap` as recorded. `collections`, `views`, `nodeviews`, `basics`,
+   `generics`, `nc-evaluate`: green live, nothing moved.
+
+   *Tests.* `cargo test` 513 -> **515** (`--no-fail-fast` under three agents' load: 512 passed
+   and three failed that pass alone -- `children`'s found-late timing, `procs` before this
+   worktree had built `vscode-smoke/debuggee`, and `step_returns` when two of its tests built
+   the `Returns` corpus at once): `cil` +1 (`get_type_on_an_object_we_built_is_its_type_and_on_a_program_object_is_not_answered`:
+   a built object and a built array against `ldtoken`, and a program object not answered),
+   `tests/built_chains.rs` +1 (`sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter`:
+   the table above under `onRequest` and `always`, the empty sequence's throws, the built
+   array's next wall, the type value not shown, `never`'s program-object wall) and two adjusted
+   (the old `GetMethodTable` assertion; `people.Select(p => p.Age).Max()` now answers). Each fails
+   with its change switched off (checked: `BuiltType` off -- both fail; the static-member match
+   off -- the `Max`/`Min` rows fail).
 
    **Built 2026-10-24 (linux-x64): `nameof` and `default`** (`eval/names.rs`; `eval/fold.rs`
    `Default`, `is_default_literal`, `default_operand`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s
@@ -3278,7 +3360,8 @@ netcoredbg#239.
    index into `new int[3]` and C# reads as a jagged array's (invalid) rank specifier: found by the
    compiler check, refused with its sentence (`(new int[3])[2]` is the index, 0). An index past
    the end is the program's IndexOutOfRangeException sentence. `new[] { 1, 2, 3 }.Sum()` stops at
-   `Sum`'s `GetType()` wall (the LINQ entry). *Not built*: multi-dimensional and jagged
+   `Sum`'s `GetType()` wall (the LINQ entry); since 2026-10-26 `GetType()` answers `int[]` and it
+   stops at the span path's `GetArrayDataReference` instead. *Not built*: multi-dimensional and jagged
    creation, an array as a call's argument (it is the end of its own chain there, so refused),
    object creation (`new T(...)`), collection initializers.
 
@@ -3414,6 +3497,118 @@ netcoredbg#239.
    `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` green live,
    untriaged 0 in every pairing: no scenario asks a pattern or a `switch` expression, and the
    lexer, `as` and fold changes moved no recorded row. No scenario was added, as for the staples.
+
+   **Built 2026-10-25 (linux-x64): the binder's four defects** (NEXT.md, "Found 2026-10-25";
+   `eval/binder.rs` `boxing_targets`/`boxing_for`/`to_stack_boxed`, `candidates_on_type`,
+   `continue_chain_typed`/`interface_declaring`/`through_interface`, `cast_to`/
+   `conversion_exists`/`primitive_cast_of_object`; `eval/getter.rs` `read_instance`;
+   `eval/memory.rs` `is_instance_of`; `cil` `Interpreter::build_box`; one hook in `eval/mod.rs`
+   `evaluate_chain_reporting`). Measured on corpus `Basics` (`probe`) and `Enumerators`
+   (`current`); four refusals where C# answers, none of them a decision.
+
+   *1. Boxing in argument conversion* (§10.2.9). A value type -- a C# primitive computed or
+   held by the program, a struct, a struct copy -- now reaches `object`, `System.ValueType` and
+   every interface its type implements (a primitive asked as its framework struct, `Int32`'s
+   rows), where `base_type_names` had deliberately listed nothing ("a value type reaches
+   `object` only by boxing, which is an allocation"). The allocation is the **interpretation's**:
+   `to_stack_boxed` boxes the argument in the call's own heap (`Interpreter::build_box`, what
+   `box` makes), so nothing is made in the program and a call made in the program that is handed
+   the box refuses it as an object the evaluation built (question 8's rule, unchanged).
+   `Basics.Probes.Id<object>(7)` was a false CS1503; it answers 7. **Question 3 is not widened:**
+   a struct reaching an *interface* parameter was already applicable and keeps its path (handed
+   on as the struct; boxed at a `callvirt` by the interpreter, by step 5 in a made call); only the
+   newly admitted `object`/`System.ValueType` targets box a struct, and they box it in the
+   interpretation. Betterness learnt the boxing case of §12.6.4.7: `F(long)` beats `F(object)` for
+   an `int` (the primitive converts to the boxing target, nothing converts back), against an
+   interface the primitive does not implement neither is better (CS0121), and of two reference
+   targets `object` is the worse. A box a method *returns* is now read at the type it holds,
+   not at the `object` the signature declares (`returned`, `carry_value`, `getter::interpret_on`):
+   it was "it returns a 'object', which is not rendered yet" for every boxed result.
+
+   *2. Casts to reference types* (§12.9.7). `(object)5`, `(IEnumerable)numbers`,
+   `((string)o).Length` were the Phase 1 catch-all: `walk` read no cast, and the fold takes only
+   C# primitive targets. A cast whose target is not a C# primitive (or is `string` with links after
+   it) is now a chain root, `Root::Cast`; a top-level `(string)x` the fold hands back is
+   `evaluate_operator`'s. The answer, reading types and running nothing: a reference whose
+   runtime type converts to `T` is the same live value, and the rest of the chain is **bound on
+   `T`**; a null is a null of `T`; a primitive boxed to `object`, `System.ValueType` or one of its
+   interfaces is carried as the value at the static type `T` (`Carried::Typed` with a type that
+   is not `T?`), shown as the value at its own type -- as a box a call returns is shown -- and
+   boxed again (in the interpretation) where it is passed; a reference whose runtime type does
+   not convert is `the cast threw System.InvalidCastException`, the program's answer in the
+   shape every throw has today; and where **no conversion exists between the static types** it
+   is the compiler's CS0030 in its words (`conversion_exists`: implicit either way, or an
+   interface against a class that could implement it -- a sealed class, an array, a string or a
+   struct only to what it implements; a walk that cannot finish says "exists", so CS0030 is
+   claimed only where proved). The operand's static type is `declared_type`'s; with none, the
+   runtime type stands in for the check. *Refused by name, not built:* a cast to a value type
+   (an unboxing, `(int)o`, or an explicit conversion to an enum or struct), and boxing a struct
+   by a cast (a box of a copy). *Found and fixed on the way:* `is_instance_of` knew
+   `System.Array`'s interfaces but not a vector's `IList<T>` family, so `numbers is IList<int>`
+   answered **false** -- a wrong answer -- and the cast said CS0030.
+
+   *3. `System.Array`'s members on an array* (§17.2.2). `candidates_on_type` started its walk at
+   the array type, which has no class, and found nothing: `numbers.GetEnumerator()` was "'int[]'
+   does not contain a definition". The walk now starts at `System.Array` (`this` is still the
+   array), and `getter::read_instance` reads an array's properties on `System.Array`'s class:
+   `Rank`, `LongLength`, `GetLength(0)`, `GetUpperBound(0)`, `IsFixedSize`, `SyncRoot`,
+   `Clone()`, `Equals` answer under `onRequest`/`always`; under `never` those whose IL reaches
+   `RuntimeHelpers.GetMethodTable` or `NativeLength` are refused at that placeholder, by name.
+   `numbers.GetEnumerator()` itself builds an `ArrayEnumerator` and is refused as every object
+   the interpretation built is (stage 2, not decided); `numbers.GetEnumerator().MoveNext()` is
+   `true`.
+
+   *4. Member lookup by the static type* (§12.8.7). `iterator.Current` on an `IEnumerator` local
+   holding a compiler-generated iterator was refused "does not contain a field named
+   'Current'": the iterator implements it explicitly, as `System.Collections.IEnumerator.Current`,
+   and every lookup was by name on the runtime type. The chain walk now carries the **static
+   type** of what it holds where it is known -- a local's or parameter's declared type
+   (`name_declared_type`, the patterns work's `declared_slot_type`), a cast's target -- and
+   follows it link by link from declarations (`static_step`). Where it is an interface that (or
+   whose base interfaces, `interface_levels`) declares the member, the member is bound on the
+   interface and the call dispatches through the interface map (`interface_target`, which
+   already followed `MethodImpl`s): `get_Current` for a property, the method for a call.
+   Elsewhere the lookup is on the runtime type, as before -- including the leniency that answers
+   `((object)text).Length` where C# says CS1061 (recorded, unchanged). A Phase 1 member chain
+   that needs this (`iterator.Current` has no call in it) is handed to the binder by
+   `through_interface`, the one hook in `eval/mod.rs`; any other chain takes the Phase 1 walk
+   exactly as before. `boxed.Current` (a `List<int>.Enumerator` the program boxed) answered 4
+   through the struct's public `Current`; it is `IEnumerator.Current` now, still 4, and the box
+   that getter makes is read as the `int` it holds.
+
+   *Checked against the compiler.* Every expression in the two tests (76 rows, with the
+   refusals) was compiled and run with the .NET 10 SDK on a copy of the corpus types, the
+   CS0030/CS1503 sentences read off the build: every value, type and refusal agrees, the
+   InvalidCastException rows included (the runtime's own message, "Unable to cast object of
+   type 'Basics.Node' to type 'System.String'.", is not reproduced: the refusal names the
+   exception, as a call's throw is named).
+
+   *Found, not fixed.* `numbers.GetValue(2)` under `onRequest`/`always` is still "it returns a
+   'object', which is not rendered yet" -- its `InternalGetValue` is made in the program, and a
+   made call's `object` return holding a box is read unboxed; `numbers.LongLength` and
+   `ArrayEnumerator.MoveNext` under `never` refuse with a bare `QueryInterface failed:
+   E_NOINTERFACE` (an `Unsafe.As<RawArrayData>` read of an array object), an interpreter
+   message that names no cause; `((object)5) + 1` is still the Phase 1 sentence where C# says
+   CS0019.
+
+   *5. A nullable type argument* (§12.6.3; found 2026-10-26 by the `Object.GetType()` work on
+   corpus `Linq`'s `maybes`, an `int?[]`). `bind`'s inference unified `TSource` with `int?` from
+   the array's `IEnumerable<int?>` and then asked `named_type_of` for a live type of that name,
+   which it has none for, so `maybes.Take(3)` -- and every LINQ operator over `int?` -- was
+   CS0411. `inferred_type_of` builds `System.Nullable<T>` over `T`'s type; any other constructed
+   name is still not inferred. Under `always` `maybes.Take(3).Sum()`/`.Max()` compute the
+   program's 12 and 8 but render as the `Nullable<int>` copy they are, `{12}` -- a presentation
+   gap of struct copies, triaged `gap`; `maybes.Where(m => m > 100).Max()` now stops at the
+   lambda's `int?` parameter (a lifted comparison over a Nullable parameter is not built),
+   `gap`; under `onRequest` all three are offered at `CurrentManagedThreadId` like every
+   neighbouring chain, `expected`. `tests/nullable_inference.rs` +1, all three modes, failing
+   with `inferred_type_of` switched off (CS0411 under `never`, the first mode run).
+
+   *Tests.* `tests/binder_basics.rs` +3 (boxing, 18 rows; `System.Array`'s members, 15; casts,
+   34) and `tests/enumerators.rs` +1 (9 rows, the file the corpus's header already named), all
+   three `funcEval` modes; each fails at its own measured row with its change switched off
+   (checked: `Basics.Probes.Id<object>(7)`, `numbers.GetLength(0)`, `(object)5`,
+   `iterator.Current`, each under `never`, the first mode run).
 
 ## 9. Kick-off checklist, 2026-09-11
 
