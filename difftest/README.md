@@ -4900,7 +4900,8 @@ answer's hint, as the adapter sent it, `attributes` sorted (`capture._presentati
 `customUIVisualizers: []` (a vsdbg extension field) in every answer's hint, which says nothing.
 Absent stays absent: netcoredbg sends no hint at all, and that is a divergence, not an
 agreement about nothing. `variables` rows' hints are not recorded (their `lazy` offers are
-judged on the row's value, and no throw reaches a listing). Six negative controls in
+judged on the row's value, and no throw reached a listing; since a throwing getter's row takes the
+throw shape, below, its value carries the shape too). Six negative controls in
 `tests/test_diffing.py` (recorded, sorted, absent and empty dropped, a throw against no hint and
 against an offer caught at the hint, an empty member no answer and a full one compared).
 
@@ -4973,6 +4974,52 @@ thread `<No Name>` that netcoredbg calls `<No name>`, one row) green on a live r
 `stepping` showed the recorded
 await-continuation race (frame counts only, the program's dispatched-or-inline continuation) on
 three of four runs today, green on the fourth.
+
+#### The three that were still refusals: a getter's row, a lambda's body, a type initializer (2026-10-26, linux-x64)
+
+`EVALUATOR.md` §8 question 4 named three places a throw was still a refusal; all three now take
+the throw shape. **A property row whose getter throws** is answered as Visual Studio shows one --
+`'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'`, the
+row's full expression (Roslyn's `ResultProvider`, `Resources.ExceptionThrown`, the C# result
+formatter's public source), typed, `failedEvaluation` on the wire, opening to the exception where
+the program holds one -- where it read `<unavailable: the getter threw ...>`; under `onRequest` a
+getter a call away stays an offer. **A lambda's body that throws** is raised at the `Invoke`
+(`cil::Memory::delegate_threw`, built the same day by the lifted `int?` work and reused, not
+duplicated); the catch rule's refusal around `Person.Apply` is unchanged. **A type initializer
+that throws** is the program's `TypeInitializationException`, opened to and held for the session.
+
+**What the oracles send for a throwing getter's row**, read off the wire (`DIFFTEST_DAP_LOG`,
+`members`): netcoredbg runs the getter and shows the exception as the value
+(`{System.InvalidOperationException}`, type the exception's, expandable, an `evaluateName`, no
+hint); sharpdbg shows the exception's `ToString()` -- type, message, stack trace with the source
+path -- typed and expandable, no hint on a row. `variables` rows' hints are still not captured;
+the row's value carries the shape.
+
+**Corpus and rows.** `corpus/Members` gains `Raising` (`Refused` constructs and throws, `Quotient`
+divides by zero, `Loaded` calls a P/Invoke whose library is absent) under `Raised.Getters`, the
+local declared last so no recorded local moves, and one level down so the scenario's depth
+captures the throwing rows' shape and not every exception's fields (the exception scenarios'
+subject; at depth they were 50-odd rows of `_ipForWatsonBuckets`, `TargetSite` and the like per
+pairing). `members` evaluates `raised` and the three getters; `linq` adds
+`nums.Select(n => 10 / (n - n)).First()`. No scenario reaches a throwing type initializer.
+
+**Triage** (from a dump of the merged tree, fingerprinted, one note per class): the recorded
+classes where the cause is the same -- the 52-entry oracle throw class for the getters' evaluates
+(netcoredbg vs sharpdbg, `gap`), no hint where both arms say it raised (`gap` on netcoredbg), the
+throw's result text (`gap` on netcoredbg), the onRequest offer of `Loaded` and its `lazy` hint
+(`expected`) -- and five new classes: **the row's form of the throw** (hexdbg's sentence against
+netcoredbg's exception-as-the-value, `gap` on netcoredbg); **the oracles' row values**
+(netcoredbg's `{T}` against sharpdbg's `ToString()`, neither Visual Studio's text, `gap`); **no
+object for an interpreter-raised throw** (`Refused`, `Quotient`: nothing ran in the program, so no
+`namedVariables` where netcoredbg expands 26 members; `gap` on hexdbg -- Visual Studio, which
+func-evals the getter, would open one); **no count on a throw's reference** (`Loaded` under
+`always` opens to the program's `DllNotFoundException` but sends no `namedVariables`; `gap` on
+hexdbg, small); and for linq's row, **netcoredbg cannot parse a lambda** against hexdbg's offer
+(`onRequest`, `expected`), hexdbg's throw (`always`, `gap` on netcoredbg) and sharpdbg's
+`error: Evaluation threw System.DivideByZeroException` (`gap` on netcoredbg). The `linq` rows of
+`youngest.Apply(...)` keep their recorded refusal. `graphs`' four `ReturnType`/`ReturnParameter`
+entries that read `<unavailable: the getter threw System.NotImplementedException>` are no longer
+reached (green before and after).
 
 ### Patterns and `switch` expressions: nothing recorded moves (2026-10-25, linux-x64)
 
