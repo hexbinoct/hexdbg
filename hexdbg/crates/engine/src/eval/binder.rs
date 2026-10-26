@@ -2167,6 +2167,13 @@ fn unify(pattern: &str, concrete: &str, out: &mut Vec<(usize, String)>) -> bool 
         out.push((index, concrete.to_string()));
         return true;
     }
+    // An array parameter, `!!0[]`: §12.6.3.9/.10 infer from an argument that is an array of
+    // the same rank by its element type, so `Array.FindIndex(prices, p => p > 2)` fixes `T`
+    // from a `decimal[]` in the first phase. Split on the outermost rank, which the rendered
+    // name spells last (`int[][]` is an array of `int[]`); a different rank is not this type.
+    if let Some((element, rank)) = split_array(pattern) {
+        return split_array(concrete).is_some_and(|(c, r)| r == rank && unify(element, c, out));
+    }
     match (split_generic(pattern), split_generic(concrete)) {
         (Some((ph, pargs)), Some((ch, cargs))) => {
             ph == ch && pargs.len() == cargs.len() && pargs.iter().zip(&cargs).all(|(p, c)| unify(p, c, out))
@@ -2177,6 +2184,18 @@ fn unify(pattern: &str, concrete: &str, out: &mut Vec<(usize, String)>) -> bool 
         (None, None) => pattern == concrete,
         _ => false,
     }
+}
+
+/// `"int[,]"` -> `("int", 2)`, `"int[][]"` -> `("int[]", 1)`: an array name's element and its
+/// outermost rank, and `None` for a name that is not an array.
+fn split_array(name: &str) -> Option<(&str, usize)> {
+    let inner = name.strip_suffix(']')?;
+    let open = inner.rfind('[')?;
+    let commas = &inner[open + 1..];
+    if !commas.chars().all(|c| c == ',') || open == 0 {
+        return None;
+    }
+    Some((&name[..open], commas.len() + 1))
 }
 
 /// `"IEnumerable<int>"` -> `("IEnumerable", ["int"])`, and `None` for a name with no
@@ -2381,8 +2400,64 @@ fn declared_chain_type(expr: &Expr, params: &[(String, LambdaParamType)], module
             let ty = declared_chain_type(receiver, params, modules)?;
             declared_member_type(&ty, name, modules)
         }
+        ExprKind::Invoke { .. } => lambda_call_type(expr, params, modules),
         _ => None,
     }
+}
+
+/// The type of an instance call in a lambda body, `p.ToString()` or `p.Name.Substring(1)`,
+/// **by the declaration it binds to, never by running it** (§12.6.3.7's output type
+/// inference, found 2026-10-26: `prices.Select(p => p.ToString())` was CS0411 because a call
+/// had no type here). The receiver is any typed piece of the body -- a parameter of either
+/// kind, a member chain, another call -- and each argument is typed the same way. The
+/// candidates are the receiver type's own non-generic instance methods of the name (a
+/// primitive's are its framework struct's, `int.ToString()` is `System.Int32`'s) whose
+/// parameters take the arguments by identity or an implicit numeric conversion, and they
+/// must agree on one return type. Anything else -- an extension method, a generic method, a
+/// named argument, overloads that would need §12.6.4's betterness to choose between, `void` --
+/// is `None`: the type argument stays unfixed and the call is refused with CS0411, not bound
+/// to a guess.
+fn lambda_call_type(expr: &Expr, params: &[(String, LambdaParamType)], modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let ExprKind::Invoke { callee, args } = &expr.kind else { return None };
+    let ExprKind::Member { receiver, name, type_args, null_conditional: false } = &callee.kind else { return None };
+    if !type_args.is_empty() || args.iter().any(|a| a.name.is_some() || a.modifier.is_some()) {
+        return None;
+    }
+    let receiver = class_type(&lambda_expression_type(receiver, params, modules)?, modules).ok()?;
+    let arg_types = args
+        .iter()
+        .map(|a| types::type_name(&lambda_expression_type(&a.value, params, modules)?, modules).ok())
+        .collect::<Option<Vec<String>>>()?;
+    let all = candidates_on_type(&receiver, name, modules);
+    let fitting: Vec<&Candidate> = all
+        .iter()
+        .filter(|c| !c.is_static && c.method_arity == 0 && c.shape.len() == arg_types.len())
+        .filter(|c| c.shape.iter().zip(&arg_types).all(|(param, arg)| param == arg || implicit_between(arg, param)))
+        .collect();
+    let (first, rest) = fitting.split_first()?;
+    let ty = return_type(first, &[], modules).ok()??;
+    let name_of = |t: &ComPtr<ICorDebugType>| types::type_name(t, modules).ok();
+    let agreed = rest.iter().all(|c| return_type(c, &[], modules).ok().flatten().is_some_and(|t| name_of(&t) == name_of(&ty)));
+    agreed.then_some(ty)
+}
+
+/// A piece of a lambda body's type, as a live type: a member chain or a call by its
+/// declarations ([`declared_chain_type`]), else an operator, literal or primitive parameter by
+/// C#'s promotion rules, as the framework struct of the primitive it is.
+fn lambda_expression_type(expr: &Expr, params: &[(String, LambdaParamType)], modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    if let Some(ty) = declared_chain_type(expr, params, modules) {
+        return Some(ty);
+    }
+    let primitives: Vec<(String, CsType)> = params
+        .iter()
+        .filter_map(|(n, t)| match t {
+            LambdaParamType::Primitive(ty) => Some((n.clone(), *ty)),
+            LambdaParamType::Declared(_) => None,
+        })
+        .collect();
+    let leaf = |e: &Expr| declared_chain_type(e, params, modules).and_then(|t| cs_type(&types::type_name(&t, modules).ok()?));
+    let (ty, _) = lambda_body_type_with(expr, &primitives, &leaf)?;
+    named_type_of(ty.name(), modules)
 }
 
 /// The type a member of `ty` is declared with: an instance or static field's type, a
@@ -5295,6 +5370,28 @@ mod tests {
         assert_eq!(substitute("Func<!!1, !!10>", &inferred), "Func<int, !!10>");
         assert_eq!(placeholders("Func<!!1, !!10>"), vec![1, 10]);
         assert_eq!(unfixed("Func<!!1, !!10>", &inferred), vec![10]);
+    }
+
+    /// §12.6.3.10: `T[]` against an array of the same rank infers from the element type, the
+    /// outermost rank first; another rank, or no array at all, infers nothing (2026-10-26,
+    /// `Array.FindIndex(prices, p => p > 2)` was CS0411).
+    #[test]
+    fn an_array_parameter_infers_from_an_array_of_the_same_rank() {
+        let infer = |pattern: &str, concrete: &str| {
+            let mut out = Vec::new();
+            unify(pattern, concrete, &mut out).then_some(out)
+        };
+        assert_eq!(infer("!!0[]", "decimal[]"), Some(vec![(0, "decimal".to_string())]));
+        assert_eq!(infer("!!0[]", "int?[]"), Some(vec![(0, "int?".to_string())]));
+        assert_eq!(infer("!!0[]", "int[][]"), Some(vec![(0, "int[]".to_string())]));
+        assert_eq!(infer("!!0[][]", "int[][]"), Some(vec![(0, "int".to_string())]));
+        assert_eq!(infer("!!0[,]", "int[,]"), Some(vec![(0, "int".to_string())]));
+        assert_eq!(infer("List<!!0>[]", "List<string>[]"), Some(vec![(0, "string".to_string())]));
+        assert_eq!(infer("!!0[]", "int[,]"), None);
+        assert_eq!(infer("!!0[,]", "int[]"), None);
+        assert_eq!(infer("!!0[]", "List<int>"), None);
+        assert_eq!(split_array("Dictionary<int, string[]>"), None);
+        assert_eq!(split_array("[]"), None);
     }
 
     /// The placeholder a method's own type parameter renders as has to be something no
