@@ -1315,10 +1315,22 @@ netcoredbg#239.
      `null_conditional::a_call_through_a_types_doubted_static_is_not_presented_as_a_throw`,
      which fails with the fix off).
 
-   The harness (difftest/README.md, "A throw answered as a throw"): the throw rows now agree
-   with netcoredbg on `success` and `type` and differ only in `.result` (44 rows, gap on
-   netcoredbg, whose result is the exception as the value with no hint); 12 doubted-static
-   rows offered; 187 superseded refusal-shape entries pruned.
+   The harness (difftest/README.md, "A throw answered as a throw, and `presentationHint` in the
+   capture"; merged and re-triaged 2026-10-26 against fresh captures): the throw rows agree
+   with netcoredbg on `success` and `type` and differ in `.result` (59 rows, gap on netcoredbg,
+   whose result is the exception as the value) and, since the capture records
+   `presentationHint` (the user's decision, 2026-10-26), in the hint netcoredbg never sends
+   (97 rows, gap on netcoredbg, netcoredbg#239); an onRequest offer's `lazy` hint is
+   `expected` (159); the doubted-static rows are offered; 283 superseded refusal-shape
+   entries pruned by rule (the patch's own prune of 187, judged against pre-merge captures,
+   was not taken).
+
+   **Also since the merge (2026-10-26):** a walked view's indexer that throws
+   (`walked::threw`) is a typed throw, as the patch made it; a `switch` expression with no
+   matching arm is the program's `System.Runtime.CompilerServices.SwitchExpressionException`
+   as a typed throw (`patterns.rs`, was its sentence as a message -- whole and as an operand,
+   `tests/patterns.rs`); an index past the end of an array the evaluation built is the
+   program's `IndexOutOfRangeException` (`built_chains.rs`).
 
    **Decided here, and open to the user:** `type` is the exception's type alone. vsdbg's is
    `int {System.Exception}`, the expression's static type and then the exception's; hexdbg's
@@ -1329,10 +1341,9 @@ netcoredbg#239.
    (`cil::Memory::invoke_delegate`) carries an untyped error; a type initializer that throws
    (`running the type initializer of 'T' threw ...`) is still a refusal, remembered per
    session as text; a property *row* in a `variables` listing whose getter throws still reads
-   `<unavailable: ...>`, a listing not being an evaluation the user asked for; and the
-   difftest capture does not record `presentationHint`, so the harness sees `success`,
-   `result` and `type` and the engine's tests (`hexdbg/tests/throws.rs`, over the wire) see
-   the hint.
+   `<unavailable: ...>`, a listing not being an evaluation the user asked for. (The difftest
+   capture records an `evaluate` answer's `presentationHint` since 2026-10-26; the engine's
+   tests, `hexdbg/tests/throws.rs`, see it over the wire.)
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —
@@ -3377,7 +3388,9 @@ netcoredbg#239.
    `SwitchExpressionException`'s own sentence ("Non-exhaustive switch expression failed to
    match its input."), carried as an `Error::Message` as a read through a null is -- **for the
    presentation work** (d249c41, not in this branch's base when it was written), which owns how
-   a throw is answered.
+   a throw is answered. **Since 2026-10-26** it is that work's typed throw
+   (`System.Runtime.CompilerServices.SwitchExpressionException`, section 8 question 4),
+   answered as a throw whether the switch is the whole expression or an operand.
 
    *Not built, refused by name:* positional patterns (`(1, 2)`, `Point(1, 2)` -- `Deconstruct` or
    `ITuple`), list and slice patterns, a parenthesised designation (`var (a, b)`). *Also
