@@ -392,11 +392,12 @@ impl PrimError {
 }
 
 impl PrimError {
-    /// The exception the program would raise, for the two that are not compile errors.
+    /// The exception the program would raise, for the three that are not compile errors.
     pub fn thrown_type(&self) -> Option<&'static str> {
         match self {
             PrimError::DivideByZero => Some("System.DivideByZeroException"),
             PrimError::Overflow => Some("System.OverflowException"),
+            PrimError::NoValue => Some("System.InvalidOperationException"),
             _ => None,
         }
     }

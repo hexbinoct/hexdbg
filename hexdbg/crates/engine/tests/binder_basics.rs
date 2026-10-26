@@ -161,6 +161,11 @@ fn array_members() -> Vec<(&'static str, std::result::Result<(String, String), S
         ("numbers.Equals(numbers)", ok("true", "bool"), true),
         ("numbers.Equals(names)", ok("false", "bool"), true),
         ("numbers.GetEnumerator().MoveNext()", ok("true", "bool"), false),
+        // `GetValue` returns the box `InternalGetValue` (made in the program) hands it, read at
+        // the type it holds (2026-10-26; it was "it returns a 'object', which is not rendered
+        // yet"). The .NET 10 runtime: 4, a System.Int32.
+        ("numbers.GetValue(2)", ok("4", "int"), false),
+        ("numbers.GetValue(2).ToString()", ok("\"4\"", "string"), false),
     ]
 }
 
@@ -175,6 +180,19 @@ fn an_arrays_members_are_system_arrays() {
                 assert!(why.contains("is not evaluated") && !why.contains("does not contain a definition"), "{expression} under never: {why}");
             } else {
                 assert_eq!(got, expected, "{expression} under {mode}");
+            }
+        }
+        // Under `never`, `LongLength`'s `Unsafe.As<RawArrayData>(this).Length` is refused in
+        // words, where it was a bare "QueryInterface failed: E_NOINTERFACE" (2026-10-26).
+        if mode == "never" {
+            for expression in ["numbers.LongLength", "numbers.GetEnumerator().MoveNext()"] {
+                let why = stop.answer(expression).expect_err(expression);
+                assert!(
+                    why.contains("reading 'System.Runtime.CompilerServices.RawArrayData.Length'")
+                        && why.contains("an 'Unsafe.As' reinterpretation of its memory")
+                        && !why.contains("E_NOINTERFACE"),
+                    "{expression} under never: {why}"
+                );
             }
         }
         // `Array.GetEnumerator()` builds an `ArrayEnumerator` in the interpretation, which is
@@ -240,6 +258,13 @@ fn casts() -> Vec<Row> {
         // box again where `object` is taken.
         ("Probes.Id<int>((object)5)", refused("'Probes.Id<int>((object)5)' is not evaluated: argument 1: cannot convert from 'object' to 'int'")),
         ("Probes.Id<object>((object)5)", ok("5", "int")),
+        // `object` has no operator but reference equality and concatenation with a string: the
+        // compiler's CS0019 and CS0023, word for word (2026-10-26; the Phase 1 catch-all).
+        ("((object)5) + 1", refused("Operator '+' cannot be applied to operands of type 'object' and 'int'")),
+        ("1 + (object)5", refused("Operator '+' cannot be applied to operands of type 'int' and 'object'")),
+        ("((object)5) == 5", refused("Operator '==' cannot be applied to operands of type 'object' and 'int'")),
+        ("((object)5) > 1", refused("Operator '>' cannot be applied to operands of type 'object' and 'int'")),
+        ("-(object)5", refused("Operator '-' cannot be applied to operand of type 'object'")),
         // An unboxing is a cast to a value type, not built: refused by name, never answered by
         // a numeric conversion (`(long)(object)5` throws in C#).
         (

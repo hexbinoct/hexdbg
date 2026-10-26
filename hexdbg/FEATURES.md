@@ -81,10 +81,13 @@ answers need no code to run in the program at all. When something does need the 
 `always`.
 
 What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
-`checked` rules, casts between numeric types and to reference types (`(object)5`,
+`checked` rules, lifted operators over nullable values (`someInt > 3`, `noneInt + 1` is
+`null`, `someInt ?? 0`, `(int)someInt`; an `int?` lambda parameter, `maybes.Where(m => m >
+100)`, with its `HasValue` and `Value`), a nullable result shown as its value or `null`,
+casts between numeric types and to reference types (`(object)5`,
 `((IEnumerable)numbers).GetEnumerator()`; a failed one is InvalidCastException or C#'s CS0030),
 boxing a value where `object` or an interface is taken (`Id<object>(7)`), `System.Array`'s
-members on an array (`numbers.Rank`, `GetLength(0)`), members of the interface a variable is
+members on an array (`numbers.Rank`, `GetLength(0)`, `GetValue(2)`), members of the interface a variable is
 declared as (`iterator.Current` on an `IEnumerator`), string concatenation and interpolation, `?.`
 `?[ ]` `??`, `?:`, user-defined operators and conversions, method calls with overload resolution
 and generic inference, extension methods, lambdas, LINQ chains (`people.Where(p => p.Age >
@@ -102,8 +105,9 @@ tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
 iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-after an `OrderBy` (a delegate comparison inside the sorted iterator); an `int?` result renders as
-its struct (`{12}`); a lambda that answers a struct (`spots.Select(s => s)`); `Span<T>`
+after an `OrderBy` (a delegate comparison inside the sorted iterator); a lambda that answers a
+struct (`spots.Select(s => s)`) or a nullable (`maybes.Select(m => m + 1)`), or passes a
+nullable on to a call; a cast to a nullable type (`(long?)x`); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast.

@@ -300,9 +300,10 @@ fn a_decimal_lambda_parameter_is_read_as_the_decimal_it_is() {
         if mode != "never" {
             stop.check(mode, table);
         }
-        // An `int?` parameter is a lifted operand since the merge of the lifted operators
-        // (2026-10-26; it was refused by its type's name, `tests/lifted.rs`); .NET 10 answers 2.
-        assert_eq!(stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)"), Ok(("2".to_string(), "int".to_string())), "{mode}");
+        // An `int?` parameter, refused by its type's name here until the lifted operators
+        // (2026-10-26, `lifted.rs`): `m > 5` is the lifted comparison, and 8 is at index 2.
+        // Another struct is still refused by its type's name; the corpus has none to ask.
+        assert_eq!(stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)"), Ok(("2".into(), "int".into())), "{mode}");
     }
 }
 

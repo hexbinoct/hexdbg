@@ -1,0 +1,40 @@
+{
+  "name": "enumerators",
+  "project": "../corpus/Enumerators",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "current"
+    }
+  ],
+  "variables_depth": 1,
+  "evaluate": [
+    "iterator.Current",
+    "boxed.Current",
+    "(object)5",
+    "(System.Collections.IList)iterator"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0",
+      "func_eval": "always"
+    }
+  ]
+}
