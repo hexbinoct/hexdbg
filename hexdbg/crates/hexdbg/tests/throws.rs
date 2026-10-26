@@ -356,10 +356,11 @@ fn a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire() {
         let (mut dap, frame) = Dap::launch("Members", mode, vec![json!({ "line": marker_line(&source, "members") })]);
         let scopes = dap.request("scopes", json!({ "frameId": frame }));
         let locals = rows_of(&mut dap, &scopes["body"]["scopes"][0]["variablesReference"]);
-        let raising = named(&locals, "raising")["variablesReference"].clone();
-        let rows = rows_of(&mut dap, &raising);
+        let raised = named(&locals, "raised")["variablesReference"].clone();
+        let getters = named(&rows_of(&mut dap, &raised), "Getters")["variablesReference"].clone();
+        let rows = rows_of(&mut dap, &getters);
         let refused = named(&rows, "Refused");
-        assert_eq!(refused["value"], "'raising.Refused' threw an exception of type 'System.InvalidOperationException'", "{mode}: {refused}");
+        assert_eq!(refused["value"], "'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'", "{mode}: {refused}");
         assert_eq!(refused["type"], "System.InvalidOperationException", "{mode}: {refused}");
         assert_eq!(refused["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{mode}: {refused}");
         let loaded = named(&rows, "Loaded");
@@ -367,7 +368,7 @@ fn a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire() {
             assert_eq!(loaded["presentationHint"], json!({ "lazy": true }), "an offer stays an offer: {loaded}");
             continue;
         }
-        assert_eq!(loaded["value"], "'raising.Loaded' threw an exception of type 'System.DllNotFoundException'", "{loaded}");
+        assert_eq!(loaded["value"], "'raised.Getters.Loaded' threw an exception of type 'System.DllNotFoundException'", "{loaded}");
         assert_eq!(loaded["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{loaded}");
         let exception = rows_of(&mut dap, &loaded["variablesReference"]);
         assert!(named(&exception, "_message")["value"].as_str().unwrap().contains("hexdbg-no-such-library"), "{exception:?}");
