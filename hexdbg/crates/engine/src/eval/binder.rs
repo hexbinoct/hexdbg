@@ -193,7 +193,11 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
         ExprKind::Tuple(_) => Some(Root::Tuple(Box::new(expr.clone()))),
         // A cast the fold does not take: to a type that is not a C# primitive, or to `string`
         // with a member, an index or a call after it. A primitive target with nothing after
-        // it stays the fold's, which converts numbers (2026-10-25).
+        // it stays the fold's, which converts numbers (2026-10-25). So does a cast to a C#
+        // primitive's `T?` with nothing after it -- `(long?)someInt`, `(int?)null`, the
+        // nullable conversions of §10.6 (2026-10-26); with a member after it, it is this
+        // walk's, which refuses a cast to a value type by name.
+        ExprKind::Cast { ty, .. } if links.is_empty() && fold::nullable_primitive_type(ty).is_some() => None,
         ExprKind::Cast { ty, operand }
             if fold::primitive_type(ty).is_none() || (!links.is_empty() && fold::primitive_type(ty) == Some(CsType::String)) =>
         {

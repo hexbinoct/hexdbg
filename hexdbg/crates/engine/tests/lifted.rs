@@ -121,6 +121,41 @@ fn an_operator_over_a_nullable_local_is_lifted() {
     }
 }
 
+/// A cast to a primitive's `T?` (§10.6, built 2026-10-26): the explicit and implicit nullable
+/// conversions, from a `T?` local, a constant and the `null` literal. Until then the binder's
+/// cast root took it first and refused it as a cast to a value type. Each row compiled and run
+/// with the .NET 10 SDK; the refusals are the compiler's CS0030, which names both sides as
+/// written, and is asked of the types even where there is no value to convert.
+#[test]
+fn a_cast_to_a_nullable_primitive_is_a_nullable_conversion() {
+    let rows: &[(&str, Result<(&str, &str), &str>)] = &[
+        ("(long?)someInt", Ok(("7", "long?"))),
+        ("(int?)5", Ok(("5", "int?"))),
+        ("(int?)null", Ok(("null", "int?"))),
+        ("(long?)noneInt", Ok(("null", "long?"))),
+        ("(double?)someInt", Ok(("7", "double?"))),
+        ("(byte?)someInt", Ok(("7", "byte?"))),
+        ("(int?)2.9", Ok(("2", "int?"))),
+        ("(int?)7L", Ok(("7", "int?"))),
+        ("(decimal?)someInt", Ok(("7", "decimal?"))),
+        ("(int?)someInt + 1", Ok(("8", "int?"))),
+        ("(int?)\"x\"", Err("Cannot convert type 'string' to 'int?'")),
+        ("(int?)true", Err("Cannot convert type 'bool' to 'int?'")),
+        ("(bool?)someInt", Err("Cannot convert type 'int?' to 'bool?'")),
+        ("(bool?)noneInt", Err("Cannot convert type 'int?' to 'bool?'")),
+        // `GetValueOrDefault` on a local is the binder's call on the program's `Nullable<int>`,
+        // interpreted; pinned here beside the lambda parameter's own reading below.
+        ("someInt.GetValueOrDefault()", Ok(("7", "int"))),
+        ("noneInt.GetValueOrDefault()", Ok(("0", "int"))),
+        ("noneInt.GetValueOrDefault(5)", Ok(("5", "int"))),
+        ("someInt.GetValueOrDefault(5)", Ok(("7", "int"))),
+        ("noneInt.GetValueOrDefault() + 1", Ok(("1", "int"))),
+    ];
+    for mode in ["never", "always"] {
+        Stop::at("Generics", "generics", mode).check(rows, mode);
+    }
+}
+
 /// Corpus `Linq`: `maybes`, an `int?[]` of 4, null, 8. A lambda's `int?` parameter is a
 /// lifted operand, with `HasValue` and `Value`; `Where` reaches `CurrentManagedThreadId`,
 /// so `never` refuses at that wall as for every LINQ chain, and the Repl context runs it under
@@ -147,6 +182,15 @@ fn a_nullable_lambda_parameter_is_lifted() {
             "maybes.Where(m => m.Value > 4).Count()",
             Ok(("'maybes.Where(m => m.Value > 4).Count()' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException")),
         ),
+        // `GetValueOrDefault()` and `GetValueOrDefault(x)` (2026-10-26): the value, else the
+        // zero, else `x` converted to `int`; the compiler's CS1503 and CS1501 otherwise.
+        ("maybes.Where(m => m.GetValueOrDefault() > 3).Count()", Ok(("2", "int"))),
+        ("maybes.Where(m => m.GetValueOrDefault() == 0).Count()", Ok(("1", "int"))),
+        ("maybes.Where(m => m.GetValueOrDefault(9) > 5).Count()", Ok(("2", "int"))),
+        ("maybes.Where(m => m.GetValueOrDefault((byte)9) > 5).Count()", Ok(("2", "int"))),
+        ("maybes.Where(m => m.GetValueOrDefault(5L) > 3).Count()", Err("Argument 1: cannot convert from 'long' to 'int'")),
+        ("maybes.Where(m => m.GetValueOrDefault(null) > 3).Count()", Err("Argument 1: cannot convert from '<null>' to 'int'")),
+        ("maybes.Where(m => m.GetValueOrDefault(1, 2) > 3).Count()", Err("No overload for method 'GetValueOrDefault' takes 2 arguments")),
     ];
     for mode in ["onRequest", "always"] {
         Stop::at("Linq", "linq", mode).check(rows, mode);
