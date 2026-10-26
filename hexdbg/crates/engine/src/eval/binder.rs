@@ -108,6 +108,11 @@ enum Root {
     /// compiler's sentence: `new int[3][2]` is a jagged array's rank specifier to C# (CS0178),
     /// not an index into `new int[3]`.
     Refused(String),
+    /// `(object)5`, `(IEnumerable)numbers`, `((string)o).Length`: a cast to a type that is not
+    /// a C# primitive -- or to `string` with something after it -- which the fold does not
+    /// take (C# §12.9.7, 2026-10-25). Its target is the static type the rest of the chain is
+    /// bound on.
+    Cast { ty: TypeRef, operand: Box<Expr>, span: Span },
 }
 
 struct Chain {
@@ -142,7 +147,7 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
     // it names a framework type and that walk only looks in the frame's own module.
     let keyword_root = matches!(root, Root::Keyword(_));
     // `a?.b`, `a?[0]`: Phase 1 refuses either on its shape (2026-10-24).
-    let new_array = matches!(root, Root::NewArray(_) | Root::Refused(_) | Root::Tuple(_));
+    let new_array = matches!(root, Root::NewArray(_) | Root::Refused(_) | Root::Tuple(_) | Root::Cast { .. });
     let null_conditional = matches!(root, Root::Group(_))
         || links.iter().any(|l| match l {
             Link::Member { null_conditional, .. } | Link::Index { null_conditional, .. } | Link::Call { null_conditional, .. } => *null_conditional,
@@ -186,6 +191,14 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
             Some(Root::NewArray(Box::new(expr.clone())))
         }
         ExprKind::Tuple(_) => Some(Root::Tuple(Box::new(expr.clone()))),
+        // A cast the fold does not take: to a type that is not a C# primitive, or to `string`
+        // with a member, an index or a call after it. A primitive target with nothing after
+        // it stays the fold's, which converts numbers (2026-10-25).
+        ExprKind::Cast { ty, operand }
+            if fold::primitive_type(ty).is_none() || (!links.is_empty() && fold::primitive_type(ty) == Some(CsType::String)) =>
+        {
+            Some(Root::Cast { ty: ty.clone(), operand: operand.clone(), span: expr.span })
+        }
         ExprKind::Member { receiver, name, type_args, null_conditional } => {
             links.push(Link::Member { name: name.clone(), type_args: type_args.clone(), null_conditional: *null_conditional });
             walk(receiver, links)
@@ -425,6 +438,9 @@ fn carried_result(carried: Carried) -> Result<ComPtr<ICorDebugValue>> {
         Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
         Carried::Copy(copy) => Err(Error::Copy(copy)),
         Carried::Typed { value: None, type_name } => Err(Error::Synthetic { value: "null".to_string(), type_name }),
+        // A value a cast boxed (`(object)5`) renders as the value, at its own type, as a box
+        // a call returns does (2026-10-25).
+        Carried::Typed { value: Some(v), type_name } if !type_name.ends_with('?') => Err(super::synthetic(&v)),
         // The value as it renders on its own, under the lifted type: `402`, `int?` -- what
         // a `Nullable<int>` the program holds renders as.
         Carried::Typed { value: Some(v), type_name } => match super::synthetic(&v) {
@@ -466,6 +482,13 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
         Root::NewArray(new) => {
             let (built, kept) = new_array(new, source, frame, modules)?;
             return continue_chain_kept(built, chain.links, None, source, frame, modules, Some(kept));
+        }
+        // `(T)x`: the operand converted to `T`, and the rest of the chain bound on `T`.
+        Root::Cast { ty, operand, span } => {
+            let quoted = span.slice(source).unwrap_or_default();
+            let target = instantiate::type_from_ast(ty, frame, modules)?;
+            let cast = cast_to(&target, operand, quoted, source, frame, modules)?;
+            return continue_chain_typed(cast, Some(target), chain.links, None, source, frame, modules, None);
         }
         // `(a?.b).c`: the parenthesised chain on its own, short-circuit and all.
         Root::Group(inner) => match chain_of(inner) {
@@ -546,7 +569,10 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
             match as_local {
                 Ok(read) => {
                     origin = read.may_be_uninitialised;
-                    Carried::Live(read.value)
+                    // The static type the first link is bound on, where it is an interface
+                    // (C# §12.8.7: member lookup is on the static type; 2026-10-25).
+                    let declared = if type_args.is_empty() { name_declared_type(name, source, frame, modules) } else { None };
+                    return continue_chain_typed(Carried::Live(read.value), declared, chain.links, origin, source, frame, modules, None);
                 }
                 Err(not_found) => {
                     return through_type(&chain, name, type_args, None, not_found, source, frame, modules);
@@ -747,7 +773,30 @@ fn continue_chain(
 /// the type, with the sentence it always had, so `ToList()` at the end still refuses while
 /// `.Count()`, `.Sum()`, `.First().Name` answer.
 fn continue_chain_kept<'a>(
+    current: Carried,
+    links: Vec<Link>,
+    origin: Option<UninitialisedStatic>,
+    source: &str,
+    frame: &'a FrameInfo,
+    modules: &'a Modules,
+    kept: Option<Kept<'a>>,
+) -> Result<Carried> {
+    continue_chain_typed(current, None, links, origin, source, frame, modules, kept)
+}
+
+/// [`continue_chain_kept`], knowing the **static type** of what it starts from where that is
+/// known: a local's or a parameter's declared type, a cast's target (2026-10-25). C# looks a
+/// member up on the static type (§12.8.7), and where that is an interface the member is the
+/// interface's and the call dispatches through the interface map -- so `iterator.Current`, an
+/// `IEnumerator` holding a compiler-generated iterator, is `IEnumerator.Current`, which the
+/// iterator implements explicitly as `System.Collections.IEnumerator.Current` and which no
+/// lookup by name on the iterator's own class could find. The static type is followed link by
+/// link from declarations ([`static_step`]); where it is not an interface, or is not known,
+/// the lookup is on the runtime type, as it always was.
+#[allow(clippy::too_many_arguments)]
+fn continue_chain_typed<'a>(
     mut current: Carried,
+    mut static_ty: Option<ComPtr<ICorDebugType>>,
     links: Vec<Link>,
     origin: Option<UninitialisedStatic>,
     source: &str,
@@ -778,6 +827,20 @@ fn continue_chain_kept<'a>(
                 return short_circuited(&receiver, &rest, source, frame, modules);
             }
             conditional = true;
+        }
+        // The static type this link is bound on, and the one the *next* link is, worked out
+        // from declarations before this one is taken.
+        let static_here = static_ty.take();
+        static_ty = match (&static_here, links.peek().is_some()) {
+            (Some(ty), true) => static_step(ty, &link, source, frame, modules).ok().flatten(),
+            _ => None,
+        };
+        // A value a cast boxed (`(object)5`, 2026-10-25): what follows runs on the value, as on
+        // a computed one -- `ToString()` through the intrinsic, anything else refused by name.
+        if let Carried::Typed { value: Some(v), type_name } = &current {
+            if !type_name.ends_with('?') {
+                current = Carried::Computed(v.clone());
+            }
         }
         // A parenthesised null-conditional chain's answer (`Root::Group`) has nothing more to
         // read from it: a null of a class is C#'s null dereference, a `T?` is a struct this
@@ -846,6 +909,21 @@ fn continue_chain_kept<'a>(
                     if let Some(n) = values::view_count(value, modules) {
                         current = Carried::Computed(CsValue::Int(n as i32));
                         continue;
+                    }
+                }
+                // A property of the static type, where that is an interface: its getter,
+                // dispatched on the value (2026-10-25).
+                if let Some(iface) = static_here.as_ref().filter(|t| is_interface(t, modules)) {
+                    if !values::is_null_reference(value) {
+                        let getter = format!("get_{name}");
+                        if let Some(level) = interface_declaring(iface, &getter, true, modules) {
+                            let quoted = format!("{}.{name}", type_display_name(&level, modules));
+                            current = call_on_type(&level, Receiver::Instance(value.clone()), &getter, &[], &[], &quoted, source, frame, modules, Some(&mut kept))?;
+                            if !matches!(current, Carried::Built { .. }) {
+                                kept = None;
+                            }
+                            continue;
+                        }
                     }
                 }
                 current = match values::member(value, &name, modules, raw_frame) {
@@ -974,8 +1052,15 @@ fn continue_chain_kept<'a>(
                             ));
                         }
                         let peeled = values::peel(value)?;
+                        // A method of the static type, where that is an interface: bound on
+                        // the interface, dispatched on the value (2026-10-25).
+                        let on = static_here
+                            .as_ref()
+                            .filter(|t| is_interface(t, modules))
+                            .and_then(|iface| interface_declaring(iface, &name, false, modules))
+                            .unwrap_or(peeled.ty);
                         call_on_type(
-                            &peeled.ty,
+                            &on,
                             Receiver::Instance(value.clone()),
                             &name,
                             &type_args,
@@ -1150,6 +1235,9 @@ fn built_index<'a>(
 /// built array is carried as. An object built in turn stays [`Carried::Built`].
 fn carry_value(value: cil::Value, declared: &str, lead: &str, k: &mut Kept<'_>) -> Result<Carried> {
     use cil::Memory;
+    // A box is read at what it holds, not at the `object` an element is declared as.
+    let boxed_as = boxed_type_name(&k.interpreter, &mut k.memory, &value);
+    let declared = boxed_as.as_deref().unwrap_or(declared);
     let value = k.interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = k.interpreter.built_type(&value) {
         let type_name = k.memory.describe_type(ty);
@@ -1398,12 +1486,12 @@ fn return_type(candidate: &Candidate, method_inst: &[ComPtr<ICorDebugType>], mod
 // =========================================================================================
 
 /// A struct copy the evaluation holds as an argument (2026-10-24): typed as the struct it
-/// copies, assignable to what that type is (its own type and the interfaces it declares --
-/// not `object`, which only a box reaches, as for a struct the program holds), and passed to
-/// the call's interpretation as the `Value::Struct` it was.
+/// copies, assignable to what that type is (its own type and the interfaces it declares) and,
+/// since 2026-10-25, to `System.ValueType` and `object`, which it reaches boxed in the call's
+/// interpretation ([`boxing_for`]); otherwise passed as the `Value::Struct` it was.
 fn copy_arg(copy: values::StructCopy, modules: &Modules) -> Arg {
     let type_name = types::type_name(&copy.ty, modules).unwrap_or_else(|_| copy.type_name.clone());
-    let assignable_to = type_names_of(&copy.ty, modules);
+    let assignable_to = boxing_targets(&copy.ty, modules);
     Arg { type_name, assignable_to, ty: Some(copy.ty.clone()), value: Carried::Copy(copy), constant: false }
 }
 
@@ -1806,7 +1894,12 @@ fn positions(args: &[Arg], frame: &FrameInfo, modules: &Modules) -> Option<Vec<i
 /// show up as a spurious ambiguity between two identical parameter lists.
 fn candidates_on_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = Vec::new();
-    let mut current = Some(ty.clone());
+    // **An array's members are `System.Array`'s** (C# §17.2.2: every array type derives from
+    // it). An array type has no class of its own -- `GetClass` does not answer for an
+    // `SZARRAY` -- so the walk below ended before it started and `numbers.GetEnumerator()`
+    // was "'int[]' does not contain a definition" (2026-10-25). The walk starts at
+    // `System.Array` instead, which reaches `Object` through it; `this` is still the array.
+    let mut current = Some(if super::memory::is_array(ty) { class_type(ty, modules).unwrap_or_else(|_| ty.clone()) } else { ty.clone() });
     while let Some(t) = current {
         let Some(declared) = declared_on(&t, name, modules) else { break };
         for candidate in declared {
@@ -1987,7 +2080,7 @@ fn bind<'a>(
                 if inferred[index].is_some() {
                     continue;
                 }
-                let Some(ty) = named_type_of(&spelt, modules) else { continue };
+                let Some(ty) = inferred_type_of(&spelt, modules) else { continue };
                 inferred[index] = Some((spelt, ty));
             }
         }
@@ -2018,7 +2111,7 @@ fn bind<'a>(
                     if inferred[index].is_some() {
                         continue;
                     }
-                    let Some(ty) = named_type_of(&spelt, modules) else { continue };
+                    let Some(ty) = inferred_type_of(&spelt, modules) else { continue };
                     inferred[index] = Some((spelt, ty));
                     progress = true;
                 }
@@ -2035,6 +2128,19 @@ fn bind<'a>(
     let params = types::method_param_types(&module.metadata, &candidate.signature, &candidate.class_names, &method_names);
     let param_delegate_arity = params.iter().map(|p| delegate_arity(p, modules)).collect();
     Ok(Bound { candidate, params, method_args, method_names, param_delegate_arity })
+}
+
+/// The live type an inferred type argument's rendered name denotes: [`named_type_of`], and a
+/// `T?` as `System.Nullable<T>` over it. `maybes.Take(3)` on an `int?[]` unifies `!!0` with
+/// `int?` from the array's `IEnumerable<int?>`, a name `named_type_of` has no type for, and
+/// the whole inference was refused as CS0411 (found 2026-10-26 on corpus `Linq`; C# §12.6.3
+/// infers `int?`). Any other constructed name still has no answer, and is still not inferred.
+fn inferred_type_of(spelt: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let Some(inner) = spelt.strip_suffix('?') else { return named_type_of(spelt, modules) };
+    let inner = inferred_type_of(inner, modules)?;
+    let (_, module, td) = modules.find_type("System.Nullable`1")?;
+    let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
+    instantiate::instantiate(&class, &[inner], modules).ok()
 }
 
 /// Every method type parameter a constructed parameter type binds, given one argument.
@@ -2587,6 +2693,16 @@ fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
                         return Ordering::Greater;
                     }
                 }
+                // A primitive against a type it reaches only by boxing (2026-10-25): the
+                // primitive converts to the boxing target and nothing converts back
+                // implicitly, so `F(long)` beats `F(object)` for an `int`; against an
+                // interface `long` does not implement, neither is better (CS0121).
+                (Some(_), None) if boxes_to(pa, pb, modules) => any_better = true,
+                (None, Some(_)) if boxes_to(pb, pa, modules) => return Ordering::Greater,
+                // Two reference targets: everything converts to `object`, so any other
+                // target is better than it.
+                (None, None) if pb == "object" && pa != "object" => any_better = true,
+                (None, None) if pa == "object" && pb != "object" => return Ordering::Greater,
                 _ => {}
             },
             _ => return Ordering::Greater,
@@ -2627,6 +2743,16 @@ fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
         (false, true) => Ordering::Greater,
         _ => Ordering::Equal,
     }
+}
+
+/// Whether the C# primitive `from` converts to `to` by boxing (§10.2.9).
+/// `string` is the one C# primitive that is a reference: it reaches `object` by a reference
+/// conversion, and that is all this is asked about it.
+fn boxes_to(from: &str, to: &str, modules: &Modules) -> bool {
+    if from == "string" {
+        return to == "object";
+    }
+    named_type_of(from, modules).is_some_and(|t| boxing_targets(&t, modules).iter().any(|b| b == to))
 }
 
 /// §12.6.4.3 "more specific", on two declared parameter shapes: `Less` when the first is
@@ -2967,10 +3093,15 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
 /// A live value as an argument: its described type, its bases, and its exact type.
 fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &FrameInfo, modules: &Modules) -> Result<Arg> {
     let described = values::describe(&value, modules, Some(&frame.frame))?;
-    let assignable = base_type_names(&value, modules);
     let ty = match values::peel(&value) {
         Ok(peeled) if !peeled.is_null => Some(peeled.ty),
         _ => None,
+    };
+    // A value type the program holds reaches what it boxes to (§10.2.9); a reference what
+    // its class and interfaces are.
+    let assignable = match &ty {
+        Some(t) if !is_reference(t) => boxing_targets(t, modules),
+        _ => base_type_names(&value, modules),
     };
     Ok(Arg { type_name: described.type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
 }
@@ -2981,7 +3112,86 @@ fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &Fram
 fn computed_argument(value: CsValue, constant: bool, modules: &Modules) -> Arg {
     let name = value.ty().name();
     let ty = instantiate::framework_name(name).and_then(|full| instantiate::named_type(full, modules).ok());
-    Arg { type_name: name.to_string(), assignable_to: Vec::new(), ty, value: Carried::Computed(value), constant }
+    // A number, a `bool`, a `char`, a `decimal`: a value type, which reaches `object`,
+    // `System.ValueType` and every interface its framework struct implements by boxing
+    // (§10.2.9) -- `Probes.Id<object>(7)` was a false CS1503 until 2026-10-25.
+    let assignable_to = match (&value, &ty) {
+        (CsValue::Null | CsValue::String(_), _) | (_, None) => Vec::new(),
+        (_, Some(t)) => boxing_targets(t, modules),
+    };
+    Arg { type_name: name.to_string(), assignable_to, ty, value: Carried::Computed(value), constant }
+}
+
+/// What a value of the value type `ty` converts to by a boxing conversion (C# §10.2.9): the
+/// interfaces it implements, `System.ValueType`, and `object` -- with its own name first, as
+/// [`base_type_names`] lists a type. A primitive is asked as its framework struct
+/// (`System.Int32`'s interfaces), which is where they are declared. `System.Enum` is not
+/// listed for an enum: the hierarchy walk does not see it (`is_instance_of` says the same).
+fn boxing_targets(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Vec<String> {
+    let classed = class_type(ty, modules).unwrap_or_else(|_| ty.clone());
+    let mut out = type_names_of(&classed, modules);
+    out.push("System.ValueType".to_string());
+    out.push("object".to_string());
+    out
+}
+
+/// The value type an argument is boxed at to reach `param`, or `None` where it reaches it
+/// without a box (§10.2.9). A primitive -- computed, or a live one the program holds -- is
+/// boxed for any parameter that is not a C# primitive, since its conversion to one was a
+/// boxing one; a struct (a live one, or a copy) only for `object` and `System.ValueType`,
+/// the two its conversion did not reach before 2026-10-25. A struct reaching an *interface*
+/// keeps the path it always had: handed on as the struct, which the interpreter boxes at a
+/// `callvirt` and a call made in the program boxes by step 5's rule -- the open question 3
+/// in `NEXT.md` is about exactly that box, and this does not widen it.
+fn boxing_for(arg: &Arg, param: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    // A value a cast boxed (`(object)5`) is a box wherever it goes, `object` included.
+    if let Carried::Typed { value: Some(v), type_name } = &arg.value {
+        if !type_name.ends_with('?') && cs_type(param).is_none() && !matches!(v, CsValue::String(_)) {
+            return named_type_of(v.ty().name(), modules);
+        }
+    }
+    if arg.type_name == param || cs_type(param).is_some() || matches!(arg.value, Carried::Lambda(_)) {
+        return None;
+    }
+    let struct_target = matches!(param, "object" | "System.ValueType");
+    match &arg.value {
+        Carried::Computed(CsValue::Null | CsValue::String(_)) => None,
+        Carried::Computed(_) => arg.ty.clone(),
+        Carried::Live(value) => {
+            let peeled = values::peel(value).ok()?;
+            if peeled.is_null || is_reference(&peeled.ty) {
+                return None;
+            }
+            let mut et = 0u32;
+            com_call!(peeled.ty, GetType, &mut et).ok()?;
+            if et == ELEMENT_TYPE_VALUETYPE {
+                return struct_target.then(|| peeled.ty.clone());
+            }
+            class_type(&peeled.ty, modules).ok()
+        }
+        Carried::Copy(copy) => struct_target.then(|| copy.ty.clone()),
+        _ => None,
+    }
+}
+
+/// [`to_stack`], then the box a boxing conversion makes ([`boxing_for`]), in the
+/// interpretation the call runs in: the box is the interpreter's, as every box it makes is,
+/// and nothing is made in the program. A call made in the program that is handed it refuses
+/// it as an object the evaluation built (`EVALUATOR.md` section 8 question 8).
+fn to_stack_boxed(
+    arg: Arg,
+    param: &str,
+    memory: &mut DebuggeeMemory<'_>,
+    interpreter: &mut cil::Interpreter,
+    lead: &str,
+    source: &str,
+    modules: &Modules,
+) -> Result<cil::Value> {
+    let boxing = boxing_for(&arg, param, modules);
+    let value = to_stack(arg, param, memory, lead, source)?;
+    let Some(ty) = boxing else { return Ok(value) };
+    let ty = memory.type_id(&ty);
+    interpreter.build_box(ty, value).ok_or_else(|| Error::Message(format!("{lead}the evaluation ran out of heap")))
 }
 
 /// Whether the expression is a C# *constant expression*, which §10.2.11 makes visible to
@@ -3045,7 +3255,8 @@ fn base_type_names_of_type(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Vec
     // exists to list fields, and `object` declares none), so without this a `Person` did
     // not reach `ReferenceEquals(object, object)` and the comment in `conversion` promising
     // that `object` takes any reference was not true. A value type reaches `object` only by
-    // boxing, which is an allocation, so it is deliberately not listed.
+    // boxing, which is not listed here: [`boxing_targets`] lists it for a value type, and the
+    // box is made in the call's interpretation ([`to_stack_boxed`]).
     if is_reference(ty) {
         out.push("object".to_string());
     }
@@ -3463,7 +3674,7 @@ fn run_operator(
                 let converted = convert_in(&mut interpreter, &mut memory, &operator, arg, lead, source)?;
                 standard_after(converted, &operator.to, param, lead)?
             }
-            OpConversion::Identity | OpConversion::Standard => to_stack(arg, param, &mut memory, lead, source)?,
+            OpConversion::Identity | OpConversion::Standard => to_stack_boxed(arg, param, &mut memory, &mut interpreter, lead, source, modules)?,
         });
     }
     let instantiation = memory.instantiation(&candidate.class_args, &[]);
@@ -3863,6 +4074,9 @@ fn coalesce(tree: &Expr, left: &Expr, right: &Expr, source: &str, frame: &FrameI
 
 /// An operator expression the fold handed back, for `eval::evaluate_in`.
 pub fn evaluate_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<ComPtr<ICorDebugValue>>> {
+    if let Some(cast) = primitive_cast_of_object(tree, source, frame, modules) {
+        return Some(cast.and_then(carried_result));
+    }
     Some(user_operator(tree, source, frame, modules)?.and_then(carried_result))
 }
 
@@ -3973,7 +4187,7 @@ fn new_array<'a>(new: &Expr, source: &str, frame: &'a FrameInfo, modules: &'a Mo
                     arg.value = Carried::Computed(converted);
                 }
             }
-            items.push(to_stack(arg, &element_name, &mut memory, &lead, source)?);
+            items.push(to_stack_boxed(arg, &element_name, &mut memory, &mut interpreter, &lead, source, modules)?);
         }
     }
     let (array_id, element_id) = (memory.type_id(&array_ty), memory.type_id(&element_ty));
@@ -4103,6 +4317,275 @@ pub(super) fn is_type_test(operand: &Expr, ty: &TypeRef, source: &str, frame: &F
 }
 
 // =========================================================================================
+// The static type: interfaces and casts (C# §12.8.7, §12.9.7; 2026-10-25)
+// =========================================================================================
+
+/// The flags of the type definition behind a class or value type; `None` for a type with no
+/// class to ask (a primitive, an array, a type in a module not loaded).
+fn type_def_flags(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Option<u32> {
+    let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+    let (module, td) = modules.for_class(&class).ok()?;
+    module.metadata.type_def_props(td).ok().map(|p| p.flags)
+}
+
+/// Whether a type is an interface (`tdInterface`, II.23.1.15).
+fn is_interface(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> bool {
+    let mut et = 0u32;
+    if com_call!(ty, GetType, &mut et).is_err() || et != ELEMENT_TYPE_CLASS {
+        return false;
+    }
+    type_def_flags(ty, modules).is_some_and(|f| f & tdInterface as u32 != 0)
+}
+
+/// Whether nothing can derive from a type: a `sealed` class, a value type, an array, a string.
+fn is_sealed(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> bool {
+    let mut et = 0u32;
+    if com_call!(ty, GetType, &mut et).is_err() {
+        return false;
+    }
+    match et {
+        ELEMENT_TYPE_CLASS => type_def_flags(ty, modules).is_some_and(|f| f & tdSealed as u32 != 0),
+        ELEMENT_TYPE_OBJECT => false,
+        _ => true,
+    }
+}
+
+/// An interface and every interface it extends, each under the arguments its row names
+/// (`IList<int>`, then `ICollection<int>`, `IEnumerable<int>`, `IEnumerable`): where C#
+/// looks for a member of an interface-typed value (§18.4.6).
+fn interface_levels(iface: &ComPtr<ICorDebugType>, modules: &Modules) -> Vec<ComPtr<ICorDebugType>> {
+    let mut out: Vec<ComPtr<ICorDebugType>> = vec![iface.clone()];
+    let mut seen: Vec<String> = vec![types::type_name(iface, modules).unwrap_or_default()];
+    let mut next = 0;
+    while next < out.len() && out.len() < 64 {
+        let level = out[next].clone();
+        next += 1;
+        let Ok(class) = com_get!(level, GetClass => ICorDebugClass) else { continue };
+        let Ok((module, td)) = modules.for_class(&class) else { continue };
+        let class_args = types::type_parameters(&level).unwrap_or_default();
+        for ii in module.metadata.enum_interface_impls(td).unwrap_or_default() {
+            let Ok((_, token)) = module.metadata.interface_impl_props(ii) else { continue };
+            let base = match token >> 24 {
+                0x1b => instantiate::type_from_typespec(module, token, &class_args, &[], modules).ok(),
+                _ => instantiate::class_of_token(module, token, modules)
+                    .ok()
+                    .and_then(|(_, c)| instantiate::instantiate(&c, &[], modules).ok()),
+            };
+            let Some(base) = base else { continue };
+            let name = types::type_name(&base, modules).unwrap_or_default();
+            if !seen.contains(&name) {
+                seen.push(name);
+                out.push(base);
+            }
+        }
+    }
+    out
+}
+
+/// The interface, of `iface` and the interfaces it extends, that declares an instance method
+/// named `method` -- a getter taking nothing, with `getter`. `None` where none does, and the
+/// caller looks on the runtime type as before.
+fn interface_declaring(iface: &ComPtr<ICorDebugType>, method: &str, getter: bool, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    interface_levels(iface, modules).into_iter().find(|level| {
+        declared_on(level, method, modules).is_some_and(|found| found.iter().any(|c| !c.is_static && (!getter || c.shape.is_empty())))
+    })
+}
+
+/// Whether a member chain the Phase 1 walk would take reaches a member through a value whose
+/// static type is an interface that declares it -- `iterator.Current` on an `IEnumerator`
+/// local -- and so must be bound on the interface, which that walk, looking members up by
+/// name on the runtime type, cannot do. Then the chain is walked here, as one with a call in
+/// it is; `None` leaves it to the Phase 1 walk exactly as before (2026-10-25).
+pub(super) fn through_interface(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<ComPtr<ICorDebugValue>>> {
+    let mut links = Vec::new();
+    let root = walk(tree, &mut links)?;
+    links.reverse();
+    let Root::Name { name, type_args } = &root else { return None };
+    if !type_args.is_empty() || !links.iter().any(|l| matches!(l, Link::Member { .. })) {
+        return None;
+    }
+    let mut ty = name_declared_type(name, source, frame, modules)?;
+    for link in &links {
+        if let Link::Member { name, .. } = link {
+            if is_interface(&ty, modules) && interface_declaring(&ty, &format!("get_{name}"), true, modules).is_some() {
+                return Some(run_chain(Chain { root, links }, source, frame, modules));
+            }
+        }
+        ty = static_step(&ty, link, source, frame, modules).ok()??;
+    }
+    None
+}
+
+/// Whether C# has *any* conversion from the reference or value type `from` to the reference
+/// type `to` -- implicit, or explicit and checked at run time (§10.2.8, §10.3.5) -- so that a
+/// cast that fails is the program's InvalidCastException and not the compiler's CS0030.
+/// Interfaces convert to and from anything that could implement them: a class that is not
+/// sealed, another interface; a sealed class, a struct, an array or a string only to what it
+/// implements. An interface walk that cannot complete says yes, so CS0030 is claimed only
+/// where it is proved.
+fn conversion_exists(from: &ComPtr<ICorDebugType>, to: &ComPtr<ICorDebugType>, memory: &mut DebuggeeMemory<'_>, modules: &Modules) -> bool {
+    if types::type_name(from, modules).is_ok_and(|n| n == "object") {
+        return true;
+    }
+    if memory.is_instance_of(from, to).unwrap_or(true) {
+        return true;
+    }
+    // A value type converts to a reference type only by boxing, which the line above asked.
+    if !is_reference(from) {
+        return false;
+    }
+    if memory.is_instance_of(to, from).unwrap_or(true) {
+        return true;
+    }
+    match (is_interface(from, modules), is_interface(to, modules)) {
+        (true, true) => true,
+        (false, true) => !is_sealed(from, modules),
+        (true, false) => !is_sealed(to, modules),
+        (false, false) => false,
+    }
+}
+
+/// `(T)x` where `T` is a reference type (C# §12.9.7): `x` converted by an identity, reference
+/// or boxing conversion, or by an explicit reference conversion checked against the value's
+/// runtime type. Nothing runs and nothing is made in the program:
+///
+/// - a reference whose runtime type converts to `T` is the same reference, live -- the static
+///   type changes and the rest of the chain is bound on it;
+/// - a null is a null of `T`;
+/// - a C# primitive boxed to `object`, `System.ValueType` or an interface it implements is
+///   carried as the value at the static type `T` (`Carried::Typed`), shown as the value, as a
+///   box a call returns is; a struct boxed by a cast is refused by name (a box of a copy is
+///   not built here);
+/// - a reference whose runtime type does not convert throws InvalidCastException, as the
+///   program would; and where no conversion exists between the static types at all, it is
+///   the compiler's CS0030, in its words.
+///
+/// A target that is a value type -- an unboxing, a user-defined or a numeric conversion to an
+/// enum or a struct -- is refused by name.
+fn cast_to(target: &ComPtr<ICorDebugType>, operand: &Expr, quoted: &str, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<Carried> {
+    let lead = format!("'{quoted}' is not evaluated: ");
+    let target_name = types::type_name(target, modules)?;
+    if !is_reference(target) {
+        return Err(Error::Unsupported(format!(
+            "{lead}a cast to the value type '{target_name}' (an unboxing, or an explicit conversion to it) is not built"
+        )));
+    }
+    let mut bare = operand;
+    while let ExprKind::Paren(inner) = &bare.kind {
+        bare = inner;
+    }
+    if matches!(bare.kind, ExprKind::Lambda { .. }) {
+        return Err(Error::Message(format!(
+            "Cannot convert lambda expression to type '{target_name}' because it is not a delegate type"
+        )));
+    }
+    let cs0030 = |from: &str| Error::Message(format!("Cannot convert type '{from}' to '{target_name}'"));
+    let threw = || Error::Message(format!("{lead}the cast threw System.InvalidCastException"));
+    let declared = declared_type(operand, source, frame, modules);
+    let arg = argument(operand, source, frame, modules).map_err(|e| match e {
+        Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!(
+            "{lead}its operand '{}' is not evaluated",
+            operand.span.slice(source).unwrap_or_default()
+        )),
+        other => other,
+    })?;
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
+    // The compiler's question first, on the static types where they are known.
+    if let Some(from) = &declared {
+        if !conversion_exists(from, target, &mut memory, modules) {
+            return Err(cs0030(&types::type_name(from, modules)?));
+        }
+    }
+    match arg.value {
+        Carried::Void => Err(Error::Message("an expression that returns no value cannot be an operand".into())),
+        Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.into())),
+        Carried::Built { lead, type_name, .. } => Err(built_refusal(&lead, &type_name)),
+        Carried::Computed(CsValue::Null) | Carried::Typed { value: None, .. } => Ok(Carried::Typed { value: None, type_name: target_name }),
+        Carried::Live(v) if values::is_null_reference(&v) => Ok(Carried::Typed { value: None, type_name: target_name }),
+        Carried::Live(v) => {
+            let peeled = values::peel(&v)?;
+            // A box the program holds (`IEnumerator boxed = list.GetEnumerator()`) is a
+            // reference: it is tested by what it holds, and stays the program's box.
+            let boxed_by_program = v.cast::<ICorDebugReferenceValue>().is_ok();
+            if !is_reference(&peeled.ty) && !boxed_by_program {
+                // A value the program holds, by value: a primitive boxes as a computed one
+                // does; a struct's box would be a copy, which a cast does not make here.
+                return match super::primitive_of(&v, modules, frame) {
+                    Some(cs) => box_by_cast(cs, &target_name, &mut memory, target, modules, &cs0030),
+                    None => Err(Error::Unsupported(format!(
+                        "{lead}boxing a struct makes a copy of it, and a cast's box of a struct is not built"
+                    ))),
+                };
+            }
+            match memory.is_instance_of(&peeled.ty, target) {
+                Ok(true) => Ok(Carried::Live(v)),
+                Ok(false) if declared.is_none() && !conversion_exists(&peeled.ty, target, &mut memory, modules) => {
+                    Err(cs0030(&types::type_name(&peeled.ty, modules)?))
+                }
+                Ok(false) => Err(threw()),
+                Err(e) => Err(Error::Unsupported(format!("{lead}{e}"))),
+            }
+        }
+        // A computed string is a reference: the same string, at the static type `T`.
+        Carried::Computed(CsValue::String(text)) => {
+            let string = named_type_of("string", modules).ok_or_else(|| Error::Unsupported(format!("{lead}System.String is not loaded")))?;
+            match memory.is_instance_of(&string, target) {
+                Ok(true) => Ok(Carried::Computed(CsValue::String(text))),
+                Ok(false) => Err(cs0030("string")),
+                Err(e) => Err(Error::Unsupported(format!("{lead}{e}"))),
+            }
+        }
+        Carried::Computed(cs) | Carried::Typed { value: Some(cs), .. } => box_by_cast(cs, &target_name, &mut memory, target, modules, &cs0030),
+        Carried::Copy(_) => Err(Error::Unsupported(format!(
+            "{lead}boxing a struct makes a copy of it, and a cast's box of a struct is not built"
+        ))),
+    }
+}
+
+/// A C# primitive value cast to the reference type `target`: a boxing conversion where its
+/// framework struct converts to `target` (§10.2.9), carried as the value at the static type;
+/// CS0030 where it does not.
+fn box_by_cast(
+    cs: CsValue,
+    target_name: &str,
+    memory: &mut DebuggeeMemory<'_>,
+    target: &ComPtr<ICorDebugType>,
+    modules: &Modules,
+    cs0030: &dyn Fn(&str) -> Error,
+) -> Result<Carried> {
+    let from = cs.ty().name();
+    let Some(ty) = named_type_of(from, modules) else { return Err(cs0030(from)) };
+    if memory.is_instance_of(&ty, target).unwrap_or(false) {
+        Ok(Carried::Typed { value: Some(cs), type_name: target_name.to_string() })
+    } else {
+        Err(cs0030(from))
+    }
+}
+
+/// A cast to `string`, or to a C# primitive, that the fold handed back because its operand is
+/// not a primitive (`(string)(object)text`, `(int)(object)5`): the reference cast for
+/// `string`, a refusal by name for the rest (an unboxing is not built).
+fn primitive_cast_of_object(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<Carried>> {
+    let mut bare = tree;
+    while let ExprKind::Paren(inner) = &bare.kind {
+        bare = inner;
+    }
+    let ExprKind::Cast { ty, operand } = &bare.kind else { return None };
+    let target = fold::primitive_type(ty)?;
+    let quoted = bare.span.slice(source).unwrap_or_default();
+    Some((|| {
+        let ty = instantiate::type_from_ast(ty, frame, modules)?;
+        if target == CsType::String {
+            return cast_to(&ty, operand, quoted, source, frame, modules);
+        }
+        Err(Error::Unsupported(format!(
+            "'{quoted}' is not evaluated: a cast to the value type '{}' from a value that is not a C# primitive (an unboxing, or an explicit conversion) is not built",
+            target.name()
+        )))
+    })())
+}
+
+// =========================================================================================
 // What `eval::patterns` needs of the binder (2026-10-25)
 // =========================================================================================
 
@@ -4157,25 +4640,32 @@ pub(super) fn declared_type(expr: &Expr, source: &str, frame: &FrameInfo, module
             instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok()?
         }
         Root::Keyword(_) => return None,
-        Root::Name { name, type_args } if type_args.is_empty() => {
-            if !super::LambdaScope::visible(source).iter().all(|a| a.name != name) {
-                return None;
-            }
-            let locals = frames::locals(frame, modules).ok()?;
-            match locals.iter().find(|(n, _)| *n == name) {
-                Some((n, v)) if n == "this" => values::peel(v).ok()?.ty,
-                // `$exception`, `$returnValue`: no signature declares them.
-                Some((n, _)) if n.starts_with('$') => return None,
-                Some(_) => super::patterns::declared_slot_type(&name, frame, modules)?,
-                None => enclosing_types(frame, modules).iter().find_map(|t| declared_member_type(t, &name, modules))?,
-            }
-        }
+        Root::Name { name, type_args } if type_args.is_empty() => name_declared_type(&name, source, frame, modules)?,
+        // A cast's type is its target (2026-10-25).
+        Root::Cast { ty, .. } => instantiate::type_from_ast(&ty, frame, modules).ok()?,
         _ => return None,
     };
     for link in &links {
         ty = static_step(&ty, link, source, frame, modules).ok()??;
     }
     Some(ty)
+}
+
+/// The type a bare name is declared as ([`declared_type`]'s root): a local's or a parameter's
+/// slot, `this`'s class, a field or property of an enclosing type by its declaration. `None`
+/// for a lambda's parameter, a pseudo-variable, and anything not found.
+fn name_declared_type(name: &str, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    if !super::LambdaScope::visible(source).iter().all(|a| a.name != name) {
+        return None;
+    }
+    let locals = frames::locals(frame, modules).ok()?;
+    match locals.iter().find(|(n, _)| *n == name) {
+        Some((n, v)) if n == "this" => Some(values::peel(v).ok()?.ty),
+        // `$exception`, `$returnValue`: no signature declares them.
+        Some((n, _)) if n.starts_with('$') => None,
+        Some(_) => super::patterns::declared_slot_type(name, frame, modules),
+        None => enclosing_types(frame, modules).iter().find_map(|t| declared_member_type(t, name, modules)),
+    }
 }
 
 /// The C# primitive type of an expression typed rather than run, over operators, literals,
@@ -4409,7 +4899,7 @@ fn run_call<'a>(
         }
     }
     for (arg, param) in args.into_iter().zip(&chosen.params) {
-        values_in.push(to_stack(arg, param, &mut memory, lead, source)?);
+        values_in.push(to_stack_boxed(arg, param, &mut memory, &mut interpreter, lead, source, modules)?);
     }
 
     // `invoke` rather than `run`: this must be exactly what a `callvirt` does, or an
@@ -4458,6 +4948,7 @@ fn returned(
     // A box has no identity a reader could observe, so a boxed result is shown as its value.
     // Since 2026-10-24 it is handed on as `Carried::Built`, for a next link to run on in
     // the same interpretation; the caller refuses it where nothing follows.
+    let boxed_as = boxed_type_name(interpreter, memory, &value);
     let value = interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = interpreter.built_type(&value) {
         use cil::Memory;
@@ -4469,11 +4960,15 @@ fn returned(
     // Read back at the type the *signature* declares, not at the stack type: III.1.1
     // widens `bool`, `byte` and `char` all to int32, and only the signature says which.
     // A `T` return is read at what `T` is here, which is the same substitution the
-    // parameters had.
+    // parameters had. **A box is read at its own type**: a method declared to return
+    // `object` (`Array.GetValue`, `IEnumerator.Current`) hands back a box, and the
+    // signature's `object` says nothing about the `int` inside it (2026-10-25).
     if types::returns_void(&candidate.signature) {
         return Ok(Carried::Void);
     }
-    let declared = types::method_return_type_name(&module.metadata, &candidate.signature, &candidate.class_names, &chosen.method_names);
+    let declared = boxed_as.unwrap_or_else(|| {
+        types::method_return_type_name(&module.metadata, &candidate.signature, &candidate.class_names, &chosen.method_names)
+    });
     Ok(match value {
         cil::Value::Obj(r) => match memory.value_of(r) {
             Some(live) => Carried::Live(live.clone()),
@@ -4497,6 +4992,15 @@ fn returned(
             }
         }
     })
+}
+
+/// The C# name of the type a box this interpretation made holds -- `int` for the box
+/// `Array.GetValue` returns -- or `None` where `value` is not such a box. What the box holds
+/// is read at this type rather than at the `object` a signature declares.
+fn boxed_type_name(interpreter: &cil::Interpreter, memory: &mut DebuggeeMemory<'_>, value: &cil::Value) -> Option<String> {
+    use cil::Memory;
+    interpreter.box_contents(value)?;
+    Some(memory.describe_type(interpreter.built_type(value)?))
 }
 
 /// One argument, converted to the parameter's type and put on the interpreter's stack.
@@ -4554,6 +5058,10 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, 
         // A null of a class a null-conditional access answered is a null reference; a lifted
         // `T?` is a `Nullable<T>`, a struct the interpreter's stack is not handed.
         Carried::Typed { value: None, type_name } if !type_name.ends_with('?') => Ok(cil::Value::Obj(cil::Ref::NULL)),
+        // A value a cast boxed: the value, which `to_stack_boxed` boxes again.
+        Carried::Typed { value: Some(v), type_name } if !type_name.ends_with('?') => cs_value_to_stack(&v).ok_or_else(|| {
+            Error::Unsupported(format!("{lead}a '{type_name}' argument holding a '{}' is not put on the interpreter's stack", v.ty().name()))
+        }),
         Carried::Typed { type_name, .. } => Err(Error::Unsupported(format!(
             "{lead}a '{type_name}' argument is a struct, and a struct on the interpreter's stack is not built"
         ))),
@@ -4616,8 +5124,22 @@ mod tests {
             Root::NewArray(_) => "new array".to_string(),
             Root::Refused(_) => "refused".to_string(),
             Root::Tuple(_) => "tuple".to_string(),
+            Root::Cast { .. } => "cast".to_string(),
         };
         Some((root, chain.links.len()))
+    }
+
+    /// A cast the fold does not take roots a chain (2026-10-25): a target that is not a C#
+    /// primitive, with or without links, and `string` only with something after it. A cast to
+    /// a number, or a bare `(string)x`, stays the fold's.
+    #[test]
+    fn a_cast_to_a_type_the_fold_does_not_take_roots_a_chain() {
+        assert_eq!(shape("(object)5"), Some(("cast".into(), 0)));
+        assert_eq!(shape("((System.Collections.IEnumerable)numbers).GetEnumerator()"), Some(("cast".into(), 1)));
+        assert_eq!(shape("((string)o).Length"), Some(("cast".into(), 1)));
+        assert_eq!(shape("(string)o"), None);
+        assert_eq!(shape("(int)x"), None);
+        assert_eq!(shape("((int)x).ToString()"), None);
     }
 
     /// A null-conditional chain is this walk's with no call in it (Phase 1 refuses `?.` on

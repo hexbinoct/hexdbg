@@ -146,8 +146,14 @@ pub fn read_instance(
     frame: Option<&ComPtr<ICorDebugFrame>>,
 ) -> Option<Result<ComPtr<ICorDebugValue>>> {
     let peeled = values::peel(value).ok()?;
-    let class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
-    let inst = types::type_parameters(&peeled.ty).ok()?;
+    // An array's properties are `System.Array`'s (`Rank`, `LongLength`, `IsFixedSize`, ...):
+    // the array type has no class of its own to ask (2026-10-25).
+    let (class, inst) = if super::memory::is_array(&peeled.ty) {
+        let array = super::binder::class_type_public(&peeled.ty, modules).ok()?;
+        (com_get!(array, GetClass => ICorDebugClass).ok()?, Vec::new())
+    } else {
+        (com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?, types::type_parameters(&peeled.ty).ok()?)
+    };
     let found = find_on_class(&class, name, modules, &inst)?;
     if found.is_static {
         // A static property named through an instance is not C#, and the existing message
@@ -383,6 +389,15 @@ pub(crate) fn interpret_on(
     };
     // A getter that returns an object it allocated -- `Dictionary.Keys` builds its
     // `KeyCollection` on first read -- hands back something the program does not have.
+    // A box is read at the type it holds, not at the `object` the signature declares
+    // (2026-10-25): `IEnumerator.Current` hands back the element boxed.
+    let boxed_as = match interpreter.box_contents(&value) {
+        Some(_) => interpreter.built_type(&value).map(|ty| {
+            use cil::Memory;
+            memory.describe_type(ty)
+        }),
+        None => None,
+    };
     let value = interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = interpreter.built_type(&value) {
         return Err(Error::Unsupported(format!("{lead}{}", super::built_result(&mut memory, ty))));
@@ -396,7 +411,7 @@ pub(crate) fn interpret_on(
     } else {
         class_inst.iter().map(|t| types::type_name(t, modules).unwrap_or_else(|_| "?".to_string())).collect()
     };
-    let declared = types::method_return_type_name(&module.metadata, &props.signature, &type_generics, &[]);
+    let declared = boxed_as.unwrap_or_else(|| types::method_return_type_name(&module.metadata, &props.signature, &type_generics, &[]));
 
     match value {
         // A reference: hand back the live handle, so it expands like any other value and a

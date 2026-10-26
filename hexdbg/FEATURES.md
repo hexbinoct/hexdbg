@@ -81,7 +81,11 @@ answers need no code to run in the program at all. When something does need the 
 `always`.
 
 What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
-`checked` rules, casts between numeric types, string concatenation and interpolation, `?.`
+`checked` rules, casts between numeric types and to reference types (`(object)5`,
+`((IEnumerable)numbers).GetEnumerator()`; a failed one is InvalidCastException or C#'s CS0030),
+boxing a value where `object` or an interface is taken (`Id<object>(7)`), `System.Array`'s
+members on an array (`numbers.Rank`, `GetLength(0)`), members of the interface a variable is
+declared as (`iterator.Current` on an `IEnumerator`), string concatenation and interpolation, `?.`
 `?[ ]` `??`, `?:`, user-defined operators and conversions, method calls with overload resolution
 and generic inference, extension methods, lambdas, LINQ chains (`people.Where(p => p.Age >
 30).Select(p => p.Name).First()`), `Sum`/`Max`/`Min`/`Average` over a chain
@@ -99,9 +103,8 @@ after an `OrderBy` (a delegate comparison inside the sorted iterator), or over `
 inference from an `int?[]`); a lambda whose parameter is a struct other than a primitive or
 `decimal` -- `DateTime`, a user's struct, `int?` (`dates.FindIndex(d => d.Year == 2025)`); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
-list and slice patterns; `typeof`; casts to `object` or an interface (`(object)5`); passing an
-`int` where `object` is taken; `System.Array` methods on an array; members reached only through
-an interface the variable is declared as. An expression that throws is currently answered as a
+list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
+struct by a cast. An expression that throws is currently answered as a
 refusal naming the exception (a change to answer it as Visual Studio does is held in
 `wip/throws-2026-10-25/`).
 
