@@ -6272,6 +6272,14 @@
       "right": "\"'nums.OrderBy(n => n)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
       "verdict": "gap"
     },
+    "c5ca610482c13c4c": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "int? inference, fixed 2026-10-26 (EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Where(m => m > 100).Max() was CS0411 on Where<int?>; inference now passes and the chain stops at the next wall -- the lambda's parameter m holds an int? (a Nullable<int> struct copy), which a lambda body reads only as a C# primitive or through its members, so m > 100 is refused by name and Max cannot be made in the program for the Where iterator the evaluation built. Re-opened 2026-10-26 only by the refusal's wording: it now names the parameter's type ('holds a 'int?'') where it read 'holds a 'a value type held by value'' (the decimal-lambda increment, which reads a decimal parameter as a primitive and names any other struct's type); the cause is unchanged. sharpdbg answers null, the program's maybesNoneMax; netcoredbg fails its lambda parse (its own recorded gap). gap on hexdbg: a lifted comparison over a Nullable lambda parameter is not built.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().message",
+      "right": "\"'maybes.Where(m => m > 100).Max()' is not evaluated: 'm' is this lambda's parameter and holds a 'int?', which is read through its members (m.Field) and on its own only as a C# primitive; and 'System.Linq.Enumerable.Max', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
+      "verdict": "gap"
+    },
     "c648d12d67f3f4c3": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -6639,14 +6647,6 @@
       "path": ".stops[0].evaluate.nums.Where(n => n > 2).Average().message",
       "right": "<absent>",
       "verdict": "expected"
-    },
-    "d16fcd535bab286e": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "int? inference, fixed 2026-10-26 (EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Where(m => m > 100).Max() was CS0411 on Where<int?>; inference now passes and the chain stops at the next wall -- the lambda's parameter m holds an int? (a Nullable<int> held by value), which a lambda body reads only as a C# primitive or through its members, so m > 100 is refused by name and Max cannot be made in the program for the Where iterator the evaluation built. sharpdbg answers null, the program's maybesNoneMax; netcoredbg fails its lambda parse (its own recorded gap). gap on hexdbg: a lifted comparison over a Nullable lambda parameter is not built.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().message",
-      "right": "\"'maybes.Where(m => m > 100).Max()' is not evaluated: 'm' is this lambda's parameter and holds a 'a value type held by value', which is read through its members (m.Field) and on its own only as a C# primitive; and 'System.Linq.Enumerable.Max', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
-      "verdict": "gap"
     },
     "d17baccdaa509d7a": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",

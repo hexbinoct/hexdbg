@@ -3162,10 +3162,13 @@ netcoredbg#239.
    null` 1, `m.HasValue` 0) is not a primitive the fold has: it has no nullable types and hands
    a lifted operator back (`PrimError::Lifted`), and binding an `int?` as its `int` or as `null`
    would answer `m > 5` and then hand an `int` back where the delegate returns a `Nullable<int>`
-   (`maybeList.Select(m => m)`), a wrong answer rather than a missing one. It also waits on the
-   binder's inference over `int?[]` (`maybes.Where(...)`, CS0411, recorded). Found on the way,
-   both the binder's and both refused by name: `Array.FindIndex(prices, p => p > 2)` -- any
-   `Array.FindIndex`/`Exists` without explicit type arguments, `words` included -- is CS0411 "cannot be
+   (`maybeList.Select(m => m)`), a wrong answer rather than a missing one. With the binder's
+   `int?[]` inference merged (the binder's defects, below), `maybes.Where(m => m > 100).Max()`
+   reaches this parameter and is refused naming it (`'int?'`); its `linq` entry was re-recorded
+   for the wording alone, same cause, `gap` on hexdbg. Found on the way, both the binder's, both
+   refused by name, and both still there after that merge: `Array.FindIndex(prices, p => p > 2)` --
+   `Array.FindIndex` without explicit type arguments, `words` included (and `Array.Exists`, seen
+   before the merge) -- is CS0411 "cannot be
    inferred" where C# infers `T` from the `T[]` argument (with `<decimal>` written it answers);
    and `prices.Select(p => p.ToString())` / `nums.Select(n => n.ToString())` are CS0411 too, a
    call on the parameter not typed for output inference.

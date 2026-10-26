@@ -99,9 +99,10 @@ tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
 iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-after an `OrderBy` (a delegate comparison inside the sorted iterator), or over `int?` (type
-inference from an `int?[]`); a lambda whose parameter is a struct other than a primitive or
-`decimal` -- `DateTime`, a user's struct, `int?` (`dates.FindIndex(d => d.Year == 2025)`); `Span<T>`
+after an `OrderBy` (a delegate comparison inside the sorted iterator); an `int?` result renders as
+its struct (`{12}`); a lambda whose parameter is a struct other than a primitive or `decimal` --
+`DateTime`, a user's struct, `int?` (`dates.FindIndex(d => d.Year == 2025)`, `maybes.Where(m => m
+> 100)`); `Array.FindIndex(prices, ...)` without its type argument (`<decimal>` written works); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast. An expression that throws is currently answered as a
