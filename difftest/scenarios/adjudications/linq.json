@@ -816,6 +816,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "15db0c4622e21df9": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d.Month).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "16021695f9b41101": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. The same four rows answer under funcEval always (the hexdbg-always arm) and in the REPL (tests/lambda_inference.rs, tests/struct_lambda.rs). Recorded per pairing; the netcoredbg side of its pairing is its lambda parse, recorded with the other rows.",
@@ -3456,6 +3464,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "56cc44dfed297306": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p.ToString()).First().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "56cfd9a15efcfe7f": {
       "left": "'{long[3]}'",
       "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals. The locals the 2026-10-26 inference and struct-lambda rows added to the Linq corpus: dates (List<DateTime>) and spots (List<Spot>), which the new program lambdas capture, so the compiler hoists them into the closure and the locals list reorders -- toSort, bigs, ratios, prices and maybes move two places down (42-46 to 44-48), the rows recorded at their old paths. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-view class every List and array local in the corpus carries. gap (paging hints on sharpdbg; the view on netcoredbg), as recorded.",
@@ -3503,6 +3519,14 @@
       "path": ".stops[0].evaluate.nums.OrderBy(n => n).Max().message",
       "right": "\"'nums.OrderBy(n => n).Max()' is not evaluated: comparing a lambda from this expression rather than a delegate the debuggee holds with an object reference\"",
       "verdict": "gap"
+    },
+    "57a49d924058a78a": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.spots.Where(s => s.X > 3).Sum(s => s.Y).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "57e675a0f2919d52": {
       "left": "<absent>",
@@ -5735,6 +5759,14 @@
       "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / (p.Age - 27)).message",
       "right": "\"'youngest.Apply(p => p.Age / (p.Age - 27))' is not evaluated: the lambda failed inside a try block in 'Linq.Person.Apply' (IL_0004) that has a catch handler, so if it threw, the program would have handled it: Attempted to divide by zero\"",
       "verdict": "gap"
+    },
+    "8fb27a939b6ed1e9": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n.ToString()).Last().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "9014797cb6c7ded0": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
