@@ -892,6 +892,14 @@ impl Leaves for LambdaLeaves<'_> {
             Err(other) => Err(leaf_failed(other)),
         }
     }
+
+    /// An operator over a parameter held as a struct copy, nested in another operator --
+    /// `s > spots[0] && s.X > 3` (2026-10-26): the frame's resolver binds it, and the binder
+    /// reads `s` through the lambda scope, as `evaluate_lambda_body` does for a body that is
+    /// the operator alone.
+    fn operator(&mut self, expr: &Expr) -> FoldResult {
+        self.inner.operator(expr)
+    }
 }
 
 /// The identifier a chain of members, indices and calls is rooted at, if it is rooted at
@@ -1122,6 +1130,34 @@ fn not_folded(body: &Expr, bindings: &[LambdaArg]) -> Error {
     Error::Unsupported("the body of this lambda is not an expression this evaluator folds".into())
 }
 
+/// The struct a lambda body answers when the body is **a parameter held as a struct copy**,
+/// or a chain of members from one that comes to a struct (2026-10-26): `spots.Select(s =>
+/// s)`, `dates.Select(d => d.Date)`. `Some(i)` with `None` is the parameter itself, `args[i]`
+/// as the delegate was passed it; `Some(copy)` is a struct the walk came to, which the caller
+/// takes back into its interpretation (`DebuggeeMemory::import`). It goes back to the
+/// program's code as the value its delegate returns, a value of the iterator the evaluation
+/// built and never a write into the program; what comes out of the chain is shown as a copy,
+/// read-only as the user decided for every copy. A `T?` and a decimal are not these (their
+/// readings are the fold's), and any other body is `None`.
+pub(super) enum LambdaStruct {
+    Parameter(usize),
+    Copy(values::StructCopy),
+}
+
+pub(super) fn lambda_body_struct(body: &Expr, text: &str, bindings: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Option<LambdaStruct> {
+    let inner = unparenthesised(body);
+    if let ExprKind::Ident { name, type_args } = &inner.kind {
+        if !type_args.is_empty() {
+            return None;
+        }
+        return bindings.iter().position(|a| &a.name == name && a.copy.is_some()).map(LambdaStruct::Parameter);
+    }
+    let root = chain_root(inner)?;
+    let copy = bindings.iter().find(|a| a.name == root)?.copy.as_ref()?;
+    let _scope = LambdaScope::enter(text, bindings);
+    binder::struct_from_copy(copy, root, inner, text, frame, modules).map(LambdaStruct::Copy)
+}
+
 /// The object a lambda body comes to, when it is a chain of members and literal indexes
 /// rooted at one of its parameters and ends at a reference the program holds that is not a
 /// string (`p => p.Home`, `p => p`); `None` for any other body, which the fold evaluates.
@@ -1236,6 +1272,20 @@ impl Leaves for DebuggeeLeaves<'_> {
             Err(other) => return Err(leaf_failed(other)),
         };
         described.map(read_operand).ok_or(FoldError::NotPrimitive)
+    }
+
+    /// An operator over a program type nested in another operator (`spots[1] > spots[0] &&
+    /// spots[1].X > 3`, 2026-10-26): bound and run by the binder as at the root
+    /// ([`binder::operator_as_value`]), and its answer an operand when it is a C# primitive.
+    /// A throw is the whole expression's; an answer that is no primitive (a struct the
+    /// operator built) hands back, as does a shape the binder does not take.
+    fn operator(&mut self, expr: &Expr) -> FoldResult {
+        match binder::operator_as_value(expr, self.text, self.frame, self.modules) {
+            Some(Ok(value)) => Ok(read_operand(value)),
+            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
+            Some(Err(e)) => Err(leaf_failed(e)),
+            None => Err(FoldError::NotPrimitive),
+        }
     }
 }
 

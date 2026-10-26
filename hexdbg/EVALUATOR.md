@@ -3923,7 +3923,8 @@ netcoredbg#239.
    run in the program for it. `Nullable<T>` keeps the lifted reading the int? work gave it
    (merged first; this change leaves that arm as it was). *Not built, refused by name:* a body
    that answers the copy itself (`spots.Select(s => s)`: handing a struct back to the
-   program's code), and a chain from it that ends at a struct (`'s.Pos' is a ...`).
+   program's code), and a chain from it that ends at a struct (`'s.Pos' is a ...`) -- both
+   **built 2026-10-26** ("Built 2026-10-26 ... the struct-copy follow-ups", below).
 
    *Checked against the compiler and runtime.* Every expression was compiled with the .NET 10
    SDK and run, on the corpus program's own locals (new: `pricesIndexOver2`, `wordsIndexOver3`,
@@ -3972,6 +3973,132 @@ netcoredbg#239.
    merged lifted operators now answer (2, the runtime's); updated. `cargo test` **537** green
    (`--no-fail-fast`, warning-free) on the merge of this branch with the lifted operators and
    the throw presentation.
+
+   **Built 2026-10-26 (linux-x64): the struct-copy follow-ups.** What the struct-lambda and
+   decimal-parameter entries above left refused, in the order asked, and one wrong answer found
+   on the way.
+
+   *1. A decimal member of a copy.* `s.Price` (a decimal computed property of `Spot`) and
+   `s.Fee` (a stored decimal field), new on the corpus's `Spot`, **already answered**: a stored
+   decimal field of a copy is spelt by `copy_field` (`decimal_of`), a getter's decimal by
+   `getter::interpret` (`decimal_of` again), both as the computed decimal the fold reads, so
+   `spots.FindIndex(s => s.Price > 10)` is 1 and `spots.Sum(s => s.Price)` 27.5 in every mode
+   with no change. **A wrong answer next to it, fixed** (`patterns.rs` `lambda_static`;
+   `binder.rs` `declared_type_from`): a pattern whose operand is rooted at a lambda parameter
+   had no static type -- `declared_type` declines a lambda's parameter -- so it stood in as the
+   value's own type with the *open* reading an `object` operand gets, the constant kept its own
+   type, and an `int` constant never matched a `decimal`: `spots.FindIndex(s => s.Price is > 10)`
+   and `Array.FindIndex(prices, p => p is > 2)` answered **-1** (the runtime: 1), and
+   `bigs`/`ratios` the same way with `long`/`double`. Now a parameter the delegate passed
+   *unboxed* -- a struct copy, or a C# primitive the interpreter holds -- is of exactly that
+   type (an `object` parameter would have been handed a box, which arrives as a live value),
+   and a member chain from a copy or a live value is typed by its members' declarations, so the
+   constant converts to the operand's type (§11.2.2) as the compiler converts it, CS0029
+   included (`p is "x"`). A live parameter on its own, a `T?` and anything else stay unknown,
+   as before.
+
+   *2. An operator over a copy nested in another operator* (`fold.rs` `Leaves::operator`,
+   `operand`; `mod.rs` `DebuggeeLeaves::operator`, `LambdaLeaves::operator`). `s > spots[0] &&
+   s.X > 3` was "not an expression this evaluator folds", and `spots[1] > spots[0] &&
+   spots[1].X > 3` on locals the Phase 1 catch-all: **the same cause** -- the fold hands an
+   operator over a program type back, the whole expression goes back with it, and the binder's
+   `user_operator`, which binds `s > spots[0]` at the root, does not bind `&&`, `||` or `?:`.
+   Now the fold offers an operand that is itself an operator it handed back to its resolver,
+   which binds it by `user_operator` exactly as at the root (§12.4.4) and hands the fold the
+   primitive it answered; a throw is the whole expression's, a struct answer or a shape the
+   binder does not take hands back as before, and the root of an expression is never offered
+   (its caller binds it after the fold, as it always has). So `&&`, `||`, `!`, `?:` and `==`
+   over a user operator's `bool` keep C#'s rules, short-circuit and CS0019 included (`spots[1] >
+   spots[0] && 5`), in a lambda body (through the lambda scope) and over locals alike.
+
+   *3. A lambda that answers a struct* (`mod.rs` `lambda_body_struct`; `memory.rs`
+   `invoke_delegate`; `binder.rs` `struct_from_copy`). `spots.Select(s => s).First()` and
+   `dates.Select(d => d).Last()` were refused by name. A body that is a parameter held as a
+   copy now hands back the very `Value::Struct` the delegate was passed; a chain from one that
+   comes to a struct (`d => d.Date`, `d => d.AddDays(1)`) hands back the copy the walk ends at,
+   taken into the interpretation by `import`. Either is the value the delegate returns to the
+   iterator the evaluation built -- nothing is written into the program -- and what the chain
+   ends at is shown as a struct copy, read-only as the user decided for every copy (`{Linq.Spot}`,
+   expandable; `{01/02/2026 00:00:00}`; a member of it is read from the copy, so
+   `spots.Select(s => s).Last().Price` is 10.0). A `T?` (the lifted work's) and a decimal (the
+   fold's) are not taken here. *Not built:* a body that comes to a struct the program holds
+   through a live parameter (`p => p.SomeStruct`), which `lambda_body_object` still declines.
+
+   *4. A method of a computed primitive* (`binder.rs` `Receiver::Computed`, `CallThis::Computed`,
+   `computed_receiver_type`, `run_call`). "only ToString() is answered on an int the evaluation
+   computed" was the wall. The rules it was checked against: it is **not** a new intrinsic
+   family (`eval::intrinsic`'s three, "and nothing else", are untouched), and **nothing is made
+   or run in the program**. A method other than a parameterless `ToString()` (which keeps its
+   intrinsic) of a number, `bool`, `char` or `decimal` the evaluation holds is now bound on its
+   framework struct (`System.Int32`) by the binder's ordinary overload resolution, and its
+   CoreLib body interpreted with the value as `this` -- the `&` a value type's own method takes,
+   pinned, as a struct copy's receiver is; the value itself for a method `object` declares. So
+   `n.CompareTo(5)`, `n.Equals(9)`, `n.GetHashCode()`, `7.Equals(7L)` (`Equals(object)`, false),
+   `'a'.CompareTo('b')` are CoreLib's own answers. Where a body reaches a JIT placeholder it is
+   refused by the placeholder's name, as anywhere: a decimal's `CompareTo`/`Equals` *inside a
+   lambda body* reaches `Type.get_TypeHandle` (a top-level `2.5m.CompareTo(2.5m)` does not; not
+   chased), `1.5.GetHashCode()` stops at "the size of 'double' is not known to the interpreter",
+   and `n.ToString("D3")` at a string's field address; under `onRequest`/`always` those make the
+   call in the program instead, as for any refused call.
+
+   *Checked against the runtime.* Every answer was compiled with the .NET 10 SDK and run, on the
+   corpus program's own locals (new: `Spot.Fee`, `Spot.Price`, and `spotIndexPriceOver10`,
+   `spotsPriceSum`, `spotIndexPricePattern`, `spotIndexBeyondWide`, `spotsFirstCopy`,
+   `datesLastCopy`, `numsComparedSum`) and a scratch program over the same values. In every
+   mode: `spots.FindIndex(s => s.Price > 10)` 1, `(s => s.Fee > 1)` 2, `(s => s.Price + s.Fee >
+   11)` 1, `spots.Exists(s => s.Price * 2 == 30)` true, `spots.Sum(s => s.Price)` 27.5,
+   `spots.Max(s => s.Price)` 15.0; `spots.FindIndex(s => s.Price is > 10)` 1, `(s => s.Price is
+   15)` 1, `(s => s.Fee is 1.75m)` 2, `(s => s.Price switch { > 10 => true, _ => false })` 1,
+   `Array.FindIndex(prices, p => p is > 2)` 1, `(p => p is 10)` 2, `Array.FindIndex(bigs, b =>
+   b is > 4 and < 6)` 1, `ratios.FindIndex(r => r is > 2)` 1; `spots.FindIndex(s => s > spots[0]
+   && s.X > 3)` 1, `(s => s.X > 5 && s > spots[0])` 1, `(s => s > spots[1] || s.X > 5)` 1, `(s =>
+   !(s > spots[0]))` 0, `(s => s > spots[0] ? s.Y == 7 : false)` 2, `dates.FindIndex(d => d >
+   dates[0] && d.Month == 1)` 2, `dates.FindLastIndex(d => d < dates[0] || d.Year == 2026)` 2,
+   `spots[1] > spots[0] && spots[1].X > 3` true, `spots[0] > spots[1] || spots[2] > spots[1]`
+   true; `nums.FindIndex(n => n.CompareTo(5) > 0)` 2, `(n => n.Equals(9))` 2, `nums.Exists(n =>
+   n.GetHashCode() == 7)` true, `7.CompareTo(5)` 1, `7.Equals(7L)` false, `true.CompareTo(false)`
+   1, `'a'.CompareTo('b')` -1, `2.5m.GetHashCode()` 65561, `Array.FindIndex(bigs, b =>
+   b.CompareTo(6L) > 0)` 0, `ratios.FindIndex(r => r.CompareTo(1.0) > 0)` 1. Under `onRequest`
+   (REPL) and `always`: `spots.Select(s => s.Price).Sum()` 27.5, `spots.Select(s => s.Fee).Max()`
+   1.75, `spots.Where(s => s.Fee > 0.25m).Sum(s => s.Price)` 12.5, `spots.Where(s => s >
+   spots[0] && s.X < 5).Sum(s => s.Y)` 7, `spots.Select(s => s).First()` the Spot (1, 2),
+   `.Last().Price` 10.0, `spots.Select(s => s).Count()` 3, `dates.Select(d => d).Last()`
+   01/02/2026, `.Max()` the same, `dates.Select(d => d.AddDays(1)).First()` 03/10/2025,
+   `nums.Select(n => n.CompareTo(5)).Sum()` 0, `nums.Select(n => n.Equals(5)).First()` true,
+   `nums.Select(n => n.GetHashCode()).Sum()` 25.
+
+   *Measured, difftest* (live, linux-x64, on the merge with the lifted/Nullable follow-ups and
+   the throwing-getter work): `linq` gains 8 rows; 89 divergences in seven classes, all
+   fingerprinted: netcoredbg's lambda parse (`Parameter not implemented!`), `gap` on netcoredbg,
+   against sharpdbg (which answers all six, each the runtime's), against the always arm (the
+   same six) and against the onRequest arm's three eager rows; netcoredbg's CS1525 at a C# 9
+   relational pattern, `gap` on netcoredbg, once per pairing; the onRequest arm's three iterator
+   rows offered at `CurrentManagedThreadId`, `expected` (the mode's contract), their
+   `presentationHint` under the recorded note (entry `01188d841099c633`), `expected`; the
+   breakpoint line re-opened by the longer statement (221/188), `expected`, once per hexdbg arm.
+   `spots[1] > spots[0] && spots[1].X > 3` (locals) agrees across every arm. The previous
+   breakpoint-line entries (205/176) are left stale, as earlier reorders left theirs.
+   `basics`, `generics`, `nc-evaluate`, `nc-generic`, `nc-extensionmethods`,
+   `nc-evalarraysindexers`: green live, nothing moved (the fold's operator offer and the
+   computed receiver change no recorded row). `members`: one divergence untriaged, netcoredbg
+   against sharpdbg on `raised.Getters.Loaded` -- not this change's: the recorded entry
+   fingerprints sharpdbg's `DllNotFoundException` message, which spells the corpus's checkout
+   path (the worktree that recorded it), so it re-opens in every other checkout; reported, not
+   re-recorded here. `tests/test_diffing.py`: 208 controls pass.
+
+   *Tests.* `tests/struct_lambda.rs` +4 (`a_decimal_member_of_a_copy_is_a_decimal_and_a_pattern_converts_to_it`,
+   `an_operator_over_a_copy_nests_inside_logical_operators`, `a_lambda_answers_a_struct_as_the_copy_it_holds`,
+   `a_method_of_a_computed_primitive_runs_its_corelib_body`; the tables above, all three modes
+   where no iterator is built), one row of `a_struct_lambda_parameter_is_read_through_its_copy`
+   (`spots.Select(s => s).Count()` now 3) and one of `tests/lambda_inference.rs`
+   (`nums.Select(n => n.CompareTo(5)).Sum()` now 0) updated. Each fails with its change
+   switched off (checked: the pattern typing off -- `s.Price is > 10` answers -1; the fold's
+   operator offer off -- `s > spots[0] && s.X > 3` "not an expression this evaluator folds";
+   the struct answer off -- `spots.Select(s => s).First()` refused by name; the computed
+   receiver off -- `n.CompareTo(5)` "only ToString() is answered"). `cargo test --release --no-fail-fast` **545**
+   (544 passed in the full run and `walked_views`' `positional_indexers_...` timed out waiting
+   for its stop under two other agents' load and passed alone), warning-free, on the merge of
+   this branch with the lifted/Nullable follow-ups and the throwing-getter work.
 
 ## 9. Kick-off checklist, 2026-09-11
 

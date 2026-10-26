@@ -129,11 +129,10 @@ fn a_call_in_a_lambda_body_is_typed_for_output_inference() {
             }
         } else {
             stop.check(mode, table);
-            // Binds (`TResult` is `int`, `Int32.CompareTo(int)`'s return) and then stops at a
-            // recorded wall that is not inference's: a method other than `ToString()` on an int
-            // the evaluation computed. .NET 10 answers 0.
-            let err = stop.answer("nums.Select(n => n.CompareTo(5)).Sum()").unwrap_err();
-            assert!(err.contains("'CompareTo' would have to run against a computed int, and only ToString() is answered"), "{mode}: {err}");
+            // Binds (`TResult` is `int`, `Int32.CompareTo(int)`'s return), and since 2026-10-26
+            // runs: `Int32.CompareTo`'s own body interpreted with the computed int as `this`
+            // (`tests/struct_lambda.rs`). .NET 10 answers 0.
+            assert_eq!(stop.answer("nums.Select(n => n.CompareTo(5)).Sum()"), Ok(("0".to_string(), "int".to_string())), "{mode}");
         }
     }
 }

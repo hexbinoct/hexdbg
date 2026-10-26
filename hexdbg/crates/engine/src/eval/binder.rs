@@ -445,6 +445,30 @@ pub(super) fn evaluate_as_value_from_copy(
     })
 }
 
+/// The struct a chain from a lambda parameter held as a **struct copy** comes to, where it
+/// comes to one -- `d => d.Date` on a `DateTime` (2026-10-26): the copy the walk carries at
+/// its end, for the delegate to hand back. `None` where the expression is not a chain rooted
+/// at `root_name`, or ends at anything but a copy; the fold then says what it is, as before.
+pub(super) fn struct_from_copy(
+    copy: &values::StructCopy,
+    root_name: &str,
+    tree: &Expr,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Option<values::StructCopy> {
+    let mut links = Vec::new();
+    let root = walk(tree, &mut links)?;
+    links.reverse();
+    if links.is_empty() || !matches!(&root, Root::Name { name, type_args } if name == root_name && type_args.is_empty()) {
+        return None;
+    }
+    match continue_chain(Carried::Copy(copy.clone()), links, None, source, frame, modules) {
+        Ok(Carried::Copy(inner)) if !inner.nullable => Some(inner),
+        _ => None,
+    }
+}
+
 /// An operator in a lambda's body over a parameter held as a struct copy -- `d > dates[0]`
 /// on a `DateTime` -- as the C# value it answers: the operator the operand types declare
 /// (C# §12.4.4), bound and interpreted by [`user_operator`] exactly as for two locals, the
@@ -1139,13 +1163,33 @@ fn continue_chain_typed<'a>(
                                     ))
                                 }
                             },
-                            _ => {
-                                return Err(Error::Unsupported(format!(
-                                    "'{quoted}' is not evaluated: '{name}' would have to run against a \
-                                     computed {}, and only ToString() is answered without the debuggee",
-                                    value.ty().name()
-                                )))
-                            }
+                            // Any other method of a number, a `bool`, a `char` or a `decimal`
+                            // (2026-10-26): bound on its framework struct (`System.Int32`) and
+                            // its CoreLib body interpreted with the value as `this`, as a method
+                            // of a struct copy is -- `n.CompareTo(5)`, `n.Equals(9)`,
+                            // `n.GetHashCode()`. Nothing is made or run in the program; a body
+                            // that reaches a JIT placeholder is refused by its name as anywhere.
+                            _ => match computed_receiver_type(value, modules) {
+                                Some(ty) => call_on_type(
+                                    &ty,
+                                    Receiver::Computed(value.clone()),
+                                    &name,
+                                    &type_args,
+                                    &args,
+                                    quoted,
+                                    source,
+                                    frame,
+                                    modules,
+                                    Some(&mut kept),
+                                )?,
+                                None => {
+                                    return Err(Error::Unsupported(format!(
+                                        "'{quoted}' is not evaluated: '{name}' would have to run against a \
+                                         computed {}, and only ToString() is answered without the debuggee",
+                                        value.ty().name()
+                                    )))
+                                }
+                            },
                         }
                     }
                     Carried::Void => {
@@ -1558,6 +1602,9 @@ enum Receiver {
     /// `x.Where(...).M()`: an object the previous link built, with its type and the name a
     /// message spells it by; written by the user, as `Instance`.
     Built { value: cil::Value, ty: ComPtr<ICorDebugType>, type_name: String },
+    /// `n.CompareTo(5)` on a C# primitive the evaluation holds (2026-10-26), bound on its
+    /// framework struct; written by the user, as `Instance`.
+    Computed(CsValue),
 }
 
 impl Receiver {
@@ -1566,6 +1613,7 @@ impl Receiver {
             Receiver::Instance(v) | Receiver::Implicit(Some(v)) => CallThis::Live(v),
             Receiver::Copy(copy) => CallThis::Copy(copy),
             Receiver::Built { value, .. } => CallThis::Built(value),
+            Receiver::Computed(value) => CallThis::Computed(value),
             Receiver::Implicit(None) | Receiver::None => CallThis::None,
         }
     }
@@ -1581,6 +1629,18 @@ enum CallThis {
     /// An object the previous link of the chain built, in the interpretation that built it
     /// ([`Kept`]).
     Built(cil::Value),
+    /// A C# primitive the evaluation holds, as its framework struct's `this` (2026-10-26).
+    Computed(CsValue),
+}
+
+/// The framework struct a C# primitive's methods are declared on (`System.Int32` for an
+/// `int`), for a call on one the evaluation holds. `None` for a `string` (a class the
+/// evaluation holds as text, whose calls are not this) and `null`.
+fn computed_receiver_type(value: &CsValue, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    if matches!(value, CsValue::Null | CsValue::String(_)) {
+        return None;
+    }
+    instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok()
 }
 
 /// A method the binder is considering.
@@ -1676,6 +1736,7 @@ fn call_on_type<'a>(
                 .unwrap_or_else(|_| type_display_name(ty, modules)),
             Receiver::Copy(copy) => copy.type_name.clone(),
             Receiver::Built { type_name, .. } => type_name.clone(),
+            Receiver::Computed(value) => value.ty().name().to_string(),
             _ => type_display_name(ty, modules),
         };
         // C#'s own CS1061, extension-method clause included: the scan above found no
@@ -1747,7 +1808,7 @@ fn call_on_type<'a>(
     // instance method has `this` to hand and is still a static call. An extension method
     // is static *and* written through an instance, and that is its whole point.
     match (chosen.candidate.is_static, chosen.candidate.extension, &receiver) {
-        (true, false, Receiver::Instance(_) | Receiver::Copy(_) | Receiver::Built { .. }) => {
+        (true, false, Receiver::Instance(_) | Receiver::Copy(_) | Receiver::Built { .. } | Receiver::Computed(_)) => {
             return Err(Error::Message(format!(
                 "Member '{}.{name}()' cannot be accessed with an instance reference; qualify it with a type name instead",
                 chosen.candidate.declaring
@@ -1783,6 +1844,7 @@ fn extension_receiver_arg(receiver: &Receiver, frame: &FrameInfo, modules: &Modu
             value: Carried::Built { value: value.clone(), ty: ty.clone(), type_name: type_name.clone(), lead: String::new() },
             constant: false,
         }),
+        Receiver::Computed(value) => Some(computed_argument(value.clone(), false, modules)),
         Receiver::Implicit(_) | Receiver::None => None,
     })
 }
@@ -1812,7 +1874,7 @@ fn indexer_call<'a>(
         }
         CallThis::Copy(copy) => copy.ty.clone(),
         CallThis::Built(_) => built_ty.clone().ok_or_else(|| Error::State("a built receiver with no type".into()))?,
-        CallThis::None => return Err(Error::State("an indexer read with no receiver".into())),
+        CallThis::None | CallThis::Computed(_) => return Err(Error::State("an indexer read with no receiver".into())),
     };
     let name = indexer_getter(&ty, modules);
     let lead = format!("'{quoted}' is not evaluated: ");
@@ -1824,7 +1886,7 @@ fn indexer_call<'a>(
             CallThis::Live(value) => values::describe(value, modules, Some(&frame.frame)).map(|d| d.type_name).unwrap_or_else(|_| type_display_name(&ty, modules)),
             CallThis::Copy(copy) => copy.type_name.clone(),
             CallThis::Built(_) => built_name.clone().unwrap_or_else(|| type_display_name(&ty, modules)),
-            CallThis::None => type_display_name(&ty, modules),
+            CallThis::None | CallThis::Computed(_) => type_display_name(&ty, modules),
         };
         return Err(Error::Message(format!(
             "Cannot apply indexing with [] to an expression of type '{declaring}'"
@@ -4814,6 +4876,23 @@ pub(super) fn declared_type(expr: &Expr, source: &str, frame: &FrameInfo, module
     Some(ty)
 }
 
+/// [`declared_type`] for a chain whose root is already typed: `s.Price` from a lambda
+/// parameter held as a `Spot` copy (2026-10-26) -- each member by its declaration, as
+/// `declared_type` walks a local's. `None` where `expr` is not a chain rooted at `root_name`.
+pub(super) fn declared_type_from(root_ty: &ComPtr<ICorDebugType>, root_name: &str, expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let mut links = Vec::new();
+    let root = walk(expr, &mut links)?;
+    links.reverse();
+    if !matches!(&root, Root::Name { name, type_args } if name == root_name && type_args.is_empty()) {
+        return None;
+    }
+    let mut ty = root_ty.clone();
+    for link in &links {
+        ty = static_step(&ty, link, source, frame, modules).ok()??;
+    }
+    Some(ty)
+}
+
 /// The type a bare name is declared as ([`declared_type`]'s root): a local's or a parameter's
 /// slot, `this`'s class, a field or property of an enclosing type by its declaration. `None`
 /// for a lambda's parameter, a pseudo-variable, and anything not found.
@@ -5052,6 +5131,17 @@ fn run_call<'a>(
             CallThis::Copy(copy) => {
                 let held = copy.held.as_ref().map_err(|why| Error::Unsupported(format!("{lead}its receiver, a copy of a '{}' the evaluation holds, cannot be read back: {why}", copy.type_name)))?;
                 values_in.push(super::getter::copy_receiver(&mut memory, &mut interpreter, method, held).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?);
+            }
+            // A primitive the evaluation holds: the `&` its own struct's method takes, pinned, as
+            // a copy's is; the value for a method `object` declares, which the `callvirt` boxes.
+            CallThis::Computed(value) => {
+                let on_stack = match &value {
+                    CsValue::Decimal(d) => memory.decimal_value(d).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?,
+                    other => cs_value_to_stack_public(other).ok_or_else(|| Error::Unsupported(format!("{lead}a '{}' receiver is not held on the interpreter's stack", other.ty().name())))?,
+                };
+                use cil::Memory as _;
+                let by_reference = memory.takes_this_by_reference(method).map_err(|e| Error::Unsupported(format!("{lead}{e}")))?;
+                values_in.push(if by_reference { cil::Value::ByRef(interpreter.pin(on_stack)) } else { on_stack });
             }
             CallThis::None => {
                 return Err(Error::Message(format!(

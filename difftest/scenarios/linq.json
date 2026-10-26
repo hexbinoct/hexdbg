@@ -101,7 +101,15 @@
     "spots.FindIndex(s => s.Dot(s) > 50)",
     "spots.FindIndex(s => s > spots[0])",
     "spots.Where(s => s.X > 3).Sum(s => s.Y)",
-    "dates.Select(d => d.Month).Sum()"
+    "dates.Select(d => d.Month).Sum()",
+    "spots.FindIndex(s => s.Price > 10)",
+    "spots.Sum(s => s.Price)",
+    "spots.FindIndex(s => s.Price is > 10)",
+    "spots.FindIndex(s => s > spots[0] && s.X > 3)",
+    "spots[1] > spots[0] && spots[1].X > 3",
+    "spots.Select(s => s).First()",
+    "dates.Select(d => d).Last()",
+    "nums.Select(n => n.CompareTo(5)).Sum()"
   ],
   "arms": [
     {

@@ -114,13 +114,171 @@ fn a_struct_lambda_parameter_is_read_through_its_copy() {
         if mode != "never" {
             stop.check(mode, iterators);
         }
-        // A copy is read-only, as every copy is, and is not handed back to the program's code.
-        let err = stop.answer("spots.Select(s => s).Count()").unwrap_err();
+        // A body that answers the copy itself goes back to the iterator as the struct it is
+        // (2026-10-26, `a_lambda_answers_a_struct_as_the_copy_it_holds` below).
         if mode != "never" {
-            assert!(err.contains("this lambda answers its parameter 's', a 'Linq.Spot' held as a copy"), "{mode}: {err}");
+            assert_eq!(stop.answer("spots.Select(s => s).Count()"), Ok(("3".to_string(), "int".to_string())), "{mode}");
         }
         // A member the type does not have is C#'s CS1061, not a guess.
         let err = stop.answer("spots.FindIndex(s => s.Z > 3)").unwrap_err();
         assert!(err.contains("'Z'"), "{mode}: {err}");
+    }
+}
+
+/// A decimal member of a struct copy -- a stored field (`Fee`) and a computed property
+/// (`Price`, its getter interpreted against the copy) -- is the decimal it is, as a decimal
+/// local or parameter is: compared, summed, and matched by a pattern. A pattern's constant
+/// converts to the operand's type (C# §11.2.2), so `s.Price is > 10` and `p is > 2` over a
+/// `decimal[]` convert `10` and `2` to `decimal`; until 2026-10-26 a lambda-rooted operand had
+/// no static type, the `int` constant kept its own, and the pattern answered a wrong `false`
+/// (`-1` from `FindIndex`). .NET 10's answers, in every mode.
+#[test]
+fn a_decimal_member_of_a_copy_is_a_decimal_and_a_pattern_converts_to_it() {
+    let table: &[(&str, &str, &str)] = &[
+        ("spots.FindIndex(s => s.Price > 10)", "1", "int"),
+        ("spots.FindIndex(s => s.Fee > 1)", "2", "int"),
+        ("spots.FindIndex(s => s.Price + s.Fee > 11)", "1", "int"),
+        ("spots.Exists(s => s.Price * 2 == 30)", "true", "bool"),
+        ("spots.Sum(s => s.Price)", "27.5", "decimal"),
+        ("spots.Max(s => s.Price)", "15.0", "decimal"),
+        ("spots.FindIndex(s => s.Price is > 10)", "1", "int"),
+        ("spots.FindIndex(s => s.Price is 15)", "1", "int"),
+        ("spots.FindIndex(s => s.Fee is 1.75m)", "2", "int"),
+        ("spots.FindIndex(s => s.Price switch { > 10 => true, _ => false })", "1", "int"),
+        ("Array.FindIndex(prices, p => p is > 2)", "1", "int"),
+        ("Array.FindIndex(prices, p => p is 10)", "2", "int"),
+        ("Array.FindIndex(bigs, b => b is > 4 and < 6)", "1", "int"),
+        ("ratios.FindIndex(r => r is > 2)", "1", "int"),
+        ("spots.FindIndex(s => s is { X: > 3 })", "1", "int"),
+        ("dates.FindIndex(d => d.Year is 2026)", "2", "int"),
+    ];
+    let iterators: &[(&str, &str, &str)] = &[
+        ("spots.Select(s => s.Price).Sum()", "27.5", "decimal"),
+        ("spots.Select(s => s.Fee).Max()", "1.75", "decimal"),
+        ("spots.Where(s => s.Fee > 0.25m).Sum(s => s.Price)", "12.5", "decimal"),
+    ];
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at(mode);
+        stop.check(mode, table);
+        if mode != "never" {
+            stop.check(mode, iterators);
+        }
+        // The compiler's CS0029 for a constant that does not convert to the operand's type.
+        let err = stop.answer("Array.FindIndex(prices, p => p is \"x\")").unwrap_err();
+        assert!(err.contains("Cannot implicitly convert type 'string' to 'decimal'"), "{mode}: {err}");
+    }
+}
+
+/// An operator over a struct copy nested inside `&&`, `||`, `!` and `?:` -- the one its type
+/// declares, bound and run by the binder as at the root, its `bool` an operand of the rest --
+/// in a lambda body and over locals alike (2026-10-26; the fold handed the whole expression
+/// back, and nothing bound `&&` over what the operator answered). .NET 10's answers.
+#[test]
+fn an_operator_over_a_copy_nests_inside_logical_operators() {
+    let table: &[(&str, &str, &str)] = &[
+        ("spots.FindIndex(s => s > spots[0] && s.X > 3)", "1", "int"),
+        ("spots.FindIndex(s => s.X > 5 && s > spots[0])", "1", "int"),
+        ("spots.FindIndex(s => s > spots[1] || s.X > 5)", "1", "int"),
+        ("spots.FindIndex(s => !(s > spots[0]))", "0", "int"),
+        ("spots.FindIndex(s => s > spots[0] ? s.Y == 7 : false)", "2", "int"),
+        ("dates.FindIndex(d => d > dates[0] && d.Month == 1)", "2", "int"),
+        ("dates.FindLastIndex(d => d < dates[0] || d.Year == 2026)", "2", "int"),
+        ("spots[1] > spots[0] && spots[1].X > 3", "true", "bool"),
+        ("spots[0] > spots[1] || spots[2] > spots[1]", "true", "bool"),
+        ("dates[2] > dates[0] && dates.Count == 3", "true", "bool"),
+        ("(spots[1] > spots[0]) == true", "true", "bool"),
+        ("spots[1] > spots[0] ? 1 : 2", "1", "int"),
+    ];
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at(mode);
+        stop.check(mode, table);
+        if mode != "never" {
+            stop.check(mode, &[("spots.Where(s => s > spots[0] && s.X < 5).Sum(s => s.Y)", "7", "int")]);
+        }
+        // C#'s CS0019 over what the operator answers, and CS1061 on the other side.
+        assert_eq!(stop.answer("spots[1] > spots[0] && 5"), Err("Operator '&&' cannot be applied to operands of type 'bool' and 'int'".to_string()), "{mode}");
+        let err = stop.answer("spots.FindIndex(s => s > spots[0] && s.Z > 3)").unwrap_err();
+        assert!(err.contains("'Linq.Spot' does not contain a definition for 'Z'"), "{mode}: {err}");
+    }
+}
+
+/// A lambda that answers a struct -- its parameter held as a copy (`s => s`, `d => d`), or a
+/// struct a chain from one comes to (`d => d.Date`, `d => d.AddDays(1)`) -- hands it to the
+/// iterator the evaluation built as the value its delegate returns, and what the chain ends
+/// at is shown as a copy, read-only as every copy is (2026-10-26; refused by name until then).
+/// Each builds a `Select` iterator, so it answers under `onRequest` and `always`. .NET 10's
+/// answers (`DateTime` in the invariant culture the corpus runs under).
+#[test]
+fn a_lambda_answers_a_struct_as_the_copy_it_holds() {
+    let table: &[(&str, &str, &str)] = &[
+        ("spots.Select(s => s).First()", "{Linq.Spot}", "Linq.Spot"),
+        ("spots.Select(s => s).First().X", "1", "int"),
+        ("spots.Select(s => s).Last().Price", "10.0", "decimal"),
+        ("spots.Select(s => s).First().Total", "3", "int"),
+        ("spots.Where(s => s.X > 3).Select(s => s).First().Y", "1", "int"),
+        ("spots.Select(s => (s)).Max(s => s.Total)", "11", "int"),
+        ("dates.Select(d => d).Last()", "{01/02/2026 00:00:00}", "System.DateTime"),
+        ("dates.Select(d => d).First().Year", "2025", "int"),
+        ("dates.Select(d => d).Max()", "{01/02/2026 00:00:00}", "System.DateTime"),
+        ("dates.Select(d => d.Date).First().Day", "9", "int"),
+        ("dates.Select(d => d.AddDays(1)).First().Day", "10", "int"),
+    ];
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at(mode);
+        if mode == "never" {
+            let err = stop.answer("spots.Select(s => s).First()").unwrap_err();
+            assert!(err.contains("CurrentManagedThreadId"), "{mode}: {err}");
+            continue;
+        }
+        stop.check(mode, table);
+    }
+}
+
+/// A method other than `ToString()` of a C# primitive the evaluation holds -- a lambda's `int`
+/// parameter, an element read as a number, a literal -- bound on its framework struct
+/// (`System.Int32`) and its CoreLib body interpreted with the value as `this` (2026-10-26; "only
+/// ToString() is answered on an int the evaluation computed" until then). Overloads resolve as
+/// the compiler's do: `7.Equals(7L)` is `Equals(object)` and false. Nothing is made or run in
+/// the program. .NET 10's answers, in every mode for the rows that build no iterator.
+#[test]
+fn a_method_of_a_computed_primitive_runs_its_corelib_body() {
+    let table: &[(&str, &str, &str)] = &[
+        ("nums.FindIndex(n => n.CompareTo(5) > 0)", "2", "int"),
+        ("nums.FindIndex(n => n.Equals(9))", "2", "int"),
+        ("nums.Exists(n => n.GetHashCode() == 7)", "true", "bool"),
+        ("nums[2].CompareTo(5)", "1", "int"),
+        ("7.CompareTo(5)", "1", "int"),
+        ("7.Equals(7L)", "false", "bool"),
+        ("true.CompareTo(false)", "1", "int"),
+        ("'a'.CompareTo('b')", "-1", "int"),
+        ("2.5m.GetHashCode()", "65561", "int"),
+        ("Array.FindIndex(bigs, b => b.CompareTo(6L) > 0)", "0", "int"),
+        ("ratios.FindIndex(r => r.CompareTo(1.0) > 0)", "1", "int"),
+    ];
+    let iterators: &[(&str, &str, &str)] = &[
+        ("nums.Select(n => n.CompareTo(5)).Sum()", "0", "int"),
+        ("nums.Select(n => n.Equals(5)).First()", "true", "bool"),
+        ("nums.Select(n => n.GetHashCode()).Sum()", "25", "int"),
+        // A decimal's `CompareTo`/`Equals` inside a lambda body reaches `Type.get_TypeHandle`,
+        // a JIT placeholder, in the interpreter (refused so under `never`, below); these two
+        // modes make the call in the program instead, as for any refused call.
+        ("spots.FindIndex(s => s.Price.Equals(15m))", "1", "int"),
+        ("spots.FindIndex(s => s.Price.CompareTo(10m) == 0)", "2", "int"),
+        ("Array.FindIndex(prices, p => p.CompareTo(2) > 0)", "1", "int"),
+    ];
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at(mode);
+        stop.check(mode, table);
+        if mode != "never" {
+            stop.check(mode, iterators);
+        }
+        if mode == "never" {
+            let err = stop.answer("spots.FindIndex(s => s.Price.Equals(15m))").unwrap_err();
+            assert!(err.contains("System.Type.get_TypeHandle"), "{mode}: {err}");
+        }
+        // What the compiler says when nothing binds.
+        assert_eq!(stop.answer("7.CompareTo()"), Err("No overload for method 'CompareTo' takes 0 arguments".to_string()), "{mode}");
+        let err = stop.answer("7.Foo()").unwrap_err();
+        assert!(err.contains("'int' does not contain a definition for 'Foo'"), "{mode}: {err}");
     }
 }
