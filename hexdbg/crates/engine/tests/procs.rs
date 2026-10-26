@@ -1,21 +1,21 @@
 //! Attach by process name (2026-10-24, `engine::procs`): `dotnet Smoke.dll` answers to
 //! "Smoke" (and "Smoke.dll"); one match is its pid, two are refused with both named. Run as
 //! a copy named for this test process, so other checkouts' Smoke processes do not count. On
-//! vscode-smoke's own debuggee, which waits for a debugger when given `attach` (built by
-//! `npm test`'s pretest, or `dotnet build vscode-smoke/debuggee`).
+//! vscode-smoke's own debuggee, which waits for a debugger when given `attach` (built here on
+//! demand, as a corpus project is: `common::built_smoke`).
 
 mod common;
 
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use common::repo_root;
+use common::built_smoke;
 
 /// The debuggee as a copy named for this test process (`Smoke<pid>.dll`), so a Smoke another
 /// checkout's smoke test runs on the same machine is not a second match.
 fn copy() -> (std::path::PathBuf, String) {
-    let built = repo_root().join("vscode-smoke/debuggee/bin/Debug/net10.0");
-    assert!(built.join("Smoke.dll").exists(), "build vscode-smoke/debuggee first: {}", built.display());
+    let smoke = built_smoke();
+    let built = smoke.parent().unwrap();
     let name = format!("Smoke{}", std::process::id());
     let dir = std::env::temp_dir().join(format!("hexdbg-procs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

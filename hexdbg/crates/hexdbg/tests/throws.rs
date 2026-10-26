@@ -28,25 +28,10 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
 }
 
-fn built(project: &str) -> PathBuf {
-    let dir = repo_root().join("difftest").join("corpus").join(project);
-    let name = dir.file_name().unwrap().to_string_lossy().into_owned();
-    let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{name}.dll"));
-    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
-    let stale = match (modified(&dll), modified(&dir.join("Program.cs"))) {
-        (Some(built), Some(edited)) => edited > built,
-        _ => true,
-    };
-    if !dll.is_file() || stale {
-        let status = Command::new("dotnet")
-            .args(["build", "-f", "net10.0", "-c", "Debug", "-v", "q", "--nologo"])
-            .arg(&dir)
-            .status()
-            .expect("dotnet must be installed to build the corpus");
-        assert!(status.success(), "dotnet build failed for {project}");
-    }
-    dll
-}
+/// The engine's live tests' corpus build, under the lock they build under.
+#[path = "../../engine/tests/common/build.rs"]
+mod build;
+use build::built;
 
 fn marker_line(source: &Path, name: &str) -> u32 {
     let text = std::fs::read_to_string(source).unwrap();

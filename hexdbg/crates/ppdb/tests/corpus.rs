@@ -7,27 +7,17 @@
 //! mode this project keeps meeting (`CLAUDE.md`).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn repo_root() -> PathBuf {
     // crates/ppdb -> hexdbg -> repo root
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
 }
 
-fn built(project: &str, framework: &str) -> PathBuf {
-    let dir = repo_root().join("difftest").join("corpus").join(project);
-    let dll = dir.join("bin").join("Debug").join(framework).join(format!("{project}.dll"));
-    if !dll.is_file() {
-        let status = Command::new("dotnet")
-            .args(["build", "-f", framework, "-c", "Debug", "-v", "q", "--nologo"])
-            .arg(&dir)
-            .status()
-            .expect("dotnet must be installed to build the corpus");
-        assert!(status.success(), "dotnet build failed for {project}");
-    }
-    assert!(dll.is_file(), "built but no dll at {}", dll.display());
-    dll
-}
+/// The engine's live tests' corpus build, under the lock they build under: these tests run
+/// in parallel, and several build the same project.
+#[path = "../../engine/tests/common/build.rs"]
+mod build;
+use build::built_for as built;
 
 fn markers(source: &Path) -> Vec<(String, u32)> {
     let text = std::fs::read_to_string(source).unwrap();

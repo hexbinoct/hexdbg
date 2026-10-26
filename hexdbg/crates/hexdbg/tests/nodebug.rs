@@ -16,15 +16,10 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
 }
 
-fn built(project: &str) -> PathBuf {
-    let dir = repo_root().join("difftest").join("corpus").join(project);
-    let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{project}.dll"));
-    if !dll.is_file() {
-        let status = Command::new("dotnet").args(["build", "-f", "net10.0", "-c", "Debug", "-v", "q", "--nologo"]).arg(&dir).status().expect("dotnet");
-        assert!(status.success(), "dotnet build failed for {project}");
-    }
-    dll
-}
+/// The engine's live tests' corpus build, under the lock they build under.
+#[path = "../../engine/tests/common/build.rs"]
+mod build;
+use build::built;
 
 struct Session {
     child: Child,

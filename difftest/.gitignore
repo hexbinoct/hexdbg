@@ -1,5 +1,8 @@
 bin/
 obj/
+
+# The lock cargo's live tests hold around a corpus build (hexdbg/crates/engine/tests/common/build.rs).
+corpus/.build.lock
 __pycache__/
 *.pyc
 
