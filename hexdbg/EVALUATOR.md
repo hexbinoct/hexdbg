@@ -3381,6 +3381,118 @@ netcoredbg#239.
    untriaged 0 in every pairing: no scenario asks a pattern or a `switch` expression, and the
    lexer, `as` and fold changes moved no recorded row. No scenario was added, as for the staples.
 
+   **Built 2026-10-25 (linux-x64): the binder's four defects** (NEXT.md, "Found 2026-10-25";
+   `eval/binder.rs` `boxing_targets`/`boxing_for`/`to_stack_boxed`, `candidates_on_type`,
+   `continue_chain_typed`/`interface_declaring`/`through_interface`, `cast_to`/
+   `conversion_exists`/`primitive_cast_of_object`; `eval/getter.rs` `read_instance`;
+   `eval/memory.rs` `is_instance_of`; `cil` `Interpreter::build_box`; one hook in `eval/mod.rs`
+   `evaluate_chain_reporting`). Measured on corpus `Basics` (`probe`) and `Enumerators`
+   (`current`); four refusals where C# answers, none of them a decision.
+
+   *1. Boxing in argument conversion* (§10.2.9). A value type -- a C# primitive computed or
+   held by the program, a struct, a struct copy -- now reaches `object`, `System.ValueType` and
+   every interface its type implements (a primitive asked as its framework struct, `Int32`'s
+   rows), where `base_type_names` had deliberately listed nothing ("a value type reaches
+   `object` only by boxing, which is an allocation"). The allocation is the **interpretation's**:
+   `to_stack_boxed` boxes the argument in the call's own heap (`Interpreter::build_box`, what
+   `box` makes), so nothing is made in the program and a call made in the program that is handed
+   the box refuses it as an object the evaluation built (question 8's rule, unchanged).
+   `Basics.Probes.Id<object>(7)` was a false CS1503; it answers 7. **Question 3 is not widened:**
+   a struct reaching an *interface* parameter was already applicable and keeps its path (handed
+   on as the struct; boxed at a `callvirt` by the interpreter, by step 5 in a made call); only the
+   newly admitted `object`/`System.ValueType` targets box a struct, and they box it in the
+   interpretation. Betterness learnt the boxing case of §12.6.4.7: `F(long)` beats `F(object)` for
+   an `int` (the primitive converts to the boxing target, nothing converts back), against an
+   interface the primitive does not implement neither is better (CS0121), and of two reference
+   targets `object` is the worse. A box a method *returns* is now read at the type it holds,
+   not at the `object` the signature declares (`returned`, `carry_value`, `getter::interpret_on`):
+   it was "it returns a 'object', which is not rendered yet" for every boxed result.
+
+   *2. Casts to reference types* (§12.9.7). `(object)5`, `(IEnumerable)numbers`,
+   `((string)o).Length` were the Phase 1 catch-all: `walk` read no cast, and the fold takes only
+   C# primitive targets. A cast whose target is not a C# primitive (or is `string` with links after
+   it) is now a chain root, `Root::Cast`; a top-level `(string)x` the fold hands back is
+   `evaluate_operator`'s. The answer, reading types and running nothing: a reference whose
+   runtime type converts to `T` is the same live value, and the rest of the chain is **bound on
+   `T`**; a null is a null of `T`; a primitive boxed to `object`, `System.ValueType` or one of its
+   interfaces is carried as the value at the static type `T` (`Carried::Typed` with a type that
+   is not `T?`), shown as the value at its own type -- as a box a call returns is shown -- and
+   boxed again (in the interpretation) where it is passed; a reference whose runtime type does
+   not convert is `the cast threw System.InvalidCastException`, the program's answer in the
+   shape every throw has today; and where **no conversion exists between the static types** it
+   is the compiler's CS0030 in its words (`conversion_exists`: implicit either way, or an
+   interface against a class that could implement it -- a sealed class, an array, a string or a
+   struct only to what it implements; a walk that cannot finish says "exists", so CS0030 is
+   claimed only where proved). The operand's static type is `declared_type`'s; with none, the
+   runtime type stands in for the check. *Refused by name, not built:* a cast to a value type
+   (an unboxing, `(int)o`, or an explicit conversion to an enum or struct), and boxing a struct
+   by a cast (a box of a copy). *Found and fixed on the way:* `is_instance_of` knew
+   `System.Array`'s interfaces but not a vector's `IList<T>` family, so `numbers is IList<int>`
+   answered **false** -- a wrong answer -- and the cast said CS0030.
+
+   *3. `System.Array`'s members on an array* (§17.2.2). `candidates_on_type` started its walk at
+   the array type, which has no class, and found nothing: `numbers.GetEnumerator()` was "'int[]'
+   does not contain a definition". The walk now starts at `System.Array` (`this` is still the
+   array), and `getter::read_instance` reads an array's properties on `System.Array`'s class:
+   `Rank`, `LongLength`, `GetLength(0)`, `GetUpperBound(0)`, `IsFixedSize`, `SyncRoot`,
+   `Clone()`, `Equals` answer under `onRequest`/`always`; under `never` those whose IL reaches
+   `RuntimeHelpers.GetMethodTable` or `NativeLength` are refused at that placeholder, by name.
+   `numbers.GetEnumerator()` itself builds an `ArrayEnumerator` and is refused as every object
+   the interpretation built is (stage 2, not decided); `numbers.GetEnumerator().MoveNext()` is
+   `true`.
+
+   *4. Member lookup by the static type* (§12.8.7). `iterator.Current` on an `IEnumerator` local
+   holding a compiler-generated iterator was refused "does not contain a field named
+   'Current'": the iterator implements it explicitly, as `System.Collections.IEnumerator.Current`,
+   and every lookup was by name on the runtime type. The chain walk now carries the **static
+   type** of what it holds where it is known -- a local's or parameter's declared type
+   (`name_declared_type`, the patterns work's `declared_slot_type`), a cast's target -- and
+   follows it link by link from declarations (`static_step`). Where it is an interface that (or
+   whose base interfaces, `interface_levels`) declares the member, the member is bound on the
+   interface and the call dispatches through the interface map (`interface_target`, which
+   already followed `MethodImpl`s): `get_Current` for a property, the method for a call.
+   Elsewhere the lookup is on the runtime type, as before -- including the leniency that answers
+   `((object)text).Length` where C# says CS1061 (recorded, unchanged). A Phase 1 member chain
+   that needs this (`iterator.Current` has no call in it) is handed to the binder by
+   `through_interface`, the one hook in `eval/mod.rs`; any other chain takes the Phase 1 walk
+   exactly as before. `boxed.Current` (a `List<int>.Enumerator` the program boxed) answered 4
+   through the struct's public `Current`; it is `IEnumerator.Current` now, still 4, and the box
+   that getter makes is read as the `int` it holds.
+
+   *Checked against the compiler.* Every expression in the two tests (76 rows, with the
+   refusals) was compiled and run with the .NET 10 SDK on a copy of the corpus types, the
+   CS0030/CS1503 sentences read off the build: every value, type and refusal agrees, the
+   InvalidCastException rows included (the runtime's own message, "Unable to cast object of
+   type 'Basics.Node' to type 'System.String'.", is not reproduced: the refusal names the
+   exception, as a call's throw is named).
+
+   *Found, not fixed.* `numbers.GetValue(2)` under `onRequest`/`always` is still "it returns a
+   'object', which is not rendered yet" -- its `InternalGetValue` is made in the program, and a
+   made call's `object` return holding a box is read unboxed; `numbers.LongLength` and
+   `ArrayEnumerator.MoveNext` under `never` refuse with a bare `QueryInterface failed:
+   E_NOINTERFACE` (an `Unsafe.As<RawArrayData>` read of an array object), an interpreter
+   message that names no cause; `((object)5) + 1` is still the Phase 1 sentence where C# says
+   CS0019.
+
+   *5. A nullable type argument* (§12.6.3; found 2026-10-26 by the `Object.GetType()` work on
+   corpus `Linq`'s `maybes`, an `int?[]`). `bind`'s inference unified `TSource` with `int?` from
+   the array's `IEnumerable<int?>` and then asked `named_type_of` for a live type of that name,
+   which it has none for, so `maybes.Take(3)` -- and every LINQ operator over `int?` -- was
+   CS0411. `inferred_type_of` builds `System.Nullable<T>` over `T`'s type; any other constructed
+   name is still not inferred. Under `always` `maybes.Take(3).Sum()`/`.Max()` compute the
+   program's 12 and 8 but render as the `Nullable<int>` copy they are, `{12}` -- a presentation
+   gap of struct copies, triaged `gap`; `maybes.Where(m => m > 100).Max()` now stops at the
+   lambda's `int?` parameter (a lifted comparison over a Nullable parameter is not built),
+   `gap`; under `onRequest` all three are offered at `CurrentManagedThreadId` like every
+   neighbouring chain, `expected`. `tests/nullable_inference.rs` +1, all three modes, failing
+   with `inferred_type_of` switched off (CS0411 under `never`, the first mode run).
+
+   *Tests.* `tests/binder_basics.rs` +3 (boxing, 18 rows; `System.Array`'s members, 15; casts,
+   34) and `tests/enumerators.rs` +1 (9 rows, the file the corpus's header already named), all
+   three `funcEval` modes; each fails at its own measured row with its change switched off
+   (checked: `Basics.Probes.Id<object>(7)`, `numbers.GetLength(0)`, `(object)5`,
+   `iterator.Current`, each under `never`, the first mode run).
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

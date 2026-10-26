@@ -2901,6 +2901,16 @@ impl DebuggeeMemory<'_> {
         if target == "System.Enum" {
             return err("a test against System.Enum is not answered here: the hierarchy walk does not list it");
         }
+        // A vector's `IList<T>` family is the runtime's, not `System.Array`'s, so the walk
+        // below never sees it: `int[]` is an `IList<int>` (I.8.7.1; found 2026-10-25 by a
+        // cast, which this answered `false` and so CS0030). Array covariance (`IList<U>` for a
+        // base `U` of the element) is not modelled here either.
+        if let Some(element) = sz_array_element(from) {
+            let element = types::type_name(&element, self.modules)?;
+            if sz_array_interface_names(&element).contains(&target) {
+                return Ok(true);
+            }
+        }
         let from = self.class_type_of(from)?;
         let to = self.class_type_of(to)?;
         let (f, t) = (self.intern_type(from), self.intern_type(to));
