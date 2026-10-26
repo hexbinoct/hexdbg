@@ -599,7 +599,20 @@ struct Process {
     /// Of those, the ones whose initializer failed, with what it said: the answer for every
     /// later read that would have needed it, since the runtime does not run one twice and
     /// the storage it leaves is not a value the program will ever see.
-    init_failed: HashMap<String, String>,
+    init_failed: HashMap<String, InitFailed>,
+}
+
+/// How a type initializer the debugger ran failed (`Process::init_failed`).
+enum InitFailed {
+    /// It threw: the runtime's `TypeInitializationException`, which is what the program's
+    /// own read of the type would raise, then and at every later read (the runtime does not
+    /// run an initializer twice; it rethrows). A throw, answered as one (`EVALUATOR.md`
+    /// section 8 question 4, 2026-10-26), its object held by the eval's strong handle for
+    /// the session so the answer opens to it.
+    Threw(crate::Thrown),
+    /// It did not finish for another reason (aborted at the timeout, the program left): a
+    /// refusal, with what it said.
+    Refused(String),
 }
 
 /// A step in an async method's `MoveNext`, where the runtime's stepper alone is not
@@ -897,11 +910,24 @@ impl Stopped {
             }
             // The exception a throw's answer opens to: the parent evaluated again, through
             // the request's replay like any other read, and what it throws kept.
-            Source::Exception { parent } => match self.resolve(parent) {
-                Err(Error::Thrown(t)) => t.exception.ok_or_else(|| Error::Message("the exception was raised by the evaluator, not allocated in the program, so it has no object to read".into())),
-                Err(e) => Err(e),
-                Ok(_) => Err(Error::Message("evaluated again, the expression no longer throws".into())),
-            },
+            Source::Exception { parent } => {
+                let (read, noted, _) = funceval::watch_all(|| self.resolve(parent));
+                match read {
+                    Err(Error::Thrown(t)) => t.exception.ok_or_else(|| Error::Message("the exception was raised by the evaluator, not allocated in the program, so it has no object to read".into())),
+                    Err(e) => Err(e),
+                    // A throw that was a type initializer's failure (`InitFailed::Threw`): read
+                    // again plainly, the path reads the storage the failure left, which is no
+                    // value of the program's; the failure, held for the session, is its answer.
+                    Ok(_) => noted
+                        .iter()
+                        .filter_map(|p| owner_identity(&p.owner, &self.process.modules))
+                        .find_map(|(name, _)| match self.process.init_failed.get(&name) {
+                            Some(InitFailed::Threw(t)) => t.exception.clone(),
+                            _ => None,
+                        })
+                        .ok_or_else(|| Error::Message("evaluated again, the expression no longer throws".into())),
+                }
+            }
             // A walked collection view's hops (`values::Source::Walk`), as a loop.
             Source::Walk { parent, field, steps } => {
                 let mut value = self.resolve(parent)?;
@@ -917,7 +943,14 @@ impl Stopped {
     /// refusal but the evaluation's own result, which names the expression and the
     /// exception's type, and opens to the exception where the program holds one. The
     /// surface presents it as a failed evaluation (`Variable::thrown`).
+    ///
+    /// The result names the path's full expression, not the row's name: a lazy row taken,
+    /// or a `setVariable` read-back, of `Refused` under `raising` reads `'raising.Refused'
+    /// threw ...`, as Visual Studio names a row that threw (Roslyn's `ResultProvider`:
+    /// `Resources.ExceptionThrown` formatted with the row's full name). For an `evaluate`
+    /// the source is the expression itself, so nothing changes there.
     fn thrown_answer(&mut self, name: String, source: Source, thrown: crate::Thrown) -> Variable {
+        let value = thrown.result_text(&source.text());
         let reference = match &thrown.exception {
             Some(_) => {
                 let frame = self.frames.get(source.frame()).map(|(_, info)| info.frame.clone());
@@ -925,7 +958,6 @@ impl Stopped {
             }
             None => 0,
         };
-        let value = thrown.result_text(&name);
         Variable { name, value, type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
     }
 
@@ -4246,7 +4278,10 @@ impl Controller {
                 continue;
             }
             if let (Some(failed), Some(subject)) = (s.process.init_failed.get(&name), subject) {
-                return Err(Error::Message(format!("'{subject}' is not evaluated: {failed}")));
+                return Err(match failed {
+                    InitFailed::Threw(thrown) => Error::Thrown(Box::new(thrown.clone())),
+                    InitFailed::Refused(failed) => Error::Message(format!("'{subject}' is not evaluated: {failed}")),
+                });
             }
             if !s.process.initialised.insert(name.clone()) {
                 continue;
@@ -4259,7 +4294,15 @@ impl Controller {
                     if !matches!(self.state, State::Transition) {
                         return Err(e);
                     }
-                    s.process.init_failed.insert(name.clone(), e.to_string());
+                    // A throw is the answer as it is, for this read and every later one.
+                    if let Error::Thrown(thrown) = e {
+                        s.process.init_failed.insert(name.clone(), InitFailed::Threw((*thrown).clone()));
+                        if subject.is_some() {
+                            return Err(Error::Thrown(thrown));
+                        }
+                        continue;
+                    }
+                    s.process.init_failed.insert(name.clone(), InitFailed::Refused(e.to_string()));
                     if let Some(subject) = subject {
                         return Err(Error::Message(format!("'{subject}' is not evaluated: {e}")));
                     }
@@ -4289,13 +4332,23 @@ impl Controller {
             Ok(())
         })?;
         match outcome {
-            EvalOutcome::Threw(exception) => {
-                let described = exception.as_ref().map(|e| describe_exception(&exception_details(e, &s.process.modules, 0))).unwrap_or_else(|| "an exception".into());
-                if let Some(e) = &exception {
-                    dispose(e);
+            // The runtime's `TypeInitializationException` (measured: `EvalException` with it):
+            // what the program's own read of the type raises, so a throw (section 8 question 4,
+            // 2026-10-26), its sentence the refusal's text it was until then. The handle is kept
+            // (`Process::init_failed`), since every later read answers with the same exception.
+            EvalOutcome::Threw(Some(exception)) => {
+                let details = exception_details(&exception, &s.process.modules, 0);
+                let sentence = format!("running {what} threw {}", describe_exception(&details));
+                match values::describe(&exception, &s.process.modules, None) {
+                    Ok(d) => Err(Error::thrown(d.type_name, sentence, Some(exception))),
+                    // A throw whose type cannot be named stays a refusal (`interpreter_threw`'s rule).
+                    Err(_) => {
+                        dispose(&exception);
+                        Err(Error::Message(sentence))
+                    }
                 }
-                Err(Error::Message(format!("running {what} threw {described}")))
             }
+            EvalOutcome::Threw(None) => Err(Error::Message(format!("running {what} threw an exception"))),
             EvalOutcome::Value(None) => Ok(()),
             EvalOutcome::Value(Some(object)) => {
                 if let Some(suppress) = suppress_finalize(&s.process.modules) {
@@ -5749,28 +5802,9 @@ mod tests {
     }
 }
 
-/// A path as the expression a user would write for it, for a message: `byName["unit"]`,
-/// `byName["unit"].Inner`, `local.Field[2]`.
+/// A path as the expression a user would write for it, for a message (`Source::text`).
 fn source_text(source: &Source) -> String {
-    match source {
-        Source::Local { name, .. } => name.clone(),
-        Source::Expression { expression, .. } => expression.clone(),
-        Source::Member { parent, name } => format!("{}.{name}", source_text(parent)),
-        Source::Element { parent, indices } => {
-            let indices: Vec<String> = indices.iter().map(u32::to_string).collect();
-            format!("{}[{}]", source_text(parent), indices.join(", "))
-        }
-        Source::Proxy { parent } | Source::Exception { parent } => source_text(parent),
-        Source::Walk { parent, field, steps } => {
-            let mut text = source_text(parent);
-            if *steps <= 4 {
-                (0..*steps).for_each(|_| text.push_str(&format!(".{field}")));
-            } else {
-                text.push_str(&format!(".{field}(x{steps})"));
-            }
-            text
-        }
-    }
+    source.text()
 }
 
 /// The value a write's target is a part of, and how a user would write it: a row's parent,

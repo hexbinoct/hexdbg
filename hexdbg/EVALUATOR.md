@@ -1340,15 +1340,97 @@ netcoredbg#239.
    **Decided here, and open to the user:** `type` is the exception's type alone. vsdbg's is
    `int {System.Exception}`, the expression's static type and then the exception's; hexdbg's
    binder has no static type for an expression the throw interrupted (it binds by the values
-   it reaches), so it names the one type it knows rather than guess the other. **Not
-   built:** a lambda the expression wrote whose body throws (`p => 1 / p.Zero` reached from
-   `List<T>.FindIndex`) is still a refusal in shape, because the delegate boundary
-   (`cil::Memory::invoke_delegate`) carries an untyped error; a type initializer that throws
-   (`running the type initializer of 'T' threw ...`) is still a refusal, remembered per
-   session as text; a property *row* in a `variables` listing whose getter throws still reads
-   `<unavailable: ...>`, a listing not being an evaluation the user asked for. (The difftest
-   capture records an `evaluate` answer's `presentationHint` since 2026-10-26; the engine's
-   tests, `hexdbg/tests/throws.rs`, see it over the wire.)
+   it reaches), so it names the one type it knows rather than guess the other. (A property
+   row has its declared type in hand; it follows the same rule for one answer in both places,
+   and the question stays the user's.) (The difftest capture records an `evaluate` answer's
+   `presentationHint` since 2026-10-26; the engine's tests, `hexdbg/tests/throws.rs`, see it
+   over the wire.)
+
+   **The three that were still refusals, built 2026-10-26 (linux-x64).** Until then this
+   paragraph said "Not built" of each.
+
+   - **A property row whose getter throws** (`values::property_row`). What Visual Studio
+     shows, from public sources only (vsdbg is never decompiled): its C# result formatter is
+     Roslyn's `ResultProvider` (MIT, `src/ExpressionEvaluator/Core/Source/ResultProvider`,
+     read at `e3c31f1`, 2026-10-23), whose `Resources.ExceptionThrown` is `'{0}' threw an
+     exception of type '{1}'`, formatted for a row by `ValueHelpers.GetExceptionMessage` with
+     the row's *full name* (`result.FullNameWithoutFormatSpecifiers ?? result.Name`), the
+     type `declared {runtime}` (`GetTypeName`), and an expansion of the exception's own type
+     (`CreateDataItem`: `value.HasExceptionThrown() ? GetTypeExpansion(..., value.Type, ...)`),
+     whose children have no full name. The two oracles, read off the wire (`DIFFTEST_DAP_LOG`,
+     `members`, `Raising`): netcoredbg runs the getter and shows the exception as the value,
+     `{System.InvalidOperationException}`, type the exception's, expandable, no hint (its
+     `evaluate` shape, netcoredbg#239); sharpdbg shows the exception's `ToString()` -- type,
+     message and stack trace, with the source path -- type the exception's, expandable, no
+     hint on a row. hexdbg until 2026-10-26: `<unavailable: the getter threw
+     System.InvalidOperationException>`, type empty, not expandable, a listing not having been
+     an evaluation the user asked for. **Now** the row is answered as the watch window answers
+     an expression: `'raising.Refused' threw an exception of type
+     'System.InvalidOperationException'` (the row's full path, `Source::text`; a static row
+     `Ns.Type.Name`), type the exception's, `failedEvaluation`, the exception behind the
+     reference where the program holds it (an instance row on a live receiver, re-read through
+     its path, `Source::Exception`). **Per mode**, which is the getter's, not the throw's: a
+     getter the interpreter runs to its end is not program code run (nothing moves in the
+     program), so what it raised is the row's answer in every mode, exactly as its value would
+     have been -- `Refused` and `Quotient` read the same under `never`, `onRequest` and
+     `always`, with no object (the interpretation raised it; Visual Studio, which func-evals,
+     would have one); a getter that needs a call made in the program (`Loaded`, a P/Invoke
+     whose library is absent) is refused under `never`, **offered under `onRequest`** -- the
+     throw arm comes after the offer arms, as in `evaluate` -- and taking the offer answers the
+     throw (`'raising.Loaded' threw ...`, opening to the program's `DllNotFoundException`);
+     under `always` it is that throw at once. A throw computed from a static read as its
+     default where the initializer may not have run is offered under `onRequest`, as a value
+     would be (the `evaluate` rule above): `corpus/FuncEval`'s `Holder.LabelLength` reads
+     `Label` as null before its initializer has run, and the row is offered, not answered as a
+     `NullReferenceException`; once the initializer has run it reads 6
+     (`funceval::on_request_offers_a_static_row_in_the_tree`, which fails with that arm off). The taken offer and a `setVariable` read-back now
+     name the full path as well (`thrown_answer` formats `source.text()`, which for an
+     `evaluate` is the expression itself). Tests: engine
+     `funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw` (the three
+     modes), DAP `throws.rs::a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire`;
+     both fail with the arm off.
+   - **A lambda the expression wrote whose body throws.** Built the same day by the lifted
+     `int?` work (`27424a7`), and taken as it is rather than as a second mechanism: the
+     engine's `invoke_delegate` keeps the body's throw type and the interpreter asks for it
+     (`cil::Memory::delegate_threw`) where the delegate's failure arrives, raising it as the
+     program's exception at the `Invoke`. Outside a `try`, so `nums.Select(n => 10 / (n -
+     n)).First()`, `FindIndex(p => 1 / (p.Age - p.Age) == 0)` and `Exists(p => p.Age % (p.Age -
+     p.Age) == 0)` are the program's `DivideByZeroException` as a typed throw (.NET 10, a
+     scratch program, 10.0.13: all three raise it). **The catch rule holds**:
+     `youngest.Apply(p => p.Age / (p.Age - 27))`, inside `Person.Apply`'s `catch`, is still
+     the refusal "the lambda failed inside a try block ...". The exception is one the
+     evaluation raised itself, so no object, as for `walked::threw` and a built array's
+     `IndexOutOfRangeException`. Not covered: a body that is a member chain answering an
+     object (`lambda_body_object`, `p => p.Home`) and throws through a null on the way --
+     no corpus value reaches it, so it is left a refusal rather than changed untested; and a
+     body whose call made in the program threw loses that exception's object across the
+     boundary (the type alone is carried). Tests (this branch):
+     `built_chains::a_lambda_whose_body_throws_is_answered_as_a_throw` (every mode;
+     `Select(...).First()` where the iterator's `CurrentManagedThreadId` call is made), DAP
+     `throws.rs::a_lambda_whose_body_throws_is_a_throw_on_the_wire`; `linq` gains the
+     `Select(...).First()` row.
+   - **A type initializer that throws.** Section 8 question 3's rules for initializers are
+     unchanged and decide *when* one runs: never under `never` (the static's doubt is the
+     answer), on the request under `onRequest` (the offer taken, or a `repl` evaluate),
+     whenever a read needs one under `always`; conditions and logpoints never run one. What
+     changed is the answer when the run throws: the runtime hands the eval its
+     `TypeInitializationException` (measured above, `EvalException`), which is exactly what the
+     program's own read of the type raises, then and at every later read (.NET 10, a scratch
+     program: `Bad.Value` twice, `TypeInitializationException` both times). So it is a throw,
+     not a refusal: `'Throws.Value' threw an exception of type
+     'System.TypeInitializationException'`, opening to the exception (its `_innerException` the
+     initializer's own `InvalidOperationException`). The failure is still remembered per
+     session, now as the throw (`Process::init_failed`, `InitFailed::Threw`), with the eval's
+     strong handle kept so every later read (`Throws.Value + 1`) answers the same exception and
+     the reference opens: `Source::Exception`, re-reading a path whose plain read now reads the
+     storage the failure left, takes the held exception of a failed type the read noted. An
+     initializer that did not finish for another reason (aborted at the timeout, the program
+     gone) is still a refusal with what it said (`InitFailed::Refused`). A listing still keeps
+     its row's own reading (recorded above). Tests: `funceval::always_runs_the_initializer_and_reports_one_that_throws`,
+     `funceval::on_request_offers_a_lazy_node_and_runs_it_when_asked`, DAP
+     `throws.rs::a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open`; each
+     fails with the throw arm off. No scenario reaches a throwing initializer (`FuncEval` has
+     none), so no recorded row moves for this one.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —

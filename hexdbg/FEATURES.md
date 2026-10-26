@@ -113,7 +113,10 @@ list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(
 struct by a cast.
 
 An expression that throws -- a null dereference, an index past the end, a division by zero, an
-invalid cast, a `switch` with no matching arm, a call that throws -- is answered as Visual Studio
+invalid cast, a `switch` with no matching arm, a call that throws, a lambda the expression wrote
+whose body throws (`nums.Select(n => 10 / (n - n)).First()`), a type initializer that throws (the
+program's `TypeInitializationException`, opened to; `always`, or `onRequest` once the offer is
+taken) -- is answered as Visual Studio
 answers it, not refused: `'names[9]' threw an exception of type
 'System.ArgumentOutOfRangeException'`, the exception's type as the type, and DAP's
 `presentationHint.attributes: ["failedEvaluation"]`; where the program holds the exception (a call
@@ -121,8 +124,16 @@ made in it threw), it expands to the exception object. A logpoint hole that thro
 same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
 evaluated does, and the breakpoint says "The condition for a breakpoint failed to execute. The
 condition was '...'. The error returned was ''x' threw an exception of type '...''" (Visual
-Studio's behaviour; decided 2026-10-26). Not yet: a throw inside a lambda the expression wrote,
-or from a type initializer, is still a refusal naming the exception.
+Studio's behaviour; decided 2026-10-26). A property row whose getter throws, when an object is
+expanded, reads the same way with the row's full expression -- `'raising.Refused' threw an
+exception of type 'System.InvalidOperationException'`, marked a failed evaluation (it read
+`<unavailable: the getter threw ...>` until 2026-10-26) -- in every mode where the getter runs: a
+getter the interpreter runs alone is answered in every mode; one that needs a call made in the
+program is refused under `never`, offered under `onRequest` (expanding the offer answers the
+throw), and run under `always`. Limits: a throw the interpreter raised itself (a getter that
+builds and throws its exception, a division by zero) has no exception object to open, where
+Visual Studio, which runs the getter in the program, has one; the `type` is the exception's
+type alone, where Visual Studio's is `int {System.InvalidOperationException}`.
 
 ## Launching and attaching
 

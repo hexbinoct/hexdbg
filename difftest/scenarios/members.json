@@ -16,7 +16,11 @@
     "counted",
     "fielded",
     "mixed",
-    "lazy"
+    "lazy",
+    "raised",
+    "raised.Getters.Refused",
+    "raised.Getters.Quotient",
+    "raised.Getters.Loaded"
   ],
   "arms": [
     {

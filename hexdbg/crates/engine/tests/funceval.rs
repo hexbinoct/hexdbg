@@ -210,6 +210,18 @@ fn on_request_offers_a_lazy_node_and_runs_it_when_asked() {
     assert_eq!(s.answer("Later.Value", EvalContext::Repl), "7");
     assert!(s.printed("Later initializer ran", Duration::from_secs(5)), "{}", s.output);
 
+    // An initializer that throws (2026-10-26): offered like any other, and the offer taken is
+    // answered with what the program's own read raises, its `TypeInitializationException`,
+    // as a throw that opens to it -- until then the refusal's sentence.
+    let offered = s.eval("Throws.Value", EvalContext::Watch).unwrap();
+    assert!(offered.lazy, "{offered:?}");
+    let taken = s.variables(offered.reference);
+    assert_eq!(taken.len(), 1, "{taken:?}");
+    assert_eq!(taken[0].value, "'Throws.Value' threw an exception of type 'System.TypeInitializationException'", "{taken:?}");
+    assert_eq!(taken[0].thrown.as_deref(), Some("System.TypeInitializationException"), "{taken:?}");
+    let opened = s.variables(taken[0].reference);
+    assert!(opened.iter().any(|v| v.name == "_innerException" && v.value.contains("InvalidOperationException")), "{opened:?}");
+
     let out = s.finish();
     assert_eq!(out.matches("Probe initializer ran").count(), 1, "the debugger's run, and no other:\n{out}");
     assert!(out.contains("after probe=42"), "{out}");
@@ -228,6 +240,11 @@ fn on_request_offers_a_static_row_in_the_tree() {
     let locals = s.variables(scopes[0].reference);
     let holder = locals.iter().find(|v| v.name == "holder").expect("holder");
     let members = s.variables(holder.reference);
+    // A row whose getter throws through that static's unrun default (2026-10-26): the throw
+    // is the default's, not the program's, so it is offered as the value would be -- not
+    // answered as a NullReferenceException.
+    let length = members.iter().find(|v| v.name == "LabelLength").expect("LabelLength");
+    assert!(length.lazy && length.thrown.is_none(), "{length:?}");
     let statics = members.iter().find(|v| v.name == "Static members").expect("Static members");
     let rows = s.variables(statics.reference);
     let label = rows.iter().find(|v| v.name == "Label").expect("Label");
@@ -247,6 +264,10 @@ fn on_request_offers_a_static_row_in_the_tree() {
     assert_eq!(expanded.len(), 1, "{expanded:?}");
     assert_eq!((expanded[0].name.as_str(), expanded[0].value.as_str(), expanded[0].lazy), ("Label", "\"holder\"", false));
     assert!(s.printed("Holder initializer ran", Duration::from_secs(5)), "{}", s.output);
+    // The initializer run, the getter answers the program's value.
+    let members = s.variables(holder.reference);
+    let length = members.iter().find(|v| v.name == "LabelLength").expect("LabelLength");
+    assert_eq!((length.value.as_str(), length.lazy), ("6", false), "{length:?}");
     // Listed again, the row is an ordinary read.
     let rows = s.variables(statics.reference);
     let label = rows.iter().find(|v| v.name == "Label").expect("Label");
@@ -263,16 +284,21 @@ fn always_runs_the_initializer_and_reports_one_that_throws() {
     assert!(s.printed("Probe initializer ran", Duration::from_secs(5)), "{}", s.output);
     assert_eq!(s.answer("Later.Value * 2", EvalContext::Hover), "14");
 
-    let err = s.eval("Throws.Value", EvalContext::Watch).unwrap_err().to_string();
-    assert!(
-        err.starts_with("'Throws.Value' is not evaluated: running the type initializer of 'FuncEval.Throws' threw System.TypeInitializationException"),
-        "{err}"
-    );
-    assert!(err.contains("---> System.InvalidOperationException: the initializer refused"), "{err}");
+    // A throwing initializer is the program's `TypeInitializationException` (what `Throws.Value`
+    // raises in the program, .NET 10, a scratch program 2026-10-26), answered as a throw since
+    // 2026-10-26 (section 8 question 4; it was a refusal), the exception behind the answer.
+    let tie = "System.TypeInitializationException";
+    let threw = s.eval("Throws.Value", EvalContext::Watch).unwrap_or_else(|e| panic!("refused: {e}"));
+    assert_eq!(threw.value, format!("'Throws.Value' threw an exception of type '{tie}'"), "{threw:?}");
+    assert_eq!((threw.type_name.as_str(), threw.thrown.as_deref(), threw.lazy), (tie, Some(tie), false), "{threw:?}");
+    let opened = s.variables(threw.reference);
+    let inner = opened.iter().find(|v| v.name == "_innerException").unwrap_or_else(|| panic!("{opened:?}"));
+    assert!(inner.value.contains("InvalidOperationException"), "{inner:?}");
     // A type is run once, and its failure is the answer from then on: the storage it left
-    // is not a value the program will ever see.
-    let again = s.eval("Throws.Value + 1", EvalContext::Repl).unwrap_err().to_string();
-    assert!(again.starts_with("'Throws.Value + 1' is not evaluated: running the type initializer of 'FuncEval.Throws' threw"), "{again}");
+    // is not a value the program will ever see, and the program's read raises again.
+    let again = s.eval("Throws.Value + 1", EvalContext::Repl).unwrap_or_else(|e| panic!("refused: {e}"));
+    assert_eq!(again.value, format!("'Throws.Value + 1' threw an exception of type '{tie}'"), "{again:?}");
+    assert_ne!(again.reference, 0, "the same exception, still held: {again:?}");
     s.drain(Duration::from_millis(200));
 
     // `IntPtr.Zero` is refused without a func-eval (`nc-evaluate`'s delegate `Target` rows):
