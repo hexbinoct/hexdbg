@@ -28,6 +28,7 @@ throws behaves as vsdbg's does** (it stops and says what the condition threw; Mi
   members dispatched (`IMinMaxCalc<T>.Compare`).
 - **A decimal lambda parameter** read as the decimal it is (`prices.Where(p => p > 2).Sum()` 12.25).
 
+**run8 on linux-x64: 45 of 45 green** on `36075b8` (the throw work, binder, GetType, decimal merged; ~27 min under two agents' load, no re-run needed) -- the first linux-x64 whole-suite run since run7. Dump not kept (scratch).
 **Numbers on the merged tree (`36075b8`):** `cargo test --release` **528** green (two failed in
 the full run -- `children` timing, `procs` with no `vscode-smoke/debuggee` built -- and passed
 alone); `linq` green live; the throw agent's tree: vscode-smoke **238/238**, `test_diffing` 208.
