@@ -1150,6 +1150,9 @@ fn built_index<'a>(
 /// built array is carried as. An object built in turn stays [`Carried::Built`].
 fn carry_value(value: cil::Value, declared: &str, lead: &str, k: &mut Kept<'_>) -> Result<Carried> {
     use cil::Memory;
+    // A box is read at what it holds, not at the `object` an element is declared as.
+    let boxed_as = boxed_type_name(&k.interpreter, &mut k.memory, &value);
+    let declared = boxed_as.as_deref().unwrap_or(declared);
     let value = k.interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = k.interpreter.built_type(&value) {
         let type_name = k.memory.describe_type(ty);
@@ -1398,12 +1401,12 @@ fn return_type(candidate: &Candidate, method_inst: &[ComPtr<ICorDebugType>], mod
 // =========================================================================================
 
 /// A struct copy the evaluation holds as an argument (2026-10-24): typed as the struct it
-/// copies, assignable to what that type is (its own type and the interfaces it declares --
-/// not `object`, which only a box reaches, as for a struct the program holds), and passed to
-/// the call's interpretation as the `Value::Struct` it was.
+/// copies, assignable to what that type is (its own type and the interfaces it declares) and,
+/// since 2026-10-25, to `System.ValueType` and `object`, which it reaches boxed in the call's
+/// interpretation ([`boxing_for`]); otherwise passed as the `Value::Struct` it was.
 fn copy_arg(copy: values::StructCopy, modules: &Modules) -> Arg {
     let type_name = types::type_name(&copy.ty, modules).unwrap_or_else(|_| copy.type_name.clone());
-    let assignable_to = type_names_of(&copy.ty, modules);
+    let assignable_to = boxing_targets(&copy.ty, modules);
     Arg { type_name, assignable_to, ty: Some(copy.ty.clone()), value: Carried::Copy(copy), constant: false }
 }
 
@@ -1806,7 +1809,12 @@ fn positions(args: &[Arg], frame: &FrameInfo, modules: &Modules) -> Option<Vec<i
 /// show up as a spurious ambiguity between two identical parameter lists.
 fn candidates_on_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = Vec::new();
-    let mut current = Some(ty.clone());
+    // **An array's members are `System.Array`'s** (C# §17.2.2: every array type derives from
+    // it). An array type has no class of its own -- `GetClass` does not answer for an
+    // `SZARRAY` -- so the walk below ended before it started and `numbers.GetEnumerator()`
+    // was "'int[]' does not contain a definition" (2026-10-25). The walk starts at
+    // `System.Array` instead, which reaches `Object` through it; `this` is still the array.
+    let mut current = Some(if super::memory::is_array(ty) { class_type(ty, modules).unwrap_or_else(|_| ty.clone()) } else { ty.clone() });
     while let Some(t) = current {
         let Some(declared) = declared_on(&t, name, modules) else { break };
         for candidate in declared {
@@ -2587,6 +2595,16 @@ fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
                         return Ordering::Greater;
                     }
                 }
+                // A primitive against a type it reaches only by boxing (2026-10-25): the
+                // primitive converts to the boxing target and nothing converts back
+                // implicitly, so `F(long)` beats `F(object)` for an `int`; against an
+                // interface `long` does not implement, neither is better (CS0121).
+                (Some(_), None) if boxes_to(pa, pb, modules) => any_better = true,
+                (None, Some(_)) if boxes_to(pb, pa, modules) => return Ordering::Greater,
+                // Two reference targets: everything converts to `object`, so any other
+                // target is better than it.
+                (None, None) if pb == "object" && pa != "object" => any_better = true,
+                (None, None) if pa == "object" && pb != "object" => return Ordering::Greater,
                 _ => {}
             },
             _ => return Ordering::Greater,
@@ -2627,6 +2645,16 @@ fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
         (false, true) => Ordering::Greater,
         _ => Ordering::Equal,
     }
+}
+
+/// Whether the C# primitive `from` converts to `to` by boxing (§10.2.9).
+/// `string` is the one C# primitive that is a reference: it reaches `object` by a reference
+/// conversion, and that is all this is asked about it.
+fn boxes_to(from: &str, to: &str, modules: &Modules) -> bool {
+    if from == "string" {
+        return to == "object";
+    }
+    named_type_of(from, modules).is_some_and(|t| boxing_targets(&t, modules).iter().any(|b| b == to))
 }
 
 /// §12.6.4.3 "more specific", on two declared parameter shapes: `Less` when the first is
@@ -2967,10 +2995,15 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
 /// A live value as an argument: its described type, its bases, and its exact type.
 fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &FrameInfo, modules: &Modules) -> Result<Arg> {
     let described = values::describe(&value, modules, Some(&frame.frame))?;
-    let assignable = base_type_names(&value, modules);
     let ty = match values::peel(&value) {
         Ok(peeled) if !peeled.is_null => Some(peeled.ty),
         _ => None,
+    };
+    // A value type the program holds reaches what it boxes to (§10.2.9); a reference what
+    // its class and interfaces are.
+    let assignable = match &ty {
+        Some(t) if !is_reference(t) => boxing_targets(t, modules),
+        _ => base_type_names(&value, modules),
     };
     Ok(Arg { type_name: described.type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
 }
@@ -2981,7 +3014,80 @@ fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &Fram
 fn computed_argument(value: CsValue, constant: bool, modules: &Modules) -> Arg {
     let name = value.ty().name();
     let ty = instantiate::framework_name(name).and_then(|full| instantiate::named_type(full, modules).ok());
-    Arg { type_name: name.to_string(), assignable_to: Vec::new(), ty, value: Carried::Computed(value), constant }
+    // A number, a `bool`, a `char`, a `decimal`: a value type, which reaches `object`,
+    // `System.ValueType` and every interface its framework struct implements by boxing
+    // (§10.2.9) -- `Probes.Id<object>(7)` was a false CS1503 until 2026-10-25.
+    let assignable_to = match (&value, &ty) {
+        (CsValue::Null | CsValue::String(_), _) | (_, None) => Vec::new(),
+        (_, Some(t)) => boxing_targets(t, modules),
+    };
+    Arg { type_name: name.to_string(), assignable_to, ty, value: Carried::Computed(value), constant }
+}
+
+/// What a value of the value type `ty` converts to by a boxing conversion (C# §10.2.9): the
+/// interfaces it implements, `System.ValueType`, and `object` -- with its own name first, as
+/// [`base_type_names`] lists a type. A primitive is asked as its framework struct
+/// (`System.Int32`'s interfaces), which is where they are declared. `System.Enum` is not
+/// listed for an enum: the hierarchy walk does not see it (`is_instance_of` says the same).
+fn boxing_targets(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Vec<String> {
+    let classed = class_type(ty, modules).unwrap_or_else(|_| ty.clone());
+    let mut out = type_names_of(&classed, modules);
+    out.push("System.ValueType".to_string());
+    out.push("object".to_string());
+    out
+}
+
+/// The value type an argument is boxed at to reach `param`, or `None` where it reaches it
+/// without a box (§10.2.9). A primitive -- computed, or a live one the program holds -- is
+/// boxed for any parameter that is not a C# primitive, since its conversion to one was a
+/// boxing one; a struct (a live one, or a copy) only for `object` and `System.ValueType`,
+/// the two its conversion did not reach before 2026-10-25. A struct reaching an *interface*
+/// keeps the path it always had: handed on as the struct, which the interpreter boxes at a
+/// `callvirt` and a call made in the program boxes by step 5's rule -- the open question 3
+/// in `NEXT.md` is about exactly that box, and this does not widen it.
+fn boxing_for(arg: &Arg, param: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    if arg.type_name == param || cs_type(param).is_some() || matches!(arg.value, Carried::Lambda(_)) {
+        return None;
+    }
+    let struct_target = matches!(param, "object" | "System.ValueType");
+    match &arg.value {
+        Carried::Computed(CsValue::Null | CsValue::String(_)) => None,
+        Carried::Computed(_) => arg.ty.clone(),
+        Carried::Live(value) => {
+            let peeled = values::peel(value).ok()?;
+            if peeled.is_null || is_reference(&peeled.ty) {
+                return None;
+            }
+            let mut et = 0u32;
+            com_call!(peeled.ty, GetType, &mut et).ok()?;
+            if et == ELEMENT_TYPE_VALUETYPE {
+                return struct_target.then(|| peeled.ty.clone());
+            }
+            class_type(&peeled.ty, modules).ok()
+        }
+        Carried::Copy(copy) => struct_target.then(|| copy.ty.clone()),
+        _ => None,
+    }
+}
+
+/// [`to_stack`], then the box a boxing conversion makes ([`boxing_for`]), in the
+/// interpretation the call runs in: the box is the interpreter's, as every box it makes is,
+/// and nothing is made in the program. A call made in the program that is handed it refuses
+/// it as an object the evaluation built (`EVALUATOR.md` section 8 question 8).
+fn to_stack_boxed(
+    arg: Arg,
+    param: &str,
+    memory: &mut DebuggeeMemory<'_>,
+    interpreter: &mut cil::Interpreter,
+    lead: &str,
+    source: &str,
+    modules: &Modules,
+) -> Result<cil::Value> {
+    let boxing = boxing_for(&arg, param, modules);
+    let value = to_stack(arg, param, memory, lead, source)?;
+    let Some(ty) = boxing else { return Ok(value) };
+    let ty = memory.type_id(&ty);
+    interpreter.build_box(ty, value).ok_or_else(|| Error::Message(format!("{lead}the evaluation ran out of heap")))
 }
 
 /// Whether the expression is a C# *constant expression*, which §10.2.11 makes visible to
@@ -3045,7 +3151,8 @@ fn base_type_names_of_type(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Vec
     // exists to list fields, and `object` declares none), so without this a `Person` did
     // not reach `ReferenceEquals(object, object)` and the comment in `conversion` promising
     // that `object` takes any reference was not true. A value type reaches `object` only by
-    // boxing, which is an allocation, so it is deliberately not listed.
+    // boxing, which is not listed here: [`boxing_targets`] lists it for a value type, and the
+    // box is made in the call's interpretation ([`to_stack_boxed`]).
     if is_reference(ty) {
         out.push("object".to_string());
     }
@@ -3463,7 +3570,7 @@ fn run_operator(
                 let converted = convert_in(&mut interpreter, &mut memory, &operator, arg, lead, source)?;
                 standard_after(converted, &operator.to, param, lead)?
             }
-            OpConversion::Identity | OpConversion::Standard => to_stack(arg, param, &mut memory, lead, source)?,
+            OpConversion::Identity | OpConversion::Standard => to_stack_boxed(arg, param, &mut memory, &mut interpreter, lead, source, modules)?,
         });
     }
     let instantiation = memory.instantiation(&candidate.class_args, &[]);
@@ -3973,7 +4080,7 @@ fn new_array<'a>(new: &Expr, source: &str, frame: &'a FrameInfo, modules: &'a Mo
                     arg.value = Carried::Computed(converted);
                 }
             }
-            items.push(to_stack(arg, &element_name, &mut memory, &lead, source)?);
+            items.push(to_stack_boxed(arg, &element_name, &mut memory, &mut interpreter, &lead, source, modules)?);
         }
     }
     let (array_id, element_id) = (memory.type_id(&array_ty), memory.type_id(&element_ty));
@@ -4409,7 +4516,7 @@ fn run_call<'a>(
         }
     }
     for (arg, param) in args.into_iter().zip(&chosen.params) {
-        values_in.push(to_stack(arg, param, &mut memory, lead, source)?);
+        values_in.push(to_stack_boxed(arg, param, &mut memory, &mut interpreter, lead, source, modules)?);
     }
 
     // `invoke` rather than `run`: this must be exactly what a `callvirt` does, or an
@@ -4458,6 +4565,7 @@ fn returned(
     // A box has no identity a reader could observe, so a boxed result is shown as its value.
     // Since 2026-10-24 it is handed on as `Carried::Built`, for a next link to run on in
     // the same interpretation; the caller refuses it where nothing follows.
+    let boxed_as = boxed_type_name(interpreter, memory, &value);
     let value = interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = interpreter.built_type(&value) {
         use cil::Memory;
@@ -4469,11 +4577,15 @@ fn returned(
     // Read back at the type the *signature* declares, not at the stack type: III.1.1
     // widens `bool`, `byte` and `char` all to int32, and only the signature says which.
     // A `T` return is read at what `T` is here, which is the same substitution the
-    // parameters had.
+    // parameters had. **A box is read at its own type**: a method declared to return
+    // `object` (`Array.GetValue`, `IEnumerator.Current`) hands back a box, and the
+    // signature's `object` says nothing about the `int` inside it (2026-10-25).
     if types::returns_void(&candidate.signature) {
         return Ok(Carried::Void);
     }
-    let declared = types::method_return_type_name(&module.metadata, &candidate.signature, &candidate.class_names, &chosen.method_names);
+    let declared = boxed_as.unwrap_or_else(|| {
+        types::method_return_type_name(&module.metadata, &candidate.signature, &candidate.class_names, &chosen.method_names)
+    });
     Ok(match value {
         cil::Value::Obj(r) => match memory.value_of(r) {
             Some(live) => Carried::Live(live.clone()),
@@ -4497,6 +4609,15 @@ fn returned(
             }
         }
     })
+}
+
+/// The C# name of the type a box this interpretation made holds -- `int` for the box
+/// `Array.GetValue` returns -- or `None` where `value` is not such a box. What the box holds
+/// is read at this type rather than at the `object` a signature declares.
+fn boxed_type_name(interpreter: &cil::Interpreter, memory: &mut DebuggeeMemory<'_>, value: &cil::Value) -> Option<String> {
+    use cil::Memory;
+    interpreter.box_contents(value)?;
+    Some(memory.describe_type(interpreter.built_type(value)?))
 }
 
 /// One argument, converted to the parameter's type and put on the interpreter's stack.

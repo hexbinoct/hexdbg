@@ -352,6 +352,15 @@ impl Interpreter {
         self.allocate::<()>(Built::Array { ty, element, items }).ok()
     }
 
+    /// `value`, of the value type `ty`, boxed in this interpretation's heap as `box` boxes
+    /// one: what a C# boxing conversion (§10.2.9) makes of an argument the expression hands a
+    /// parameter of type `object`, `System.ValueType` or an interface. The box exists only in
+    /// this evaluation, like every box the interpreter makes. `None` when the heap's budget
+    /// is spent.
+    pub fn build_box(&mut self, ty: TypeId, value: Value) -> Option<Value> {
+        self.allocate::<()>(Built::Box { ty, value }).ok()
+    }
+
     /// Ready this interpreter for another top-level [`invoke`](Interpreter::invoke) **on the
     /// same heap**: the next link of one chain (`EVALUATOR.md` section 8 question 8, stage 1 --
     /// "the iterator `Where` returns to `Count`"), whose receiver is an object the previous
