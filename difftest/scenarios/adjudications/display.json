@@ -320,6 +320,14 @@
       "right": "\"error: A '{' character may only be escaped by doubling '{{' in an interpolated string.; Unrecognized escape sequence; Unrecognized escape sequence\"",
       "verdict": "gap"
     },
+    "603e4bc36f1628ba": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.called.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "61339de0e7268aed": {
       "left": "'{Display.Labelled}'",
       "note": "'Type =' on the attribute names the type column, so Labelled reports 'RetypedThing' and its value is the display string's '{Value}', 11. 'Name =' is read past and deliberately not applied: a local's name is the name the source gave it and the name a client sends back in setVariable, and renaming it from an attribute on the value's type would break that round trip for a presentation nicety. sharpdbg folds Name into the value instead ('renamed = 11') and drops Type. Gap on netcoredbg, which honours neither. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): the display renders from fields alone (no member with a body), so step 4 runs nothing for it.",
