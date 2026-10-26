@@ -180,6 +180,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
 | `Embedded` | built as a CI package is: every source embedded in the PDB (`EmbedAllSources`) and the build directory mapped to `/_/Embedded` (`PathMap`), so the text exists only in the PDB. No scenario (below, "Modules, loaded sources and embedded source"); the engine's `modules.rs`, `ppdb`'s corpus test and vscode-smoke use it |
 | `SourceLinked` | built as a package whose sources are linked, not embedded: the build directory mapped to `/_/SourceLinked`, the SDK's own SourceLink generation off and `sourcelink.json` given to the compiler instead, sending `/_/SourceLinked/*` to `http://127.0.0.1:28461/hexdbg/SourceLinked/*` -- a server the tests run, so nothing needs the internet. Three documents: one the server has, one it answers with another revision, one it does not have. No scenario (below, "SourceLink"); the engine's `sourcelink.rs` and vscode-smoke's eighth session use it |
+| `Enumerators` | added 2026-10-25, scenario 2026-10-26 (`enumerators.json`): enumerators seen through the non-generic `IEnumerator` -- a `List<int>.Enumerator` the program boxed, and a compiler-generated iterator whose `Current` is implemented explicitly -- for member lookup by the static type, boxing casts and a failing cast; the engine's `enumerators.rs` uses it too |
 | `Modern` | added 2026-10-25 (below, "Modern C#: a bug hunt"): a multi-line switch expression with a `when` arm, a static and a capturing local function in one statement, an async chain whose continuations run inline inside the completion of the method each awaited (`Task.Delay` underneath, so every await suspends), and an async iterator consumed by `await foreach`; the synchronous shapes run last; with the argument `rethrown` only, an exception that faults a task and is rethrown, unhandled, by `Main`'s await. Scenario `modern.json`; the engine's `modern.rs` and `ppdb`'s corpus test use it too |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
@@ -4890,6 +4891,56 @@ fifteen scenarios ran live on the tree merged with the working branch: `linq`, `
 `nc-evaluate`, `collections`, `display`, `generics`, `members`, `views`, `shapes`, `usings`,
 `modern`, `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` --
 green, untriaged 0 in every pairing. No scenario was added, as for the staples.
+
+### The binder's follow-ups, and oracle evidence for its rows (2026-10-26, linux-x64)
+
+EVALUATOR.md section 8, "the binder's follow-ups". Three changes, each triaged per class;
+`tools/triage_classes_binder_followups.json` is the table the new rows were recorded from
+(16 classes over 88 divergences, every one claimed exactly once by `triage_coverage.py`).
+
+- **A `Nullable<T>` result renders as its value** (`linq`): `maybes.Take(3).Sum()` and `.Max()`
+  under `always` were the struct copy `{12}` / `{8}`, recorded `gap on hexdbg`. Now `12` and
+  `8` typed `int?`, sharpdbg's answer; the eight rows are re-noted to the one cause left,
+  netcoredbg's bare HRESULT (`gap on netcoredbg`), and the two `{12}`/`{8}` entries retired.
+- **Lifted operators** (`linq`): `maybes.Where(m => m > 100).Max()` under `always` stopped at
+  the lambda's `int?` parameter; it is `null`, `int?`, the program's `maybesNoneMax` and
+  sharpdbg's answer (4 rows, `gap on netcoredbg`, which cannot evaluate a lambda). The
+  operators themselves were missing everywhere (`someInt > 3` on a local was the Phase 1
+  catch-all), but no scenario asks an operator over a `T?` local, so `generics`,
+  `nc-evaluate`, `display` and `members` ran live on the change with nothing moved; the
+  rows are `hexdbg/crates/engine/tests/lifted.rs`'s, checked against the .NET 10 compiler.
+- **A scenario for corpus `Enumerators`** (`scenarios/enumerators.json`, new), and five rows
+  appended to `basics` (whose corpus holds `numbers`, `chain` and `Probes`), so the binder's
+  2026-10-25 rows have both oracles beside them. `enumerators` asks `iterator.Current`,
+  `boxed.Current`, `(object)5` and the failing `(System.Collections.IList)iterator`; `basics`
+  adds `Basics.Probes.Id<object>(7)`, `numbers.GetLength(0)` (`numbers.Length` was already
+  asked), `numbers.GetEnumerator()`, `((System.Collections.IEnumerable)numbers).GetEnumerator()`
+  and the failing `(string)(object)chain`. What the oracles said:
+  - **sharpdbg agrees with every answer hexdbg gives**: `iterator.Current` 7, `(object)5` 5,
+    `Id<object>(7)` 7 (each typed `int`), `GetLength(0)` 5 under `always`; `boxed.Current`
+    is 4 on all five arms. Both failing casts are InvalidCastException on both, sharpdbg
+    presenting it as `success: true` with "error: CIL execution failed ... (castclass):
+    InvalidCastException" and hexdbg as a refusal naming the exception. netcoredbg has no
+    cast at all (`CastExpression not implemented!`), cannot find an explicitly implemented
+    `Current` by name, and answers a bare HRESULT for the calls. All `gap on netcoredbg`.
+  - **The one row where sharpdbg is ahead**: `numbers.GetEnumerator()` (both spellings).
+    sharpdbg runs it in the program and shows the new `{System.ArrayEnumerator}`; hexdbg runs
+    it in the interpretation and refuses the object it built (question 8, stage 2, not
+    decided). `gap` on hexdbg and on netcoredbg.
+  - Under `onRequest`, `GetLength(0)` is offered (its IL reaches
+    `RuntimeHelpers.GetMethodTable`, made only by a call in the program, which a watch read
+    never makes): `expected`, the mode's contract.
+  - **A presentation question the new scenario raised**: expanding the iterator, hexdbg lists
+    the lowering's own fields (`<>1__state`, `<>2__current`, `<>l__initialThreadId`,
+    `<>3__start`) where netcoredbg hides every field whose name begins with `<` by design
+    (`IsSynthesizedLocalName` in its evaluator). Recorded `gap` on hexdbg, not blessed, and
+    raised rather than decided: Visual Studio's answer was not checked (vsdbg's EULA).
+  - The rest are the classes every scenario records (breakpoint wording and resolution,
+    frame names, sharpdbg's missing paging hints, collection views).
+
+  `enumerators` live and `basics` from its dump: green. One netcoredbg arm printed
+  `OSError(9, 'Bad file descriptor')` at teardown in the first `enumerators` run under four
+  agents' load and captured its stop; the live re-run did not repeat it.
 
 ## Reported upstream
 

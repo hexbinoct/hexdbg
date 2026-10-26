@@ -3624,6 +3624,16 @@ netcoredbg#239.
    conversion), with a table of `T?` leaves. `linq`'s `maybes.Where(m => m > 100).Max()` under
    `always` now answers `null`, `int?`: sharpdbg's answer, `gap on netcoredbg`.
 
+   *3. Oracle evidence for the four defects' rows.* `difftest/scenarios/enumerators.json` (new,
+   corpus `Enumerators`) and five rows appended to `basics` (difftest/README.md, "The binder's
+   follow-ups"). sharpdbg agrees with every answer the binder gives -- `iterator.Current` 7,
+   `(object)5` 5, `Id<object>(7)` 7, `numbers.GetLength(0)` 5, both failing casts an
+   InvalidCastException -- and is ahead on one: `numbers.GetEnumerator()`, which it makes in
+   the program and shows as `{System.ArrayEnumerator}`, where this refuses the object its
+   interpretation built (question 8, stage 2). The new scenario also raised one presentation
+   question, not decided: an iterator's expansion lists the lowering's `<>1__state`-style
+   fields, which netcoredbg hides by design (`gap` on hexdbg, recorded and raised).
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

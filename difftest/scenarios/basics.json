@@ -69,7 +69,12 @@
     "Probes.BoxedIsLabelled",
     "Probes.BoxedIsComparable",
     "Probes.ZeroColourIsNone",
-    "Probes.FiveAsLong"
+    "Probes.FiveAsLong",
+    "Basics.Probes.Id<object>(7)",
+    "numbers.GetLength(0)",
+    "numbers.GetEnumerator()",
+    "((System.Collections.IEnumerable)numbers).GetEnumerator()",
+    "(string)(object)chain"
   ],
   "arms": [
     {
