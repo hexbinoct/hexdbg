@@ -23,8 +23,11 @@ ADDRESS = re.compile(r"0x[0-9A-Fa-f]{4,16}")
 # relative path -- `folder/Program.cs`, which is how the capture names a frame's file
 # relative to the project -- is the program's own spelling and is kept whole, because
 # a second file with the same name in another folder is exactly what it tells apart.
+# Native libraries (`.so`, `.dylib`) are folded too: a DllNotFoundException's message lists
+# every absolute path the loader probed, the checkout's among them (members' Getters.Loaded,
+# 2026-10-26), and without the fold its judgement re-opened in every other checkout.
 SOURCE_PATH = re.compile(
-    r"(?<![^\s\"'(),;])(?:[A-Za-z]:/|/|\.{1,2}/)[^\s\"'(),;]*/([^\s\"'(),;/]+\.(?:cs|dll|exe|pdb))")
+    r"(?<![^\s\"'(),;])(?:[A-Za-z]:/|/|\.{1,2}/)[^\s\"'(),;]*/([^\s\"'(),;/]+\.(?:cs|dll|exe|pdb|so|dylib))")
 # Some engines render an object as {Type} and others as Type; that is a presentation
 # difference worth *seeing*, so it is deliberately NOT normalised away here.
 

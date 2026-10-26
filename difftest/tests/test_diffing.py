@@ -1123,6 +1123,9 @@ def main() -> int:
     ok &= check("and an absolute path embedded in a sentence folds too",
                 normalize.normalize({"v": "at X in /u/ab/p/Program.cs:line 5"})
                 == {"v": "at X in Program.cs:line 5"})
+    ok &= check("and a native library's probed path folds to its name, the checkout's included",
+                normalize.normalize({"v": "load\n/home/u/wt/corpus/M/bin/lib.so: cannot open"})
+                == {"v": "load\nlib.so: cannot open"})
 
     # --- the async-continuation flake rule. A rule is the dangerous kind of adjudication,
     #     so pin what it covers AND what it must not: runtime plumbing is quarantined, the
