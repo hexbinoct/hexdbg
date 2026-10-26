@@ -62,6 +62,16 @@ pub enum JitIntrinsic {
     /// `Unsafe.As<T>(object)`: the same reference, unchecked. The JIT emits nothing for it.
     /// Not `As<TFrom, TTo>(ref TFrom)`, which reinterprets storage.
     AsObject,
+    /// `Object.GetType()` on an object **this evaluation built** ([`crate::Value::Built`]):
+    /// the type it was built as, as the type handle `typeof` makes, so `source.GetType() ==
+    /// typeof(T[])` -- `Enumerable.TryGetSpan`, the first question `Sum`/`Max`/`Min`/`Average`
+    /// ask -- compares the two by identity. Not a JIT placeholder itself (its IL is real), but
+    /// it reaches one, `RuntimeHelpers.GetMethodTable`, which nothing can make in the program
+    /// for an object the program does not have. Decided by the user 2026-10-25 (`EVALUATOR.md`
+    /// section 8, the LINQ intermediates entry): a fourth intrinsic family, *type identity of
+    /// a value the interpretation holds*, and nothing wider -- `GetType()` on a program object
+    /// is the program's own answer and is not answered here.
+    BuiltType,
 }
 
 /// What a call the implementation made for the interpreter ([`Memory::call_out`],
