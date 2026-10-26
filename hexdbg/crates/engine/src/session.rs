@@ -1292,7 +1292,18 @@ struct Controller {
     watch_children: bool,
     /// The watcher of the debuggee's children while it runs (`children.rs`).
     children: Option<crate::children::Watcher>,
+    /// Set by the launched debuggee's output forwarder once its stdout and stderr have both
+    /// closed and everything read from them is in `msgs` (`drain_output`). `None` for an
+    /// attach, whose output was never ours.
+    output_closed: Option<OutputClosed>,
 }
+
+/// Whether a launched debuggee's output has all been forwarded, and the signal that says so.
+type OutputClosed = std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>;
+
+/// How long an exit waits for the debuggee's last output: its pipes close with it, unless
+/// a process it started still holds them, which is what the bound is for.
+const OUTPUT_DRAIN: Duration = Duration::from_secs(2);
 
 /// A trace being collected (`Request::Trace`): its breakpoint id, what to evaluate, and
 /// what it has so far.
@@ -1334,6 +1345,7 @@ impl Controller {
             launch_cfg: None,
             exception_filters: ExceptionFilters::default(),
             postponed: Vec::new(),
+            output_closed: None,
             trace: None,
             evaluating: false,
             goto_places: Vec::new(),
@@ -2033,8 +2045,31 @@ impl Controller {
             t.end.get_or_insert(crate::agent::TraceEnd::Exited(code));
         }
         self.state = State::Exited;
+        self.drain_output();
         self.emit(DebugEvent::Exited { code });
         self.emit(DebugEvent::Terminated);
+    }
+
+    /// Relay what the debuggee wrote before it exited, ahead of the exit: its readers are
+    /// threads, and `ExitProcess` can overtake the last lines they have still to read, which
+    /// then arrived after `terminated` (a DAP client is gone by then; a test missed them,
+    /// 2026-10-26, under load). Waits for both pipes to close (bounded by [`OUTPUT_DRAIN`])
+    /// and relays the output queued meanwhile; anything else queued keeps its order behind.
+    fn drain_output(&mut self) {
+        let Some(closed) = self.output_closed.take() else { return };
+        {
+            let (done, changed) = &*closed;
+            let guard = done.lock().unwrap();
+            let _ = changed.wait_timeout_while(guard, OUTPUT_DRAIN, |done| !*done).unwrap();
+        }
+        while let Ok(msg) = self.msgs.try_recv() {
+            match msg {
+                Msg::Output(chunk) => {
+                    let _ = self.events.send(DebugEvent::Output(chunk));
+                }
+                other => self.postponed.push(other),
+            }
+        }
     }
 
     // -------------------------------------------------------------- requests
@@ -2866,6 +2901,8 @@ impl Controller {
         });
         let (otx, orx) = channel::<OutputChunk>();
         let forward = self.tx.clone();
+        let closed: OutputClosed = Default::default();
+        self.output_closed = Some(closed.clone());
         std::thread::Builder::new()
             .name("hexdbg-output".into())
             .spawn(move || {
@@ -2874,6 +2911,8 @@ impl Controller {
                         break;
                     }
                 }
+                *closed.0.lock().unwrap() = true;
+                closed.1.notify_all();
             })
             .map_err(Error::Io)?;
         let attached = match &held {
