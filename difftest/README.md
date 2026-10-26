@@ -4990,7 +4990,8 @@ green, untriaged 0 in every pairing. No scenario was added, as for the staples.
 
 EVALUATOR.md section 8, "the binder's follow-ups". Three changes, each triaged per class;
 `tools/triage_classes_binder_followups.json` is the table the new rows were recorded from
-(20 classes over 105 divergences, every one claimed exactly once by `triage_coverage.py`).
+(24 classes: 105 divergences on the first runs, and 25 the throw presentation's merge re-opened,
+each claimed exactly once by `triage_coverage.py`).
 
 - **A `Nullable<T>` result renders as its value** (`linq`): `maybes.Take(3).Sum()` and `.Max()`
   under `always` were the struct copy `{12}` / `{8}`, recorded `gap on hexdbg`. Now `12` and
@@ -5014,7 +5015,10 @@ EVALUATOR.md section 8, "the binder's follow-ups". Three changes, each triaged p
     `Id<object>(7)` 7 (each typed `int`), `GetLength(0)` 5 under `always`; `boxed.Current`
     is 4 on all five arms. Both failing casts are InvalidCastException on both, sharpdbg
     presenting it as `success: true` with "error: CIL execution failed ... (castclass):
-    InvalidCastException" and hexdbg as a refusal naming the exception. netcoredbg has no
+    InvalidCastException" and hexdbg -- since the throw presentation merged -- as Visual Studio
+    does, "'expr' threw an exception of type 'System.InvalidCastException'" with
+    `failedEvaluation` (re-triaged as one class per scenario; sharpdbg's own
+    `failedEvaluation` hint on them is the recorded hint class). netcoredbg has no
     cast at all (`CastExpression not implemented!`), cannot find an explicitly implemented
     `Current` by name, and answers a bare HRESULT for the calls. All `gap on netcoredbg`.
   - **The one row where sharpdbg is ahead**: `numbers.GetEnumerator()` (both spellings).

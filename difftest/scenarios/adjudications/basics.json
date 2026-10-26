@@ -32,6 +32,14 @@
       "right": "\"Request 'setExpression' is not supported.\"",
       "verdict": "gap"
     },
+    "05b7341135beb243": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "05d8c5c10a9751c5": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
       "note": "An operator over an operand typed object (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): object declares no operator and converts implicitly to no operand type of +, so ((object)5) + 1 is the compiler's CS0019, \"Operator '+' cannot be applied to operands of type 'object' and 'int'\", read off a .NET 10 SDK build. hexdbg (both arms) refuses with that sentence word for word (until today the Phase 1 catch-all); sharpdbg says the same sentence as success:true with 'error: ' before it. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
@@ -320,6 +328,14 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "3ac76494b3b2edd8": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.result",
+      "right": "\"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\"",
+      "verdict": "gap"
+    },
     "3b3ef63a71ec8f43": {
       "left": "'\"changed\"'",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
@@ -599,6 +615,14 @@
       "path": ".breakpoints[0].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "627d219acc287d16": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "62fcc73c19b96d55": {
       "left": "<absent>",
@@ -880,6 +904,22 @@
       "right": "'4'",
       "verdict": "gap"
     },
+    "875b150fbca5b9e2": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((object)5) + 1.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "876fa20ca8f880c4": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.type",
+      "right": "'System.InvalidCastException'",
+      "verdict": "gap"
+    },
     "8a686b22a4dde7a0": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when the user's decision on writing calls made the mode reach it: Dictionary.Keys and Values, getters that cache into _keys/_values, are made in the lookup's Raw View, rows the scenario's collection-view rule covers): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing here is an offer or a call the mode makes (a setBreakpoints answer, a set's response, a binder or interpreter answer, a value's layout), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -920,12 +960,36 @@
       "right": "\"'Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'\"",
       "verdict": "gap"
     },
+    "92226478ebc7105d": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "924bf97ca32e2928": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:ratio = 2.5.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "93e08aafc3c1e7c0": {
+      "left": "False",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "949e9ae073e14d62": {
+      "left": "False",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.success",
+      "right": "True",
       "verdict": "gap"
     },
     "95646371f1f79312": {
@@ -1152,6 +1216,14 @@
       "right": "'{System.ArrayEnumerator}'",
       "verdict": "gap"
     },
+    "b2bfe7c07ab2bf0e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "b2d88b781db4ca71": {
       "left": "\"error: The name 'text.Length' does not exist in the current context\"",
       "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
@@ -1190,6 +1262,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.((System.Collections.IEnumerable)numbers).GetEnumerator().type",
       "right": "'System.ArrayEnumerator'",
+      "verdict": "gap"
+    },
+    "bdd50563f8e66ce6": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.result",
+      "right": "\"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\"",
       "verdict": "gap"
     },
     "bf42fc4ccd40c61d": {
@@ -1248,6 +1328,22 @@
       "right": "'cannot convert \\'\"not an int\"\\' to \\'int\\''",
       "verdict": "gap"
     },
+    "cab028115f037b16": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetLength(0).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "cfea132c41e2a42a": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "d0f381535f38af6f": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
       "note": "An enumerator the call builds (rows added 2026-10-26 as the binder's oracle evidence): numbers.GetEnumerator() and ((IEnumerable)numbers).GetEnumerator() both return a new System.ArrayEnumerator (checked on the .NET 10 runtime: GetType() is System.ArrayEnumerator). sharpdbg func-evals the call in the program and shows the new object, '{System.ArrayEnumerator}'. hexdbg (both arms) binds both -- System.Array's member found from the array (item 3), and through the cast's IEnumerable (item 2, member lookup by the static type, item 4) -- runs it in the interpretation, and refuses the result as every object the interpretation built is refused (EVALUATOR.md section 8 question 8, stage 2, not decided): 'its result is a new System.ArrayEnumerator that this evaluation built and the program does not have'. netcoredbg answers a bare HRESULT for the first and has no cast for the second. sharpdbg is the only arm with an answer: gap on netcoredbg, and on hexdbg (its refusal names the decision it waits on).",
@@ -1262,6 +1358,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.numbers.Length.result",
       "right": "'5'",
+      "verdict": "gap"
+    },
+    "d1d564455ee5aec7": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.type",
+      "right": "'System.InvalidCastException'",
       "verdict": "gap"
     },
     "d400eafd275258e8": {
@@ -1304,14 +1408,6 @@
       "right": "2",
       "verdict": "expected"
     },
-    "df58e70dfceb0eb2": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
-      "note": "A cast that fails at run time (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; row added 2026-10-26): (object)chain is a Basics.Node, which is no string, so the program's answer is InvalidCastException -- the compiler accepts it, and the runtime throws \"Unable to cast object of type 'Basics.Node' to type 'System.String'.\" (checked on the .NET 10 runtime, EVALUATOR.md). hexdbg (both arms) refuses \"the cast threw System.InvalidCastException\", the shape every throw has today (a throw presentation is being reworked separately); sharpdbg answers success:true with \"error: CIL execution failed at IL_0001 (castclass): InvalidCastException...\" naming its own resolver types -- the same exception, presented as a value. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.(string)(object)chain.message",
-      "right": "\"'(string)(object)chain' is not evaluated: the cast threw System.InvalidCastException\"",
-      "verdict": "gap"
-    },
     "e04f7bb0566aa5ad": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when the user's decision on writing calls made the mode reach it: Dictionary.Keys and Values, getters that cache into _keys/_values, are made in the lookup's Raw View, rows the scenario's collection-view rule covers): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing here is an offer or a call the mode makes (a setBreakpoints answer, a set's response, a binder or interpreter answer, a value's layout), so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg cannot resolve .Length on an array local ('does not exist in the current context', the ROADMAP 4B finding). hexdbg answers 5 typed int, from the array's element count. Gap on netcoredbg: the first divergence where the third arm is right and an oracle is wrong.",
@@ -1334,6 +1430,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:names].value",
       "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "e2ba03137e21ae2e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "e4c49cf2f199efd3": {
@@ -1390,14 +1494,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.text.Length.message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "f3a312a55c45ec18": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
-      "note": "A cast that fails at run time (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; row added 2026-10-26): (object)chain is a Basics.Node, which is no string, so the program's answer is InvalidCastException -- the compiler accepts it, and the runtime throws \"Unable to cast object of type 'Basics.Node' to type 'System.String'.\" (checked on the .NET 10 runtime, EVALUATOR.md). hexdbg (both arms) refuses \"the cast threw System.InvalidCastException\", the shape every throw has today (a throw presentation is being reworked separately); sharpdbg answers success:true with \"error: CIL execution failed at IL_0001 (castclass): InvalidCastException...\" naming its own resolver types -- the same exception, presented as a value. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.(string)(object)chain.message",
-      "right": "\"'(string)(object)chain' is not evaluated: the cast threw System.InvalidCastException\"",
       "verdict": "gap"
     },
     "f42e74783996b3db": {
