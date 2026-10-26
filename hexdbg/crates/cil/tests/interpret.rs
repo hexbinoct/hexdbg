@@ -1439,6 +1439,57 @@ fn as_on_a_box_hands_back_the_box_itself() {
     assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(0))));
 }
 
+/// `Object.GetType()` on an object this evaluation built is the type it was built as, a type
+/// handle that compares by identity with `typeof` (`EVALUATOR.md` section 8, the LINQ
+/// intermediates entry, decided by the user 2026-10-25): `source.GetType() == typeof(T[])` is
+/// how `Enumerable.Sum`/`Max`/`Min`/`Average` choose their path. The callee's body throws if it
+/// is ever run, as the real one reaches `RuntimeHelpers.GetMethodTable`; a program object's
+/// `GetType()` is not answered here and goes on to that body.
+#[test]
+fn get_type_on_an_object_we_built_is_its_type_and_on_a_program_object_is_not_answered() {
+    let get_type = |arena: &mut Arena| {
+        let token = Token(0x0A00_00F2);
+        arena.map_token(token, Resolved::Method(MethodId(4)));
+        // ldnull; throw -- what running the body would report, wrongly, as the answer
+        let mut callee = body(vec![0x14, 0x7A], 0);
+        callee.arguments = vec![TypeId(0)];
+        arena.define(MethodId(4), callee);
+        arena.jit_intrinsics.insert(MethodId(4), JitIntrinsic::BuiltType);
+        arena.map_token(Token(0x0100_0009), Resolved::Type(ARRAY));
+        token
+    };
+    let compare = |make: &[u8], against: u32| {
+        let mut arena = class_arena();
+        let token = get_type(&mut arena);
+        // <make>; callvirt GetType; ldtoken <against>; ceq; ret
+        let mut il = make.to_vec();
+        tok(&mut il, &[0x6F], token.0);
+        tok(&mut il, &[0xD0], against);
+        il.extend_from_slice(&[0xFE, 0x01, 0x2A]);
+        run(&mut arena, body(il, 0), vec![])
+    };
+    // ldc.i4.1; newobj CLASS::.ctor
+    let mut object = vec![0x17];
+    tok(&mut object, &[0x73], 0x0A00_0003);
+    assert_eq!(compare(&object, 0x0100_0007), Ok(Some(Value::I32(1))));
+    assert_eq!(compare(&object, 0x0100_0008), Ok(Some(Value::I32(0))));
+    // ldc.i4.2; newarr ELEMENT -- an array's type is the array type, not its element's
+    let mut array = vec![0x18];
+    tok(&mut array, &[0x8D], 0x0100_0008);
+    assert_eq!(compare(&array, 0x0100_0009), Ok(Some(Value::I32(1))));
+    assert_eq!(compare(&array, 0x0100_0008), Ok(Some(Value::I32(0))));
+
+    // A program object: the body runs (and here throws), so nothing was answered for it.
+    let mut arena = class_arena();
+    let token = get_type(&mut arena);
+    let program = arena.object(&[]);
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x6F], token.0);
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![Value::Obj(program)]).unwrap_err();
+    assert!(err.contains("threw"), "{err}");
+}
+
 // ------------------------------------------------------------------ exception clauses
 
 fn region(kind: HandlerKind, try_offset: u32, try_length: u32, handler_offset: u32, handler_length: u32) -> ExceptionRegion {

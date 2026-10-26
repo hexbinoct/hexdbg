@@ -2372,6 +2372,10 @@ impl Interpreter {
                 (JitIntrinsic::AsObject, [reference @ (Value::Obj(_) | Value::Built(_) | Value::Str(_) | Value::Lambda(_))]) => {
                     Some(reference.clone())
                 }
+                // The type this evaluation built the object as -- a box's is the value's type,
+                // as the CLR's box is -- and only for one it built: a program object's
+                // `GetType()` goes on to the body, and to the program, as before.
+                (JitIntrinsic::BuiltType, [Value::Built(h)]) => Some(Value::TypeHandle(self.built(*h)?.ty())),
                 _ => None,
             };
             if answer.is_some() {

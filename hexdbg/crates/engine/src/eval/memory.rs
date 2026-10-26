@@ -1303,7 +1303,15 @@ impl Memory for DebuggeeMemory<'_> {
     fn jit_intrinsic(&mut self, method: MethodId) -> R<Option<JitIntrinsic>> {
         let (module, token) = self.method_module(method)?;
         let props = module.metadata.method_props(token)?;
-        if module.metadata.type_def_full_name(props.class).ok().as_deref() != Some("System.Runtime.CompilerServices.Unsafe") {
+        let owner = module.metadata.type_def_full_name(props.class).ok();
+        // `Object.GetType()` on an object the interpretation built (decided by the user
+        // 2026-10-25, `EVALUATOR.md` section 8, the LINQ intermediates entry): named here,
+        // answered by the interpreter from the type it built the object as, and only then --
+        // a program object's `GetType()` is the program's answer, made as before.
+        if owner.as_deref() == Some("System.Object") && props.name == "GetType" && types::method_param_types(&module.metadata, &props.signature, &[], &[]).is_empty() {
+            return Ok(Some(JitIntrinsic::BuiltType));
+        }
+        if owner.as_deref() != Some("System.Runtime.CompilerServices.Unsafe") {
             return Ok(None);
         }
         Ok(match (props.name.as_str(), types::method_generic_arity(&props.signature)) {
@@ -3219,8 +3227,17 @@ impl DebuggeeMemory<'_> {
         // keeps a `new` method on a derived class -- same name, same parameters, its own
         // slot -- from being mistaken for the implementation. The second is the plain
         // most-derived match, for the types whose rows this cannot render.
+        // A `static abstract` (or `static virtual`) member -- C# 11's static interface members,
+        // what generic math and LINQ's `IMinMaxCalc<T>.Compare` are made of -- is implemented
+        // implicitly by a plain *static* method of the same name and parameters, which is not
+        // `virtual` at all (II.12.2, and the runtime's static-virtual resolution). Matched as
+        // an instance member's implementation is, the walk skipped `MaxCalc<int>.Compare`,
+        // `Double.IsNaN` and `Decimal.op_Addition`, and the call was refused on the interface
+        // method's missing body (2026-10-26). An explicit implementation is a `MethodImpl`
+        // row either way, which the walk already reads.
+        let static_member = declared.attrs & MD_STATIC != 0;
         for declares_it in [true, false] {
-            if let Some(found) = self.implementation_on(ty, &declared.name, &wanted, inst, &iface_full, &iface_name, declares_it)? {
+            if let Some(found) = self.implementation_on(ty, &declared.name, &wanted, inst, &iface_full, &iface_name, declares_it, static_member)? {
                 return Ok(found);
             }
         }
@@ -3244,6 +3261,7 @@ impl DebuggeeMemory<'_> {
         iface_full: &str,
         iface_name: &str,
         declares_it: bool,
+        static_member: bool,
     ) -> R<Option<(MethodId, Instantiation)>> {
         // The method's own arguments, as names, for rendering a candidate's `!!0`. A
         // generic interface method keeps them; a plain one has none.
@@ -3275,7 +3293,10 @@ impl DebuggeeMemory<'_> {
             if found.is_none() {
                 for md in candidate.metadata.enum_methods(td).unwrap_or_default() {
                     let Ok(props) = candidate.metadata.method_props(md) else { continue };
-                    if props.name != name || props.attrs & MD_VIRTUAL == 0 {
+                    // An instance member is implemented by a virtual method; a static one by a
+                    // static method, which is never virtual.
+                    let implements = if static_member { props.attrs & MD_STATIC != 0 } else { props.attrs & MD_VIRTUAL != 0 };
+                    if props.name != name || !implements {
                         continue;
                     }
                     if types::method_param_types(&candidate.metadata, &props.signature, &owner_names, &method_names) != wanted {
@@ -3657,6 +3678,7 @@ fn type_identity(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> R<String> {
 }
 
 /// `mdVirtual` and `mdNewSlot` (corhdr.h `CorMethodAttr`; `mdFinal` is 0x0020).
+const MD_STATIC: u32 = 0x0010;
 const MD_VIRTUAL: u32 = 0x0040;
 const MD_NEWSLOT: u32 = 0x0100;
 

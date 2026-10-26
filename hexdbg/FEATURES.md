@@ -88,15 +88,18 @@ members on an array (`numbers.Rank`, `GetLength(0)`), members of the interface a
 declared as (`iterator.Current` on an `IEnumerator`), string concatenation and interpolation, `?.`
 `?[ ]` `??`, `?:`, user-defined operators and conversions, method calls with overload resolution
 and generic inference, extension methods, lambdas, LINQ chains (`people.Where(p => p.Age >
-30).Select(p => p.Name).First()`), `nameof`, `default`, `is T`, patterns (`is null`,
+30).Select(p => p.Name).First()`), `Sum`/`Max`/`Min`/`Average` over a chain
+(`nums.Select(x => x * 2).Max()`, `people.Select(p => p.Age).Average()`; `int`, `long`,
+`double`, `decimal`; `Object.GetType()` on the iterator answered in the interpreter, nothing run
+in the program for it), `nameof`, `default`, `is T`, patterns (`is null`,
 `is not`, `is string s && s.Length > 2`, relational, property patterns), `switch` expressions,
 tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `, d` `, nq`.
 
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
 iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-over an iterator (they need `Object.GetType()` on an object only the debugger has -- decided
-2026-10-25 to answer it in the interpreter, not built yet); `Span<T>`
+after an `OrderBy` (a delegate comparison inside the sorted iterator), over a `decimal` `Where`
+lambda, or over `int?` (type inference from an `int?[]`); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast. An expression that throws is currently answered as a

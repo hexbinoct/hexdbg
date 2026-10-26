@@ -166,17 +166,83 @@ fn a_linq_operator_runs_on_the_iterator_the_previous_operator_built() {
         stop.check(mode, table);
         assert_eq!(stop.answer("nums.Where(n => n > 3)"), Err(built_sentence("nums.Where(n => n > 3)", "System.Linq.Enumerable.ListWhereIterator<int>")), "{mode}");
         assert_eq!(stop.answer("nums.Take(2)"), Err(built_sentence("nums.Take(2)", "System.Linq.Enumerable.IListSkipTakeIterator<int>")), "{mode}");
-        // The walls a terminal operator reaches are the recorded ones, named, never answered
-        // past: `Sum`'s `source.GetType()` on an object only this evaluation has, and a span
-        // over a list's array (the held `GetArrayDataReference` decision).
-        let err = stop.answer("nums.Select(n => n * 2).Sum()").unwrap_err();
-        assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{mode}: {err}");
+        // The wall a terminal operator reaches is the recorded one, named, never answered
+        // past: a span over a list's array (the held `GetArrayDataReference` decision).
+        // (`Sum`'s `source.GetType()` on the iterator answers since 2026-10-26: the test below.)
         let err = stop.answer("nums.Where(n => n > 3).Count()").unwrap_err();
         assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
     }
     let stop = Stop::at("Linq", "linq", "never");
     let err = stop.answer("people.OrderBy(p => p.Age).First().Name").unwrap_err();
     assert!(err.starts_with("'people.OrderBy(p => p.Age)' is not evaluated: Environment.CurrentManagedThreadId"), "{err}");
+}
+
+/// `Sum`/`Max`/`Min`/`Average` over an iterator the previous operator built (decided by the user
+/// 2026-10-25, `EVALUATOR.md` section 8, the LINQ intermediates entry). Each first asks
+/// `source.GetType() == typeof(T[])` -- `Object.GetType()` on an object only this evaluation
+/// has, answered in the interpreter from the type it built -- and then enumerates the iterator
+/// and runs the operator's real IL; `Max`/`Min` reach `IMinMaxCalc<T>.Compare`, `Double.IsNaN`
+/// and `Decimal.op_Addition` through static interface members, implemented by static methods.
+/// One source per element type CoreLib writes separately (int, long, double, decimal), over a
+/// `List` and an array. Every expected value is the .NET 10 runtime's, from the corpus's own
+/// locals and a scratch program run 2026-10-26. Nothing is made in the program but what each
+/// mode already makes for the chain's first link (`CurrentManagedThreadId`), so the answers
+/// are `onRequest`'s and `always`'s; under `never` the first link refuses, as recorded.
+#[test]
+fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
+    let table: &[(&str, &str, &str)] = &[
+        ("nums.Select(x => x * 2).Max()", "18", "int"),
+        ("nums.Select(n => n * 2).Sum()", "50", "int"),
+        ("nums.Select(n => n * 2).Min()", "2", "int"),
+        ("nums.Where(n => n > 2).Sum()", "24", "int"),
+        ("nums.Where(n => n > 2).Average()", "6", "double"),
+        ("nums.Where(n => n > 3).Max()", "9", "int"),
+        ("nums.Take(2).Sum()", "8", "int"),
+        ("nums.Take(2).Max()", "5", "int"),
+        ("nums.Skip(1).Average()", "5", "double"),
+        ("people.Select(p => p.Age).Max()", "41", "int"),
+        ("people.Select(p => p.Age).Average()", "34", "double"),
+        ("words.Select(w => w.Length).Max()", "7", "int"),
+        // With a selector there is no span question at all: these answered before, and still do.
+        ("people.Where(p => p.Age > 30).Sum(p => p.Age)", "75", "int"),
+        ("people.Where(p => p.Age > 30).Average(p => p.Age)", "37.5", "double"),
+        ("bigs.Where(b => b > 4).Sum()", "3000000012", "long"),
+        ("bigs.Where(b => b > 4).Max()", "3000000000", "long"),
+        ("bigs.Where(b => b > 4).Min()", "5", "long"),
+        ("bigs.Where(b => b > 4).Average()", "1000000004", "double"),
+        ("ratios.Where(r => r > 1).Sum()", "3.75", "double"),
+        ("ratios.Where(r => r > 1).Max()", "2.25", "double"),
+        ("ratios.Where(r => r > 1).Min()", "1.5", "double"),
+        ("ratios.Where(r => r > 1).Average()", "1.875", "double"),
+        ("prices.Skip(1).Sum()", "12.25", "decimal"),
+        ("prices.Skip(1).Max()", "10", "decimal"),
+        ("prices.Skip(1).Min()", "2.25", "decimal"),
+        ("prices.Skip(1).Average()", "6.125", "decimal"),
+        // An empty sequence: `Sum` is zero.
+        ("nums.Where(n => n > 100).Sum()", "0", "int"),
+    ];
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(mode, table);
+        // ... and `Max`/`Min`/`Average` throw, as the program's own code does (the corpus's
+        // `emptyMax`), presented as the evaluator presents a throw.
+        for expression in ["nums.Where(n => n > 100).Max()", "nums.Where(n => n > 100).Min()", "nums.Where(n => n > 100).Average()", "ratios.Where(r => r > 100).Max()", "prices.Skip(3).Max()"] {
+            let err = stop.answer(expression).unwrap_err();
+            assert!(err.contains("System.InvalidOperationException"), "{expression} under {mode}: {err}");
+        }
+        // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path and stops
+        // at the held `GetArrayDataReference` placeholder (question 1), not at `GetType()`.
+        let err = stop.answer("new int[] { 4, 6 }.Sum()").unwrap_err();
+        assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
+        // The type value itself is not shown: nothing wider than the identity comparison.
+        let err = stop.answer("nums.Select(n => n * 2).GetType()").unwrap_err();
+        assert!(err.contains("'System.Type', which is not rendered yet"), "{mode}: {err}");
+    }
+    // A program object's `GetType()` is the program's answer, not the interpreter's: under
+    // `never` it is not made, and `nums.Sum()` on the program's list still stops at the wall.
+    let stop = Stop::at("Linq", "linq", "never");
+    let err = stop.answer("nums.Sum()").unwrap_err();
+    assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
 }
 
 /// C# §12.6.3's output type inference through a lambda whose parameter is a class: `p.Age` is
@@ -189,8 +255,14 @@ fn a_lambda_over_a_class_is_typed_by_its_members_declarations() {
         let stop = Stop::at("Linq", "linq", mode);
         assert_eq!(stop.answer("people.Max(p => p.Age)"), Ok(("41".to_string(), "int".to_string())), "{mode}");
         assert_eq!(stop.answer("people.Min(p => p.Name.Length)"), Ok(("2".to_string(), "int".to_string())), "{mode}");
-        let err = stop.answer("people.Select(p => p.Age).Max()").unwrap_err();
-        assert!(!err.contains("cannot be inferred"), "{mode}: {err}");
+        // Binds in every mode; answers where its iterator can be built (2026-10-26, above).
+        match stop.answer("people.Select(p => p.Age).Max()") {
+            Ok(answer) => assert_eq!(answer, ("41".to_string(), "int".to_string()), "{mode}"),
+            Err(err) => {
+                assert_eq!(mode, "never", "{err}");
+                assert!(!err.contains("cannot be inferred"), "{mode}: {err}");
+            }
+        }
     }
 }
 
