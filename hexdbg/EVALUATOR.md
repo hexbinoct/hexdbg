@@ -1330,7 +1330,12 @@ netcoredbg#239.
    matching arm is the program's `System.Runtime.CompilerServices.SwitchExpressionException`
    as a typed throw (`patterns.rs`, was its sentence as a message -- whole and as an operand,
    `tests/patterns.rs`); an index past the end of an array the evaluation built is the
-   program's `IndexOutOfRangeException` (`built_chains.rs`).
+   program's `IndexOutOfRangeException` (`built_chains.rs`). From the binder work merged the
+   same day: a reference cast whose `castclass` would fail (`(string)(object)chain`) is the
+   program's `InvalidCastException` as a typed throw (`binder::cast_to`, was a refusal
+   sentence; `binder_basics.rs`), and `Max`/`Min`/`Average` over an empty built sequence --
+   already a typed throw through the interpreter -- is asserted in the throw shape
+   (`built_chains.rs`).
 
    **Decided here, and open to the user:** `type` is the exception's type alone. vsdbg's is
    `int {System.Exception}`, the expression's static type and then the exception's; hexdbg's
