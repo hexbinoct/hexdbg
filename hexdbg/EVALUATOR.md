@@ -4150,6 +4150,12 @@ netcoredbg#239.
    whose declared type is a non-primitive struct is walked there and anything else
    (`p.IsOlderThan(30)`, `t.Start.AddDays(1).Year`) is walked once, by the fold, as before.
    A throw on that walk (`t => t.Next.Start.AddDays(1)` where `t.Next` is null) is the throw.
+   *Not done:* a delegate whose declared return is `object` (`trips.Select<Linq.Trip,
+   object>(t => t.Start).First()`, written with explicit type arguments) would box the struct;
+   the copy goes back unboxed, so the value is right (`{06/01/2025 00:00:00}`) and the row's
+   type reads `System.DateTime` where Visual Studio's would read `object {System.DateTime}` --
+   the same as the copy-parameter path (`spots.Select<Linq.Spot, object>(s => s)`) already
+   reads. Probed, not changed.
 
    *Checked against the runtime.* The corpus program (`difftest/corpus/Linq`, appended:
    `roamers`, a `List<Person>` whose second element has no `Home`; `trips`, a `List<Trip>` of a
