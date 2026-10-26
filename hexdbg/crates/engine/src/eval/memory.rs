@@ -371,6 +371,15 @@ impl<'a> DebuggeeMemory<'a> {
     /// records `_threadId`), so `Where`, `Take`, `Select` and `OrderBy` all stopped on it.
     /// `None` for every other method; an error where the stop has no frame or the thread
     /// has no managed `Thread` object yet, which refuses rather than guessing an id.
+    /// Whether `method` is declared to return `object` (`Array.InternalGetValue`).
+    fn returns_object(&self, method: MethodId) -> bool {
+        let Ok((module, token)) = self.method_module(method) else { return false };
+        module
+            .metadata
+            .method_props(token)
+            .is_ok_and(|props| types::method_return_type_name(&module.metadata, &props.signature, &[], &[]) == "object")
+    }
+
     fn current_managed_thread_id(&mut self, method: MethodId) -> R<Option<Value>> {
         let (module, token) = self.method_module(method)?;
         let props = module.metadata.method_props(token)?;
@@ -1420,7 +1429,7 @@ impl Memory for DebuggeeMemory<'_> {
             if self.same_call(inst, args, &names, &held)? {
                 if let Some(answer) = crate::funceval::take_frame() {
                     let refusal = format!("'{name}' was run in the program in the evaluation's place");
-                    return self.answered(answer, &refusal).map(Entered::Made);
+                    return self.answered(answer, &refusal, method).map(Entered::Made);
                 }
             }
         }
@@ -2150,7 +2159,7 @@ impl DebuggeeMemory<'_> {
         }
         let (module_idx, token) = unpack(method);
         match crate::funceval::next_call((module_idx, token), args.len(), &name) {
-            crate::funceval::Next::Memo(answer) => self.answered(answer, refusal).map(Some),
+            crate::funceval::Next::Memo(answer) => self.answered(answer, refusal, method).map(Some),
             crate::funceval::Next::Mismatch(why) => {
                 self.settled = true;
                 err(format!("{refusal}; {why}"))
@@ -2538,7 +2547,7 @@ impl DebuggeeMemory<'_> {
     }
 
     /// A memo entry, as the interpreted caller sees it.
-    fn answered(&mut self, answer: crate::funceval::Answer, refusal: &str) -> R<Made> {
+    fn answered(&mut self, answer: crate::funceval::Answer, refusal: &str, method: MethodId) -> R<Made> {
         use crate::funceval::Answer;
         Ok(match answer {
             Answer::Void => Made::Returned(None),
@@ -2549,9 +2558,11 @@ impl DebuggeeMemory<'_> {
                 // `Array.InternalGetValue` hands `GetValue` -- stays the reference it is
                 // (2026-10-26): read through it, it was the `int` itself, and the caller's
                 // `object` return had nothing left to say what it held ("it returns a
-                // 'object', which is not rendered yet"). A struct a call returned by value
-                // is not a reference and is read as before.
-                if reference_to_box(&value) {
+                // 'object', which is not rendered yet"). Only for a call *declared* to return
+                // `object`: a value type's result comes back as a handle to a box of it too
+                // (an enum, a struct), and that is the value, read as before -- keeping it a
+                // reference broke `Exception.StackTrace`'s `and` over a made enum.
+                if self.returns_object(method) && reference_to_box(&value) {
                     return Ok(Made::Returned(Some(Value::Obj(self.intern(&value)))));
                 }
                 Made::Returned(Some(self.to_stack(&value)?))

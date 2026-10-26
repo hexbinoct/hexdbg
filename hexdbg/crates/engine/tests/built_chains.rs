@@ -300,10 +300,10 @@ fn a_decimal_lambda_parameter_is_read_as_the_decimal_it_is() {
         if mode != "never" {
             stop.check(mode, table);
         }
-        // Another struct is still a copy with neither reading, refused by its type's name --
-        // which read "holds a 'a value type held by value'" before.
-        let err = stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)").unwrap_err();
-        assert!(err.contains("'m' is this lambda's parameter and holds a 'int?'"), "{mode}: {err}");
+        // An `int?` parameter, refused by its type's name here until the lifted operators
+        // (2026-10-26, `lifted.rs`): `m > 5` is the lifted comparison, and 8 is at index 2.
+        // Another struct is still refused by its type's name; the corpus has none to ask.
+        assert_eq!(stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)"), Ok(("2".into(), "int".into())), "{mode}");
     }
 }
 

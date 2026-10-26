@@ -3770,8 +3770,11 @@ netcoredbg#239.
    `object` return that is a reference to a box (`memory::reference_to_box`) now stays the
    reference on the interpreter's stack (`answered`), where `to_stack` had peeled it to the
    bare `int` and the caller's `object` signature had nothing left to read it by; the box is
-   the program's own (the call made it there), so it renders at the type it holds. A struct a
-   made call returns by value is read as before. **`numbers.LongLength`** under `never` (and
+   the program's own (the call made it there), so it renders at the type it holds. Only a
+   call *declared* to return `object` (`returns_object`): a value type's result comes back
+   as a handle to a box of it too, and that is the value, read as before -- the first cut
+   kept every box a reference and `Exception.StackTrace` failed on an `and` over a made
+   enum (`funceval_escalation.rs` caught it). **`numbers.LongLength`** under `never` (and
    `ArrayEnumerator.MoveNext`, and every `NativeLength` read) is refused in words:
    `read_field` on an object that is no `ICorDebugObjectValue` -- an array read through
    `Unsafe.As<RawArrayData>` (CoreLib `Array.CoreCLR.cs`, `NativeLength`) -- names the field,
