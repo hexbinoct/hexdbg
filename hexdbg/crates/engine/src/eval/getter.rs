@@ -155,7 +155,7 @@ pub fn read_instance(
         return None;
     }
     if peeled.is_null {
-        return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
+        return Some(Err(Error::null_reference()));
     }
     Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName))
 }
@@ -180,7 +180,7 @@ pub fn read_row(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, f
             return None;
         }
         if peeled.is_null {
-            return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
+            return Some(Err(Error::null_reference()));
         }
         return Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName));
     }
@@ -365,9 +365,11 @@ pub(crate) fn interpret_on(
         // different from "the evaluator has not been built that far". Each keeps its own
         // sentence, qualified with what was being read, because a message that says only
         // that something failed is the failure difftest/README.md records as the worst one.
-        Err(ExecError::Thrown { type_name, .. }) => {
-            let thrown = type_name.unwrap_or_else(|| "an exception".into());
-            return Err(Error::Message(format!("{lead}the {what} threw {thrown}")));
+        // A throw is typed (`Error::Thrown`) so the surface, not this sentence, decides how
+        // it is presented; the sentence is what it reads as inline.
+        Err(ExecError::Thrown { exception, type_name }) => {
+            let thrown = type_name.clone().unwrap_or_else(|| "an exception".into());
+            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the {what} threw {thrown}"), modules));
         }
         Err(ExecError::Budget(budget)) => {
             return Err(Error::Message(format!("{lead}the {what} ran out of {budget}")));
@@ -641,7 +643,7 @@ pub(crate) fn display_member(
         };
         let Some(token) = token else { continue };
         if peeled.is_null {
-            return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
+            return Some(Err(Error::null_reference()));
         }
         let what = if call { "method" } else { "getter" };
         return Some(interpret(module_idx, token, &inst, Some(value.clone()), modules, frame, "", what));
@@ -766,7 +768,7 @@ pub fn setter_of(parent: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules,
         let Some((mut setter, is_static)) = setter_on_type_def(module, td, name, &inst, modules)? else { continue };
         if !is_static {
             if peeled.is_null {
-                return Err(Error::Message(values::NULL_REFERENCE.into()));
+                return Err(Error::null_reference());
             }
             setter.receiver = Some(peeled.value.clone());
         }

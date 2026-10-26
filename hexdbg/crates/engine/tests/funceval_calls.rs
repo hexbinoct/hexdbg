@@ -99,6 +99,16 @@ impl Stop {
         }
     }
 
+    /// A throw is an answer (section 8 question 4): the result names the expression and the
+    /// exception's type, and `thrown` says it is a throw. Answers the exception's type.
+    fn throw(&self, expression: &str, context: EvalContext) -> String {
+        let v = self.eval(expression, context).unwrap_or_else(|e| panic!("{expression} refused, not thrown: {e}"));
+        let thrown = v.thrown.clone().unwrap_or_else(|| panic!("{expression} answered {:?}, not a throw", v.value));
+        assert_eq!(v.value, format!("'{expression}' threw an exception of type '{thrown}'"));
+        assert!(!v.lazy, "{expression}: a throw is not an offer");
+        thrown
+    }
+
     fn offer(&self, expression: &str) -> Variable {
         let v = self.eval(expression, EvalContext::Watch).unwrap_or_else(|e| panic!("{expression}: {e}"));
         assert!(v.lazy && v.reference != 0, "{expression} was not offered: {v:?}");
@@ -181,7 +191,7 @@ fn a_native_call_with_pointers_into_the_programs_strings_is_made_with_them_pinne
     // enclosing call that takes only program values is made instead -- the generated
     // `SR` property behind the lock, which builds `KeyNotFoundException`'s message -- so
     // the lookup of a missing key throws what the program would throw.
-    assert_eq!(s.refusal("dictis[5]", EvalContext::Repl), "'dictis[5]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException");
+    assert_eq!(s.throw("dictis[5]", EvalContext::Repl), "System.Collections.Generic.KeyNotFoundException");
     drop(s);
 
     // `onRequest`: at this stop `str` is a static of `Program`, whose initializer may not
@@ -229,7 +239,7 @@ fn a_method_with_no_il_body_is_made_and_replayed_under_the_setting() {
 #[test]
 fn a_call_that_throws_in_the_program_throws_in_the_interpretation() {
     let s = Stop::at("FuncEval", "funceval", "always");
-    assert_eq!(s.refusal("Calls.Throws()", EvalContext::Watch), "'Calls.Throws()' is not evaluated: the call threw System.DllNotFoundException");
+    assert_eq!(s.throw("Calls.Throws()", EvalContext::Watch), "System.DllNotFoundException");
     // Under a `catch` the interpreter refuses (the catch rule), and since step 3 the
     // catching call is made in the program instead, where the program's own handler runs.
     assert_eq!(s.answer("Calls.Caught()", EvalContext::Watch), "-1");

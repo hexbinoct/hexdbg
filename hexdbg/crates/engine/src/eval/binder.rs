@@ -784,7 +784,7 @@ fn continue_chain_kept<'a>(
         // does not walk into.
         if let Carried::Typed { value, type_name } = &current {
             return Err(match (value, type_name.ends_with('?')) {
-                (None, false) => Error::Message(values::NULL_REFERENCE.to_string()),
+                (None, false) => Error::null_reference(),
                 _ => Error::Unsupported(format!(
                     "'{source}' is not evaluated: a member of the computed '{type_name}' a null-conditional access answered is not read"
                 )),
@@ -969,9 +969,7 @@ fn continue_chain_kept<'a>(
                     Carried::Lambda(_) => return Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
                     Carried::Live(value) => {
                         if values::is_null_reference(value) {
-                            return Err(Error::Message(
-                                values::NULL_REFERENCE.to_string(),
-                            ));
+                            return Err(Error::null_reference());
                         }
                         let peeled = values::peel(value)?;
                         call_on_type(
@@ -992,9 +990,7 @@ fn continue_chain_kept<'a>(
                     // an intrinsic can answer, and it answers from the value we hold.
                     Carried::Computed(value) => {
                         if matches!(value, CsValue::Null) {
-                            return Err(Error::Message(
-                                values::NULL_REFERENCE.to_string(),
-                            ));
+                            return Err(Error::null_reference());
                         }
                         match (name.as_str(), args.is_empty() && type_args.is_empty()) {
                             ("ToString", true) => match super::intrinsic::primitive_to_string(value) {
@@ -1138,7 +1134,8 @@ fn built_index<'a>(
             return Err(Error::State("a built array is not an array".into()));
         };
         let Some(element) = usize::try_from(position).ok().and_then(|i| items.get(i)).cloned() else {
-            return Err(Error::Message("Index was outside the bounds of the array.".to_string()));
+            // The program's `ldelem` would raise it: a throw (section 8 question 4), with no object.
+            return Err(Error::thrown("System.IndexOutOfRangeException", "Index was outside the bounds of the array.", None));
         };
         let lead = format!("'{quoted}' is not evaluated: ");
         return carry_value(element, &declared, &lead, k);
@@ -1668,7 +1665,7 @@ fn indexer_call<'a>(
     let ty = match &receiver {
         CallThis::Live(value) => {
             if values::is_null_reference(value) {
-                return Err(Error::Message(values::NULL_REFERENCE.to_string()));
+                return Err(Error::null_reference());
             }
             values::peel(value)?.ty
         }
@@ -2845,8 +2842,9 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(expr, &mut leaves) {
         Ok(operand) => Ok(computed_argument(operand.value, operand.constant, modules)),
-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
+        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         // An operator over a program type is a call, and its result an argument like any.
         Err(fold::FoldError::NotPrimitive) => match user_operator(expr, source, frame, modules) {
             Some(result) => argument_of_carried(result?, frame, modules),
@@ -3492,9 +3490,10 @@ fn convert_in(
     match interpreter.invoke(memory, method, instantiation, vec![value], false) {
         Ok(Some(value)) => Ok(value),
         Ok(None) => Err(Error::Unsupported(format!("{lead}the conversion '{}' returned nothing", operator.call.name))),
-        Err(cil::ExecError::Thrown { type_name, .. }) => {
-            let what = type_name.unwrap_or_else(|| "an exception".into());
-            Err(Error::Message(format!("{lead}the conversion '{}' threw {what}", operator.call.name)))
+        Err(cil::ExecError::Thrown { exception, type_name }) => {
+            let what = type_name.clone().unwrap_or_else(|| "an exception".into());
+            let sentence = format!("{lead}the conversion '{}' threw {what}", operator.call.name);
+            Err(super::interpreter_threw(memory, exception, type_name, sentence, memory.modules()))
         }
         Err(cil::ExecError::Budget(what)) => Err(Error::Message(format!("{lead}the conversion '{}' ran out of {what}", operator.call.name))),
         Err(other) => Err(Error::Unsupported(format!("{lead}{other}"))),
@@ -4443,9 +4442,9 @@ fn returned(
     let value = match outcome {
         Ok(Some(value)) => value,
         Ok(None) => return Ok(Carried::Void),
-        Err(cil::ExecError::Thrown { type_name, .. }) => {
-            let what = type_name.unwrap_or_else(|| "an exception".into());
-            return Err(Error::Message(format!("{lead}the call threw {what}")));
+        Err(cil::ExecError::Thrown { exception, type_name }) => {
+            let what = type_name.clone().unwrap_or_else(|| "an exception".into());
+            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the call threw {what}"), modules));
         }
         Err(cil::ExecError::Budget(what)) => {
             return Err(Error::Message(format!("{lead}the call ran out of {what}")));

@@ -61,6 +61,10 @@ const CS8780: &str = "A variable may not be declared within a 'not' or 'or' patt
 const CS8782: &str = "Relational patterns may not be used for a floating-point NaN.";
 /// `SwitchExpressionException`'s own message: no arm matched (a throw, not a refusal).
 const NO_ARM: &str = "Non-exhaustive switch expression failed to match its input.";
+/// What the compiler's lowering throws when no arm matches (it emits
+/// `ThrowHelper.ThrowSwitchExpressionException`, or `new SwitchExpressionException(input)`,
+/// wherever the type exists, which is every .NET this debugger attaches to).
+const NO_ARM_TYPE: &str = "System.Runtime.CompilerServices.SwitchExpressionException";
 
 fn msg(text: String) -> Error {
     Error::Message(text)
@@ -503,6 +507,8 @@ fn constant_of(expr: &Expr, cx: &Ctx) -> Result<Option<Const>> {
         Err(FoldError::Prim(e)) => Err(msg(e.message())),
         Err(FoldError::Leaf(m)) if m == NOT_CONSTANT => Ok(None),
         Err(FoldError::Leaf(m)) => Err(msg(m)),
+        // Unreachable from `ConstLeaves`, which reads no value; carried as a throw all the same.
+        Err(FoldError::Thrown(t)) => Err(Error::Thrown(t)),
     }
 }
 
@@ -1621,7 +1627,7 @@ pub(super) fn leaf(expr: &Expr, text: &str, frame: &FrameInfo, modules: &Modules
     let to_fold = |e: Error| match e {
         Error::Message(m) | Error::Unsupported(m) if !m.is_empty() => FoldError::Leaf(m),
         Error::Unsupported(_) => FoldError::NotPrimitive,
-        other => FoldError::Leaf(other.to_string()),
+        other => super::leaf_failed(other),
     };
     match &expr.kind {
         ExprKind::IsPattern { operand, pattern } => {
@@ -1767,14 +1773,19 @@ fn choose<'s>(governing: &Expr, arms: &'s [SwitchArm], cx: &Ctx) -> Result<(&'s 
     let best = best_type(arms, &bound, cx)?;
     match chosen {
         Some(arm) => Ok((arm, best)),
-        None => Err(msg(NO_ARM.to_string())),
+        // The program's throw, typed (`EVALUATOR.md` section 8 question 4): no arm matched is
+        // an answer, not a refusal. Raised by the interpreter, so there is no object to open.
+        None => Err(Error::thrown(NO_ARM_TYPE, format!("{NO_ARM_TYPE}: {NO_ARM}"), None)),
     }
 }
 
 fn fold_error(e: FoldError, expr: &Expr, cx: &Ctx) -> Error {
     match e {
-        FoldError::Prim(p) => msg(p.message()),
+        // A division by zero in a guard or an arm is the program's throw; a compile error a refusal.
+        FoldError::Prim(p) => p.into(),
         FoldError::Leaf(m) => msg(m),
+        // A leaf (a call, a getter, a read through a null) threw: the whole switch threw it.
+        FoldError::Thrown(t) => Error::Thrown(t),
         FoldError::NotPrimitive => not_built(expr.span.slice(cx.source).unwrap_or_default(), "it is not a C# primitive this evaluator computes with"),
     }
 }
@@ -1989,8 +2000,7 @@ fn arm_value(value: &Expr, cx: &Ctx) -> Result<ComPtr<ICorDebugValue>> {
 /// A `switch` inside a larger expression, which the fold computes with: its chosen arm
 /// folded and converted to the switch's type.
 fn switch_operand(expr: &Expr, governing: &Expr, arms: &[SwitchArm], cx: &Ctx) -> FoldResult {
-    let to_fold = |e: Error| FoldError::Leaf(e.to_string());
-    let (arm, best) = choose(governing, arms, cx).map_err(to_fold)?;
+    let (arm, best) = choose(governing, arms, cx).map_err(super::leaf_failed)?;
     let mut leaves = DebuggeeLeaves { text: cx.source, frame: cx.frame, modules: cx.modules };
     let op = fold::fold(&arm.value, &mut leaves);
     unbind(cx.source, &arm_scope(arm));
