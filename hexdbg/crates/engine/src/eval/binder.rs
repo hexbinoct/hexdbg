@@ -3724,6 +3724,28 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
             Err(e) => return Some(Err(e)),
         }
     }
+    // An operand whose static type is `object` -- a cast's target, `(object)5` (2026-10-26).
+    // `object` declares no operator and converts implicitly to no type an operator takes, so
+    // only two predefined operators could apply: reference equality between two references
+    // (or `null`), and string concatenation beside a `string`. Those keep the sentence they
+    // had (neither is built over a cast); anything else is the compiler's CS0019 or CS0023 --
+    // `((object)5) + 1` was the Phase 1 catch-all.
+    if args.iter().any(|a| a.type_name == "object" && matches!(a.value, Carried::Typed { .. })) {
+        use csharp_expr::ast::BinaryOp;
+        let reference = |a: &Arg| match &a.value {
+            Carried::Computed(CsValue::Null) | Carried::Typed { value: None, .. } => true,
+            Carried::Computed(CsValue::String(_)) => true,
+            Carried::Computed(_) => false,
+            Carried::Typed { type_name, .. } => !type_name.ends_with('?') && cs_type(type_name).is_none_or(|t| t == CsType::String),
+            _ => a.ty.as_ref().is_some_and(is_reference),
+        };
+        let applies = match op {
+            Overloadable::Binary(BinaryOp::Equal | BinaryOp::NotEqual) => args.iter().all(reference),
+            Overloadable::Binary(BinaryOp::Add) => args.iter().any(|a| a.type_name == "string"),
+            _ => false,
+        };
+        return if applies { None } else { Some(Err(op.none_applies(&args))) };
+    }
     let mut user_types: Vec<ComPtr<ICorDebugType>> = Vec::new();
     for arg in &args {
         if let Some(ty) = operand_type(arg, modules)? {

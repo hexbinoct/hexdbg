@@ -98,7 +98,7 @@ fn an_operator_over_a_nullable_local_is_lifted() {
         ("noneInt == noneInt", Ok(("true", "bool"))),
         ("noneInt >= noneInt", Ok(("false", "bool"))),
         ("noneInt / 0", Ok(("null", "int?"))),
-        // A throw is answered as Visual Studio answers one since the throw work merged.
+        // A throw is answered as one (the throw presentation, 2026-10-26).
         ("someInt / 0", Ok(("'someInt / 0' threw an exception of type 'System.DivideByZeroException'", "System.DivideByZeroException"))),
         // `??` (§12.15): `A0` when the right converts to it, else `B`.
         ("someInt ?? 0", Ok(("7", "int"))),
@@ -107,9 +107,7 @@ fn an_operator_over_a_nullable_local_is_lifted() {
         ("noneInt ?? null", Ok(("null", "int?"))),
         // The explicit nullable conversion unwraps, and throws with nothing to unwrap.
         ("(int)someInt", Ok(("7", "int"))),
-        // Still a refusal naming the runtime's message after the throw work merged: the lifted
-        // rules' `PrimError::NoValue` is not carried as a throw yet (reported, not changed here).
-        ("(int)noneInt", Err("Nullable object must have a value.")),
+        ("(int)noneInt", Ok(("'(int)noneInt' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException"))),
         ("default(int?)", Ok(("null", "int?"))),
         ("someInt == default", Ok(("false", "bool"))),
         ("noneInt == default", Ok(("true", "bool"))),
@@ -143,7 +141,12 @@ fn a_nullable_lambda_parameter_is_lifted() {
         ("maybes.Where(m => m.HasValue).Count()", Ok(("2", "int"))),
         ("maybes.Where(m => m.HasValue && m.Value > 4).Count()", Ok(("1", "int"))),
         // The program's own answer is the throw.
-        ("maybes.Where(m => m.Value > 4).Count()", Err("Nullable object must have a value.")),
+        // A throw in the lambda's body is raised where the delegate was invoked
+        // (`cil::Memory::delegate_threw`), so the whole expression threw, as in the program.
+        (
+            "maybes.Where(m => m.Value > 4).Count()",
+            Ok(("'maybes.Where(m => m.Value > 4).Count()' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException")),
+        ),
     ];
     for mode in ["onRequest", "always"] {
         Stop::at("Linq", "linq", mode).check(rows, mode);

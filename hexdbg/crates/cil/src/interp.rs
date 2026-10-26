@@ -1868,7 +1868,12 @@ impl Interpreter {
                             "the lambda failed inside a try block in '{name}' (IL_{ip:04x}) that has {handler}, so if it threw, the program would have handled it: {e}"
                         ))
                     }
-                    None => ExecError::Memory(e),
+                    // The body threw: the program's exception, raised here as the delegate's
+                    // own throw would be (2026-10-26).
+                    None => match memory.delegate_threw() {
+                        Some(type_name) => thrown(&type_name),
+                        None => ExecError::Memory(e),
+                    },
                 })
             }
         };

@@ -3662,7 +3662,8 @@ netcoredbg#239.
    type 'Basics.Node' to type 'System.String'.", is not reproduced: the refusal names the
    exception, as a call's throw is named).
 
-   *Found, not fixed.* `numbers.GetValue(2)` under `onRequest`/`always` is still "it returns a
+   *Found, not fixed* (all three fixed 2026-10-26, "the binder's follow-ups" below).
+   `numbers.GetValue(2)` under `onRequest`/`always` is still "it returns a
    'object', which is not rendered yet" -- its `InternalGetValue` is made in the program, and a
    made call's `object` return holding a box is read unboxed; `numbers.LongLength` and
    `ArrayEnumerator.MoveNext` under `never` refuse with a bare `QueryInterface failed:
@@ -3677,8 +3678,9 @@ netcoredbg#239.
    CS0411. `inferred_type_of` builds `System.Nullable<T>` over `T`'s type; any other constructed
    name is still not inferred. Under `always` `maybes.Take(3).Sum()`/`.Max()` compute the
    program's 12 and 8 but render as the `Nullable<int>` copy they are, `{12}` -- a presentation
-   gap of struct copies, triaged `gap`; `maybes.Where(m => m > 100).Max()` now stops at the
-   lambda's `int?` parameter (a lifted comparison over a Nullable parameter is not built),
+   gap of struct copies, triaged `gap` (fixed the same day: follow-ups, item 1);
+   `maybes.Where(m => m > 100).Max()` now stops at the lambda's `int?` parameter (a lifted
+   comparison over a Nullable parameter is not built; built the same day: follow-ups, item 2),
    `gap`; under `onRequest` all three are offered at `CurrentManagedThreadId` like every
    neighbouring chain, `expected`. `tests/nullable_inference.rs` +1, all three modes, failing
    with `inferred_type_of` switched off (CS0411 under `never`, the first mode run).
@@ -3724,8 +3726,10 @@ netcoredbg#239.
    with a none; `&&`/`||` are CS0019. `??` (§12.15) answers `A0` where the right converts to
    it (`someInt ?? 0` is an `int`), else `A`, else `B`; `?:` (§12.18) takes the branch the
    other converts to, else CS0173; `(int)noneInt` is the runtime's InvalidOperationException
-   ("Nullable object must have a value.", `PrimError::NoValue`, a throw shaped as every fold
-   throw is today); `default(int?)` and `x == default` against a `T?` are no value. A
+   ("Nullable object must have a value.", `PrimError::NoValue`, answered as a throw since the
+   throw presentation merged, `thrown_type`; inside a lambda -- `maybes.Where(m => m.Value >
+   4).Count()` -- the body's throw is raised by the interpreter where the delegate was
+   invoked, `cil::Memory::delegate_threw`, so the whole expression threw, as in the program); `default(int?)` and `x == default` against a `T?` are no value. A
    `Nullable<T>` local becomes such an operand in `DebuggeeLeaves` (`lifted_of`), and a lambda
    parameter in `LambdaLeaves` (`lifted_parameter`) once `DebuggeeMemory::lambda_arg` binds a
    `Nullable<T>` copy as its value or `Null` under `T?` (in the arm the decimal-parameter work
@@ -3747,6 +3751,43 @@ netcoredbg#239.
    `fold::tests` +2 (`bool?`'s three-valued `&`/`|`, the untyped null, the explicit
    conversion), with a table of `T?` leaves. `linq`'s `maybes.Where(m => m > 100).Max()` under
    `always` now answers `null`, `int?`: sharpdbg's answer, `gap on netcoredbg`.
+
+   *3. Oracle evidence for the four defects' rows.* `difftest/scenarios/enumerators.json` (new,
+   corpus `Enumerators`) and five rows appended to `basics` (difftest/README.md, "The binder's
+   follow-ups"). sharpdbg agrees with every answer the binder gives -- `iterator.Current` 7,
+   `(object)5` 5, `Id<object>(7)` 7, `numbers.GetLength(0)` 5, both failing casts an
+   InvalidCastException -- and is ahead on one: `numbers.GetEnumerator()`, which it makes in
+   the program and shows as `{System.ArrayEnumerator}`, where this refuses the object its
+   interpretation built (question 8, stage 2). The new scenario also raised one presentation
+   question, not decided: an iterator's expansion lists the lowering's `<>1__state`-style
+   fields, which netcoredbg hides by design (`gap` on hexdbg, recorded and raised).
+
+   *4. The three "found, not fixed".* **`((object)5) + 1`** is the compiler's CS0019
+   (`user_operator`): an operand whose static type is `object` -- a cast's target, carried as
+   `Carried::Typed` -- has no operator but reference equality between references and
+   concatenation beside a `string`, so anything else is `none_applies`'s CS0019/CS0023, word
+   for word against a .NET 10 SDK build (`+`, `==` against an `int`, `>`, unary `-`, either
+   side); the two that could apply keep the sentence they had. Only a cast's `object` is
+   seen: a live reference cast to `object` is carried at its runtime type (the recorded
+   leniency of item 4 above), so `(object)text + 1` is still the old sentence where C# says
+   CS0019. **`numbers.GetValue(2)`** is 4, `int`, under `onRequest`/`always`: a made call's
+   `object` return that is a reference to a box (`memory::reference_to_box`) now stays the
+   reference on the interpreter's stack (`answered`), where `to_stack` had peeled it to the
+   bare `int` and the caller's `object` signature had nothing left to read it by; the box is
+   the program's own (the call made it there), so it renders at the type it holds. Only a
+   call *declared* to return `object` (`returns_object`): a value type's result comes back
+   as a handle to a box of it too, and that is the value, read as before -- the first cut
+   kept every box a reference and `Exception.StackTrace` failed on an `and` over a made
+   enum (`funceval_escalation.rs` caught it). **`numbers.LongLength`** under `never` (and
+   `ArrayEnumerator.MoveNext`, and every `NativeLength` read) is refused in words:
+   `read_field` on an object that is no `ICorDebugObjectValue` -- an array read through
+   `Unsafe.As<RawArrayData>` (CoreLib `Array.CoreCLR.cs`, `NativeLength`) -- names the field,
+   the receiver and the reinterpretation, where the `?` on the cast surfaced a bare
+   "QueryInterface failed: E_NOINTERFACE". Not answered: the length is a fact of the runtime's
+   layout, and reading it there is a decision, not this fix. `tests/binder_basics.rs` +9 rows
+   (five operators, `GetValue(2)` and its `ToString()`, and the two `never` refusals), each
+   failing with its change switched off; `basics` asks `numbers.GetValue(2)` and
+   `((object)5) + 1` (sharpdbg: 4, and the same CS0019 sentence).
 
    **Built 2026-10-26 (linux-x64): inference with a lambda, and a struct lambda parameter.**
    The two binder defects and the struct case the decimal-parameter entry above left, each
