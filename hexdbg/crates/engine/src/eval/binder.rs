@@ -2969,7 +2969,7 @@ fn type_display_name(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> String {
     types::type_name(ty, modules).unwrap_or_default()
 }
 
-fn cs_type(name: &str) -> Option<CsType> {
+pub(super) fn cs_type(name: &str) -> Option<CsType> {
     match name {
         "bool" => Some(CsType::Bool),
         "char" => Some(CsType::Char),
@@ -3045,6 +3045,9 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     }
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(expr, &mut leaves) {
+        // A `T?` the lifted rules computed is not an argument yet: it hands back, as it did
+        // before it had a reading (overload resolution would see its `T`).
+        Ok(operand) if operand.lifted => Err(Error::Unsupported(String::new())),
         Ok(operand) => Ok(computed_argument(operand.value, operand.constant, modules)),
         Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
@@ -3117,6 +3120,11 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
             if type_args.is_empty() {
                 return Some(match (&arg.live, &arg.value) {
                     (Some(live), _) => argument_of_value(live.clone(), false, frame, modules),
+                    // A `T?` parameter would reach overload resolution as its `T`: not passed on.
+                    (None, Some(_)) if arg.type_name.ends_with('?') => Err(Error::Unsupported(format!(
+                        "'{}' is this lambda's parameter and holds a '{}', which is not passed on to a call yet",
+                        arg.name, arg.type_name
+                    ))),
                     (None, Some(value)) => Ok(computed_argument(value.clone(), false, modules)),
                     (None, None) => Err(Error::Message(format!(
                         "'{}' is this lambda's parameter and holds a '{}' the evaluation has neither as a C# primitive nor as a value in the program, so it is not passed on",

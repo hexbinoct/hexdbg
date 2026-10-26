@@ -1750,6 +1750,7 @@ fn choose<'s>(governing: &Expr, arms: &'s [SwitchArm], cx: &Ctx) -> Result<(&'s 
         if let Some(guard) = &arm.guard {
             let mut leaves = DebuggeeLeaves { text: cx.source, frame: cx.frame, modules: cx.modules };
             match fold::fold(guard, &mut leaves) {
+                Ok(op) if op.lifted => return Err(cs0029(&op.type_name(), "bool")),
                 Ok(op) => match op.value {
                     CsValue::Bool(true) => {}
                     CsValue::Bool(false) => continue,
@@ -1995,6 +1996,9 @@ fn switch_operand(expr: &Expr, governing: &Expr, arms: &[SwitchArm], cx: &Ctx) -
     let op = fold::fold(&arm.value, &mut leaves);
     unbind(cx.source, &arm_scope(arm));
     let op = op?;
+    if op.lifted {
+        return Err(FoldError::NotPrimitive);
+    }
     match best {
         Best::Prim(CsType::String) => Ok(if op.value == CsValue::Null { Operand::null_string() } else { Operand::live(op.value) }),
         Best::Prim(t) => Ok(Operand::live(primitive::convert(&op.value, t)?)),

@@ -3565,6 +3565,65 @@ netcoredbg#239.
    (checked: `Basics.Probes.Id<object>(7)`, `numbers.GetLength(0)`, `(object)5`,
    `iterator.Current`, each under `never`, the first mode run).
 
+   **Built 2026-10-26 (linux-x64): the binder's follow-ups.** What the four defects' work left
+   ("Found, not fixed" above, and the fifth item's two gaps), in its order.
+
+   *1. A `Nullable<T>` result renders as its value.* A call the interpretation runs that
+   returns a `Nullable<T>` (`maybes.Take(3).Sum()`, `Max` over an empty `int?` sequence) hands
+   back a struct the interpretation holds, and a struct copy renders by the 2026-10-24 rule:
+   `{12}` (its `ToString()` in braces, under `onRequest`/`always`) or `{int?}` (under
+   `never`), expandable to `hasValue` and `value`. A `Nullable<T>` the program holds was
+   already right (`values::nullable`: the value, at `T?`, or `null`), and that is what sharpdbg
+   and Visual Studio show for a func-eval's result. Now `memory::struct_copy` marks a
+   `System.Nullable`1` copy (`StructCopy::nullable`, by the type's name, not by a field named
+   `hasValue`) and gives it the text a live one has: `null`, or its `value` field's text (a
+   number, an enum's name, a decimal, a struct's own text). `values::copy_variable` shows it
+   unexpandable at `T?`; a `Nullable<S>` with a value expands as the `S` it holds (the copy's
+   `value` field, re-read by path), as a live one does. A member of it is still read from the
+   copy, so `maybes.Take(3).Sum().Value` is 12 and `.HasValue` true; a nullable *field* of a
+   copy was already flattened (`copy_field`). Checked on the .NET 10 runtime: `Take(3).Sum()`
+   12, `Take(3).Max()` 8, `Skip(3).Max()` null, `Take(0).Sum()` 0. `tests/nullable_inference.rs`
+   +1 (7 rows, `onRequest` and `always`), failing with the mark off at its first row (`{12}`).
+   `linq`'s eight `gap on hexdbg` rows are re-triaged: the two `.result`s now agree with
+   sharpdbg, and the pairing with netcoredbg is its own recorded HRESULT, `gap on netcoredbg`.
+
+   *2. Lifted operators* (§12.4.8). `maybes.Where(m => m > 100).Max()` stopped at the lambda's
+   `int?` parameter, but the cause was not the lambda: **no operator over a `T?` was built
+   anywhere.** `someInt > 3` on a `Nullable<int>` local was the Phase 1 catch-all too, because
+   `primitive_of` reads no `int?` and the fold's `PrimError::Lifted` is a hand-back. Now the
+   fold's `Operand` carries `lifted` (its type is `T?`; no value is `Null` with `null_of` the
+   `T`), and `fold::lifted_unary`/`lifted_binary`/`lifted_conditional`/`lifted_coalesce` give
+   C#'s rules: the operator is the one `T` has, so its result type and every CS0019/CS0023 are
+   `T`'s with a `?` (the compiler's sentences); arithmetic, bitwise, shift and unary
+   operators answer no value when an operand has none, else a `T?`; `bool?` `&`/`|` are
+   three-valued (§12.13.5); `==`/`!=` are a `bool` (two nones equal); `< > <= >=` are false
+   with a none; `&&`/`||` are CS0019. `??` (§12.15) answers `A0` where the right converts to
+   it (`someInt ?? 0` is an `int`), else `A`, else `B`; `?:` (§12.18) takes the branch the
+   other converts to, else CS0173; `(int)noneInt` is the runtime's InvalidOperationException
+   ("Nullable object must have a value.", `PrimError::NoValue`, a throw shaped as every fold
+   throw is today); `default(int?)` and `x == default` against a `T?` are no value. A
+   `Nullable<T>` local becomes such an operand in `DebuggeeLeaves` (`lifted_of`), and a lambda
+   parameter in `LambdaLeaves` (`lifted_parameter`) once `DebuggeeMemory::lambda_arg` binds a
+   `Nullable<T>` copy as its value or `Null` under `T?` (in the arm the decimal-parameter work
+   gave other structs; built on that branch, merged first). `m.HasValue` and `m.Value` of such
+   a parameter answer from the value in hand. A rendered `T?` is its value or `null`, typed
+   `T?` (`folded`). *Not built, refused by name or handed back as before:* a `T?` result of
+   a lambda (`maybes.Where(m => m)`, `Select(m => m + 1)`: it would go back to the program's
+   code as a `Nullable<T>`, which is not built, and `Select`'s output type is not inferred
+   over one); a `T?` passed on as an argument (overload resolution would see its `T`); any
+   member of a parameter beyond `HasValue`/`Value` (`GetValueOrDefault()`); a cast to `T?`
+   (`(long?)someInt`), which the binder's cast root takes first and refuses as a cast to a
+   value type; `3 + null` with no `T?` operand, whose hand-back is recorded in `nc-evaluate`
+   and is left as it was. `maybes.Count(pred)` on the array reaches
+   `MemoryMarshal.GetArrayDataReference`, the JIT placeholder recorded elsewhere, so the
+   tests use `Where(...).Count()`. Every row was compiled and run with the .NET 10 SDK on a
+   copy of the corpus locals, the refusals read off the build. `tests/lifted.rs` +2 (30 rows
+   on corpus `Generics` under `never` and `always`; 12 on `Linq`'s `maybes` under `onRequest`
+   and `always`), failing with the two leaves switched off (`someInt > 3`, `m * 2 == 16`);
+   `fold::tests` +2 (`bool?`'s three-valued `&`/`|`, the untyped null, the explicit
+   conversion), with a table of `T?` leaves. `linq`'s `maybes.Where(m => m > 100).Max()` under
+   `always` now answers `null`, `int?`: sharpdbg's answer, `gap on netcoredbg`.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
