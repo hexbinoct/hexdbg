@@ -160,6 +160,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "05868bcc8eb56ebc": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "05aabb29be6f0163": {
       "left": "True",
       "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
@@ -174,6 +182,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "066913d959bc1a79": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().success",
+      "right": "True",
       "verdict": "gap"
     },
     "068c8611e8bed5a9": {
@@ -262,6 +278,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).message",
       "right": "\"'people.Exists(p => p.Name.StartsWith(p.Home.City))' is not evaluated: 'p.Name.StartsWith(p.Home.City)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "097c5062c62f34fc": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().result",
+      "right": "'10'",
       "verdict": "gap"
     },
     "0995b2c6801d6353": {
@@ -744,6 +768,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "1ae5b107b8636f47": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "1b2379917e8bf48c": {
       "left": "'{System.Collections.Generic.List<Linq.Person>}'",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
@@ -863,6 +895,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).result",
       "right": "'1'",
       "verdict": "gap"
+    },
+    "1e8a11b5ad98a5d8": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "1e8d2f474a1ff6a7": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -1014,6 +1054,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 2).Average().result",
       "right": "'6'",
+      "verdict": "gap"
+    },
+    "23eefff7e8affbcf": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().result",
+      "right": "'6.125'",
       "verdict": "gap"
     },
     "23fdb5811b17c45b": {
@@ -1208,6 +1256,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "2923c9f1b788d362": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().type",
+      "right": "'decimal'",
+      "verdict": "gap"
+    },
     "292d4751ec6c9463": {
       "left": "<absent>",
       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. Math.PI, a const: netcoredbg answers \"The name 'Math.PI' does not exist in the current context\"; sharpdbg answers 3.141592653589793. gap on netcoredbg.",
@@ -1272,6 +1328,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "2bd4545ee8664a97": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "2c1560fca9052d13": {
       "left": "127",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 113 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 127, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees: every arm stops at 113. The same class as the 81/74 entry before it, re-opened only because the 2026-09-28 rows moved and lengthened the statement.",
@@ -1310,6 +1374,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
       "right": "\"'nums.Select(n => n * 2)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
+      "verdict": "gap"
+    },
+    "2d10bfc0b2cf8991": {
+      "left": "178",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 155 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 178, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees. The same class as the 127/113 and 172/151 entries before it, re-opened only because the 2026-10-26 decimal-lambda locals (pricesWhereSum, pricesWhereMax, pricesWhereAverage, pricesDoubledSum) moved and lengthened the statement. expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "155",
+      "verdict": "expected"
+    },
+    "2d135cad30cdf3c9": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "2d9060835b395d51": {
@@ -1358,6 +1438,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 2).Sum().result",
       "right": "'24'",
+      "verdict": "gap"
+    },
+    "2f6a55060e893ab5": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Sum().result",
+      "right": "'12.25'",
       "verdict": "gap"
     },
     "2f8ef8c9ebae7788": {
@@ -1448,6 +1536,14 @@
       "right": "'3000000000'",
       "verdict": "gap"
     },
+    "31968773c84fb91c": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().type",
+      "right": "'decimal'",
+      "verdict": "gap"
+    },
     "31a60444af94ee86": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "people.Exists(p => p.Name.StartsWith(p.Home.City)), the row NEXT.md named for the lambda-argument increment (2026-09-28): the parameter inside StartsWith's argument now resolves through the lambda scope, and because the argument is a LIVE string its first character now has an address (memory.rs first_char_address: the object's address plus the offset ICorDebugProcess5::GetArrayLayout gives for a string's first element; before this, address_of asked GetFieldValue for _firstChar and surfaced a bare E_INVALIDARG). The ordinal compare then stops at RuntimeHelpers.IsReferenceOrContainsReferences<T>, a JIT placeholder, refused by name; answering it would be a section 8 intrinsic decision, not taken. sharpdbg answers false, the program's nameStartsWithCity; netcoredbg cannot parse the lambda. gap on hexdbg; gap on netcoredbg for the parse.",
@@ -1487,6 +1583,14 @@
       "path": ".stops[0].evaluate.maybes.Take(3).Max().result",
       "right": "'{8}'",
       "verdict": "gap"
+    },
+    "31fa59c1efc8bdf5": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().message",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "32327839ad0a5739": {
       "left": "13",
@@ -1736,6 +1840,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "3b5a22d654e81542": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().type",
+      "right": "'decimal'",
+      "verdict": "gap"
+    },
     "3b630562a6b35579": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -1840,6 +1952,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3e9f67a1e6b2160a": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().result",
+      "right": "'6.125'",
+      "verdict": "gap"
+    },
     "3ee2cd5b1a980391": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -1862,6 +1982,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.ToString() == \"Bo\").type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "40ac3f60b0dc7567": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().result",
+      "right": "'10'",
       "verdict": "gap"
     },
     "40b942f5335a64ca": {
@@ -2150,6 +2278,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Where(p => p.Age > 30).Sum(p => p.Age).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "47e6e1db0a432d11": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Sum().type",
+      "right": "'decimal'",
       "verdict": "gap"
     },
     "47e8d7dcc4cb04e3": {
@@ -2824,6 +2960,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "5e4a4a585016ace1": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "5e77ea787f93cc1d": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -3006,6 +3150,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).result",
       "right": "'2'",
+      "verdict": "gap"
+    },
+    "650394487c6e4461": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().type",
+      "right": "'decimal'",
+      "verdict": "gap"
+    },
+    "650fb5f36bd89a5b": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().success",
+      "right": "True",
       "verdict": "gap"
     },
     "65b3e79c198d8a57": {
@@ -3248,6 +3408,14 @@
       "right": "'\\'people.Exists(p => p.Name.StartsWith(\"B\"))\\' is not evaluated: \\'p.Name.StartsWith(\"B\")\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.String.StartsWith\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
+    "6df169b66023733f": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "6e239fbc1f7adcf8": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Under always, RuntimeHelpers.GetMethodTable (a placeholder: its body calls itself) is made in the program and answers the object's MethodTable*; the interpreted caller (Object.GetType, the span fast path of the LINQ operators, List<T>.Sort's) then reads a field of the MethodTable struct through that unmanaged pointer, which the interpreter does not do yet ('reading a field through an unmanaged pointer is not implemented'). The call was made; the wall moved to unfinished interpreter work, where CoreLib's own IL reads the runtime's structures. Both oracles' answers differ (sharpdbg answers the values, netcoredbg cannot bind the lambda or calls Sum's wrong overload). gap on hexdbg.",
@@ -3462,6 +3630,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.bigs.Where(b => b > 4).Max().message",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "7427953c12f12b03": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().success",
+      "right": "True",
       "verdict": "expected"
     },
     "7480bfbc3720d05a": {
@@ -3808,6 +3984,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "7f7367c0051ade02": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "7fcb7c437cbc4c89": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -3904,6 +4088,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "829f95c73ca11974": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "82aa2fcdc147da10": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -3935,6 +4127,14 @@
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "8330ff78e0e0b027": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().success",
+      "right": "True",
+      "verdict": "expected"
     },
     "8337a78ee1609570": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -4320,6 +4520,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "8f6841c7438b3253": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "8f9f69f5240c7b65": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
@@ -4374,6 +4582,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "92418baf3e27c094": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Sum().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "92c99deda70f7cf2": {
@@ -4517,6 +4733,14 @@
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "96d96c2a8085d385": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -4704,6 +4928,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9eeda099be60ddf2": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "9f1ca9d732b64b6f": {
       "left": "<absent>",
       "note": "youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
@@ -4815,6 +5047,14 @@
       "path": ".stops[0].evaluate.nums.Select(x => x * 2).Max().success",
       "right": "True",
       "verdict": "gap"
+    },
+    "a168ca51403fa6c4": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().type",
+      "right": "''",
+      "verdict": "expected"
     },
     "a19382f0332cbdeb": {
       "left": "False",
@@ -4984,14 +5224,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "a571fa00acb2ce1d": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "hexdbg-always/net10.0 (funcEval always): Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. prices.Where(p => p > 2).Sum() is refused inside the lambda, not at GetType(): a decimal element arrives as a struct value and the lambda body reads a parameter on its own only as a C# primitive ('p' is this lambda's parameter and holds a value type held by value). The decimal operators themselves answer through prices.Skip(1) (12.25, 10, 6.125). netcoredbg cannot parse the lambda; sharpdbg answers 12.25. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Sum().message",
-      "right": "\"'prices.Where(p => p > 2).Sum()' is not evaluated: 'p' is this lambda's parameter and holds a 'a value type held by value', which is read through its members (p.Field) and on its own only as a C# primitive; and 'System.Linq.Enumerable.Sum', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
-      "verdict": "gap"
-    },
     "a64bdcda9041f4fb": {
       "left": "<absent>",
       "note": "A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
@@ -5062,6 +5294,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').type",
       "right": "''",
+      "verdict": "expected"
+    },
+    "a7fb9e0365b2ce32": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().message",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "a7febf1eea74f79a": {
@@ -5206,6 +5446,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:nums].value",
       "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "ac488c962cf163c0": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().success",
+      "right": "True",
       "verdict": "gap"
     },
     "acbda1146641d2e8": {
@@ -5576,6 +5824,14 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "b8ee7c5fd2688fd3": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().result",
+      "right": "'27.50'",
+      "verdict": "gap"
+    },
     "b9242fc1f3a513db": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -5606,6 +5862,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ba6a267d73a32259": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().result",
+      "right": "'27.50'",
       "verdict": "gap"
     },
     "bad57c58a6d3bfb5": {
@@ -5816,6 +6080,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "c19c4309877c8004": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "c1a051c37b83e49e": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -6000,6 +6272,14 @@
       "right": "\"'nums.OrderBy(n => n)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
       "verdict": "gap"
     },
+    "c5ca610482c13c4c": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "int? inference, fixed 2026-10-26 (EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Where(m => m > 100).Max() was CS0411 on Where<int?>; inference now passes and the chain stops at the next wall -- the lambda's parameter m holds an int? (a Nullable<int> struct copy), which a lambda body reads only as a C# primitive or through its members, so m > 100 is refused by name and Max cannot be made in the program for the Where iterator the evaluation built. Re-opened 2026-10-26 only by the refusal's wording: it now names the parameter's type ('holds a 'int?'') where it read 'holds a 'a value type held by value'' (the decimal-lambda increment, which reads a decimal parameter as a primitive and names any other struct's type); the cause is unchanged. sharpdbg answers null, the program's maybesNoneMax; netcoredbg fails its lambda parse (its own recorded gap). gap on hexdbg: a lifted comparison over a Nullable lambda parameter is not built.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().message",
+      "right": "\"'maybes.Where(m => m > 100).Max()' is not evaluated: 'm' is this lambda's parameter and holds a 'int?', which is read through its members (m.Field) and on its own only as a C# primitive; and 'System.Linq.Enumerable.Max', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
+      "verdict": "gap"
+    },
     "c648d12d67f3f4c3": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -6007,6 +6287,14 @@
       "path": ".stops[0].evaluate.bigs.Where(b => b > 4).Average().type",
       "right": "'double'",
       "verdict": "gap"
+    },
+    "c6ae2fecb1e0c3b2": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().type",
+      "right": "''",
+      "verdict": "expected"
     },
     "c6d5e97cd042fd97": {
       "left": "False",
@@ -6360,14 +6648,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "d16fcd535bab286e": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "int? inference, fixed 2026-10-26 (EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Where(m => m > 100).Max() was CS0411 on Where<int?>; inference now passes and the chain stops at the next wall -- the lambda's parameter m holds an int? (a Nullable<int> held by value), which a lambda body reads only as a C# primitive or through its members, so m > 100 is refused by name and Max cannot be made in the program for the Where iterator the evaluation built. sharpdbg answers null, the program's maybesNoneMax; netcoredbg fails its lambda parse (its own recorded gap). gap on hexdbg: a lifted comparison over a Nullable lambda parameter is not built.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().message",
-      "right": "\"'maybes.Where(m => m > 100).Max()' is not evaluated: 'm' is this lambda's parameter and holds a 'a value type held by value', which is read through its members (m.Field) and on its own only as a C# primitive; and 'System.Linq.Enumerable.Max', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
-      "verdict": "gap"
-    },
     "d17baccdaa509d7a": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -6408,6 +6688,14 @@
       "right": "'false'",
       "verdict": "gap"
     },
+    "d1eba0c22982e3f2": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().success",
+      "right": "True",
+      "verdict": "expected"
+    },
     "d253963ad6ae6fb5": {
       "left": "<absent>",
       "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum() and .Max() on an int?[] were CS0411 and now compute the program's values, maybesSum 12 and maybesMax 8 (sharpdbg's 12 and 8). But the answer is a Nullable<int> copy the interpretation holds, and a struct copy renders by the 2026-10-24 rule as '{12}' / '{8}' typed int?, where sharpdbg and Visual Studio show 12 and 8. Right value, wrong presentation of a Nullable<T> copy: gap on hexdbg (netcoredbg's bare HRESULT is its own recorded gap).",
@@ -6438,6 +6726,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "d433d35af2b34e74": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().type",
+      "right": "'decimal'",
       "verdict": "gap"
     },
     "d43aa5f395728c14": {
@@ -6800,6 +7096,14 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "e268dc9b7396c6cd": {
+      "left": "178",
+      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing here waits on a call. The onRequest pairing's note: hexdbg resolves setBreakpoints through the PDB before the module loads and answers verified:true with line 155, the first line of the multi-line Console.WriteLine it will stop on; netcoredbg answers 'pending' and echoes the requested 178. Both legitimate, and the bound line agrees. Re-opened only by the 2026-10-26 decimal-lambda locals. expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "155",
+      "verdict": "expected"
+    },
     "e2729c8e8804b119": {
       "left": "13",
       "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
@@ -7064,6 +7368,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "ece875c787a3b3e8": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "ed0797bd860d4142": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -7078,6 +7390,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.ToString() == \"Bo\").message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ed42d2dfaa87791d": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().type",
+      "right": "'decimal'",
       "verdict": "gap"
     },
     "edab2229f8dd9af3": {
@@ -7214,6 +7534,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / (p.Age - 27)).message",
       "right": "\"'youngest.Apply(p => p.Age / (p.Age - 27))' is not evaluated: the lambda failed inside a try block in 'Linq.Person.Apply' (IL_0004) that has a catch handler, so if it threw, the program would have handled it: Attempted to divide by zero\"",
+      "verdict": "gap"
+    },
+    "f03c5a53bfb89532": {
+      "left": "False",
+      "note": "hexdbg-always/net10.0 (funcEval always): a decimal lambda parameter is read as the decimal it is (2026-10-26). The interpreter holds a decimal element as a struct copy of System.Decimal; the lambda's binding now reads that copy as the C# primitive a decimal local already is, so p > 2 is decimal's comparison over the literal converted to decimal and p * 2 keeps decimal's scale, and a decimal the body answers goes back as the System.Decimal struct the delegate returns. Until then prices.Where(p => p > 2).Sum() was refused inside the lambda ('holds a 'a value type held by value', which is read through its members ... and on its own only as a C# primitive'), recorded gap on hexdbg. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. Answered here: prices.Where(p => p > 2).Sum() 12.25, .Max() 10, .Average() 6.125, prices.Select(p => p * 2).Sum() 27.50 -- each the program's local, sharpdbg's value and the .NET 10 runtime's. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Sum().success",
+      "right": "True",
       "verdict": "gap"
     },
     "f0593715957218fa": {

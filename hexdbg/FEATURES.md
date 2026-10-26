@@ -91,15 +91,18 @@ and generic inference, extension methods, lambdas, LINQ chains (`people.Where(p 
 30).Select(p => p.Name).First()`), `Sum`/`Max`/`Min`/`Average` over a chain
 (`nums.Select(x => x * 2).Max()`, `people.Select(p => p.Age).Average()`; `int`, `long`,
 `double`, `decimal`; `Object.GetType()` on the iterator answered in the interpreter, nothing run
-in the program for it), `nameof`, `default`, `is T`, patterns (`is null`,
+in the program for it), a `decimal` lambda parameter (`prices.Where(p => p > 2).Sum()`,
+`prices.Select(p => p * 2).Sum()` at decimal's own scale), `nameof`, `default`, `is T`, patterns (`is null`,
 `is not`, `is string s && s.Length > 2`, relational, property patterns), `switch` expressions,
 tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `, d` `, nq`.
 
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
 iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-after an `OrderBy` (a delegate comparison inside the sorted iterator), over a `decimal` `Where`
-lambda, or over `int?` (type inference from an `int?[]`); `Span<T>`
+after an `OrderBy` (a delegate comparison inside the sorted iterator); an `int?` result renders as
+its struct (`{12}`); a lambda whose parameter is a struct other than a primitive or `decimal` --
+`DateTime`, a user's struct, `int?` (`dates.FindIndex(d => d.Year == 2025)`, `maybes.Where(m => m
+> 100)`); `Array.FindIndex(prices, ...)` without its type argument (`<decimal>` written works); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast. An expression that throws is currently answered as a

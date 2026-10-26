@@ -136,11 +136,15 @@ public static class Program
         var ratiosSum = ratios.Where(r => r > 1).Sum();
         var ratiosMax = ratios.Where(r => r > 1).Max();
         var ratiosMin = ratios.Where(r => r > 1).Min();
-        // A decimal lambda parameter is its own wall (it is read only through members), so
-        // the decimal rows reach their iterator through Skip.
         var pricesSum = prices.Skip(1).Sum();
         var pricesMax = prices.Skip(1).Max();
         var pricesAverage = prices.Skip(1).Average();
+        // A decimal LAMBDA PARAMETER (2026-10-26): `p > 2` is decimal's own operator over the
+        // literal converted to decimal, and `p * 2` keeps decimal's scale (4.50, not 4.5).
+        var pricesWhereSum = prices.Where(p => p > 2).Sum();
+        var pricesWhereMax = prices.Where(p => p > 2).Max();
+        var pricesWhereAverage = prices.Where(p => p > 2).Average();
+        var pricesDoubledSum = prices.Select(p => p * 2).Sum();
         var maybesSum = maybes.Take(3).Sum();
         var maybesMax = maybes.Take(3).Max();
         var maybesNoneMax = maybes.Where(m => m > 100).Max();
@@ -167,7 +171,9 @@ public static class Program
                           $"orderedMax={orderedMax} agesAverage={agesAverage} bigsSum={bigsSum} " +
                           $"bigsMax={bigsMax} bigsAverage={bigsAverage} ratiosSum={ratiosSum} " +
                           $"ratiosMax={ratiosMax} ratiosMin={ratiosMin} pricesSum={pricesSum} " +
-                          $"pricesMax={pricesMax} pricesAverage={pricesAverage} maybesSum={maybesSum} " +
+                          $"pricesMax={pricesMax} pricesAverage={pricesAverage} pricesWhereSum={pricesWhereSum} " +
+                          $"pricesWhereMax={pricesWhereMax} pricesWhereAverage={pricesWhereAverage} " +
+                          $"pricesDoubledSum={pricesDoubledSum} maybesSum={maybesSum} " +
                           $"maybesMax={maybesMax} maybesNoneMax={maybesNoneMax} emptySum={emptySum} " +
                           $"emptyMax={emptyMax} emptyAverage={emptyAverage}"); // BREAK: linq
     }
