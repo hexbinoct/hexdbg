@@ -3087,8 +3087,8 @@ netcoredbg#239.
    lambda from this expression rather than a delegate the debuggee holds with an object
    reference") -- answering that comparison (an expression lambda is a new delegate, so never
    reference-equal to one the program holds) is a separate decision, not taken here.
-   `prices.Where(p => p > 2)` stops inside the lambda (a decimal parameter is read on its own
-   only as a C# primitive). The `int?` operators never bind: `maybes.Take(3)` is CS0411 "cannot
+   `prices.Where(p => p > 2)` stopped inside the lambda (a decimal parameter was read on its own
+   only as a C# primitive) -- **built 2026-10-26**, the next paragraph. The `int?` operators never bind: `maybes.Take(3)` is CS0411 "cannot
    be inferred", where C# infers `int?` from an `int?[]` -- a binder inference defect over a
    `Nullable<T>` element, not this increment's (and the nullable operators never ask `GetType()`).
    Under `never` every chain still stops at its first link (`CurrentManagedThreadId`), as
@@ -3116,6 +3116,78 @@ netcoredbg#239.
    (the old `GetMethodTable` assertion; `people.Select(p => p.Age).Max()` now answers). Each fails
    with its change switched off (checked: `BuiltType` off -- both fail; the static-member match
    off -- the `Max`/`Min` rows fail).
+
+   **Built 2026-10-26 (linux-x64): a decimal lambda parameter** (`eval/memory.rs`
+   `DebuggeeMemory::lambda_arg`, `invoke_delegate`). *The defect.* The interpreter holds every
+   decimal as a struct copy of `System.Decimal`'s three fields (`Value::Struct`, read by
+   `decimal_of`), and a lambda's binding knew two readings -- a C# primitive for the fold and a
+   live value for a member chain -- and neither for a struct copy, so `prices.Where(p => p > 2)`
+   was refused inside the lambda: "'p' is this lambda's parameter and holds a 'a value type held
+   by value', which is read through its members (p.Field) and on its own only as a C# primitive".
+   *The fix.* A decimal copy is bound as the C# primitive a decimal *local* already is
+   (`primitive_of` reads one as `CsValue::Decimal`), so the body is the fold's, as for an `int`:
+   `p > 2` is C#'s decimal comparison over the literal converted implicitly to decimal (the
+   operator C# binds is `decimal.op_GreaterThan`; the fold computes it with `eval::decimal`,
+   checked against Roslyn's folding), and `p * 2` keeps decimal's scale (`3.0`, `27.50`). A
+   decimal the body *answers* goes back as the `System.Decimal` struct the delegate returns
+   (`decimal_value`), where it was refused "this lambda answered a 'decimal', which the
+   interpreter's stack does not hold" -- `prices.Select(p => p * 2)` and `prices.Sum(p => p)`.
+   Nothing new is made or run in the program.
+
+   *Checked against the runtime.* Every answer is the .NET 10 runtime's, from the corpus's own
+   locals (`pricesWhereSum`, `pricesWhereMax`, `pricesWhereAverage`, `pricesDoubledSum`, new) and
+   a scratch program run 2026-10-26: under `onRequest` (REPL) and `always`,
+   `prices.Where(p => p > 2).Sum()` 12.25, `.Max()` 10, `.Min()` 2.25, `.Average()` 6.125,
+   `.First()` 2.25; `prices.Where(p => p > 2.25m).Sum()` 10; `prices.Where(p => p >=
+   2.25m).Count()` 2; `prices.Select(p => p * 2).Sum()` 27.50, `.Max()` 20, `.Min()` 3.0,
+   `.First()` 3.0; `prices.Select(p => p / 3).First()` 0.5; `prices.Select(p => p +
+   0.10m).Sum()` 14.05; `prices.Select(p => p > 2).First()` false; `prices.Select(p =>
+   (double)p).Sum()` 13.75 (double); `prices.Max(p => p * 2)` 20. In every mode, `never`
+   included (no iterator, so no `CurrentManagedThreadId`): `Array.FindIndex<decimal>(prices, p
+   => p > 2)` 1, `Array.Exists<decimal>(prices, p => p == 10)` true,
+   `Array.FindLastIndex<decimal>(prices, p => p * 4 == 9)` 1 (9.00 equals 9 whatever the scale),
+   `prices.Sum(p => p)` 13.75. Under `never`, `prices.Max(p => p * 2)` stops at
+   `Type.get_TypeHandle`, a JIT placeholder, before any lambda runs.
+
+   *The other value types, checked and not fixed* -- a different cause each, so reported rather
+   than folded in. All three arrive as a struct copy too, and now refuse by their type's name
+   (`'System.DateTime'`, `'Linq.Spot'`, `'int?'`) where the sentence read "holds a 'a value type
+   held by value'". **`DateTime` and a user's struct** (`dates.FindIndex(d => d.Year == 2025)`,
+   `spots.FindIndex(s => s.X > 3)`, `spots.FindIndex(s => s.Total == 11)`; .NET 10: 1, 1, 1; and a
+   call, `s.Equals(s)`) are not
+   primitives at all: their members want a *third* reading, the struct copy walked by
+   `getter::copy_member` as a computed struct's members already are (`Error::Copy`), and an
+   operator between two of them (`d > dates[0]`) is a user-defined operator over a copy, the
+   binder's -- an increment of its own. **`int?`** (`maybeList.FindIndex(m => m > 5)` 2, `m ==
+   null` 1, `m.HasValue` 0) is not a primitive the fold has: it has no nullable types and hands
+   a lifted operator back (`PrimError::Lifted`), and binding an `int?` as its `int` or as `null`
+   would answer `m > 5` and then hand an `int` back where the delegate returns a `Nullable<int>`
+   (`maybeList.Select(m => m)`), a wrong answer rather than a missing one. With the binder's
+   `int?[]` inference merged (the binder's defects, below), `maybes.Where(m => m > 100).Max()`
+   reaches this parameter and is refused naming it (`'int?'`); its `linq` entry was re-recorded
+   for the wording alone, same cause, `gap` on hexdbg. Found on the way, both the binder's, both
+   refused by name, and both still there after that merge: `Array.FindIndex(prices, p => p > 2)` --
+   `Array.FindIndex` without explicit type arguments, `words` included (and `Array.Exists`, seen
+   before the merge) -- is CS0411 "cannot be
+   inferred" where C# infers `T` from the `T[]` argument (with `<decimal>` written it answers);
+   and `prices.Select(p => p.ToString())` / `nums.Select(n => n.ToString())` are CS0411 too, a
+   call on the parameter not typed for output inference.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains 3 rows (`prices.Where(p => p > 2).Max()`,
+   `.Average()`, `prices.Select(p => p * 2).Sum()`); five classes, all fingerprinted: the always
+   arm's four decimal-lambda answers `gap` on netcoredbg (its lambda parse); sharpdbg's answers to
+   the three new rows `gap` on netcoredbg, the existing class; the onRequest arm's watch rows
+   offer `CurrentManagedThreadId`, `expected` (the mode's contract); the breakpoint line
+   re-opened by the longer statement (178/155), `expected`, once per hexdbg arm. The one entry
+   recording the old refusal (`gap` on hexdbg) was removed: it fingerprints a sentence that can
+   no longer occur.
+
+   *Tests.* `tests/built_chains.rs` +1 (`a_decimal_lambda_parameter_is_read_as_the_decimal_it_is`:
+   the table above under `onRequest` and `always`, the `Array` and selector rows in all three
+   modes, and the `int?` refusal naming its type). It fails with each change switched off
+   (checked: the decimal binding off -- the `Array.FindIndex<decimal>` row refused as before;
+   the decimal return off -- `prices.Sum(p => p)` refused "the interpreter's stack does not
+   hold"; the type's name off -- the `int?` row).
 
    **Built 2026-10-24 (linux-x64): `nameof` and `default`** (`eval/names.rs`; `eval/fold.rs`
    `Default`, `is_default_literal`, `default_operand`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s

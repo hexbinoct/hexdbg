@@ -746,6 +746,14 @@ impl<'a> DebuggeeMemory<'a> {
             value: Some(read),
             live: None,
         };
+        // A `decimal` arrives as what the interpreter holds every decimal as: a struct copy
+        // of `System.Decimal`'s three fields. It is a C# primitive for the fold, as a decimal
+        // local is (`primitive_of`), so `p => p > 2` binds C#'s decimal comparison over the
+        // converted literal. Until 2026-10-26 it fell to the last arm below and was read
+        // only through members, which a decimal has none of to ask.
+        if let Some(d) = self.decimal_of(value) {
+            return Ok(computed(CsValue::Decimal(d)));
+        }
         Ok(match value {
             Value::I32(v) => computed(CsValue::Int(*v)),
             Value::I64(v) => computed(CsValue::Long(*v)),
@@ -772,12 +780,21 @@ impl<'a> DebuggeeMemory<'a> {
                     type_name,
                 }
             }
-            other => super::LambdaArg {
-                name: name.to_string(),
-                type_name: other.kind().describe().to_string(),
-                value: None,
-                live: None,
-            },
+            // Any other struct -- `DateTime`, a user's struct, an `int?` -- is a copy only the
+            // interpretation holds, with neither reading; the refusal names its type, which
+            // read "holds a 'a value type held by value'" until 2026-10-26.
+            other => {
+                let named = match other {
+                    Value::Struct { ty, .. } => self.type_at(*ty).ok().and_then(|t| types::type_name(&t, self.modules).ok()),
+                    _ => None,
+                };
+                super::LambdaArg {
+                    name: name.to_string(),
+                    type_name: named.unwrap_or_else(|| other.kind().describe().to_string()),
+                    value: None,
+                    live: None,
+                }
+            }
         })
     }
 
@@ -1564,6 +1581,11 @@ impl Memory for DebuggeeMemory<'_> {
         }
         let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules)
             .map_err(|e| MemoryError(e.to_string()))?;
+        // A decimal answer goes back as the struct the delegate's `decimal` return is,
+        // the layout the program's own decimals have (`prices.Select(p => p * 2)`).
+        if let CsValue::Decimal(d) = &value {
+            return self.decimal_value(d);
+        }
         super::binder::cs_value_to_stack_public(&value).ok_or_else(|| {
             MemoryError(format!(
                 "this lambda answered a '{}', which the interpreter's stack does not hold",

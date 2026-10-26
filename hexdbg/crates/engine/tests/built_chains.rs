@@ -245,6 +245,56 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
 }
 
+/// A lambda whose parameter is a `decimal` reads it as the decimal it is (2026-10-26): the
+/// interpreter holds a decimal element as a struct copy of `System.Decimal`, and the lambda's
+/// binding now reads that copy as the C# primitive a decimal local already is, so `p > 2`
+/// is decimal's comparison over the literal converted to decimal and `p * 2` keeps decimal's
+/// scale (`3.0`, `27.50`); a decimal the body answers goes back as the struct the delegate
+/// returns. Until then every row below was refused "read through its members ... and on its
+/// own only as a C# primitive". Every expected value is the .NET 10 runtime's, from the corpus's
+/// own locals (`pricesWhereSum` ...) and a scratch program run 2026-10-26. The `Where`/`Select`
+/// rows need the iterator's `CurrentManagedThreadId` (`onRequest` and `always`); `Array`'s
+/// loops and a selector `Sum` build no iterator and answer in every mode.
+#[test]
+fn a_decimal_lambda_parameter_is_read_as_the_decimal_it_is() {
+    let table: &[(&str, &str, &str)] = &[
+        ("prices.Where(p => p > 2).Sum()", "12.25", "decimal"),
+        ("prices.Where(p => p > 2).Max()", "10", "decimal"),
+        ("prices.Where(p => p > 2).Min()", "2.25", "decimal"),
+        ("prices.Where(p => p > 2).Average()", "6.125", "decimal"),
+        ("prices.Where(p => p > 2).First()", "2.25", "decimal"),
+        ("prices.Where(p => p > 2.25m).Sum()", "10", "decimal"),
+        ("prices.Where(p => p >= 2.25m).Count()", "2", "int"),
+        ("prices.Select(p => p * 2).Sum()", "27.50", "decimal"),
+        ("prices.Select(p => p * 2).Max()", "20", "decimal"),
+        ("prices.Select(p => p * 2).Min()", "3.0", "decimal"),
+        ("prices.Select(p => p * 2).First()", "3.0", "decimal"),
+        ("prices.Select(p => p / 3).First()", "0.5", "decimal"),
+        ("prices.Select(p => p + 0.10m).Sum()", "14.05", "decimal"),
+        ("prices.Select(p => p > 2).First()", "false", "bool"),
+        ("prices.Select(p => (double)p).Sum()", "13.75", "double"),
+        ("prices.Max(p => p * 2)", "20", "decimal"),
+    ];
+    let every_mode: &[(&str, &str, &str)] = &[
+        ("Array.FindIndex<decimal>(prices, p => p > 2)", "1", "int"),
+        ("Array.Exists<decimal>(prices, p => p == 10)", "true", "bool"),
+        // 2.25m * 4 is 9.00m, equal to 9 whatever the scale.
+        ("Array.FindLastIndex<decimal>(prices, p => p * 4 == 9)", "1", "int"),
+        ("prices.Sum(p => p)", "13.75", "decimal"),
+    ];
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(mode, every_mode);
+        if mode != "never" {
+            stop.check(mode, table);
+        }
+        // Another struct is still a copy with neither reading, refused by its type's name --
+        // which read "holds a 'a value type held by value'" before.
+        let err = stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)").unwrap_err();
+        assert!(err.contains("'m' is this lambda's parameter and holds a 'int?'"), "{mode}: {err}");
+    }
+}
+
 /// C# §12.6.3's output type inference through a lambda whose parameter is a class: `p.Age` is
 /// typed by `Age`'s declaration, so `Select<Person, int>` and `Max(Func<Person, int>)` bind --
 /// the first was CS0411 and the second ambiguous between all ten `Max` overloads. `people.Max(p
