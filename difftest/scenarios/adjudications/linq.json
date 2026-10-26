@@ -24,6 +24,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "01188d841099c633": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Contains(9).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "0132ee89e7d48e1f": {
       "left": "<absent>",
       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
@@ -264,6 +272,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "082f4fa1b9ba41c2": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "08305b38a9052c9f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "095102ea41ca76df": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -360,6 +384,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "0b6c90e26b90b39b": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().result",
+      "right": "\"'nums.Where(n => n > 100).Max()' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
+    },
     "0b70973f1dae7268": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -448,14 +480,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "0e2507932e9dcd3a": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "hexdbg-always/net10.0 (funcEval always): Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Max and Average over an EMPTY iterator throw InvalidOperationException ('Sequence contains no elements') in the program's own code (the corpus's emptyMax and emptyAverage). hexdbg reaches that throw by running the operator's IL past the answered GetType(), and presents it as the evaluator presents a throw today ('the call threw System.InvalidOperationException'); sharpdbg answers 'error: Evaluation threw System.InvalidOperationException'. The two agree in substance. netcoredbg cannot parse the lambda. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().message",
-      "right": "\"'nums.Where(n => n > 100).Average()' is not evaluated: the call threw System.InvalidOperationException\"",
-      "verdict": "gap"
-    },
     "0e600533a8eda1cc": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -479,6 +503,14 @@
       "path": ".stops[0].evaluate.string.Empty.result",
       "right": "'error: Evaluation threw System.ArgumentException'",
       "verdict": "gap"
+    },
+    "0ec8e4e31ec92706": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Any(n => n > 8).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "0f493ff26bca6adb": {
       "left": "<absent>",
@@ -678,6 +710,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).result",
       "right": "'2'",
+      "verdict": "gap"
+    },
+    "176c53d68b70c68a": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "177b7ec296cbe55d": {
@@ -1080,6 +1120,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "244b99927489a8ec": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.bigs.Where(b => b > 4).Average().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "2472505cb79c9692": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -1135,6 +1183,14 @@
       "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "25db688ff3a107b3": {
+      "left": "False",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().success",
+      "right": "True",
+      "verdict": "gap"
     },
     "25e855e9f4abab2c": {
       "left": "<absent>",
@@ -1239,6 +1295,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).type",
       "right": "'int'",
       "verdict": "gap"
+    },
+    "28adc043e998cb39": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "28c6ba6b2fb92c20": {
       "left": "'error: 0xADDR'",
@@ -1352,6 +1416,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2cc3e71263f3d315": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "2cebd94a337236d8": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -1422,6 +1494,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Contains(9).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "2e6c04529264f2ce": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.bigs.Where(b => b > 4).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "2ed434b7b98ffb57": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "2eee28a37d6e8626": {
@@ -1615,6 +1703,14 @@
       "path": ".stops[0].evaluate.nums.Sum().type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "3301ceee67c6cfff": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "33341f394dad179e": {
       "left": "False",
@@ -1832,6 +1928,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "3ad5e00f779c0771": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Min().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "3b0f41ff77c8fba4": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -1895,6 +1999,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:nums].value",
       "right": "'Count = 5'",
       "verdict": "gap"
+    },
+    "3c7a8e85f6138773": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 2).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "3c8026877258dfbe": {
       "left": "'{System.Collections.Generic.List<string>}'",
@@ -2592,6 +2704,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "512269913b05d6ba": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.All(n => n > 0).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "51db1fa780e77ce5": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
@@ -2616,6 +2736,14 @@
       "right": "'34'",
       "verdict": "gap"
     },
+    "52501b74d7027133": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "528c32d408d621ad": {
       "left": "'error: 0xADDR'",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
@@ -2638,6 +2766,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:nums].value",
       "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "537fcfbf35b3ba97": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "5410222751f1edf1": {
@@ -2735,6 +2871,14 @@
       "path": ".stops[0].evaluate.nums.Sum().type",
       "right": "'int'",
       "verdict": "gap"
+    },
+    "5677fcbbbf8b5fee": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "56917fcaa5e1375d": {
       "left": "False",
@@ -2942,6 +3086,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).result",
       "right": "\"<not evaluated: this needs a call to 'System.Globalization.CompareInfo.IsPrefix' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "5dd0ca8fdb2466a0": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Where(p => p.Age > 30).Sum(p => p.Age).presentationHint",
+      "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
     "5ddfbc32a98e54e9": {
@@ -3224,6 +3376,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "68918092f554f2a6": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Min().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "68dec2e9a0e70ba8": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -3335,6 +3495,14 @@
       "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).result",
       "right": "'false'",
       "verdict": "gap"
+    },
+    "6c9d00b6061e40fc": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "6ccc53bdf0559baa": {
       "left": "<absent>",
@@ -3496,6 +3664,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "6fbc90a80eea17bd": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "6fe0ce402724a9f1": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -3584,6 +3760,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "72271c7969ae2fda": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Skip(1).Average().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "725ad0c12f5060d9": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
@@ -3614,6 +3798,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Sum().result",
       "right": "'12'",
+      "verdict": "gap"
+    },
+    "73a952cdee406ffc": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().type",
+      "right": "'System.InvalidOperationException'",
       "verdict": "gap"
     },
     "73cdf1d3f84a8349": {
@@ -3736,6 +3928,14 @@
       "right": "\"'nums.Contains(9)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsBitwiseEquatable' is a placeholder the runtime replaces when it compiles the method (it only throws System.InvalidOperationException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
+    "770ec5e698cd30b7": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "77184ec30c97146b": {
       "left": "False",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -3799,6 +3999,14 @@
       "path": ".stops[0].evaluate.people.Where(p => p.Age > 30).Sum(p => p.Age).result",
       "right": "'75'",
       "verdict": "gap"
+    },
+    "7935d4448bcfaa41": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.bigs.Where(b => b > 4).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "79ef8560415c8ba6": {
       "left": "False",
@@ -3879,6 +4087,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).type",
       "right": "'int'",
       "verdict": "gap"
+    },
+    "7c915e1e9599537a": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "7c982036d5796a6f": {
       "left": "False",
@@ -4080,6 +4296,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "827f5f32fea1c227": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "828d19141c1da1b6": {
       "left": "False",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
@@ -4128,6 +4352,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "831699cf3ae9d434": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "8330ff78e0e0b027": {
       "left": "False",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. What the expansion answers is what the always arm answers (its own entries). netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -4144,6 +4376,14 @@
       "right": "\"'maybes.Where(m => m > 100)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.Where' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
+    "8375780eca5af113": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 2).Average().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "83846b629b5e6b76": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -4158,6 +4398,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
       "right": "\"'words.Count(w => w.Length < 3)' is not evaluated: comparing an object reference with a type handle\"",
+      "verdict": "gap"
+    },
+    "83e92bb60f33b041": {
+      "left": "False",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().success",
+      "right": "True",
       "verdict": "gap"
     },
     "84c27419fd79d17a": {
@@ -4183,6 +4431,14 @@
       "path": ".stops[0].evaluate.Math.PI.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "850827e3cf2b93fc": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "85d79d92e2fbec58": {
       "left": "<absent>",
@@ -4464,6 +4720,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "8e122d6dc7a53254": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "8e336d863fd1d6b1": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Exception clauses, built 2026-09-24/25 (Windows): leave runs the finally handler of every protected block it leaves, innermost first, and endfinally resumes; the clauses are read from the method's exception table in the image at its RVA (cil::header, engine::pe), because ICorDebugCode::GetCode returns the IL alone. words.Max(w => w.Length) had enumerated every element through the lambda and then stopped at MaxInteger's using (leave); it now runs the finally that disposes SZGenericArrayEnumerator and answers 7 -- the value the program computed into longestWord, and what sharpdbg answers (no hexdbg-vs-sharpdbg divergence). A throw where a catch or filter would see it is refused rather than reported as thrown; this row throws nothing. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!, a .NET exception type name handed to the user), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
@@ -4542,14 +4806,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Age > 40).message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "90a2714692dcf2d1": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "hexdbg-always/net10.0 (funcEval always): Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Max and Average over an EMPTY iterator throw InvalidOperationException ('Sequence contains no elements') in the program's own code (the corpus's emptyMax and emptyAverage). hexdbg reaches that throw by running the operator's IL past the answered GetType(), and presents it as the evaluator presents a throw today ('the call threw System.InvalidOperationException'); sharpdbg answers 'error: Evaluation threw System.InvalidOperationException'. The two agree in substance. netcoredbg cannot parse the lambda. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().message",
-      "right": "\"'nums.Where(n => n > 100).Max()' is not evaluated: the call threw System.InvalidOperationException\"",
       "verdict": "gap"
     },
     "90f0ee7d243cd32e": {
@@ -4648,6 +4904,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "9360eaf5f6e6fafc": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.First(n => n > 4).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "936ec9234480ba59": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -4687,6 +4951,14 @@
       "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).result",
       "right": "'3'",
       "verdict": "gap"
+    },
+    "94c72d18ab8ef4bc": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "94d19c277787a41d": {
       "left": "'{System.Collections.Generic.List<double>}'",
@@ -4816,6 +5088,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "998b0dcd5ec1e194": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.AgePer(0).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "9a0cc0756b550bbb": {
       "left": "<absent>",
       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
@@ -4920,6 +5200,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "9e6fbce42542b6ed": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "9edcbf23ef3893e0": {
       "left": "3",
       "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
@@ -4983,6 +5271,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Age.ToString() == \"27\").success",
       "right": "True",
       "verdict": "gap"
+    },
+    "a038ffdd273436ad": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Skip(1).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "a04696c08485a477": {
       "left": "True",
@@ -5175,6 +5471,14 @@
       "path": ".stops[0].evaluate.nums.Max().message",
       "right": "\"'nums.Max()' is not evaluated: comparing an object reference with a type handle\"",
       "verdict": "gap"
+    },
+    "a4bdc8de58d8b71b": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "a4c0db27285ef726": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
@@ -5408,6 +5712,22 @@
       "right": "3",
       "verdict": "gap"
     },
+    "aac292f438f24f6e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Take(3).Sum().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "aaf5050f0ce4176f": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().result",
+      "right": "\"'nums.Where(n => n > 100).Average()' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
+    },
     "abb081d7b5668690": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
@@ -5479,6 +5799,14 @@
       "path": ".stops[0].evaluate.nums.Select(x => x * 2).Max().type",
       "right": "'int'",
       "verdict": "gap"
+    },
+    "ad30c0b40e202c9e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "ad682ff4dc07b1d1": {
       "left": "<absent>",
@@ -5584,6 +5912,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b0a4ec6ad4bab32a": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(x => x * 2).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "b0cc7cf848da4fd1": {
       "left": "<absent>",
       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer; the lambda body's call resolves Object through the same import scopes as the frame's. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
@@ -5631,6 +5967,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(30)).success",
       "right": "True",
       "verdict": "gap"
+    },
+    "b198939043d13cb9": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "b21b85955b5d0848": {
       "left": "False",
@@ -5742,6 +6086,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "b74853f3418b08f2": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "b7528b6945f1199a": {
@@ -5856,6 +6208,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "b9e8052214b1f09c": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Select(p => p.Age).Average().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "ba1d82a3db388eba": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -5959,6 +6319,14 @@
       "path": ".stops[0].evaluate.nums.Last(n => n.ToString() == \"7\").type",
       "right": "'int'",
       "verdict": "gap"
+    },
+    "bd823df4e2321b7f": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "bde0da6367d34fde": {
       "left": "<absent>",
@@ -6223,6 +6591,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(30)).type",
       "right": "'int'",
       "verdict": "gap"
+    },
+    "c51d6c409866253e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "c52ee91abbbd258c": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -6720,6 +7096,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d40928f9bf9a0832": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Take(3).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "d42c2b8b9af4bd21": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -6767,6 +7151,14 @@
       "path": ".stops[0].evaluate.maybes.Take(3).Max().type",
       "right": "'int?'",
       "verdict": "gap"
+    },
+    "d5adc86ab45c2c6e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Count(n => n > 3).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "d684cbb49fd03459": {
       "left": "<absent>",
@@ -6895,6 +7287,14 @@
       "path": ".stops[0].evaluate.nums.Where(n => n > 2).Sum().result",
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "db86e0c63b3a7928": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "dbad0a9b8ae7b999": {
       "left": "False",
@@ -7247,6 +7647,14 @@
       "path": ".stops[0].evaluate.nums.Min().type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "e7f24aed1f0d57dc": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Skip(1).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "e800619e3491a3ee": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -7616,6 +8024,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "f27a6c00f7ba4611": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "f29f59c4fc1d054f": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -7638,6 +8054,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Max().result",
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "f3490796fd0fc5b5": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().presentationHint",
+      "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
     "f389464371aba3be": {
@@ -7686,6 +8110,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.youngest.AgePer(0).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "f675cc5930814a8e": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().type",
+      "right": "'System.InvalidOperationException'",
       "verdict": "gap"
     },
     "f682e1b4df00f888": {
@@ -7998,6 +8430,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Find(p => p.Age < 30).result",
       "right": "'{Linq.Person}'",
+      "verdict": "gap"
+    },
+    "ffa08ca30d345143": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     }
   },

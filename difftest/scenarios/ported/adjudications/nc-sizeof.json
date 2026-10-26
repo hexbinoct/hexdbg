@@ -1,5 +1,13 @@
 {
   "entries": {
+    "00ac99bd019e5f8e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc).presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -240,6 +248,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "74756b126332dc15": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(Program).presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "752fc9a49bf9af03": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -304,6 +320,14 @@
       "right": "\"error: CIL opcode 'sizeof' at IL_0000 is not supported yet\"",
       "verdict": "gap"
     },
+    "919fd34be4ff3cfe": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(abcd).presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "932d883351070bdb": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -350,6 +374,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(str1).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "af235e9fb90369c5": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(str1).presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "afb370dd0bfb2186": {
@@ -536,6 +568,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ec19fbe74a97e2b4": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc.a).presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "f07088b21bcd4cd0": {
       "left": "'uint'",
       "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
@@ -590,6 +630,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.Double).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "fc9244ff366cbc41": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(a).presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "fe5af86b64ba9d24": {

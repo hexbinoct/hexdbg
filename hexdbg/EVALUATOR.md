@@ -1172,7 +1172,8 @@ netcoredbg#239.
    | vsdbg | `success: true`, result `'Bcd(5,6)' threw an exception of type 'System.Exception'`, type `int {System.Exception}`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` so it expands |
    | sharpdbg | `success: true`, result `error: Evaluation threw System.IndexOutOfRangeException`, `presentationHint.attributes: ["failedEvaluation"]` |
    | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, `variablesReference` set — and **no `presentationHint` field at all** |
-   | hexdbg today | `success: false` with a message |
+   | hexdbg until 2026-10-25 | `success: false` with a message |
+   | hexdbg since 2026-10-25 | `success: true`, result `'Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'`, type `System.InvalidCastException`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` where the program holds the exception (built; see below) |
 
    The netcoredbg and sharpdbg rows are read off the raw DAP wire
    (`DIFFTEST_DAP_LOG`, `nc-evalarraysindexers`, 2026-09-12), not off a difftest capture,
@@ -1208,7 +1209,7 @@ netcoredbg#239.
    nothing was executed; there is no such path today, and `Interpreter::null_reference`
    carries that note so adding one is a decision rather than a default.
 
-   **What this does not change yet is the response shape.** A throw still reaches the client
+   **What this does not change yet is the response shape** (built 2026-10-25, below). A throw still reaches the client
    as `success: false` with a message — now "the getter threw System.NullReferenceException"
    rather than "reading a field of a null reference", which is the truer sentence but the
    same DAP shape. The vsdbg-shaped answer this question settles on (`success: true`, the
@@ -1229,6 +1230,125 @@ netcoredbg#239.
    there is now a fingerprinted `gap` entry in `scenarios/adjudications/basics.json` that
    re-opens the moment the surface changes. Nothing else in the corpus reaches a throw
    through the interpreter, which is why this row had to be written to see it at all.
+
+   **Built 2026-10-25 (linux-x64): the surface answers a throw as a throw.** A throw is now a
+   typed outcome, `engine::Error::Thrown { type_name, sentence, exception }`, from every
+   place one is born, and the DAP layer chooses the shape from it (`Variable::thrown`),
+   never from a message's text. The places: the interpreter's `ExecError::Thrown` at its two
+   entry points (`getter::interpret` -- getters, `ToString`, display members -- and
+   `binder::run_call` -- calls and indexers), which includes a call made in the program that
+   threw and was thrown on at the call; the engine's own reads that the program's code would
+   have raised on -- a member, an element or a call's receiver through a null, an element
+   past an array's end (`IndexOutOfRangeException`) or past a `List<T>`'s count
+   (`ArgumentOutOfRangeException`, both oracles' answer for `lists[5]`); and a division by
+   zero or a decimal overflow in the fold. `Display` is the sentence the refusal shape
+   carried, so every surface that renders an error inline reads as it did. What each
+   surface answers:
+
+   - **`evaluate`** (watch, hover, repl): `success: true`, result `'<expr>' threw an exception
+     of type '<T>'` with the expression as the user wrote it, type `<T>`,
+     `presentationHint.attributes: ["failedEvaluation"]`. `variablesReference` opens the
+     exception where the program holds one (a call made in the program threw it): a new
+     path, `Source::Exception`, read again by evaluating the expression again through the
+     request's replay, as every other path is read again. An exception the interpreter or
+     the engine raised itself was never allocated in the program, so it has no object and
+     the reference is 0; making one would be an allocation and a constructor call nobody
+     asked for.
+   - **An offer stays an offer.** Under `onRequest` an implicit read a call or an
+     initializer away is still the lazy node, whatever the call would do: the throw arm
+     comes after the offer arms. **Taking the offer** (its `variables` request) is the
+     request, and what it ran threw is that request's answer, in the same shape, as the
+     one child.
+   - **`setExpression` / `setVariable` read-back**: the write was made; a read-back that
+     throws is answered as a throw (with the hint on `setExpression`, whose DAP response has
+     one; `setVariable`'s has no hint field). A setter that throws still refuses the set with
+     what it threw (step 5's decision: the write did not happen as asked).
+   - **A logpoint hole** that throws renders the watch window's result in its braces,
+     `{'Raises.Quotient' threw an exception of type 'System.DivideByZeroException'}`. The
+     braces are what says a hole is not a value; the logpoint's own rule (`logpoint.rs`:
+     the hole says what the watch window would have said) is the reason the text follows
+     the watch window now that the watch window tells the two apart. A refusal keeps its
+     sentence.
+   - **A breakpoint condition that throws behaves as vsdbg's does. Decided by the user,
+     2026-10-26** (the question this work left open: should a condition that *throws* differ
+     from one that cannot be evaluated?). What vsdbg and Visual Studio do, from public
+     sources only (vsdbg is never decompiled): Microsoft's "Use the right type of
+     breakpoint" (learn.microsoft.com, `using-breakpoints`, "Create a conditional
+     expression") -- "If you specify a breakpoint condition with valid syntax but invalid
+     semantics, a warning message appears the first time the breakpoint is hit. In either
+     case, the debugger breaks when it hits the invalid breakpoint. The breakpoint is
+     skipped only if the condition is valid and evaluates to `false`"; and vsdbg's wording,
+     quoted in dotnet/vscode-csharp#2683 (2018, VS Code's Debug Console): "The condition for
+     a breakpoint failed to execute. The condition was '<condition>'. The error returned was
+     '<error>'." -- the sentence netcoredbg copied and hexdbg already sent. So a throw and an
+     unreadable condition are treated alike: **the stop is taken and the condition and the
+     error are said**. What changed is the error: for a throw it is now the throw, in
+     Visual Studio's words for one -- `'<operand>' threw an exception of type '<T>'`, the
+     operand that threw as written (`condition::operand`) -- where it was the refusal
+     sentence "'<operand>' is not evaluated: the call threw <T>", which said a throw was a
+     refusal. A condition that cannot be evaluated keeps its sentence, as recorded. The
+     public record does not give vsdbg's exact error text for a throw; this is the evaluator's
+     own vsdbg answer for one (above), so the two surfaces say a throw the same way. Not
+     changed, and named for the user: vsdbg writes the failure to the Debug Console (#2683);
+     hexdbg says it on the breakpoint (a `breakpoint` changed event with the message, as
+     netcoredbg does), for both kinds of failure. Engine test
+     `funceval_calls::a_breakpoint_condition_that_throws_stops_and_says_what_it_threw`
+     (`always` throws, `never` refuses), DAP test `throws.rs` (an interpreted throw).
+   - **A null through a static that may show an unrun initializer** (section 8 question 3's
+     doubt grown into the sentence): under `never` it stays a refusal, because the doubt is
+     the answer and hexdbg will not resolve it; in a mode that runs initializers the
+     sentence says the default is the program's own, so the dereference is the program's
+     `NullReferenceException` and is a throw.
+   - **A throw is doubted as a value is.** Under `onRequest`, an implicit read that threw
+     after reading a static as its default, where that type's initializer may not have run
+     (question 3's doubts, at any depth), is offered rather than answered:
+     `MethodCallTest2.member1.Calc2()` calls through a `member1` the initializer would have
+     set, the program answers 6, and presenting `NullReferenceException` would be a
+     confident wrong answer. Found by the first whole-suite run on the change, which showed
+     exactly that row as a throw. Under `never` there are no doubts to consult (nothing is
+     watched); the root's note does that work, and until 2026-10-26 the binder's
+     `Type.field.Call()` path (`binder::through_type`) dropped it, so there the throw was
+     presented. **Fixed 2026-10-26:** `values::static_of_type` answers the note as
+     `static_of_class` does, `through_type` carries it to the first link, and a call through
+     a null receiver grows it as a member read through one already did; under `never`
+     `MethodCallTest2.member1.Calc2()` is the doubt's refusal (engine test
+     `null_conditional::a_call_through_a_types_doubted_static_is_not_presented_as_a_throw`,
+     which fails with the fix off).
+
+   The harness (difftest/README.md, "A throw answered as a throw, and `presentationHint` in the
+   capture"; merged and re-triaged 2026-10-26 against fresh captures): the throw rows agree
+   with netcoredbg on `success` and `type` and differ in `.result` (59 rows, gap on netcoredbg,
+   whose result is the exception as the value) and, since the capture records
+   `presentationHint` (the user's decision, 2026-10-26), in the hint netcoredbg never sends
+   (97 rows, gap on netcoredbg, netcoredbg#239); an onRequest offer's `lazy` hint is
+   `expected` (159); the doubted-static rows are offered; 283 superseded refusal-shape
+   entries pruned by rule (the patch's own prune of 187, judged against pre-merge captures,
+   was not taken).
+
+   **Also since the merge (2026-10-26):** a walked view's indexer that throws
+   (`walked::threw`) is a typed throw, as the patch made it; a `switch` expression with no
+   matching arm is the program's `System.Runtime.CompilerServices.SwitchExpressionException`
+   as a typed throw (`patterns.rs`, was its sentence as a message -- whole and as an operand,
+   `tests/patterns.rs`); an index past the end of an array the evaluation built is the
+   program's `IndexOutOfRangeException` (`built_chains.rs`). From the binder work merged the
+   same day: a reference cast whose `castclass` would fail (`(string)(object)chain`) is the
+   program's `InvalidCastException` as a typed throw (`binder::cast_to`, was a refusal
+   sentence; `binder_basics.rs`), and `Max`/`Min`/`Average` over an empty built sequence --
+   already a typed throw through the interpreter -- is asserted in the throw shape
+   (`built_chains.rs`).
+
+   **Decided here, and open to the user:** `type` is the exception's type alone. vsdbg's is
+   `int {System.Exception}`, the expression's static type and then the exception's; hexdbg's
+   binder has no static type for an expression the throw interrupted (it binds by the values
+   it reaches), so it names the one type it knows rather than guess the other. **Not
+   built:** a lambda the expression wrote whose body throws (`p => 1 / p.Zero` reached from
+   `List<T>.FindIndex`) is still a refusal in shape, because the delegate boundary
+   (`cil::Memory::invoke_delegate`) carries an untyped error; a type initializer that throws
+   (`running the type initializer of 'T' threw ...`) is still a refusal, remembered per
+   session as text; a property *row* in a `variables` listing whose getter throws still reads
+   `<unavailable: ...>`, a listing not being an evaluation the user asked for. (The difftest
+   capture records an `evaluate` answer's `presentationHint` since 2026-10-26; the engine's
+   tests, `hexdbg/tests/throws.rs`, see it over the wire.)
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —
@@ -3428,7 +3548,9 @@ netcoredbg#239.
    `SwitchExpressionException`'s own sentence ("Non-exhaustive switch expression failed to
    match its input."), carried as an `Error::Message` as a read through a null is -- **for the
    presentation work** (d249c41, not in this branch's base when it was written), which owns how
-   a throw is answered.
+   a throw is answered. **Since 2026-10-26** it is that work's typed throw
+   (`System.Runtime.CompilerServices.SwitchExpressionException`, section 8 question 4),
+   answered as a throw whether the switch is the whole expression or an operand.
 
    *Not built, refused by name:* positional patterns (`(1, 2)`, `Point(1, 2)` -- `Deconstruct` or
    `ITuple`), list and slice patterns, a parenthesised designation (`var (a, b)`). *Also

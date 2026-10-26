@@ -655,6 +655,11 @@ fn through_type(
     // and reading only the call shape refused two of those.
     let start = next - 1;
     let mut kept = None;
+    // The static the chain read first, where it may be showing an unrun initializer: the
+    // same note a bare static name's walk keeps (`walk_chain`'s `origin`), so a null read
+    // through `Type.field` grows the same sentence. Until 2026-10-26 this path dropped it,
+    // and under `never` a throw through such a static was presented as the program's.
+    let mut origin = None;
     let first = match chain.links.get(start) {
         Some(Link::Call { name, type_args, args, span, .. }) => {
             let quoted = span.slice(source).unwrap_or(name);
@@ -665,7 +670,10 @@ fn through_type(
                 let owner = module.metadata.type_def_full_name(td).unwrap_or_default();
                 super::static_read_refused(source, &owner, name, e)
             })? {
-            Some(v) => Carried::Live(v),
+            Some(read) => {
+                origin = read.may_be_uninitialised;
+                Carried::Live(read.value)
+            }
             None => match super::getter::read_static_of_type(&ty, name, modules, Some(&frame.frame)) {
                 Some(read) => Carried::Live(read?),
                 None => match literal_of_type(&ty, name, modules)? {
@@ -686,7 +694,7 @@ fn through_type(
         _ => return Err(not_found),
     };
     let rest: Vec<Link> = chain.links[start + 1..].to_vec();
-    continue_chain_kept(first, rest, None, source, frame, modules, kept)
+    continue_chain_kept(first, rest, origin, source, frame, modules, kept)
 }
 
 /// A `const` field of a type or a base of it, as the value its metadata Constant row holds:
@@ -847,7 +855,7 @@ fn continue_chain_typed<'a>(
         // does not walk into.
         if let Carried::Typed { value, type_name } = &current {
             return Err(match (value, type_name.ends_with('?')) {
-                (None, false) => Error::Message(values::NULL_REFERENCE.to_string()),
+                (None, false) => Error::null_reference(),
                 _ => Error::Unsupported(format!(
                     "'{source}' is not evaluated: a member of the computed '{type_name}' a null-conditional access answered is not read"
                 )),
@@ -1046,10 +1054,11 @@ fn continue_chain_typed<'a>(
                 current = match &current {
                     Carried::Lambda(_) => return Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
                     Carried::Live(value) => {
+                        // A call through a null: the program's NullReferenceException, grown
+                        // by the root's doubt where the null is a static that may not have
+                        // been initialised (as a member read through it already was).
                         if values::is_null_reference(value) {
-                            return Err(Error::Message(
-                                values::NULL_REFERENCE.to_string(),
-                            ));
+                            return Err(super::grown(Error::null_reference(), &note));
                         }
                         let peeled = values::peel(value)?;
                         // A method of the static type, where that is an interface: bound on
@@ -1077,9 +1086,7 @@ fn continue_chain_typed<'a>(
                     // an intrinsic can answer, and it answers from the value we hold.
                     Carried::Computed(value) => {
                         if matches!(value, CsValue::Null) {
-                            return Err(Error::Message(
-                                values::NULL_REFERENCE.to_string(),
-                            ));
+                            return Err(Error::null_reference());
                         }
                         match (name.as_str(), args.is_empty() && type_args.is_empty()) {
                             ("ToString", true) => match super::intrinsic::primitive_to_string(value) {
@@ -1223,7 +1230,8 @@ fn built_index<'a>(
             return Err(Error::State("a built array is not an array".into()));
         };
         let Some(element) = usize::try_from(position).ok().and_then(|i| items.get(i)).cloned() else {
-            return Err(Error::Message("Index was outside the bounds of the array.".to_string()));
+            // The program's `ldelem` would raise it: a throw (section 8 question 4), with no object.
+            return Err(Error::thrown("System.IndexOutOfRangeException", "Index was outside the bounds of the array.", None));
         };
         let lead = format!("'{quoted}' is not evaluated: ");
         return carry_value(element, &declared, &lead, k);
@@ -1756,7 +1764,7 @@ fn indexer_call<'a>(
     let ty = match &receiver {
         CallThis::Live(value) => {
             if values::is_null_reference(value) {
-                return Err(Error::Message(values::NULL_REFERENCE.to_string()));
+                return Err(Error::null_reference());
             }
             values::peel(value)?.ty
         }
@@ -2971,8 +2979,9 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(expr, &mut leaves) {
         Ok(operand) => Ok(computed_argument(operand.value, operand.constant, modules)),
-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
+        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         // An operator over a program type is a call, and its result an argument like any.
         Err(fold::FoldError::NotPrimitive) => match user_operator(expr, source, frame, modules) {
             Some(result) => argument_of_carried(result?, frame, modules),
@@ -3703,9 +3712,10 @@ fn convert_in(
     match interpreter.invoke(memory, method, instantiation, vec![value], false) {
         Ok(Some(value)) => Ok(value),
         Ok(None) => Err(Error::Unsupported(format!("{lead}the conversion '{}' returned nothing", operator.call.name))),
-        Err(cil::ExecError::Thrown { type_name, .. }) => {
-            let what = type_name.unwrap_or_else(|| "an exception".into());
-            Err(Error::Message(format!("{lead}the conversion '{}' threw {what}", operator.call.name)))
+        Err(cil::ExecError::Thrown { exception, type_name }) => {
+            let what = type_name.clone().unwrap_or_else(|| "an exception".into());
+            let sentence = format!("{lead}the conversion '{}' threw {what}", operator.call.name);
+            Err(super::interpreter_threw(memory, exception, type_name, sentence, memory.modules()))
         }
         Err(cil::ExecError::Budget(what)) => Err(Error::Message(format!("{lead}the conversion '{}' ran out of {what}", operator.call.name))),
         Err(other) => Err(Error::Unsupported(format!("{lead}{other}"))),
@@ -4480,7 +4490,9 @@ fn cast_to(target: &ComPtr<ICorDebugType>, operand: &Expr, quoted: &str, source:
         )));
     }
     let cs0030 = |from: &str| Error::Message(format!("Cannot convert type '{from}' to '{target_name}'"));
-    let threw = || Error::Message(format!("{lead}the cast threw System.InvalidCastException"));
+    // The program's `castclass` would raise it: a typed throw (EVALUATOR.md section 8
+    // question 4), answered as one, with the sentence it read as inline. No object to open.
+    let threw = || Error::thrown("System.InvalidCastException", format!("{lead}the cast threw System.InvalidCastException"), None);
     let declared = declared_type(operand, source, frame, modules);
     let arg = argument(operand, source, frame, modules).map_err(|e| match e {
         Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!(
@@ -4933,9 +4945,9 @@ fn returned(
     let value = match outcome {
         Ok(Some(value)) => value,
         Ok(None) => return Ok(Carried::Void),
-        Err(cil::ExecError::Thrown { type_name, .. }) => {
-            let what = type_name.unwrap_or_else(|| "an exception".into());
-            return Err(Error::Message(format!("{lead}the call threw {what}")));
+        Err(cil::ExecError::Thrown { exception, type_name }) => {
+            let what = type_name.clone().unwrap_or_else(|| "an exception".into());
+            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the call threw {what}"), modules));
         }
         Err(cil::ExecError::Budget(what)) => {
             return Err(Error::Message(format!("{lead}the call ran out of {what}")));

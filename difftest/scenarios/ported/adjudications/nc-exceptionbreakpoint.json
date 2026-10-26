@@ -10904,14 +10904,6 @@
       "right": "''",
       "verdict": "gap"
     },
-    "6beff096a6f03f1f": {
-      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception_with_catch() in Program.cs:line 38\"'",
-      "note": "hexdbg-always/net10.0 (funcEval always), $exception's SerializationStackTraceString at one stop, offered past the request's 64-call budget since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the listing now makes the calls TargetSite's and _exceptionMethod's ToString renderings need (they used to stop before any call), so the budget is spent before this row, which is offered by name (step 4's rule: past the budget every row still waiting is offered, its expansion a request of its own); netcoredbg func-evaluates it. Gap on hexdbg: the budget, as recorded for this mode.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[2].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
-      "right": "\"<not evaluated: this needs a call to 'System.SR.get_StackTrace_InFileLineNumber' run in the program; expand to run it>\"",
-      "verdict": "gap"
-    },
     "6bf48451b3b07ba4": {
       "left": "1",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
@@ -16231,6 +16223,14 @@
       "path": ".stops[26].scopes[0:Locals].variables[0:$exception].children[11:_xptrs].type",
       "right": "'nint'",
       "verdict": "expected"
+    },
+    "9f3e2acbdf7aefb7": {
+      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception_with_catch() in Program.cs:line 38\"'",
+      "note": "hexdbg-always/net10.0 (funcEval always), $exception's SerializationStackTraceString at one stop, offered past the request's 64-call budget since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the listing makes the calls TargetSite's and _exceptionMethod's ToString renderings need, so the budget is spent before this row, which is offered by name (step 4's rule: past the budget every row still waiting is offered, its expansion a request of its own); netcoredbg func-evaluates it. Gap on hexdbg: the budget, as recorded for this mode. Re-recorded 2026-10-26: the call the offer names moved from SR.get_StackTrace_InFileLineNumber to SR.get_Word_At once the GetType-on-built-objects and binder work merged (the budget runs out one call further on); same cause, the old entry pruned.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
+      "right": "\"<not evaluated: this needs a call to 'System.SR.get_Word_At' run in the program; expand to run it>\"",
+      "verdict": "gap"
     },
     "9f50be1d3741c612": {
       "left": "'string'",

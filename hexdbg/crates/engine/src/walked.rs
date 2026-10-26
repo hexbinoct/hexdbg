@@ -28,12 +28,11 @@ type V = ComPtr<ICorDebugValue>;
 
 /// What a view's indexer throws, answered out of the view without running it (2026-10-25):
 /// past the end of a windowed or walked view, or a key not in a keyed one. The program's own
-/// exception, by type and message. Today an engine-raised throw is carried as the message
-/// the surface renders, as `values::view_element`'s own past-the-end read for `List<T>` is;
-/// when the evaluator's typed throw lands (`Error::Thrown`, EVALUATOR.md section 8 question
-/// 4) this is the one place that becomes `Error::thrown(type_name, sentence, None)`.
+/// exception, by type and message: a typed throw (`Error::Thrown`, EVALUATOR.md section 8
+/// question 4, built 2026-10-25), answered as one by every surface that presents values, and
+/// read inline as the sentence it always was. Engine-raised, so there is no object to open.
 pub(crate) fn threw(type_name: &str, message: &str) -> crate::Error {
-    crate::Error::Message(format!("{type_name}: {message}"))
+    crate::Error::thrown(type_name, format!("{type_name}: {message}"), None)
 }
 
 /// One element a walk reached: its value, its key where the collection is a dictionary,
