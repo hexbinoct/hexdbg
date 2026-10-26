@@ -3823,7 +3823,7 @@ netcoredbg#239.
    over one); a `T?` passed on as an argument (overload resolution would see its `T`); any
    member of a parameter beyond `HasValue`/`Value` (`GetValueOrDefault()`); a cast to `T?`
    (`(long?)someInt`), which the binder's cast root takes first and refuses as a cast to a
-   value type; `3 + null` with no `T?` operand, whose hand-back is recorded in `nc-evaluate`
+   value type -- **these three built the same day, item 2a below**; `3 + null` with no `T?` operand, whose hand-back is recorded in `nc-evaluate`
    and is left as it was. `maybes.Count(pred)` on the array reaches
    `MemoryMarshal.GetArrayDataReference`, the JIT placeholder recorded elsewhere, so the
    tests use `Where(...).Count()`. Every row was compiled and run with the .NET 10 SDK on a
@@ -3833,6 +3833,63 @@ netcoredbg#239.
    `fold::tests` +2 (`bool?`'s three-valued `&`/`|`, the untyped null, the explicit
    conversion), with a table of `T?` leaves. `linq`'s `maybes.Where(m => m > 100).Max()` under
    `always` now answers `null`, `int?`: sharpdbg's answer, `gap on netcoredbg`.
+
+   *2a. The nullable follow-ups* (built 2026-10-26, linux-x64, an agent worktree): the three
+   refusals item 2 named, in its order. Every value and sentence below was compiled and run
+   with the .NET 10 SDK (10.0.402, runtime 10.0.13) on a scratch copy of the corpus locals.
+   - **A cast to a primitive's `T?`** (§10.6, the explicit and implicit nullable conversions).
+     The cause was only the order: the fold has had a nullable-cast arm since item 2, but
+     `binder::walk` took every cast to a non-primitive type as `Root::Cast` first, and
+     `cast_to` refused a value type. A cast to a primitive's `T?` with nothing after it is now
+     the fold's (with a member after it, `((long?)someInt).HasValue`, it is still the walk's,
+     refused by name as before). The arm now asks the compiler's question of the types before
+     any value -- `(bool?)noneInt` is CS0030 though there is nothing to convert -- and names
+     both sides as written: `Cannot convert type 'int?' to 'bool?'`, `'string' to 'int?'`,
+     `'bool' to 'int?'`. `(long?)someInt` 7 `long?`, `(int?)5` 5, `(int?)null` and
+     `(long?)noneInt` null, `(int?)2.9` 2, `(decimal?)someInt` 7. Not modelled, as for the
+     non-nullable cast: CS0221 for a constant that does not fit (`(byte?)300`; the fold wraps).
+   - **`GetValueOrDefault()` and `GetValueOrDefault(x)`.** On a local it already answered (the
+     binder's call on the program's `Nullable<int>`, interpreted; now pinned by tests). On a
+     lambda's `T?` parameter, `eval::get_value_or_default` answers from the value in hand: the
+     value, else `T`'s zero, else `x` converted to `T` by an implicit numeric or constant
+     conversion; the argument is evaluated either way, as a call's is. Otherwise the compiler's
+     CS1503 (`Argument 1: cannot convert from 'long' to 'int'`, `'<null>' to 'int'`) and
+     CS1501 (`No overload for method 'GetValueOrDefault' takes 2 arguments`). Any other member
+     of the parameter is refused by name as before (`m.GetValueOrDefault().ToString()`,
+     `m.Equals(4)`). `maybes.Where(m => m.GetValueOrDefault() > 3).Count()` 2,
+     `GetValueOrDefault(9) > 5` 2, `GetValueOrDefault() == 0` 1.
+   - **A `T?` passed on to a call taking `T?`.** Three causes. (i) Inference: `unify` had no
+     rule for a parameter rendered `!!0?` (`Nullable<T>`), so `Nullable.Compare(someInt,
+     noneInt)` was CS0411; §12.6.3.9/.10 infer from a `U?` argument by its `U`, and a `U` that
+     is not nullable binds nothing (`Nullable.Compare(3, 4)` stays CS0411, as in C#). (ii)
+     Applicability: `conversion` knew no implicit nullable conversion (§10.6.1), so
+     `Nullable.Compare(someInt, 3)` was CS1503 `'int' to 'int?'`; a `T` or `T?` now reaches a
+     `U?` where `T` reaches `U` (identity, implicit numeric, a constant that fits), primitive
+     `T` only, and a `T?` still reaches no non-nullable. (iii) The value: a lifted operand
+     (`someInt + 1`, `(long?)someInt`) and a lambda's `T?` parameter (`m`, `m + 1`) were
+     refused as arguments; each is now typed `T?` (`Carried::Typed`, never its `T`), and
+     `to_stack` puts it on the interpreter's stack as the `Nullable<U>` the callee reads,
+     made by `DebuggeeMemory::nullable_value` (`hasValue`, `value`, interned under the field
+     tokens a `ldfld` resolves; the value converted to `U`, or `U`'s zero with `hasValue`
+     false). A `Nullable<T>` the program holds already went on as itself. A typed `T?` that
+     would reach a reference type (`object`, an interface: a boxing of a nullable) is refused
+     by name, never answered with a CS1503 C# would not give. `Nullable.Compare(someInt,
+     noneInt)` 1, `(noneInt, someInt)` -1, `(noneInt, null)` 0, `(someInt, 3)` 1,
+     `(someInt + 1, someInt)` 1, `((long?)someInt, 9L)` -1, `Nullable.Equals(someInt + 0, 7)`
+     true, `(someInt, 3L)` CS1503 `'long' to 'int?'`; `maybes.Where(m => Nullable.Equals(m,
+     8)).Count()` 1, `Compare(m, 5) > 0` 1, `Compare(m, null) == 0` 1, `Compare(m + 1, 5) ==
+     0` 1, `Compare(m * 2, 16L) == 0` CS1503. A comparison of two values reaches
+     `Comparer<int>.Default`, whose type initializer `never` does not run (refused by name) and
+     `onRequest` offers.
+   Not taken here: a lambda that *returns* a `T?` (`Select(m => m + 1)`), another agent's
+   (`invoke_delegate`/`lambda_arg`). `tests/lifted.rs` +2 tests and +12 rows on `Linq` (now
+   five: 19 rows of casts and `GetValueOrDefault` on `Generics` under `never` and `always`,
+   11 of passing on, 24 on `Linq` under `onRequest` and `always`), each failing with its
+   change switched off (the walk's exclusion: `(long?)someInt`; the parameter's
+   `GetValueOrDefault`; the `!!0?` rule: `Nullable.Compare(someInt, noneInt)` CS0411; the
+   nullable conversion: `Nullable.Compare(someInt, 3)` CS1503). difftest: nine rows on
+   `generics` and four on `linq` (difftest/README.md, "The nullable follow-ups"); sharpdbg
+   agrees with every value, netcoredbg parses no nullable cast and evaluates no lambda.
 
    *3. Oracle evidence for the four defects' rows.* `difftest/scenarios/enumerators.json` (new,
    corpus `Enumerators`) and five rows appended to `basics` (difftest/README.md, "The binder's

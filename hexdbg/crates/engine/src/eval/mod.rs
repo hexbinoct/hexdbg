@@ -815,12 +815,17 @@ impl Leaves for LambdaLeaves<'_> {
                 }
             }
         }
+        let bindings = self.bindings;
         let Some(root) = chain_root(expr) else { return self.inner.leaf(expr) };
-        let Some(arg) = self.bindings.iter().find(|a| a.name == root) else { return self.inner.leaf(expr) };
+        let Some(arg) = bindings.iter().find(|a| a.name == root) else { return self.inner.leaf(expr) };
         let text = expr.span.slice(self.inner.text).unwrap_or_default();
         // `m.HasValue` and `m.Value` on a `T?` parameter: what `Nullable<T>`'s two
-        // properties answer, from the value in hand. Anything else of one is refused by name.
+        // properties answer, from the value in hand; `m.GetValueOrDefault()` and
+        // `m.GetValueOrDefault(x)` likewise (2026-10-26). Anything else of one is refused by name.
         if let Some(operand) = lifted_parameter(arg) {
+            if let Some(answer) = get_value_or_default(&operand, root, expr, self) {
+                return answer;
+            }
             return match &expr.kind {
                 ExprKind::Member { name, type_args, null_conditional: false, .. } if type_args.is_empty() && name == "HasValue" => {
                     Ok(Operand::live(CsValue::Bool(!operand.is_null())))
@@ -833,7 +838,7 @@ impl Leaves for LambdaLeaves<'_> {
                     }
                 }
                 _ => Err(FoldError::Leaf(format!(
-                    "'{text}' is not evaluated: '{root}' is this lambda's parameter and holds a '{}', of which only the value, HasValue and Value are read",
+                    "'{text}' is not evaluated: '{root}' is this lambda's parameter and holds a '{}', of which only the value, HasValue, Value and GetValueOrDefault are read",
                     arg.type_name
                 ))),
             };
@@ -1071,9 +1076,8 @@ impl LambdaScope {
 pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Result<Operand> {
     let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: visible };
     match fold::fold(expr, &mut leaves) {
-        // A `T?` argument is not handed on (overload resolution would see its `T`); it hands
-        // back, as it did before it had a reading.
-        Ok(operand) if operand.lifted => Err(Error::Unsupported(String::new())),
+        // A `T?` is handed on as one (`Operand::lifted`), and the caller types it `T?`
+        // (2026-10-26).
         Ok(operand) => Ok(operand),
         Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
@@ -1321,6 +1325,46 @@ fn lifted_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInf
         return Some(Operand::nullable(None, underlying));
     }
     Some(Operand::nullable(Some(parse_primitive(&described.value, underlying.name())?), underlying))
+}
+
+/// `x.GetValueOrDefault()` and `x.GetValueOrDefault(y)` where `x` is the identifier `root` and
+/// holds the `T?` `nullable`: `Nullable<T>`'s two methods, answered from the value in hand --
+/// the value, else `T`'s zero, else `y` converted to `T` (C# §10.2.3/§10.2.11: an implicit
+/// numeric or constant conversion; anything else is the compiler's CS1503, and a count other
+/// than none or one CS1501, in its words). The argument is evaluated whether or not it is
+/// used, as a call's argument is. `None` for any other shape. Checked on the .NET 10 runtime
+/// and compiler (2026-10-26).
+fn get_value_or_default(nullable: &Operand, root: &str, expr: &Expr, leaves: &mut dyn Leaves) -> Option<FoldResult> {
+    let ExprKind::Invoke { callee, args } = &expr.kind else { return None };
+    let ExprKind::Member { receiver, name, type_args, null_conditional: false } = &callee.kind else { return None };
+    if name != "GetValueOrDefault" || !type_args.is_empty() || !matches!(&receiver.kind, ExprKind::Ident { name, type_args } if name == root && type_args.is_empty()) {
+        return None;
+    }
+    if args.iter().any(|a| a.name.is_some() || a.modifier.is_some()) {
+        return None;
+    }
+    let ty = nullable.ty();
+    Some((|| match args.as_slice() {
+        [] => match &nullable.value {
+            CsValue::Null => names::zero_of(ty).map(Operand::live).ok_or(FoldError::NotPrimitive),
+            value => Ok(Operand::live(value.clone())),
+        },
+        [given] => {
+            let given = fold::fold(&given.value, leaves)?;
+            let reaches = !given.lifted
+                && given.null_of.is_none()
+                && !given.is_null()
+                && (primitive::implicit_numeric_conversion(given.ty(), ty) || (given.constant && primitive::constant_converts(&given.value, ty)));
+            if !reaches {
+                return Err(FoldError::Leaf(format!("Argument 1: cannot convert from '{}' to '{}'", given.type_name(), ty.name())));
+            }
+            match &nullable.value {
+                CsValue::Null => Ok(Operand::live(primitive::convert(&given.value, ty)?)),
+                value => Ok(Operand::live(value.clone())),
+            }
+        }
+        more => Err(FoldError::Leaf(format!("No overload for method 'GetValueOrDefault' takes {} arguments", more.len()))),
+    })())
 }
 
 /// A lambda's parameter that is a `T?` of a C# primitive (`DebuggeeMemory::lambda_arg` binds

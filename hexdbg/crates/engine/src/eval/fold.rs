@@ -274,7 +274,16 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 return Ok(Operand::nullable(None, target));
             }
             let value = fold(operand, leaves)?;
-            if value.is_null() && (value.lifted || value.null_of.is_none()) {
+            // The conversion is the compiler's question, asked of the types before any value:
+            // `(bool?)noneInt` is CS0030 though there is nothing to convert, and the sentence
+            // names both sides as written (`'int?' to 'bool?'`), checked against the .NET 10
+            // compiler (2026-10-26).
+            let from = value.ty();
+            let untyped_null = is_untyped_null(&value);
+            if !untyped_null && (from == CsType::String || from == CsType::Null || (from == CsType::Bool) != (target == CsType::Bool)) {
+                return Err(FoldError::Leaf(format!("Cannot convert type '{}' to '{}?'", value.type_name(), target.name())));
+            }
+            if value.is_null() {
                 return Ok(Operand::nullable(None, target));
             }
             Ok(Operand::nullable(Some(primitive::cast(target, &value.value)?), target))

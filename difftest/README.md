@@ -5094,6 +5094,32 @@ each claimed exactly once by `triage_coverage.py`).
   `OSError(9, 'Bad file descriptor')` at teardown in the first `enumerators` run under four
   agents' load and captured its stop; the live re-run did not repeat it.
 
+### The nullable follow-ups (2026-10-26, linux-x64)
+
+EVALUATOR.md section 8, the binder's follow-ups, item 2a: a cast to a primitive's `T?`,
+`GetValueOrDefault` on an `int?` lambda parameter, a `T?` passed on to a call taking one.
+Thirteen rows, every value checked on the .NET 10 runtime; sharpdbg agrees with every hexdbg
+value. Triaged from a `--dump` of the live run, one class per cause, fingerprinted entries only:
+
+- `generics`, **a cast to `T?`** (`(long?)someInt`, `(int?)5`, `(int?)null`, `(long?)noneInt`,
+  `(bool?)someInt`'s CS0030): netcoredbg parses no nullable type in a cast
+  (`SyntaxKindNotImplementedException: NullableType not implemented!`, net10.0 and net9.0).
+  `gap on netcoredbg`, every pairing with it.
+- `generics`, `someInt.GetValueOrDefault()` and `noneInt.GetValueOrDefault(5)`: all five arms
+  agree (7, 5). No entry.
+- `generics`, `Nullable.Compare(someInt, noneInt)`: netcoredbg's bare `error: 0xADDR`;
+  `gap on netcoredbg`.
+- `generics`, `Nullable.Compare(someInt + 1, someInt)`: netcoredbg's CS0019 over `int?` and
+  `int`, which C# does not say (it has no lifted operators); `gap on netcoredbg`. hexdbg under
+  `onRequest` offers the row (`Comparer<int>.Default`'s initializer); its `presentationHint`
+  under the recorded `{"lazy": true}` note (linq `01188d841099c633`), `expected`.
+- `linq`, four rows over `maybes`' lambda parameter (`m.GetValueOrDefault() > 3`,
+  `GetValueOrDefault(9) > 5`, `Nullable.Equals(m, 8)`, `Nullable.Compare(m + 1, 5) == 0`):
+  netcoredbg evaluates no lambda, `gap on netcoredbg` against sharpdbg and hexdbg `always`;
+  against hexdbg `onRequest` the row is the LINQ chain's offer (the iterator's
+  `CurrentManagedThreadId`), the mode's contract, `expected`, and its hint under the same
+  recorded note.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
