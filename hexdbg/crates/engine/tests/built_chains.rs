@@ -257,6 +257,36 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
 }
 
+/// A lambda the expression wrote whose body throws is answered as a throw (2026-10-26,
+/// `EVALUATOR.md` section 8 question 4): the body's `DivideByZeroException` is raised where
+/// the delegate was invoked (`cil::Memory::delegate_threw`, the lifted branch's mechanism),
+/// where until then it crossed the delegate boundary as an untyped error and the answer was a
+/// refusal. The exception is one the evaluation raised itself, so there is no object
+/// (reference 0), as for a built array's `IndexOutOfRangeException`. What the program says, on
+/// .NET 10: `DivideByZeroException` from `First()`, `FindIndex` and `Exists` (a scratch
+/// program, 2026-10-26). A `catch` around the `Invoke` is still the catch rule's refusal.
+#[test]
+fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
+    let threw = "System.DivideByZeroException";
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        let mut expressions = vec!["people.FindIndex(p => 1 / (p.Age - p.Age) == 0)", "people.Exists(p => p.Age % (p.Age - p.Age) == 0)"];
+        // `Select` builds an iterator, whose constructor reads `CurrentManagedThreadId`: a call
+        // in the program, so not under `never`.
+        if mode != "never" {
+            expressions.push("nums.Select(n => 10 / (n - n)).First()");
+        }
+        for expression in expressions {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+            assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+        }
+        // The catch rule holds for a lambda's throw: `Person.Apply` catches it.
+        let err = stop.answer("youngest.Apply(p => p.Age / (p.Age - 27))").unwrap_err();
+        assert!(err.contains("the lambda failed inside a try block in 'Linq.Person.Apply'"), "{mode}: {err}");
+    }
+}
+
 /// A lambda whose parameter is a `decimal` reads it as the decimal it is (2026-10-26): the
 /// interpreter holds a decimal element as a struct copy of `System.Decimal`, and the lambda's
 /// binding now reads that copy as the C# primitive a decimal local already is, so `p > 2`

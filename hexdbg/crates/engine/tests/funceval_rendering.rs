@@ -245,6 +245,67 @@ fn never_renders_as_before_and_the_other_modes_interpret_first() {
     assert!(why.value.contains("threw System.InvalidOperationException"), "{why:?}");
 }
 
+/// A property row whose getter throws is answered as a throw (`EVALUATOR.md` section 8
+/// question 4, 2026-10-26), as Visual Studio answers one: the row's full expression and the
+/// exception's type (Roslyn's `ResultProvider`, `Resources.ExceptionThrown`), typed, marked a
+/// failed evaluation, and opening to the exception where the program holds one. Until then the
+/// row read `<unavailable: the getter threw ...>`. Per mode, on `corpus/Members`'s `Raising` (under `raised.Getters`):
+/// a getter the interpreter runs to its end (`Refused` constructs and throws, `Quotient`
+/// divides by zero) is the throw in every mode -- nothing ran in the program, so there is no
+/// exception object; one that needs a call made in the program (`Loaded`, a P/Invoke whose
+/// library does not exist) is refused under `never`, offered under `onRequest` until the
+/// offer is taken, and under `always` is the program's `DllNotFoundException`, to be opened.
+#[test]
+fn a_property_row_whose_getter_throws_is_answered_as_a_throw() {
+    let interpreted = |rows: &[Variable], mode: &str| {
+        for (name, exception) in [("Refused", "System.InvalidOperationException"), ("Quotient", "System.DivideByZeroException")] {
+            let r = row(rows, name);
+            assert_eq!(r.value, format!("'raised.Getters.{name}' threw an exception of type '{exception}'"), "{mode}: {r:?}");
+            assert_eq!((r.type_name.as_str(), r.thrown.as_deref(), r.lazy, r.reference), (exception, Some(exception), false, 0), "{mode}: {r:?}");
+        }
+        // The field rows beside them are untouched.
+        assert_eq!(row(rows, "Kept").value, "60", "{mode}");
+    };
+    let opens_to_the_exception = |s: &Stop, r: &Variable| {
+        assert_ne!(r.reference, 0, "the program's exception is offered: {r:?}");
+        let message = s.expand(r.reference).into_iter().find(|v| v.name == "_message").unwrap_or_else(|| panic!("no _message under {r:?}"));
+        assert!(message.value.contains("hexdbg-no-such-library"), "{message:?}");
+    };
+
+    let s = Stop::at("Members", "members", "never");
+    let raised = row(&s.locals(), "raised").clone();
+    let getters = row(&s.expand(raised.reference), "Getters").clone();
+    let rows = s.expand(getters.reference);
+    interpreted(&rows, "never");
+    let loaded = row(&rows, "Loaded");
+    assert!(loaded.value.starts_with("<unavailable: ") && loaded.thrown.is_none(), "never makes no call, so there is no throw to show: {loaded:?}");
+    drop(s);
+
+    let s = Stop::at("Members", "members", "onRequest");
+    let raised = row(&s.locals(), "raised").clone();
+    let getters = row(&s.expand(raised.reference), "Getters").clone();
+    let rows = s.expand(getters.reference);
+    interpreted(&rows, "onRequest");
+    let loaded = row(&rows, "Loaded");
+    assert!(loaded.lazy && loaded.thrown.is_none(), "a getter a call away is an offer until it is taken: {loaded:?}");
+    let taken = s.expand(loaded.reference);
+    assert_eq!(taken.len(), 1, "{taken:?}");
+    assert_eq!(taken[0].value, "'raised.Getters.Loaded' threw an exception of type 'System.DllNotFoundException'", "{taken:?}");
+    assert_eq!(taken[0].thrown.as_deref(), Some("System.DllNotFoundException"), "{taken:?}");
+    opens_to_the_exception(&s, &taken[0]);
+    drop(s);
+
+    let s = Stop::at("Members", "members", "always");
+    let raised = row(&s.locals(), "raised").clone();
+    let getters = row(&s.expand(raised.reference), "Getters").clone();
+    let rows = s.expand(getters.reference);
+    interpreted(&rows, "always");
+    let loaded = row(&rows, "Loaded");
+    assert_eq!(loaded.value, "'raised.Getters.Loaded' threw an exception of type 'System.DllNotFoundException'", "{loaded:?}");
+    assert_eq!((loaded.type_name.as_str(), loaded.thrown.as_deref(), loaded.lazy), ("System.DllNotFoundException", Some("System.DllNotFoundException"), false), "{loaded:?}");
+    opens_to_the_exception(&s, loaded);
+}
+
 /// `exceptionInfo`'s message is the `Message` property where the setting lets it be read: a
 /// `new Exception()` stores no `_message`, and the getter's own default needs `SR`'s resource
 /// lookup, which takes a lock -- so only `always` answers it (the call made), as sharpdbg

@@ -150,6 +150,32 @@ impl Source {
             Source::Member { parent, .. } | Source::Element { parent, .. } | Source::Proxy { parent } | Source::Walk { parent, .. } | Source::Exception { parent } => parent.frame(),
         }
     }
+
+    /// The path as the expression a user would write for it: `byName["unit"]`,
+    /// `byName["unit"].Inner`, `local.Field[2]`. A message's subject, and the expression a
+    /// throw's answer names (Visual Studio's row for a getter that threw names the row's full
+    /// expression, `'raising.Refused' threw an exception of type ...`).
+    pub fn text(&self) -> String {
+        match self {
+            Source::Local { name, .. } => name.clone(),
+            Source::Expression { expression, .. } => expression.clone(),
+            Source::Member { parent, name } => format!("{}.{name}", parent.text()),
+            Source::Element { parent, indices } => {
+                let indices: Vec<String> = indices.iter().map(u32::to_string).collect();
+                format!("{}[{}]", parent.text(), indices.join(", "))
+            }
+            Source::Proxy { parent } | Source::Exception { parent } => parent.text(),
+            Source::Walk { parent, field, steps } => {
+                let mut text = parent.text();
+                if *steps <= 4 {
+                    (0..*steps).for_each(|_| text.push_str(&format!(".{field}")));
+                } else {
+                    text.push_str(&format!(".{field}(x{steps})"));
+                }
+                text
+            }
+        }
+    }
 }
 
 /// What a `variablesReference` names.
@@ -2383,6 +2409,9 @@ fn property_row(
     // is how a value is re-read after a write, and `Link.Name (System.Object)` is not a
     // member path anything can follow.
     let child = Source::Member { parent: Box::new(source.clone()), name: listed.name.clone() };
+    // Only an instance row on a live receiver is read again by its path (`Session::resolve`
+    // on a `Member`), so only there can a throw's exception be opened by re-reading it.
+    let reread = matches!(receiver, crate::eval::getter::This::Live(_)) && !listed.is_static;
     let (read, noted, calls) = funceval::watch_all(|| funceval::with_calls(|| crate::eval::getter::read_listed(listed, modules, frame, receiver)));
     // `onRequest`: a static the getter read as its default, in a type whose initializer may
     // not have run -- the answer it computed from that is in the same doubt as the static
@@ -2422,6 +2451,30 @@ fn property_row(
         }
         // A struct copy a getter computed: shown with its fields, read-only.
         Err(crate::Error::Copy(copy)) => copy_variable(name, &copy, child, modules, table, frame),
+        // `onRequest`: a throw computed from a static read as its default, where that type's
+        // initializer may not have run, may be the default's throw and not the program's --
+        // doubted as a value is, and offered (the `evaluate` path's rule, section 8 question 4).
+        Err(crate::Error::Thrown(_)) if !doubts.is_empty() => {
+            let owners = doubts.iter().filter_map(|p| funceval::owner_identity(&p.owner, modules)).collect::<Vec<_>>();
+            let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: doubts });
+            Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None }
+        }
+        // The getter ran and threw (section 8 question 4, 2026-10-26): the row is answered as
+        // Visual Studio answers one -- the row's full expression and the exception's type,
+        // `'raising.Refused' threw an exception of type 'System.InvalidOperationException'`
+        // (Roslyn's `ResultProvider`, `Resources.ExceptionThrown` over the row's full name),
+        // a failed evaluation, and the exception behind the reference where the program holds
+        // one. After the offers above: a getter a call or an initializer away stays offered
+        // under `onRequest`. A getter the interpreter runs to its end runs no program code, so
+        // what it raised is the row's answer in every mode, as its value would have been.
+        Err(crate::Error::Thrown(thrown)) => {
+            let full = if listed.is_static { format!("{}.{}", listed.declaring, listed.name) } else { child.text() };
+            let reference = match &thrown.exception {
+                Some(_) if reread => table.add(Node::Object { source: Source::Exception { parent: Box::new(child) }, frame: frame.cloned() }),
+                _ => 0,
+            };
+            Variable { name, value: thrown.result_text(&full), type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
+        }
         Err(e) => Variable {
             name,
             value: format!("<unavailable: {e}>"),

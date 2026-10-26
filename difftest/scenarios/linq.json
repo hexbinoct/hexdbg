@@ -87,6 +87,7 @@
     "maybes.Take(3).Max()",
     "maybes.Where(m => m > 100).Max()",
     "nums.Where(n => n > 100).Sum()",
+    "nums.Select(n => 10 / (n - n)).First()",
     "nums.Where(n => n > 100).Max()",
     "nums.Where(n => n > 100).Average()",
     "Array.FindIndex(prices, p => p > 2)",

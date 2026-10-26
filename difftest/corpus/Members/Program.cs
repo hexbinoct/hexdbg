@@ -207,6 +207,33 @@ public sealed class Mixed
     }
 }
 
+// Getters that throw, listed as rows when the object is expanded (EVALUATOR.md section 8
+// question 4, 2026-10-26): Visual Studio shows such a row as "'raised.Getters.Refused' threw
+// an exception of type '...'", typed and expandable to the exception. `Refused` throws an
+// exception it constructs; `Quotient` divides by a zero the compiler cannot see, which the
+// runtime raises itself; `Loaded` calls a P/Invoke whose library does not exist, so the
+// exception is one the program raises in a call a debugger has to make in it.
+public sealed class Raising
+{
+    public int Kept = 60;
+    public int Zero = 0;
+
+    public int Refused => throw new InvalidOperationException("getter refused");
+    public int Quotient => Kept / Zero;
+    public int Loaded => Missing();
+
+    [System.Runtime.InteropServices.DllImport("hexdbg-no-such-library")]
+    private static extern int Missing();
+}
+
+// The local that holds it, one level up: at the scenario's variables depth the throwing rows
+// are captured with their shape (value, type, whether they expand) and the exceptions' own
+// members are not -- an exception's fields are the exception scenarios' subject, not this one's.
+public sealed class Raised
+{
+    public Raising Getters = new();
+}
+
 public static class Program
 {
     public static void Main()
@@ -227,6 +254,8 @@ public static class Program
         // A CoreLib type whose proxy is the whole reason to want the attribute.
         var lazy = new Lazy<int>(() => 99);
         _ = lazy.Value;
+        // Last, so every local above keeps its index in the captured paths.
+        var raised = new Raised();
 
         Console.WriteLine($"[members] {fields.Shown} {liftedArray.Label} {liftedObject.Label} " +
                           $"{liftedNothing.Tail} {derived.Own} {statics.Instance} {props.ShownStored} " +
