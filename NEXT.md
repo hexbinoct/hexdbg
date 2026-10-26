@@ -1,5 +1,19 @@
 # Resume here
 
+## Cloud session, 2026-10-26 (linux-x64) -- in progress
+
+Branch `ccr-dd15b025-18p34d`, off `main` at `796e76d` (the Mac branch merged as PR #3).
+**Windows is deferred** by the user ("some day"); the fourteen questions wait.
+**Decided by the user 2026-10-26** (wip/throws' open questions):
+- **A breakpoint condition that throws behaves as vsdbg's does.**
+- **difftest records `presentationHint`** (the rows it re-opens are triaged per class).
+
+**Under way, three agents in parallel:** (a) take `wip/throws-2026-10-25/` onto `main` with the
+two decisions above and its follow-ups (`walked::threw` typed, `SwitchExpressionException` as a
+throw); (b) the four binder defects ("Found 2026-10-25" below); (c) `Object.GetType()` on an
+object the interpretation built (question 14), for `Sum`/`Max`/`Min`/`Average` over an iterator.
+Then a linux-x64 run8 on the merged binary (linux-x64 has not had a whole-suite run since run7).
+
 ## Mac session, 2026-10-25 (osx-arm64, and linux-arm64 in Docker) -- start here
 
 Branch `mac-2026-10-25` (off `main` at `901bd34`, not pushed). The cloud session's work, run on
