@@ -39,6 +39,13 @@ throws behaves as vsdbg's does** (it stops and says what the condition threw; Mi
   **a property row whose getter throws** answered as a throw (Roslyn ResultProvider's
   `'{0}' threw an exception of type '{1}'`; corpus `Members` `Raised.Getters`); **a throwing type
   initializer** is a `TypeInitializationException` throw, remembered per session.
+- **Last merges:** the struct-copy follow-ups (an operator over a copy inside `&&`/`||`, a lambda
+  answering a struct as a read-only copy, `CompareTo`/`Equals`/`GetHashCode` on a computed
+  primitive by interpreting CoreLib's body, and a wrong answer fixed: a pattern at a lambda
+  parameter, `p is > 2` over a decimal, answered -1); the nullable follow-ups (`(long?)x` and
+  CS0030, `GetValueOrDefault` on a `T?` parameter, a `T?` passed on to a call, `!!0?` inference).
+  **On `5a1810c`: `cargo test --release` 547 of 547 green in one full run**; `linq`, `generics`,
+  `basics`, `nc-evaluate`, `members` green live.
 **run9 on linux-x64: 46 of 46 green** on `1a3d24e` (every merge through the throwing getter rows; `enumerators` new), after one re-record: `members`' sharpdbg `DllNotFoundException` row had fingerprinted an agent's checkout path, so the path fold now covers `.so`/`.dylib` (`9003145`, with a negative control) and the row is re-recorded, same note and verdict.
 **run8 on linux-x64: 45 of 45 green** on `36075b8` (the throw work, binder, GetType, decimal merged; ~27 min under two agents' load, no re-run needed) -- the first linux-x64 whole-suite run since run7. Dump not kept (scratch).
 **Numbers on the merged tree (`36075b8`):** `cargo test --release` **528** green (two failed in
@@ -47,7 +54,7 @@ alone); `linq` green live; the throw agent's tree: vscode-smoke **238/238**, `te
 
 **vscode-smoke 238/238 on the merged `21609b3` binary.**
 
-**Questions added today (none blocks):** (e) hexdbg lists an iterator's compiler-generated fields
+**Questions added today (none blocks):** (i) interpreting a framework struct's own methods on a computed primitive (`7.CompareTo(5)`) -- acceptable as a standing rule under "never made in the program"? (e) hexdbg lists an iterator's compiler-generated fields
 (`<>1__state`, ...); netcoredbg hides every `<`-named field -- hide them? (recorded gap on hexdbg).
 (f) a throw's `type` for a *row*, where the declared type is known: VS shows `int {System.X}`.
 (g) `namedVariables` on a throw's reference? (h) a getter the interpreter runs alone throws with
