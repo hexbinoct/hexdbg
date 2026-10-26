@@ -28,11 +28,29 @@ throws behaves as vsdbg's does** (it stops and says what the condition threw; Mi
   members dispatched (`IMinMaxCalc<T>.Compare`).
 - **A decimal lambda parameter** read as the decimal it is (`prices.Where(p => p > 2).Sum()` 12.25).
 
+- **Later merges (each agent-verified on its own tree, every scenario it touched green live):**
+  CS0411 where C# infers (an array argument, `split_array`; a call in a lambda body typed from its
+  declaration); **struct-copy lambda parameters** (`DateTime`, a user struct: members, calls, the
+  type's own operators); **lifted operators over `Nullable<T>`** everywhere (C#'s lifted rules,
+  three-valued `bool?`, CS0019/CS0023/CS0173 in the compiler's words; a `T?` renders as its value,
+  not `{12}`); a lambda body's throw raised where the delegate is invoked (`delegate_threw`);
+  `((object)5) + 1` CS0019; `numbers.GetValue(2)` 4; `LongLength` under `never` refused in words;
+  new scenario **`enumerators`** and seven `basics` rows (sharpdbg agrees with every binder answer);
+  **a property row whose getter throws** answered as a throw (Roslyn ResultProvider's
+  `'{0}' threw an exception of type '{1}'`; corpus `Members` `Raised.Getters`); **a throwing type
+  initializer** is a `TypeInitializationException` throw, remembered per session.
 **run8 on linux-x64: 45 of 45 green** on `36075b8` (the throw work, binder, GetType, decimal merged; ~27 min under two agents' load, no re-run needed) -- the first linux-x64 whole-suite run since run7. Dump not kept (scratch).
 **Numbers on the merged tree (`36075b8`):** `cargo test --release` **528** green (two failed in
 the full run -- `children` timing, `procs` with no `vscode-smoke/debuggee` built -- and passed
 alone); `linq` green live; the throw agent's tree: vscode-smoke **238/238**, `test_diffing` 208.
 
+**vscode-smoke 238/238 on the merged `21609b3` binary.**
+
+**Questions added today (none blocks):** (e) hexdbg lists an iterator's compiler-generated fields
+(`<>1__state`, ...); netcoredbg hides every `<`-named field -- hide them? (recorded gap on hexdbg).
+(f) a throw's `type` for a *row*, where the declared type is known: VS shows `int {System.X}`.
+(g) `namedVariables` on a throw's reference? (h) a getter the interpreter runs alone throws with
+no exception object to open (VS would have one) -- acceptable as a recorded gap?
 **Questions added today (none blocks):** (a) vsdbg also writes a failed condition to the Debug
 Console; hexdbg says it only on the breakpoint -- add the console line? (b) a throw's `type` is the
 exception's alone; vsdbg's reads `int {System.Exception}`. (c) delete `wip/throws-2026-10-25/` now
