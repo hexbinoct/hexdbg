@@ -4490,7 +4490,9 @@ fn cast_to(target: &ComPtr<ICorDebugType>, operand: &Expr, quoted: &str, source:
         )));
     }
     let cs0030 = |from: &str| Error::Message(format!("Cannot convert type '{from}' to '{target_name}'"));
-    let threw = || Error::Message(format!("{lead}the cast threw System.InvalidCastException"));
+    // The program's `castclass` would raise it: a typed throw (EVALUATOR.md section 8
+    // question 4), answered as one, with the sentence it read as inline. No object to open.
+    let threw = || Error::thrown("System.InvalidCastException", format!("{lead}the cast threw System.InvalidCastException"), None);
     let declared = declared_type(operand, source, frame, modules);
     let arg = argument(operand, source, frame, modules).map_err(|e| match e {
         Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!(

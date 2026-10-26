@@ -233,10 +233,14 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
         let stop = Stop::at("Linq", "linq", mode);
         stop.check(mode, table);
         // ... and `Max`/`Min`/`Average` throw, as the program's own code does (the corpus's
-        // `emptyMax`), presented as the evaluator presents a throw.
+        // `emptyMax`), answered as a throw (section 8 question 4), not refused.
         for expression in ["nums.Where(n => n > 100).Max()", "nums.Where(n => n > 100).Min()", "nums.Where(n => n > 100).Average()", "ratios.Where(r => r > 100).Max()", "prices.Skip(3).Max()"] {
-            let err = stop.answer(expression).unwrap_err();
-            assert!(err.contains("System.InvalidOperationException"), "{expression} under {mode}: {err}");
+            let threw = "System.InvalidOperationException";
+            assert_eq!(
+                stop.answer(expression),
+                Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())),
+                "{expression} under {mode}"
+            );
         }
         // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path and stops
         // at the held `GetArrayDataReference` placeholder (question 1), not at `GetType()`.
