@@ -98,7 +98,8 @@ fn an_operator_over_a_nullable_local_is_lifted() {
         ("noneInt == noneInt", Ok(("true", "bool"))),
         ("noneInt >= noneInt", Ok(("false", "bool"))),
         ("noneInt / 0", Ok(("null", "int?"))),
-        ("someInt / 0", Err("Attempted to divide by zero")),
+        // A throw is answered as one (the throw presentation, 2026-10-26).
+        ("someInt / 0", Ok(("'someInt / 0' threw an exception of type 'System.DivideByZeroException'", "System.DivideByZeroException"))),
         // `??` (§12.15): `A0` when the right converts to it, else `B`.
         ("someInt ?? 0", Ok(("7", "int"))),
         ("noneInt ?? 5", Ok(("5", "int"))),
@@ -106,7 +107,7 @@ fn an_operator_over_a_nullable_local_is_lifted() {
         ("noneInt ?? null", Ok(("null", "int?"))),
         // The explicit nullable conversion unwraps, and throws with nothing to unwrap.
         ("(int)someInt", Ok(("7", "int"))),
-        ("(int)noneInt", Err("Nullable object must have a value.")),
+        ("(int)noneInt", Ok(("'(int)noneInt' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException"))),
         ("default(int?)", Ok(("null", "int?"))),
         ("someInt == default", Ok(("false", "bool"))),
         ("noneInt == default", Ok(("true", "bool"))),

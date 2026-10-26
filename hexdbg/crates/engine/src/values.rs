@@ -323,7 +323,7 @@ pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &
             let child = Source::Member { parent: Box::new(source), name: field.clone() };
             return copy_variable(name, &inner, child, modules, table, frame);
         }
-        return Variable { name, value: text, type_name: copy.type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None };
+        return Variable { name, value: text, type_name: copy.type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None };
     }
     let count =copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
     let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
