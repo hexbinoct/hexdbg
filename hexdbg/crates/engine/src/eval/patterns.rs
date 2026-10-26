@@ -983,7 +983,7 @@ impl Subject {
     /// integer, which C# would not let it be used as.
     fn binding(&self, name: &str, ty: &Static) -> LambdaArg {
         let value = if matches!(ty.value().kind, Kind::Enum(_)) { None } else { self.value.clone() };
-        LambdaArg { name: name.to_string(), value, live: self.live.clone(), type_name: ty.name.clone() }
+        LambdaArg { name: name.to_string(), value, live: self.live.clone(), type_name: ty.name.clone(), copy: None }
     }
 }
 

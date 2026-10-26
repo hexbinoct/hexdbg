@@ -759,6 +759,7 @@ impl<'a> DebuggeeMemory<'a> {
             type_name: read.ty().name().to_string(),
             value: Some(read),
             live: None,
+            copy: None,
         };
         // A `decimal` arrives as what the interpreter holds every decimal as: a struct copy
         // of `System.Decimal`'s three fields. It is a C# primitive for the fold, as a decimal
@@ -778,6 +779,7 @@ impl<'a> DebuggeeMemory<'a> {
                 type_name: "null".to_string(),
                 value: Some(CsValue::Null),
                 live: None,
+                copy: None,
             },
             Value::Obj(_) => {
                 let live = self.handle_of(value)?;
@@ -792,6 +794,7 @@ impl<'a> DebuggeeMemory<'a> {
                     value: super::primitive_of(&live, self.modules, frame),
                     live: Some(live),
                     type_name,
+                    copy: None,
                 }
             }
             // Any other struct -- `DateTime`, a user's struct, an `int?` -- is a copy only the
@@ -811,11 +814,21 @@ impl<'a> DebuggeeMemory<'a> {
                         .and_then(|v| super::getter::narrow(v, inner).or_else(|| self.decimal_of(v).map(CsValue::Decimal))),
                     _ => None,
                 };
+                // Any other struct (2026-10-26) -- `DateTime`, a user's struct -- is the copy
+                // it is (`values::StructCopy`), read as a computed struct's members already are:
+                // a field from the copy, a property's getter interpreted against it
+                // (`getter::copy_member`), and passed on to a call or an operator as a copy. It
+                // is read-only, as every copy is; nothing is made in the program for it.
+                let copy = match (&value, other) {
+                    (None, Value::Struct { .. }) if !named.as_deref().is_some_and(|n| n.ends_with('?')) => self.struct_copy(other).ok().flatten(),
+                    _ => None,
+                };
                 super::LambdaArg {
                     name: name.to_string(),
                     type_name: named.unwrap_or_else(|| other.kind().describe().to_string()),
                     value,
                     live: None,
+                    copy,
                 }
             }
         })

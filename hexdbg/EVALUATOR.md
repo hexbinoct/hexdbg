@@ -3278,7 +3278,8 @@ netcoredbg#239.
    primitives at all: their members want a *third* reading, the struct copy walked by
    `getter::copy_member` as a computed struct's members already are (`Error::Copy`), and an
    operator between two of them (`d > dates[0]`) is a user-defined operator over a copy, the
-   binder's -- an increment of its own. **`int?`** (`maybeList.FindIndex(m => m > 5)` 2, `m ==
+   binder's -- an increment of its own, **built 2026-10-26** ("Built 2026-10-26 ... a struct lambda
+   parameter", the end of this section). **`int?`** (`maybeList.FindIndex(m => m > 5)` 2, `m ==
    null` 1, `m.HasValue` 0) is not a primitive the fold has: it has no nullable types and hands
    a lifted operator back (`PrimError::Lifted`), and binding an `int?` as its `int` or as `null`
    would answer `m > 5` and then hand an `int` back where the delegate returns a `Nullable<int>`
@@ -3291,7 +3292,8 @@ netcoredbg#239.
    before the merge) -- is CS0411 "cannot be
    inferred" where C# infers `T` from the `T[]` argument (with `<decimal>` written it answers);
    and `prices.Select(p => p.ToString())` / `nums.Select(n => n.ToString())` are CS0411 too, a
-   call on the parameter not typed for output inference.
+   call on the parameter not typed for output inference. Both **built 2026-10-26** ("Built
+   2026-10-26 ... inference with a lambda", the end of this section).
 
    *Measured, difftest* (live, linux-x64): `linq` gains 3 rows (`prices.Where(p => p > 2).Max()`,
    `.Average()`, `prices.Select(p => p * 2).Sum()`); five classes, all fingerprinted: the always
@@ -3784,6 +3786,108 @@ netcoredbg#239.
    (five operators, `GetValue(2)` and its `ToString()`, and the two `never` refusals), each
    failing with its change switched off; `basics` asks `numbers.GetValue(2)` and
    `((object)5) + 1` (sharpdbg: 4, and the same CS0019 sentence).
+
+   **Built 2026-10-26 (linux-x64): inference with a lambda, and a struct lambda parameter.**
+   The two binder defects and the struct case the decimal-parameter entry above left, each
+   refused before by name (CS0411, or the parameter's type).
+
+   *1. `T` from an array argument* (§12.6.3.9/.10; `binder.rs` `unify`, `split_array`).
+   `Array.FindIndex(prices, p => p > 2)` was CS0411 where C# infers `T = decimal` from the
+   `decimal[]` in the first phase and then checks the lambda against `Predicate<decimal>`.
+   The cause: `unify` matches a parameter's rendered type against the argument's by
+   descending constructed names (`IEnumerable<!!0>` against `IEnumerable<int>`), and an array
+   name is not one -- `!!0[]` against `decimal[]` compared as two plain names, unequal, and
+   bound nothing, so `T` was unfixed and the lambda was never typed. `Array.Exists`,
+   `FindLastIndex`, `TrueForAll` and every `T[]` parameter shared it. Now an array parameter
+   infers from an argument that is an array of the *same rank* by its element type (the
+   outermost rank first, so `!!0[]` against `int[][]` is `int[]`); another rank, or no array,
+   infers nothing. Inference over the element is exact, which is the spec's rule for a value
+   type and the same answer as its lower-bound rule for the reference elements a watch meets.
+
+   *2. `TResult` from a call in a lambda body* (§12.6.3.7; `binder.rs` `lambda_call_type`,
+   `lambda_expression_type`, reached from `declared_chain_type`). `prices.Select(p =>
+   p.ToString())` and `nums.Select(n => n.ToString())` were CS0411: output type inference typed
+   a body's literals, operators, casts and member chains, never a call, so `TResult` stayed
+   unfixed. Now an instance call in the body is typed by the declaration it binds to, **never
+   by running it**: the receiver is any typed piece of the body (a parameter of either kind,
+   a member chain, another call -- `n.ToString().Length`), each argument typed the same way,
+   and the candidates are the receiver type's own non-generic instance methods of the name (a
+   primitive's are its framework struct's: `int.ToString()` is `System.Int32`'s) whose
+   parameters take the arguments by identity or an implicit numeric conversion; they must
+   agree on one return type. An extension or generic method, a named argument, overloads that
+   would need §12.6.4's betterness to choose between, and `void` leave `TResult` unfixed and
+   the call CS0411, as before -- not bound to a guess. Typing only; what the body then does at
+   run time is the lambda's business as before: `nums.Select(n => n.CompareTo(5)).Sum()` now
+   binds (`TResult = int`) and stops at the recorded wall for a method other than
+   `ToString()` on a computed int.
+
+   *3. A struct lambda parameter* (`memory.rs` `lambda_arg`; `mod.rs` `LambdaArg::copy`,
+   `LambdaLeaves`, `evaluate_lambda_body`, `not_folded`; `binder.rs`
+   `evaluate_as_value_from_copy`, `operator_as_value`, `scoped_argument`). A `DateTime` or a
+   user's struct reaches the lambda as a `Value::Struct` the interpretation holds, with neither
+   of a parameter's two readings (a C# primitive, a live value), and `dates.FindIndex(d =>
+   d.Year == 2025)` was refused by the type's name. `LambdaArg` gains the **third reading**,
+   the struct copy (`values::StructCopy`, built by `struct_copy` as a computed struct's is):
+   a chain from it is the copy's own walk -- a field from the copy, a property's getter and a
+   call interpreted against it (`getter::copy_member`, `Error::Copy`), so `d.Year`, `s.X` (an
+   auto-property's backing field), `s.Total` (computed) and `s.Dot(s)` answer; passed on as an
+   argument it is the copy (`copy_arg`); and **an operator over it is the one its type
+   declares** (§12.4.4): the fold hands a copy back (`NotPrimitive`), and
+   `evaluate_lambda_body` binds the operator through `user_operator` exactly as for two locals,
+   the copy one operand and a struct the program holds the other (`d > dates[0]`, `s >
+   spots[0]`). **A copy is read-only, as the user decided for every copy**; nothing is made or
+   run in the program for it. `Nullable<T>` keeps the lifted reading the int? work gave it
+   (merged first; this change leaves that arm as it was). *Not built, refused by name:* a body
+   that answers the copy itself (`spots.Select(s => s)`: handing a struct back to the
+   program's code), and a chain from it that ends at a struct (`'s.Pos' is a ...`).
+
+   *Checked against the compiler and runtime.* Every expression was compiled with the .NET 10
+   SDK and run, on the corpus program's own locals (new: `pricesIndexOver2`, `wordsIndexOver3`,
+   `pricesFirstText`, `numsLastText`, `dates` a `List<DateTime>`, `spots` a `List<Spot>` of a
+   readonly struct with an auto-property, a field, a computed property, a method and two
+   operators, and eight answers over them) and a scratch program over the same values. In
+   every mode: `Array.FindIndex(prices, p => p > 2)` 1, `Array.FindIndex(words, w => w.Length >
+   3)` 0, `Array.Exists(prices, p => p == 10)` true, `Array.FindLastIndex(words, w => w.Length
+   == 2)` 3, `Array.TrueForAll(prices, p => p > 1)` true; `dates.FindIndex(d => d.Year ==
+   2025)` 0, `(d => d.Month == 1)` 2, `(d => d > dates[0])` 2, `dates.FindLastIndex(d => d <
+   dates[2])` 1; `spots.FindIndex(s => s.X > 3)` 1, `(s => s.Y == 7)` 2, `(s => s.Total ==
+   11)` 2, `(s => s.Dot(s) > 50)` 2, `(s => s > spots[0])` 1; `spots.Exists(s => s.X * s.Y ==
+   28)` true; `spots.TrueForAll(s => s.Total > 2)` true. Under `onRequest` (REPL) and `always`
+   (an iterator's `CurrentManagedThreadId`): `prices.Select(p => p.ToString()).First()` "1.5",
+   `.Last()` "10"; `nums.Select(n => n.ToString()).First()` "5", `.Last()` "7", `.Count()` 5;
+   `nums.Select(n => n.ToString().Length).Sum()` 5; `people.Select(p =>
+   p.IsOlderThan(30)).First()` true; `people.Select(p => p.Name.ToString()).First()` "Ann";
+   `spots.Where(s => s.X > 3).Sum(s => s.Y)` 8; `dates.Select(d => d.Month).Sum()` 9;
+   `spots.Select(s => s.Total).Max()` 11. (`spots.Where(...).Count()` stops at the recorded
+   `GetArrayDataReference` placeholder of a `Where` over a `List`, so the corpus row is a
+   selector `Sum`.)
+
+   *Measured, difftest* (live, linux-x64, after merging the throw presentation): `linq` gains
+   12 rows (the inference and struct rows above that the corpus computes); six classes, all
+   fingerprinted: netcoredbg's lambda parse, `gap` on netcoredbg -- against sharpdbg (which
+   answers all twelve, each the runtime's), against the always arm (the same twelve answers),
+   and against the onRequest arm's eight eager rows; the onRequest arm's four iterator rows
+   offered at `CurrentManagedThreadId`, `expected` (the mode's contract), with their
+   `presentationHint` `{"lazy": true}` under the recorded presentationHint note, `expected`; the
+   breakpoint line re-opened by the longer statement (205/176), `expected`, once per hexdbg
+   arm; the new locals' collection views (`dates`, `spots`) and the five locals they moved two
+   places (`toSort`, `bigs`, `ratios`, `prices`, `maybes`), `gap` as recorded, per pairing. The
+   entries for the five locals' old paths are left (stale, reported by `--stale`), as earlier
+   reorders left theirs.
+   `basics`, `generics`, `members`, `nc-evaluate`, `nc-generic`, `nc-extensionmethods`: green
+   live, nothing moved; `tests/test_diffing.py` 208 controls pass.
+
+   *Tests.* `tests/lambda_inference.rs` +2 (the array rows in all three modes; the call rows
+   under `onRequest`/`always` and bound-not-CS0411 under `never`), `tests/struct_lambda.rs` +1
+   (the struct table in all three modes, the iterator rows under `onRequest`/`always`, the
+   two refusals), and a binder unit test (`unify` over arrays and ranks). Each fails with its
+   change switched off (checked: the array descent off -- CS0411 at the first row; the call
+   typing off -- the first `Select` row; the copy reading off -- `d.Year` refused "has only as
+   a value"; the operator fallback off -- `d > dates[0]` refused "not an expression this
+   evaluator folds"). `tests/built_chains.rs`' decimal test asserted the `int?` refusal the
+   merged lifted operators now answer (2, the runtime's); updated. `cargo test` **537** green
+   (`--no-fail-fast`, warning-free) on the merge of this branch with the lifted operators and
+   the throw presentation.
 
 ## 9. Kick-off checklist, 2026-09-11
 
