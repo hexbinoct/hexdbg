@@ -296,3 +296,34 @@ fn a_breakpoint_condition_makes_its_call_by_the_setting() {
         }
     }
 }
+
+/// A condition whose call is made in the program and throws, by the user's decision of
+/// 2026-10-26 (vsdbg's answer, `EVALUATOR.md` section 8 question 4): the stop is taken, and
+/// the breakpoint says the condition failed to execute with the throw as its error, in Visual
+/// Studio's words for a throw -- not as a refusal ("is not evaluated: the call threw ...").
+/// Under `never` the same call cannot be made, and that refusal keeps its own sentence.
+#[test]
+fn a_breakpoint_condition_that_throws_stops_and_says_what_it_threw() {
+    for (mode, error) in [
+        ("always", "'Calls.Throws()' threw an exception of type 'System.DllNotFoundException'".to_string()),
+        ("never", "'Calls.Throws()' is not evaluated: ".to_string()),
+    ] {
+        let s = Stop::with("FuncEval", "funceval", mode, Some("Calls.Throws() == 1"));
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let mut said = None;
+        loop {
+            let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting for the stop");
+            match s.events.recv_timeout(left).expect("engine event") {
+                DebugEvent::Breakpoint(status) if status.message.is_some() => said = status.message,
+                DebugEvent::Stopped { reason, .. } => {
+                    assert!(matches!(reason, StopReason::Breakpoint(_)), "{mode}: {reason:?}");
+                    break;
+                }
+                _ => {}
+            }
+        }
+        let said = said.unwrap_or_else(|| panic!("{mode}: the breakpoint says why it stopped"));
+        let prefix = format!("The condition for a breakpoint failed to execute. The condition was 'Calls.Throws() == 1'. The error returned was '{error}");
+        assert!(said.starts_with(&prefix), "{mode}: {said}");
+    }
+}

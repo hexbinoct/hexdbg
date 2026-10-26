@@ -196,8 +196,9 @@ fn assert_refusal(response: &Value, contains: &str) {
 /// zero) and the engine's own (a member of a null, an element past the end, an integer
 /// division by a zero local), under the default `onRequest`; none needs a call, so each is
 /// answered at once and is not an offer. A refusal next to them keeps its shape. A
-/// breakpoint condition that throws keeps its recorded answer (it stops, and the breakpoint
-/// says why), and a logpoint hole that throws renders the watch window's result in braces.
+/// breakpoint condition that throws stops, and the breakpoint says the condition failed to
+/// execute with the throw as its error (vsdbg's answer, the user's decision of 2026-10-26),
+/// and a logpoint hole that throws renders the watch window's result in braces.
 #[test]
 fn an_expression_that_throws_is_answered_as_a_throw_and_a_refusal_as_a_refusal() {
     let source = repo_root().join("difftest/corpus/Basics/Program.cs");
@@ -219,8 +220,15 @@ fn an_expression_that_throws_is_answered_as_a_throw_and_a_refusal_as_a_refusal()
             break (said, message);
         }
     };
-    assert!(message.starts_with("The condition for a breakpoint failed to execute. The condition was 'Raises.Quotient == 1'."), "{said}");
-    assert!(message.contains("System.DivideByZeroException"), "{said}");
+    // vsdbg's answer for a condition that throws (the user's decision, 2026-10-26): the
+    // condition and the error, the error being the throw in Visual Studio's words for one --
+    // the operand that threw and the exception's type -- not a refusal's "is not evaluated".
+    assert_eq!(
+        message,
+        "The condition for a breakpoint failed to execute. The condition was 'Raises.Quotient == 1'. \
+         The error returned was ''Raises.Quotient' threw an exception of type 'System.DivideByZeroException''.",
+        "{said}"
+    );
     assert_eq!(dap.request("continue", json!({ "threadId": 0 }))["success"], true);
     let frame = dap.stopped();
 

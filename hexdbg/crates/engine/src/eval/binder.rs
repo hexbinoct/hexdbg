@@ -629,6 +629,11 @@ fn through_type(
     // and reading only the call shape refused two of those.
     let start = next - 1;
     let mut kept = None;
+    // The static the chain read first, where it may be showing an unrun initializer: the
+    // same note a bare static name's walk keeps (`walk_chain`'s `origin`), so a null read
+    // through `Type.field` grows the same sentence. Until 2026-10-26 this path dropped it,
+    // and under `never` a throw through such a static was presented as the program's.
+    let mut origin = None;
     let first = match chain.links.get(start) {
         Some(Link::Call { name, type_args, args, span, .. }) => {
             let quoted = span.slice(source).unwrap_or(name);
@@ -639,7 +644,10 @@ fn through_type(
                 let owner = module.metadata.type_def_full_name(td).unwrap_or_default();
                 super::static_read_refused(source, &owner, name, e)
             })? {
-            Some(v) => Carried::Live(v),
+            Some(read) => {
+                origin = read.may_be_uninitialised;
+                Carried::Live(read.value)
+            }
             None => match super::getter::read_static_of_type(&ty, name, modules, Some(&frame.frame)) {
                 Some(read) => Carried::Live(read?),
                 None => match literal_of_type(&ty, name, modules)? {
@@ -660,7 +668,7 @@ fn through_type(
         _ => return Err(not_found),
     };
     let rest: Vec<Link> = chain.links[start + 1..].to_vec();
-    continue_chain_kept(first, rest, None, source, frame, modules, kept)
+    continue_chain_kept(first, rest, origin, source, frame, modules, kept)
 }
 
 /// A `const` field of a type or a base of it, as the value its metadata Constant row holds:
@@ -968,8 +976,11 @@ fn continue_chain_kept<'a>(
                 current = match &current {
                     Carried::Lambda(_) => return Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
                     Carried::Live(value) => {
+                        // A call through a null: the program's NullReferenceException, grown
+                        // by the root's doubt where the null is a static that may not have
+                        // been initialised (as a member read through it already was).
                         if values::is_null_reference(value) {
-                            return Err(Error::null_reference());
+                            return Err(super::grown(Error::null_reference(), &note));
                         }
                         let peeled = values::peel(value)?;
                         call_on_type(

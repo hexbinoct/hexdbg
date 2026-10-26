@@ -97,6 +97,36 @@ def _variables(client: DapClient, reference: int, depth: int) -> list[dict]:
     return out
 
 
+def _presentation_hint(hint: Any) -> dict | None:
+    """An `evaluate` answer's `presentationHint`, as recorded: what the adapter sent, with
+    `attributes` sorted (a set in the specification, so its order is no answer) and an
+    empty hint dropped. Absent is recorded as absent, which `normalize` drops: an adapter
+    that sends no hint at all (netcoredbg) differs from one that sends one, and that is the
+    point. Since 2026-10-26, by the user's decision: the hint is how DAP says an evaluation
+    *threw* (`attributes: ["failedEvaluation"]`, vsdbg's and sharpdbg's answer) rather than
+    produced a value, and how an onRequest offer says it is one (`lazy`), and neither is
+    visible in `result` alone.
+    """
+    if not isinstance(hint, dict) or not hint:
+        return None
+    out = dict(hint)
+    if isinstance(out.get("attributes"), list):
+        out["attributes"] = sorted(out["attributes"], key=str)
+    return out
+
+
+def _evaluated(client: DapClient, response: dict) -> dict:
+    """One `evaluate` answer, as a stop and a landing record it."""
+    evaluated = client.body(response)
+    return {
+        "success": response.get("success"),
+        "result": evaluated.get("result"),
+        "type": evaluated.get("type"),
+        "presentationHint": _presentation_hint(evaluated.get("presentationHint")),
+        "message": response.get("message"),
+    }
+
+
 def _marker_at(scenario: dict, line: int | None, source: str | None = None) -> str | None:
     """Which named line in the source this stop is sitting on.
 
@@ -776,13 +806,7 @@ def _evaluate_at_landing(client: DapClient, thread_id: int, expressions: list[st
                 {"expression": expression, "frameId": frame_id, "context": "watch"},
                 required=False,
             )
-            evaluated = client.body(response)
-            landing["evaluate"][expression] = {
-                "success": response.get("success"),
-                "result": evaluated.get("result"),
-                "type": evaluated.get("type"),
-                "message": response.get("message"),
-            }
+            landing["evaluate"][expression] = _evaluated(client, response)
         except DapExited as exc:
             landing["evaluate"][expression] = {"success": False, "message": str(exc),
                                                "adapter_exited": True}
@@ -1206,13 +1230,7 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
                 {"expression": expression, "frameId": frame_id, "context": "watch"},
                 required=False,
             )
-            evaluated = client.body(response)
-            record["evaluate"][expression] = {
-                "success": response.get("success"),
-                "result": evaluated.get("result"),
-                "type": evaluated.get("type"),
-                "message": response.get("message"),
-            }
+            record["evaluate"][expression] = _evaluated(client, response)
         except DapExited as exc:
             record["evaluate"][expression] = {"success": False, "message": str(exc),
                                               "adapter_exited": True}

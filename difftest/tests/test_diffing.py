@@ -144,7 +144,13 @@ class _FakeClient:
                 expression = arguments.get("expression")
                 if expression not in values:
                     return {"success": False, "message": f"no {expression!r} here"}
-                return {"success": True, "body": {"result": values[expression], "type": "int"}}
+                body = {"result": values[expression], "type": "int"}
+                # A stop scripted with `hints` answers those expressions with that
+                # `presentationHint`, the way an adapter marks a throw or an offer.
+                hint = (self._current.get("hints") or {}).get(expression)
+                if hint is not None:
+                    body["presentationHint"] = hint
+                return {"success": True, "body": body}
             return {"success": True,
                     "body": {"result": self._vars.get(arguments.get("expression"), "?")}}
         return {"body": {"scopes": []}}
@@ -844,9 +850,10 @@ def main() -> int:
     ok &= check("landing_evaluate is asked at every landing, in the stop's shape",
                 [l.get("evaluate") for l in landings] == [
                     {"$returnValue": {"success": False, "result": None, "type": None,
+                                      "presentationHint": None,
                                       "message": "no '$returnValue' here"}},
                     {"$returnValue": {"success": True, "result": "5", "type": "int",
-                                      "message": None}}])
+                                      "presentationHint": None, "message": None}}])
     frames_asked = [a.get("frameId") for c, a in LAST_CLIENT.requests if c == "evaluate"]
     ok &= check("and in the top frame the step landed in, not the breakpoint's",
                 frames_asked[-2:] == [2, 1])
@@ -1466,6 +1473,32 @@ def main() -> int:
     ok &= check("an arm that stops where another logs diverges at both the console and the stops",
                 any(f["path"].startswith(".console") for f in found)
                 and any(f["path"].startswith(".stops") for f in found))
+
+    # --- an evaluate answer's `presentationHint` is recorded and diffed (2026-10-26): it is
+    #     how DAP says an evaluation threw (`failedEvaluation`) or is an offer (`lazy`), and
+    #     neither is in `result`. An adapter that sends none records none, and that is a
+    #     divergence, not an agreement about nothing.
+    hinted = _run_fake_scenario(
+        [{"frames": [frame_at(10)], "values": {"boom": "'boom' threw", "x": "1"},
+          "hints": {"boom": {"attributes": ["readOnly", "failedEvaluation"]}, "x": {}}}],
+        ends=True, fields={"evaluate": ["boom", "x"]})
+    asked = hinted.data["stops"][0]["evaluate"]
+    ok &= check("a presentationHint is recorded, its attributes in a stable order",
+                asked["boom"].get("presentationHint") == {"attributes": ["failedEvaluation", "readOnly"]})
+    ok &= check("an empty or absent hint is recorded as none, and normalised away",
+                asked["x"].get("presentationHint") is None
+                and "presentationHint" not in normalize.normalize(asked["x"]))
+    thrown = clone(lambda d: d["stops"][0]["evaluate"]["ratio"].__setitem__(
+        "presentationHint", {"attributes": ["failedEvaluation"]}))
+    found = diffing.diff(normalize.normalize(CAPTURE), normalize.normalize(thrown))
+    ok &= check("an arm that marks a throw against one that sends no hint is caught, once, at the hint",
+                [f["path"] for f in found] == [".stops[0].evaluate.ratio.presentationHint"])
+    lazy = clone(lambda d: d["stops"][0]["evaluate"]["ratio"].__setitem__(
+        "presentationHint", {"lazy": True}))
+    found = diffing.diff(normalize.normalize(thrown), normalize.normalize(lazy))
+    ok &= check("a throw against an offer is caught at the hint",
+                [f["path"] for f in found] == [".stops[0].evaluate.ratio.presentationHint.attributes",
+                                               ".stops[0].evaluate.ratio.presentationHint.lazy"])
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

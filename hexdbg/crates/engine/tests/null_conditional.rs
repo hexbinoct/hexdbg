@@ -271,6 +271,34 @@ fn a_short_circuit_is_typed_through_an_indexer_and_a_generic_method() {
     assert_eq!(s.answer("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")"), threw("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")", "System.NullReferenceException"));
 }
 
+/// A call through a type's static that reads null where the type declares a static
+/// constructor (`MethodCallTest2.member1`, at `nc-evaluate`'s `BREAK11`, before anything has
+/// touched the type): under `never` the doubt is the answer, a refusal that says the
+/// initializer may not have run -- not a `NullReferenceException` presented as the program's
+/// (`EVALUATOR.md` section 8 questions 3 and 4). Until 2026-10-26 the `Type.field` path
+/// (`binder::through_type`) dropped the root's note, and a throw was presented. Under
+/// `onRequest` the same read is offered, the expansion running the initializer.
+#[test]
+fn a_call_through_a_types_doubted_static_is_not_presented_as_a_throw() {
+    let s = Stop::in_project(PROJECT, "BREAK11", "never");
+    for expression in ["MethodCallTest2.member1.Calc2()", "VSCodeTestEvaluate.MethodCallTest2.member1.Calc2()"] {
+        let said = match s.eval(expression) {
+            Err(e) => e.to_string(),
+            Ok(v) => panic!("{expression} under never was answered, not refused: {v:?}"),
+        };
+        assert!(
+            said.contains("'member1' is a static field of 'VSCodeTestEvaluate.MethodCallTest2', which declares a static constructor")
+                && said.contains("will not run a type initializer"),
+            "{expression}: {said}"
+        );
+    }
+    drop(s);
+    // A Debug Console request under `onRequest` runs the initializer, and the program's
+    // answer is 6, which is why presenting the default's NullReferenceException was wrong.
+    let s = Stop::in_project(PROJECT, "BREAK11", "onRequest");
+    assert_eq!(s.answer("MethodCallTest2.member1.Calc2()"), Ok(("6".to_string(), "int".to_string())));
+}
+
 /// An operator over a program type inside a primitive expression: the operand is the call
 /// the binder makes, once, and the rest the predefined operator over its result.
 #[test]

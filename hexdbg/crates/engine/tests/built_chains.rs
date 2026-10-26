@@ -244,10 +244,17 @@ fn an_array_the_expression_creates_is_consumed_and_never_shown() {
             ("new byte[] { 300 }", "Constant value '300' cannot be converted to a 'byte'"),
             // A rank specifier to C#, not an index into `new int[3]` (CS0178).
             ("new int[3][2]", "Invalid rank specifier: expected ',' or ']'"),
-            ("new int[] { 1, 2 }[5]", "Index was outside the bounds of the array."),
         ] {
             assert_eq!(stop.answer(expression), Err(sentence.to_string()), "{expression} under {mode}");
         }
+        // Past the end of an array this evaluation built: what the program's `ldelem` raises,
+        // answered as a throw (section 8 question 4), not refused.
+        let past = "new int[] { 1, 2 }[5]";
+        assert_eq!(
+            stop.answer(past),
+            Ok((format!("'{past}' threw an exception of type 'System.IndexOutOfRangeException'"), "System.IndexOutOfRangeException".to_string())),
+            "{mode}"
+        );
         if mode != "never" {
             stop.check(
                 mode,

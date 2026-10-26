@@ -2868,7 +2868,13 @@ pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Mod
 /// `TestGeneric<int, string>.static_i1` has no storage under the open class at all.
 /// Bases come from `GetBase`, already instantiated, so the walk crosses a `TypeSpec` base
 /// and an assembly boundary where `static_of_class`'s `extends` walk stops.
-pub fn static_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<ComPtr<ICorDebugValue>>> {
+///
+/// Answered with what the engine can say about it beyond the value, as
+/// [`static_of_class`] answers: a static that reads as its default where the declaring type
+/// declares a `.cctor` carries that doubt (`EVALUATOR.md` section 8 question 3), so a chain
+/// through a type's static (`MethodCallTest2.member1.Calc2()`) grows a null dereference
+/// into the doubt's sentence exactly as a chain through a bare static name does.
+pub fn static_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<Resolved>> {
     let mut current = Some(ty.clone());
     while let Some(t) = current {
         let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { return Ok(None) };
@@ -2876,7 +2882,9 @@ pub fn static_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules,
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
             if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
-                return Ok(Some(static_field_value(&t, fd, frame)?));
+                let value = static_field_value(&t, fd, frame)?;
+                let may_be_uninitialised = uninitialised_static(module, token, &display_field_name(&f.name), &value);
+                return Ok(Some(Resolved { value, may_be_uninitialised }));
             }
         }
         current = com_get!(t, GetBase => ICorDebugType).ok();
