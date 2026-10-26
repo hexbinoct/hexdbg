@@ -39,6 +39,7 @@ throws behaves as vsdbg's does** (it stops and says what the condition threw; Mi
   **a property row whose getter throws** answered as a throw (Roslyn ResultProvider's
   `'{0}' threw an exception of type '{1}'`; corpus `Members` `Raised.Getters`); **a throwing type
   initializer** is a `TypeInitializationException` throw, remembered per session.
+**run9 on linux-x64: 46 of 46 green** on `1a3d24e` (every merge through the throwing getter rows; `enumerators` new), after one re-record: `members`' sharpdbg `DllNotFoundException` row had fingerprinted an agent's checkout path, so the path fold now covers `.so`/`.dylib` (`9003145`, with a negative control) and the row is re-recorded, same note and verdict.
 **run8 on linux-x64: 45 of 45 green** on `36075b8` (the throw work, binder, GetType, decimal merged; ~27 min under two agents' load, no re-run needed) -- the first linux-x64 whole-suite run since run7. Dump not kept (scratch).
 **Numbers on the merged tree (`36075b8`):** `cargo test --release` **528** green (two failed in
 the full run -- `children` timing, `procs` with no `vscode-smoke/debuggee` built -- and passed
