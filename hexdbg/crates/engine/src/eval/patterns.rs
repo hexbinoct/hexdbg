@@ -359,6 +359,9 @@ fn declared_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
     if let Some(ty) = binder::declared_type(operand, cx.source, cx.frame, cx.modules) {
         return Some(Static::of_type(&ty, cx.modules));
     }
+    if let Some(s) = lambda_static(operand, cx) {
+        return Some(s);
+    }
     let leaf = |e: &Expr| binder::declared_type(e, cx.source, cx.frame, cx.modules).and_then(|t| match Static::of_type(&t, cx.modules).kind {
         Kind::Prim(p) => Some(p),
         _ => None,
@@ -370,6 +373,38 @@ fn declared_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
         }
     }
     None
+}
+
+/// The static type of an operand rooted at a lambda's parameter, where the value it was
+/// passed says what it is (2026-10-26). A parameter the delegate passed **unboxed** -- a
+/// struct copy, or a C# primitive the interpreter holds as one -- is of exactly that type
+/// (a delegate's `object` parameter would have been handed a box, which arrives as a live
+/// value), so `p is > 2` over a `decimal[]` converts the `2` to `decimal` as the compiler
+/// does, where it was an `int` constant that could never match a decimal: a wrong `false`.
+/// A member chain from a copy or a live value is typed by its members' declarations
+/// (`s.Price is > 10`). A live parameter on its own, a `T?` and anything else stay unknown.
+fn lambda_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
+    let e = unparen(operand);
+    let root = super::chain_root(e)?;
+    let arg = super::LambdaScope::visible(cx.source).into_iter().find(|a| a.name == root)?;
+    if let ExprKind::Ident { type_args, .. } = &e.kind {
+        if !type_args.is_empty() {
+            return None;
+        }
+        if let Some(copy) = &arg.copy {
+            return Some(Static::of_type(&copy.ty, cx.modules));
+        }
+        return match (&arg.live, &arg.value) {
+            (None, Some(v)) if *v != CsValue::Null && !arg.type_name.ends_with('?') && v.ty() != CsType::String => Some(Static::of_prim(v.ty(), cx.modules)),
+            _ => None,
+        };
+    }
+    let root_ty = match (&arg.copy, &arg.live) {
+        (Some(copy), _) => copy.ty.clone(),
+        (None, Some(live)) if !values::is_null_reference(live) => values::peel(live).ok()?.ty,
+        _ => return None,
+    };
+    binder::declared_type_from(&root_ty, root, e, cx.source, cx.frame, cx.modules).map(|t| Static::of_type(&t, cx.modules))
 }
 
 fn is_operator(e: &Expr) -> bool {

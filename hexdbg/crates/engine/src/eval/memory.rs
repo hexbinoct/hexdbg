@@ -1631,6 +1631,17 @@ impl Memory for DebuggeeMemory<'_> {
         if let Some(live) = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| MemoryError(e.to_string()))? {
             return Ok(Value::Obj(self.intern(&live)));
         }
+        // A body that answers a struct held as a copy -- the parameter itself (`s => s`), or
+        // a struct a chain from one comes to (`d => d.Date`) -- goes back as that struct, the
+        // value the delegate returns (2026-10-26; refused by name until then).
+        match super::lambda_body_struct(&body, &source, &bindings, frame, self.modules) {
+            Some(super::LambdaStruct::Parameter(i)) => return Ok(args[i].clone()),
+            Some(super::LambdaStruct::Copy(copy)) => {
+                let held = copy.held.as_ref().map_err(|why| MemoryError(format!("this lambda answers a '{}' that cannot be read back: {why}", copy.type_name)))?;
+                return self.import(&held.clone());
+            }
+            None => {}
+        }
         let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules).map_err(|e| {
             // A throw in the body (`m.Value` with no value, `n / 0`) is the program's
             // exception, raised by the interpreter where the delegate was invoked.
