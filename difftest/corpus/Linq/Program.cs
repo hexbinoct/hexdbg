@@ -193,12 +193,14 @@ public static class Program
         var roamers = new List<Person> { new("Dee", 52, new Address("Rome")), new("Eli", 19, null!) };
         var trips = new List<Trip> { new("north", new DateTime(2025, 6, 1), null), new("south", new DateTime(2026, 2, 14), null) };
         trips[0].Next = trips[1];
-        var roamersIndexLima = Thrown(() => roamers.FindIndex(p => p.Home.City == "Lima"));
+        var roamersIndexLima = Thrown(roamers, r => r.FindIndex(p => p.Home.City == "Lima"));
         var roamersFirstCity = roamers.Select(p => p.Home.City).First();
-        var roamersLastCity = Thrown(() => roamers.Select(p => p.Home.City).Last());
-        var tripsNextNextLast = Thrown(() => trips.Select(t => t.Next.Next).Last());
+        var roamersLastCity = Thrown(roamers, r => r.Select(p => p.Home.City).Last());
+        var tripsNextNextLast = Thrown(trips, r => r.Select(t => t.Next.Next).Last());
         var tripsFirstStart = trips.Select(t => t.Start).First();
         var tripsLastStart = trips.Select(t => t.Start).Last();
+        var tripsConvertedNext = Thrown(trips, r => r.ConvertAll(t => t.Next.Next).Count);
+        var tripsFirstNextDay = trips.Select(t => t.Start.AddDays(1)).First();
 
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
@@ -236,7 +238,8 @@ public static class Program
                           $"numsComparedSum={numsComparedSum} roamersIndexLima={roamersIndexLima} " +
                           $"roamersFirstCity={roamersFirstCity} roamersLastCity={roamersLastCity} " +
                           $"tripsNextNextLast={tripsNextNextLast} tripsFirstStart={tripsFirstStart:yyyy-MM-dd} " +
-                          $"tripsLastStart={tripsLastStart:yyyy-MM-dd}"); // BREAK: linq
+                          $"tripsLastStart={tripsLastStart:yyyy-MM-dd} tripsConvertedNext={tripsConvertedNext} " +
+                          $"tripsFirstNextDay={tripsFirstNextDay:yyyy-MM-dd}"); // BREAK: linq
     }
 
     /// <summary>What a call threw, as the expected value for an expression that throws.</summary>
@@ -251,6 +254,11 @@ public static class Program
             return $"{e.GetType().FullName}: {e.Message}";
         }
     }
+
+    /// <summary>The same, handed its source rather than capturing it: a captured local is
+    /// hoisted into the closure and moves every local after it in the Locals scope, which
+    /// re-opens recorded rows that have nothing to do with it (2026-10-26).</summary>
+    static string Thrown<T>(T source, Func<T, object> f) => Thrown(() => f(source));
 }
 
 public sealed class Address(string city)

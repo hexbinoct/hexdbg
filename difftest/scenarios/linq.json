@@ -109,7 +109,14 @@
     "spots[1] > spots[0] && spots[1].X > 3",
     "spots.Select(s => s).First()",
     "dates.Select(d => d).Last()",
-    "nums.Select(n => n.CompareTo(5)).Sum()"
+    "nums.Select(n => n.CompareTo(5)).Sum()",
+    "roamers.FindIndex(p => p.Home.City == \"Lima\")",
+    "roamers.Select(p => p.Home.City).Last()",
+    "trips.Select(t => t.Next.Next).Last()",
+    "trips.ConvertAll(t => t.Next.Next).Count",
+    "trips.Select(t => t.Start).First()",
+    "trips.Select(t => t.Start).Last()",
+    "trips.Select(t => t.Start.AddDays(1)).First()"
   ],
   "arms": [
     {
