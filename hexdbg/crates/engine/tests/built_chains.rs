@@ -287,6 +287,56 @@ fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
     }
 }
 
+/// A lambda body that is a member chain **through a null** (2026-10-26, corpus `roamers` and
+/// `trips`, whose second element has no `Home` / `Next`): the program's
+/// `NullReferenceException`, raised where the delegate was invoked (`delegate_threw`), and a
+/// chain that *ends* at a null of a class type answers that null, as the program's delegate
+/// returns it. Until then a body that came to an object refused a null outright ("'t.Next.Next'
+/// is a 'Linq.Trip', and a lambda's body is evaluated only when it comes to a C# primitive"),
+/// so an operator that met the null before the throw (`ConvertAll` from the first element,
+/// `First()`) never reached it. What the program says, on .NET 10 (the corpus's own
+/// `roamersIndexLima` ... `tripsNextNextLast`, and a scratch program, 10.0.13): a throw for
+/// every row of `threw`, `null` for the two `First()`/`Last()` rows, "Rome" for the other.
+#[test]
+fn a_lambda_body_through_a_null_is_answered_as_a_throw() {
+    let threw = "System.NullReferenceException";
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        let mut throws = vec![
+            "roamers.FindIndex(p => p.Home.City == \"Lima\")",
+            "roamers.Exists(p => p.Home.City == \"Lima\")",
+            "trips.FindIndex(t => t.Next.Next.Name == \"x\")",
+            // `ConvertAll` runs the body on every element: null from the first, then the throw.
+            "trips.ConvertAll(t => t.Next.Next).Count",
+            "roamers.ConvertAll(p => p.Home.City).Count",
+        ];
+        // `Select` builds an iterator, whose constructor reads `CurrentManagedThreadId`: a call
+        // in the program, so not under `never`.
+        if mode != "never" {
+            throws.extend([
+                "roamers.Select(p => p.Home.City).Last()",
+                "trips.Select(t => t.Next.Next).Last()",
+                "trips.Select(t => t.Next.Name).Last()",
+                "trips.Select(t => t.Next.Start).Last()",
+                "trips.Select(t => t.Next.Start.AddDays(1)).Last()",
+            ]);
+            stop.check(mode, &[("roamers.Select(p => p.Home.City).First()", "\"Rome\"", "string")]);
+            // A null of a class type is the delegate's answer. Its type is the one a call's
+            // null result has (`people.Find(p => p.Age > 100)` reads the same), not the
+            // declared `Linq.Address`: a null the interpreter returns carries no type.
+            for expression in ["roamers.Select(p => p.Home).Last()", "trips.Select(t => t.Next.Next).First()"] {
+                let (value, _) = stop.answer(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+                assert_eq!(value, "null", "{expression} under {mode}");
+            }
+        }
+        for expression in throws {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+            assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+        }
+    }
+}
+
 /// A lambda whose parameter is a `decimal` reads it as the decimal it is (2026-10-26): the
 /// interpreter holds a decimal element as a struct copy of `System.Decimal`, and the lambda's
 /// binding now reads that copy as the C# primitive a decimal local already is, so `p > 2`

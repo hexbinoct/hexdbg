@@ -1158,17 +1158,42 @@ pub(super) fn lambda_body_struct(body: &Expr, text: &str, bindings: &[LambdaArg]
     binder::struct_from_copy(copy, root, inner, text, frame, modules).map(LambdaStruct::Copy)
 }
 
-/// The object a lambda body comes to, when it is a chain of members and literal indexes
-/// rooted at one of its parameters and ends at a reference the program holds that is not a
-/// string (`p => p.Home`, `p => p`); `None` for any other body, which the fold evaluates.
-/// A string stays the fold's, which hands it on as the text it is, as before.
+/// What a lambda body that is a chain from a live parameter comes to, for
+/// [`lambda_body_object`]'s caller to hand back as the value its delegate returns.
+pub(super) enum LambdaLive {
+    /// A reference the program holds that is not a string (`p => p.Home`, `p => p`).
+    Object(ComPtr<ICorDebugValue>),
+    /// A null of a class type that is not `string` (`p => p.Home` where it has none,
+    /// 2026-10-26): the delegate returns null, as the program's would.
+    Null,
+    /// A struct the program holds (`t => t.Start`, a `DateTime` field, 2026-10-26): taken
+    /// into the interpretation as a copy (`DebuggeeMemory::to_stack`), read-only as every copy
+    /// is. Never a `T?` (the lifted reading's), a decimal or an enum (the fold's).
+    Struct(ComPtr<ICorDebugValue>),
+    /// A struct a getter on the chain computed (`t => t.Start.Date`), as the copy the walk
+    /// ended at, taken back by `DebuggeeMemory::import` as `lambda_body_struct`'s is.
+    Copy(values::StructCopy),
+}
+
+/// The value a lambda body comes to, when it is a chain of members and literal indexes
+/// rooted at one of its live parameters and ends at a reference the program holds that is
+/// not a string (`p => p.Home`, `p => p`), a null of a class type, or a struct the program
+/// holds (`t => t.Start`); `None` for any other body, which the fold evaluates. A string, a
+/// number, a decimal and a `T?` stay the fold's, which hands them on as before.
+///
+/// **A chain that reads through a null** (`t => t.Next.Next` where `t.Next` is null,
+/// 2026-10-26) is the program's `NullReferenceException`, returned as the throw it is, for the
+/// caller to raise where the delegate was invoked (`cil::Memory::delegate_threw`). What kept
+/// it a refusal until then was the null *answer* beside it: a chain that came to a null object
+/// was refused as not a C# primitive, so an operator that met that element first (`ConvertAll`,
+/// `First()`) never reached the element that throws.
 pub(super) fn lambda_body_object(
     body: &Expr,
     text: &str,
     bindings: &[LambdaArg],
     frame: &FrameInfo,
     modules: &Modules,
-) -> Result<Option<ComPtr<ICorDebugValue>>> {
+) -> Result<Option<LambdaLive>> {
     let mut inner = body;
     while let ExprKind::Paren(e) = &inner.kind {
         inner = e;
@@ -1177,25 +1202,44 @@ pub(super) fn lambda_body_object(
     let Some(arg) = bindings.iter().find(|a| a.name == root) else { return Ok(None) };
     let Some(live) = &arg.live else { return Ok(None) };
     if phase1_chain(inner, text).is_err() {
-        return Ok(None);
+        // A call on the way that comes to a struct (`t => t.Start.AddDays(1)`): the copy
+        // the binder's walk ends at. Anything else is the fold's, as before.
+        let _scope = LambdaScope::enter(text, bindings);
+        return match binder::struct_from_live(live, root, inner, text, frame, modules) {
+            Some(Ok(copy)) => Ok(Some(LambdaLive::Copy(copy))),
+            Some(Err(e)) => Err(e),
+            None => Ok(None),
+        };
     }
     let value = match evaluate_chain_from(live, inner, text, frame, modules) {
         Ok(value) => value,
-        // A computed member, or a failure: the fold's to say, as before.
+        // A read through a null: the program's own throw, raised where the delegate was
+        // invoked, whatever the chain would have come to. (The fold's walk of the same chain
+        // raises the same throw; taken here, the chain is walked once.)
+        Err(e @ Error::Thrown(_)) => return Err(e),
+        // A struct a getter on the way computed (`t => t.Start.Date`): the copy the walk
+        // came to, as a chain from a copy hands one back (`lambda_body_struct`). A `T?` is
+        // the lifted reading's.
+        Err(Error::Copy(copy)) if !copy.nullable =>return Ok(Some(LambdaLive::Copy(copy))),
+        // A computed member, or another failure: the fold's to say, as before.
         Err(_) => return Ok(None),
     };
-    if values::is_null_reference(&value) || primitive_of(&value, modules, frame).is_some() {
+    if primitive_of(&value, modules, frame).is_some() || lifted_of(&value, modules, frame).is_some() {
         return Ok(None);
     }
-    // A struct the program holds is a value, which the interpreter's stack is not handed
-    // through a reference: the fold refuses it as it did.
     let peeled = values::peel(&value)?;
     let mut et = 0u32;
     com_call!(peeled.ty, GetType, &mut et)?;
-    if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
-        return Ok(None);
+    if matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+        // `primitive_of` took a null string, so a null here is of another class type.
+        return Ok(Some(if peeled.is_null { LambdaLive::Null } else { LambdaLive::Object(value) }));
     }
-    Ok(Some(value))
+    // A struct the program holds (2026-10-26): what the delegate returns is a copy of it.
+    // An enum reads as its underlying number on the stack and stays the fold's.
+    if et == ELEMENT_TYPE_VALUETYPE && values::stack_element_type(&peeled, modules)? == ELEMENT_TYPE_VALUETYPE {
+        return Ok(Some(LambdaLive::Struct(value)));
+    }
+    Ok(None)
 }
 
 /// The fold's leaves, resolved against the debuggee: an identifier, a field, an element —

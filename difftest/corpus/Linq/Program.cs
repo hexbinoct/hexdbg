@@ -184,6 +184,21 @@ public static class Program
         var spotsFirstCopy = spots.Select(s => s).First();
         var datesLastCopy = dates.Select(d => d).Last();
         var numsComparedSum = nums.Select(n => n.CompareTo(5)).Sum();
+        // A lambda body that is a member chain THROUGH A NULL, and one that answers a STRUCT the
+        // program holds through a live parameter (2026-10-26). `roamers`' second element has no
+        // Home, so `p.Home.City` throws NullReferenceException where the delegate is invoked --
+        // in FindIndex at that element, in Select's Last() (which runs the selector on the last
+        // element alone); First() never reaches it. `t.Start` is a DateTime field of a class
+        // element: the lambda answers that struct, a read-only copy of the program's.
+        var roamers = new List<Person> { new("Dee", 52, new Address("Rome")), new("Eli", 19, null!) };
+        var trips = new List<Trip> { new("north", new DateTime(2025, 6, 1), null), new("south", new DateTime(2026, 2, 14), null) };
+        trips[0].Next = trips[1];
+        var roamersIndexLima = Thrown(() => roamers.FindIndex(p => p.Home.City == "Lima"));
+        var roamersFirstCity = roamers.Select(p => p.Home.City).First();
+        var roamersLastCity = Thrown(() => roamers.Select(p => p.Home.City).Last());
+        var tripsNextNextLast = Thrown(() => trips.Select(t => t.Next.Next).Last());
+        var tripsFirstStart = trips.Select(t => t.Start).First();
+        var tripsLastStart = trips.Select(t => t.Start).Last();
 
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
@@ -218,7 +233,10 @@ public static class Program
                           $"spotIndexPriceOver10={spotIndexPriceOver10} spotsPriceSum={spotsPriceSum} " +
                           $"spotIndexPricePattern={spotIndexPricePattern} spotIndexBeyondWide={spotIndexBeyondWide} " +
                           $"spotsFirstCopy={spotsFirstCopy.X},{spotsFirstCopy.Y} datesLastCopy={datesLastCopy:yyyy-MM-dd} " +
-                          $"numsComparedSum={numsComparedSum}"); // BREAK: linq
+                          $"numsComparedSum={numsComparedSum} roamersIndexLima={roamersIndexLima} " +
+                          $"roamersFirstCity={roamersFirstCity} roamersLastCity={roamersLastCity} " +
+                          $"tripsNextNextLast={tripsNextNextLast} tripsFirstStart={tripsFirstStart:yyyy-MM-dd} " +
+                          $"tripsLastStart={tripsLastStart:yyyy-MM-dd}"); // BREAK: linq
     }
 
     /// <summary>What a call threw, as the expected value for an expression that throws.</summary>
@@ -255,6 +273,15 @@ public readonly struct Spot(int x, int y)
     public int Dot(Spot other) => X * other.X + Y * other.Y;
     public static bool operator >(Spot a, Spot b) => a.Total > b.Total;
     public static bool operator <(Spot a, Spot b) => a.Total < b.Total;
+}
+
+/// <summary>A class element holding a struct (2026-10-26): `t => t.Start` answers the
+/// program's DateTime through a live parameter, and `t => t.Next.Next` reads through a null.</summary>
+public sealed class Trip(string name, DateTime start, Trip? next)
+{
+    public string Name = name;
+    public DateTime Start = start;
+    public Trip? Next = next;
 }
 
 public sealed class Person(string name, int age, Address home)

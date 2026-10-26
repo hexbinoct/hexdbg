@@ -282,3 +282,53 @@ fn a_method_of_a_computed_primitive_runs_its_corelib_body() {
         assert!(err.contains("'int' does not contain a definition for 'Foo'"), "{mode}: {err}");
     }
 }
+
+/// A lambda that answers **a struct the program holds, reached through a live parameter**
+/// (2026-10-26; "not built" in the struct-copy follow-ups, `lambda_body_object` declined it):
+/// `t => t.Start`, a `DateTime` field of a class element, goes back to the iterator as a copy
+/// of the program's struct, read once (`DebuggeeMemory::to_stack`) and never written back; a
+/// getter or a call on the way that computes one (`t => t.Start.Date`, `t =>
+/// t.Start.AddDays(1)`) hands back the copy it came to, as `d => d.Date` does on a copy. The
+/// answer is shown as a copy, read-only as the user decided for every copy: a write into it is
+/// refused and the program's `trips[0].Start` is what it was. Until then each row was refused
+/// "'t.Start' is a 'System.DateTime', and a lambda's body is evaluated only when it comes to a C#
+/// primitive". .NET 10's answers (the corpus's `tripsFirstStart`, `tripsLastStart`, and a
+/// scratch program, 10.0.13), `DateTime` in the invariant culture the corpus runs under.
+#[test]
+fn a_lambda_answers_a_struct_the_program_holds_through_a_live_parameter() {
+    let table: &[(&str, &str, &str)] = &[
+        ("trips.Select(t => t.Start).First()", "{06/01/2025 00:00:00}", "System.DateTime"),
+        ("trips.Select(t => t.Start).Last()", "{02/14/2026 00:00:00}", "System.DateTime"),
+        ("trips.Select(t => (t.Start)).First()", "{06/01/2025 00:00:00}", "System.DateTime"),
+        ("trips.Select(t => t.Start).First().Year", "2025", "int"),
+        ("trips.Select(t => t.Start).Last().Month", "2", "int"),
+        ("trips.Select(t => t.Start).Count()", "2", "int"),
+        ("trips.Select(t => t.Start).Max()", "{02/14/2026 00:00:00}", "System.DateTime"),
+        ("trips.Select(t => t.Next.Start).First()", "{02/14/2026 00:00:00}", "System.DateTime"),
+        ("trips.Select(t => t.Start.Date).Last()", "{02/14/2026 00:00:00}", "System.DateTime"),
+        ("trips.Select(t => t.Start.AddDays(1)).First()", "{06/02/2025 00:00:00}", "System.DateTime"),
+        ("trips.Select(t => t.Start.AddDays(1)).First().Day", "2", "int"),
+        ("trips.Max(t => t.Start)", "{02/14/2026 00:00:00}", "System.DateTime"),
+        ("trips.ConvertAll(t => t.Start)[1]", "{02/14/2026 00:00:00}", "System.DateTime"),
+        // Unchanged: a body that comes to a primitive through the struct is the fold's.
+        ("trips.Select(t => t.Start.AddDays(1).Year).First()", "2025", "int"),
+    ];
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at(mode);
+        if mode == "never" {
+            // `ConvertAll` builds no iterator, so it answers here too, shown without the
+            // `ToString()` a mode that runs nothing does not make.
+            stop.check(mode, &[("trips.ConvertAll(t => t.Start)[1]", "{System.DateTime}", "System.DateTime"), ("trips.ConvertAll(t => t.Start)[1].Year", "2026", "int")]);
+            let err = stop.answer("trips.Select(t => t.Start).First()").unwrap_err();
+            assert!(err.contains("CurrentManagedThreadId"), "{mode}: {err}");
+            continue;
+        }
+        stop.check(mode, table);
+        // Read-only: the copy cannot be written, and the program's struct is as it was.
+        let v = stop.eval("trips.Select(t => t.Start).First()").unwrap();
+        assert_ne!(v.reference, 0, "{mode}: the copy expands");
+        let wrote = stop.engine.request(Request::SetVariable { reference: v.reference, name: "_dateData".into(), value: "0".into() });
+        assert!(wrote.is_err(), "{mode}: a write into the copy went through: {wrote:?}");
+        stop.check(mode, &[("trips[0].Start.Year", "2025", "int"), ("trips[0].Start.Day", "1", "int")]);
+    }
+}
