@@ -5111,8 +5111,22 @@ mod tests {
             Root::NewArray(_) => "new array".to_string(),
             Root::Refused(_) => "refused".to_string(),
             Root::Tuple(_) => "tuple".to_string(),
+            Root::Cast { .. } => "cast".to_string(),
         };
         Some((root, chain.links.len()))
+    }
+
+    /// A cast the fold does not take roots a chain (2026-10-25): a target that is not a C#
+    /// primitive, with or without links, and `string` only with something after it. A cast to
+    /// a number, or a bare `(string)x`, stays the fold's.
+    #[test]
+    fn a_cast_to_a_type_the_fold_does_not_take_roots_a_chain() {
+        assert_eq!(shape("(object)5"), Some(("cast".into(), 0)));
+        assert_eq!(shape("((System.Collections.IEnumerable)numbers).GetEnumerator()"), Some(("cast".into(), 1)));
+        assert_eq!(shape("((string)o).Length"), Some(("cast".into(), 1)));
+        assert_eq!(shape("(string)o"), None);
+        assert_eq!(shape("(int)x"), None);
+        assert_eq!(shape("((int)x).ToString()"), None);
     }
 
     /// A null-conditional chain is this walk's with no call in it (Phase 1 refuses `?.` on
