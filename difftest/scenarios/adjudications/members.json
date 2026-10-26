@@ -440,14 +440,6 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
-    "857ca2c33435744f": {
-      "left": "'{System.DllNotFoundException}'",
-      "note": "A property row whose getter throws (members' raised.Getters, added 2026-10-26; EVALUATOR.md section 8 question 4). Both oracles run the getter while listing the object and show what it threw as the row's value, typed as the exception and expandable to it: netcoredbg as the exception object '{System.X}', sharpdbg as the exception's ToString() (type, message, and the stack trace with file and line). Visual Studio shows \"'raised.Getters.Refused' threw an exception of type 'System.X'\" (Roslyn's ResultProvider, Resources.ExceptionThrown over the row's full name, read 2026-10-26); neither oracle's text is that, and both carry the same exception. Gap: neither is blessed.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].value",
-      "right": "\"System.DllNotFoundException: Unable to load shared library 'hexdbg-no-such-library' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\n/root/.dotnet/shared/Microsoft.NETCore.App/10.0.13/hexdbg-no-such-library: cannot open shared object file: No such file or directory\\n/home/user/hexdbg/difftest/corpus/Members/bin/Debug/netX.0/hexdbg-no-such-library: cannot open shared object file: No such file or directory\\n/root/.dotnet/shared/Microsoft.NETCore.App/10.0.13/libhexdbg-no-such-library: cannot open shared object file: No such file or directory\\n/home/user/hexdbg/difftest/corpus/Members/bin/Debug/netX.0/libhexdbg-no-such-library: cannot open shared object file: No such file or directory\\n\\n   at Members.Raising.Missing()\\n   at Members.Raising.get_Loaded() in Program.cs:line 223\"",
-      "verdict": "gap"
-    },
     "87bfb61a20b86106": {
       "left": "1",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
@@ -582,6 +574,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.raised.Getters.Refused.presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "aa012138410e42b7": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "A property row whose getter throws (members' raised.Getters, added 2026-10-26; EVALUATOR.md section 8 question 4). Both oracles run the getter while listing the object and show what it threw as the row's value, typed as the exception and expandable to it: netcoredbg as the exception object '{System.X}', sharpdbg as the exception's ToString() (type, message, and the stack trace with file and line). Visual Studio shows \"'raised.Getters.Refused' threw an exception of type 'System.X'\" (Roslyn's ResultProvider, Resources.ExceptionThrown over the row's full name, read 2026-10-26); neither oracle's text is that, and both carry the same exception. Gap: neither is blessed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].value",
+      "right": "\"System.DllNotFoundException: Unable to load shared library 'hexdbg-no-such-library' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library: cannot open shared object file: No such file or directory\\n\\n   at Members.Raising.Missing()\\n   at Members.Raising.get_Loaded() in Program.cs:line 223\"",
       "verdict": "gap"
     },
     "ac71eabc8e00c18d": {

@@ -1126,6 +1126,11 @@ def main() -> int:
     ok &= check("and a native library's probed path folds to its name, the checkout's included",
                 normalize.normalize({"v": "load\n/home/u/wt/corpus/M/bin/lib.so: cannot open"})
                 == {"v": "load\nlib.so: cannot open"})
+    ok &= check("and the loader's extensionless probe path folds to its name",
+                normalize.normalize({"v": "x\n/root/.dotnet/shared/A/10.0.13/libfoo: cannot open shared object file: No such"})
+                == {"v": "x\nlibfoo: cannot open shared object file: No such"})
+    ok &= check("but an absolute path in other text is left alone",
+                normalize.normalize({"v": "/home/u/data/thing: is here"}) == {"v": "/home/u/data/thing: is here"})
 
     # --- the async-continuation flake rule. A rule is the dangerous kind of adjudication,
     #     so pin what it covers AND what it must not: runtime plumbing is quarantined, the

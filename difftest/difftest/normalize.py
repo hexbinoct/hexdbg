@@ -28,6 +28,11 @@ ADDRESS = re.compile(r"0x[0-9A-Fa-f]{4,16}")
 # 2026-10-26), and without the fold its judgement re-opened in every other checkout.
 SOURCE_PATH = re.compile(
     r"(?<![^\s\"'(),;])(?:[A-Za-z]:/|/|\.{1,2}/)[^\s\"'(),;]*/([^\s\"'(),;/]+\.(?:cs|dll|exe|pdb|so|dylib))")
+# The Linux loader's probe lines in a DllNotFoundException name a path with no extension
+# too (`/x/.../bin/Debug/netX.0/hexdbg-no-such-library: cannot open shared object file`),
+# under the runtime's directory and the checkout's; keep the name, as the fold above does.
+NATIVE_PROBE = re.compile(
+    r"(?<![^\s\"'(),;])(?:[A-Za-z]:/|/)[^\s\"'(),;:]*/([^\s\"'(),;:/]+)(?=: cannot open shared object file)")
 # Some engines render an object as {Type} and others as Type; that is a presentation
 # difference worth *seeing*, so it is deliberately NOT normalised away here.
 
@@ -94,6 +99,7 @@ def _normalize_string(text: str, target: str | None) -> str:
     # judgement about an exception value was machine-specific: adjudicated on Windows,
     # untriaged on macOS, for a difference that is not about a debugger at all.
     text = SOURCE_PATH.sub(r"\1", text)
+    text = NATIVE_PROBE.sub(r"\1", text)
     return text
 
 
