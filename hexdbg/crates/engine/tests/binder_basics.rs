@@ -183,3 +183,74 @@ fn an_arrays_members_are_system_arrays() {
         );
     }
 }
+
+/// Casts to a reference type (§12.9.7): the same in every mode, since a cast reads types and
+/// runs nothing. Until 2026-10-25 every one of these was the Phase 1 catch-all.
+fn casts() -> Vec<Row> {
+    vec![
+        // Boxing: the value, at its own type, as a box a call returns is shown.
+        ("(object)5", ok("5", "int")),
+        ("(object)flag", ok("true", "bool")),
+        ("(System.IComparable)5", ok("5", "int")),
+        ("(System.ValueType)5", ok("5", "int")),
+        ("((object)5).ToString()", ok("\"5\"", "string")),
+        ("(object)5 is int", ok("true", "bool")),
+        // A reference is the same reference, live.
+        ("(object)text", ok("\"hello\"", "string")),
+        ("(object)missing", ok("null", "object")),
+        ("(System.Collections.IEnumerable)numbers", ok("{int[5]}", "int[]")),
+        ("(Basics.Node)(object)chain", ok("{Basics.Node}", "Basics.Node")),
+        ("((Basics.Node)(object)chain).Name", ok("\"head\"", "string")),
+        ("(object)chain.Next", ok("{Basics.Node}", "Basics.Node")),
+        ("(string)(object)text", ok("\"hello\"", "string")),
+        ("((string)(object)text).Length", ok("5", "int")),
+        ("((object)numbers).ToString()", ok("\"System.Int32[]\"", "string")),
+        // The rest of the chain is bound on the cast's type: an interface's members,
+        // dispatched on the array or the list (`ICollection.Count` is explicit on `Array`).
+        ("((System.Collections.IList)numbers).Count", ok("5", "int")),
+        ("((System.Collections.ICollection)names).Count", ok("2", "int")),
+        ("((System.Collections.Generic.IList<int>)numbers)[2]", ok("4", "int")),
+        ("((System.Collections.Generic.ICollection<int>)numbers).Count", ok("5", "int")),
+        ("((System.Collections.Generic.IReadOnlyList<int>)numbers).Count", ok("5", "int")),
+        // A vector is an `IList<int>` (the runtime's interfaces, not `System.Array`'s); this
+        // answered `false` until the cast found it.
+        ("numbers is System.Collections.Generic.IList<int>", ok("true", "bool")),
+        // A cast that fails at run time is the program's InvalidCastException.
+        ("(string)(object)chain", refused("'(string)(object)chain' is not evaluated: the cast threw System.InvalidCastException")),
+        ("(Basics.ILabelled)(object)chain", refused("'(Basics.ILabelled)(object)chain' is not evaluated: the cast threw System.InvalidCastException")),
+        // One the compiler rejects is its CS0030, in its words: `Node` is sealed and does not
+        // implement `ILabelled`; an array implements neither `IDisposable` nor
+        // `IEnumerable<long>`; an `int` does not box to `IDisposable`.
+        ("(string)chain", refused("Cannot convert type 'Basics.Node' to 'string'")),
+        ("(Basics.ILabelled)chain", refused("Cannot convert type 'Basics.Node' to 'Basics.ILabelled'")),
+        ("(Basics.Node)text", refused("Cannot convert type 'string' to 'Basics.Node'")),
+        ("(string)numbers", refused("Cannot convert type 'int[]' to 'string'")),
+        ("(System.IDisposable)numbers", refused("Cannot convert type 'int[]' to 'System.IDisposable'")),
+        ("(System.Collections.Generic.IEnumerable<long>)numbers", refused("Cannot convert type 'int[]' to 'System.Collections.Generic.IEnumerable<long>'")),
+        ("(System.IDisposable)5", refused("Cannot convert type 'int' to 'System.IDisposable'")),
+        // A boxed value keeps its static type as an argument: C#'s CS1503 from `object`, and a
+        // box again where `object` is taken.
+        ("Probes.Id<int>((object)5)", refused("'Probes.Id<int>((object)5)' is not evaluated: argument 1: cannot convert from 'object' to 'int'")),
+        ("Probes.Id<object>((object)5)", ok("5", "int")),
+        // An unboxing is a cast to a value type, not built: refused by name, never answered by
+        // a numeric conversion (`(long)(object)5` throws in C#).
+        (
+            "(long)(object)5",
+            refused("'(long)(object)5' is not evaluated: a cast to the value type 'long' from a value that is not a C# primitive (an unboxing, or an explicit conversion) is not built"),
+        ),
+    ]
+}
+
+#[test]
+fn a_cast_to_a_reference_type_converts_or_throws_as_csharp_does_in_every_mode() {
+    for mode in MODES {
+        let stop = Stop::at(mode);
+        for (expression, expected) in casts() {
+            assert_eq!(stop.answer(expression), expected, "{expression} under {mode}");
+        }
+        // Through the cast's interface, `IEnumerable.GetEnumerator()` dispatches to
+        // `Array.GetEnumerator()`, whose `ArrayEnumerator` is refused as a built object.
+        let why = stop.answer("((System.Collections.IEnumerable)numbers).GetEnumerator()").expect_err("a built enumerator");
+        assert!(why.contains("a new 'System.ArrayEnumerator' that this evaluation built"), "{why}");
+    }
+}
