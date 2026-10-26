@@ -1500,6 +1500,18 @@ def main() -> int:
                 [f["path"] for f in found] == [".stops[0].evaluate.ratio.presentationHint.attributes",
                                                ".stops[0].evaluate.ratio.presentationHint.lazy"])
 
+    def hint_diff(left, right):
+        a = clone(lambda d: d["stops"][0]["evaluate"]["ratio"].__setitem__("presentationHint", left))
+        b = clone(lambda d: d["stops"][0]["evaluate"]["ratio"].__setitem__("presentationHint", right))
+        return diffing.diff(normalize.normalize(a), normalize.normalize(b))
+    ok &= check("an empty member of a hint (sharpdbg's customUIVisualizers: []) is no answer",
+                hint_diff({"attributes": ["failedEvaluation"], "customUIVisualizers": []},
+                          {"attributes": ["failedEvaluation"]}) == []
+                and hint_diff({"customUIVisualizers": []}, None) == [])
+    ok &= check("but a hint member with content is still compared",
+                len(hint_diff({"customUIVisualizers": [{"id": 1}]}, None)) == 1
+                and len(hint_diff({"attributes": ["failedEvaluation"], "customUIVisualizers": []}, None)) == 1)
+
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1
 

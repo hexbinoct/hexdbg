@@ -1269,12 +1269,31 @@ netcoredbg#239.
      the hole says what the watch window would have said) is the reason the text follows
      the watch window now that the watch window tells the two apart. A refusal keeps its
      sentence.
-   - **A breakpoint condition** that throws is unchanged: it stops, and the breakpoint says
-     "The condition for a breakpoint failed to execute ... The error returned was
-     '<sentence>'", the answer recorded for a condition that cannot be evaluated
-     (difftest/README.md, `nc-funcbreak`). The record does not say whether a condition that
-     *throws* should differ from one that cannot be read, so the behaviour is kept and the
-     question left open.
+   - **A breakpoint condition that throws behaves as vsdbg's does. Decided by the user,
+     2026-10-26** (the question this work left open: should a condition that *throws* differ
+     from one that cannot be evaluated?). What vsdbg and Visual Studio do, from public
+     sources only (vsdbg is never decompiled): Microsoft's "Use the right type of
+     breakpoint" (learn.microsoft.com, `using-breakpoints`, "Create a conditional
+     expression") -- "If you specify a breakpoint condition with valid syntax but invalid
+     semantics, a warning message appears the first time the breakpoint is hit. In either
+     case, the debugger breaks when it hits the invalid breakpoint. The breakpoint is
+     skipped only if the condition is valid and evaluates to `false`"; and vsdbg's wording,
+     quoted in dotnet/vscode-csharp#2683 (2018, VS Code's Debug Console): "The condition for
+     a breakpoint failed to execute. The condition was '<condition>'. The error returned was
+     '<error>'." -- the sentence netcoredbg copied and hexdbg already sent. So a throw and an
+     unreadable condition are treated alike: **the stop is taken and the condition and the
+     error are said**. What changed is the error: for a throw it is now the throw, in
+     Visual Studio's words for one -- `'<operand>' threw an exception of type '<T>'`, the
+     operand that threw as written (`condition::operand`) -- where it was the refusal
+     sentence "'<operand>' is not evaluated: the call threw <T>", which said a throw was a
+     refusal. A condition that cannot be evaluated keeps its sentence, as recorded. The
+     public record does not give vsdbg's exact error text for a throw; this is the evaluator's
+     own vsdbg answer for one (above), so the two surfaces say a throw the same way. Not
+     changed, and named for the user: vsdbg writes the failure to the Debug Console (#2683);
+     hexdbg says it on the breakpoint (a `breakpoint` changed event with the message, as
+     netcoredbg does), for both kinds of failure. Engine test
+     `funceval_calls::a_breakpoint_condition_that_throws_stops_and_says_what_it_threw`
+     (`always` throws, `never` refuses), DAP test `throws.rs` (an interpreted throw).
    - **A null through a static that may show an unrun initializer** (section 8 question 3's
      doubt grown into the sentence): under `never` it stays a refusal, because the doubt is
      the answer and hexdbg will not resolve it; in a mode that runs initializers the
@@ -1287,8 +1306,14 @@ netcoredbg#239.
      set, the program answers 6, and presenting `NullReferenceException` would be a
      confident wrong answer. Found by the first whole-suite run on the change, which showed
      exactly that row as a throw. Under `never` there are no doubts to consult (nothing is
-     watched), and the binder's `Type.field.Call()` path drops the root's note, so there the
-     throw is presented -- the same claim the old refusal sentence made; left open.
+     watched); the root's note does that work, and until 2026-10-26 the binder's
+     `Type.field.Call()` path (`binder::through_type`) dropped it, so there the throw was
+     presented. **Fixed 2026-10-26:** `values::static_of_type` answers the note as
+     `static_of_class` does, `through_type` carries it to the first link, and a call through
+     a null receiver grows it as a member read through one already did; under `never`
+     `MethodCallTest2.member1.Calc2()` is the doubt's refusal (engine test
+     `null_conditional::a_call_through_a_types_doubted_static_is_not_presented_as_a_throw`,
+     which fails with the fix off).
 
    The harness (difftest/README.md, "A throw answered as a throw"): the throw rows now agree
    with netcoredbg on `success` and `type` and differ only in `.result` (44 rows, gap on
