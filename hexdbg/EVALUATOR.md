@@ -1380,7 +1380,10 @@ netcoredbg#239.
      throw (`'raising.Loaded' threw ...`, opening to the program's `DllNotFoundException`);
      under `always` it is that throw at once. A throw computed from a static read as its
      default where the initializer may not have run is offered under `onRequest`, as a value
-     would be (the `evaluate` rule above). The taken offer and a `setVariable` read-back now
+     would be (the `evaluate` rule above): `corpus/FuncEval`'s `Holder.LabelLength` reads
+     `Label` as null before its initializer has run, and the row is offered, not answered as a
+     `NullReferenceException`; once the initializer has run it reads 6
+     (`funceval::on_request_offers_a_static_row_in_the_tree`, which fails with that arm off). The taken offer and a `setVariable` read-back now
      name the full path as well (`thrown_answer` formats `source.text()`, which for an
      `evaluate` is the expression itself). Tests: engine
      `funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw` (the three

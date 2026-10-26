@@ -240,6 +240,11 @@ fn on_request_offers_a_static_row_in_the_tree() {
     let locals = s.variables(scopes[0].reference);
     let holder = locals.iter().find(|v| v.name == "holder").expect("holder");
     let members = s.variables(holder.reference);
+    // A row whose getter throws through that static's unrun default (2026-10-26): the throw
+    // is the default's, not the program's, so it is offered as the value would be -- not
+    // answered as a NullReferenceException.
+    let length = members.iter().find(|v| v.name == "LabelLength").expect("LabelLength");
+    assert!(length.lazy && length.thrown.is_none(), "{length:?}");
     let statics = members.iter().find(|v| v.name == "Static members").expect("Static members");
     let rows = s.variables(statics.reference);
     let label = rows.iter().find(|v| v.name == "Label").expect("Label");
@@ -259,6 +264,10 @@ fn on_request_offers_a_static_row_in_the_tree() {
     assert_eq!(expanded.len(), 1, "{expanded:?}");
     assert_eq!((expanded[0].name.as_str(), expanded[0].value.as_str(), expanded[0].lazy), ("Label", "\"holder\"", false));
     assert!(s.printed("Holder initializer ran", Duration::from_secs(5)), "{}", s.output);
+    // The initializer run, the getter answers the program's value.
+    let members = s.variables(holder.reference);
+    let length = members.iter().find(|v| v.name == "LabelLength").expect("LabelLength");
+    assert_eq!((length.value.as_str(), length.lazy), ("6", false), "{length:?}");
     // Listed again, the row is an ordinary read.
     let rows = s.variables(statics.reference);
     let label = rows.iter().find(|v| v.name == "Label").expect("Label");
