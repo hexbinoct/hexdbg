@@ -110,6 +110,44 @@ public static class Program
         var applyPerZero = youngest.Apply(p => p.Age / (p.Age - 27));
         var toSort = new List<string> { "ccc", "a", "bb" };
 
+        // Sum/Max/Min/Average over an ITERATOR (2026-10-26): each asks the iterator the
+        // previous operator built `source.GetType() == typeof(T[])` (and `List<T>`) before it
+        // enumerates -- `Object.GetType()` on an object only the evaluation has, answered in
+        // the interpreter (EVALUATOR.md section 8, the LINQ intermediates entry). One source per
+        // element type whose operator CoreLib writes separately: int, long, double (Max/Min
+        // with NaN handling), decimal, and int? (whose operators the evaluator does not bind
+        // yet: type inference over an `int?[]`), over a List and an array (`ListWhereIterator`
+        // and `ArrayWhereIterator`), an OrderBy (which stops at a delegate comparison first),
+        // and an empty sequence, where Max/Min/Average throw and Sum is zero.
+        var bigs = new[] { 3_000_000_000L, 5L, 7L };
+        var ratios = new List<double> { 0.5, 2.25, 1.5 };
+        var prices = new[] { 1.5m, 2.25m, 10m };
+        var maybes = new int?[] { 4, null, 8 };
+        var whereSumAge = people.Where(p => p.Age > 30).Sum(p => p.Age);
+        var selectMax = nums.Select(x => x * 2).Max();
+        var selectMin = nums.Select(n => n * 2).Min();
+        var whereSum = nums.Where(n => n > 2).Sum();
+        var whereAverage = nums.Where(n => n > 2).Average();
+        var orderedMax = nums.OrderBy(n => n).Max();
+        var agesAverage = people.Select(p => p.Age).Average();
+        var bigsSum = bigs.Where(b => b > 4).Sum();
+        var bigsMax = bigs.Where(b => b > 4).Max();
+        var bigsAverage = bigs.Where(b => b > 4).Average();
+        var ratiosSum = ratios.Where(r => r > 1).Sum();
+        var ratiosMax = ratios.Where(r => r > 1).Max();
+        var ratiosMin = ratios.Where(r => r > 1).Min();
+        // A decimal lambda parameter is its own wall (it is read only through members), so
+        // the decimal rows reach their iterator through Skip.
+        var pricesSum = prices.Skip(1).Sum();
+        var pricesMax = prices.Skip(1).Max();
+        var pricesAverage = prices.Skip(1).Average();
+        var maybesSum = maybes.Take(3).Sum();
+        var maybesMax = maybes.Take(3).Max();
+        var maybesNoneMax = maybes.Where(m => m > 100).Max();
+        var emptySum = nums.Where(n => n > 100).Sum();
+        var emptyMax = Thrown(() => nums.Where(n => n > 100).Max());
+        var emptyAverage = Thrown(() => nums.Where(n => n > 100).Average());
+
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
                           $"min={minAll} has9={contains9} at2={elementAt2} n={countNoPredicate} " +
@@ -124,7 +162,27 @@ public static class Program
                           $"oldestAt={indexOfOldest} tenOlder={someoneTenOlder} " +
                           $"startsCity={nameStartsWithCity} per9={agePerNine} per0={agePerZero} " +
                           $"apply9={applyPerNine} apply0={applyPerZero} " +
-                          $"toSort={toSort.Count}"); // BREAK: linq
+                          $"toSort={toSort.Count} whereSumAge={whereSumAge} selectMax={selectMax} " +
+                          $"selectMin={selectMin} whereSum={whereSum} whereAverage={whereAverage} " +
+                          $"orderedMax={orderedMax} agesAverage={agesAverage} bigsSum={bigsSum} " +
+                          $"bigsMax={bigsMax} bigsAverage={bigsAverage} ratiosSum={ratiosSum} " +
+                          $"ratiosMax={ratiosMax} ratiosMin={ratiosMin} pricesSum={pricesSum} " +
+                          $"pricesMax={pricesMax} pricesAverage={pricesAverage} maybesSum={maybesSum} " +
+                          $"maybesMax={maybesMax} maybesNoneMax={maybesNoneMax} emptySum={emptySum} " +
+                          $"emptyMax={emptyMax} emptyAverage={emptyAverage}"); // BREAK: linq
+    }
+
+    /// <summary>What a call threw, as the expected value for an expression that throws.</summary>
+    static string Thrown(Func<object> f)
+    {
+        try
+        {
+            return $"returned {f()}";
+        }
+        catch (Exception e)
+        {
+            return $"{e.GetType().FullName}: {e.Message}";
+        }
     }
 }
 
