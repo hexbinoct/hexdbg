@@ -473,6 +473,40 @@ pub(super) fn struct_from_copy(
     }
 }
 
+/// [`struct_from_copy`] for a lambda parameter the program holds **live** (2026-10-26): a chain
+/// with a call in it that comes to a struct copy -- `t => t.Start.AddDays(1)` on a class
+/// element's `DateTime` field -- answers that copy, for the delegate to hand back; a throw on
+/// the way (a call through a null) is the throw. `None` for any other chain or end, which the
+/// fold then says what it is, as before.
+pub(super) fn struct_from_live(
+    live: &ComPtr<ICorDebugValue>,
+    root_name: &str,
+    tree: &Expr,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Option<Result<values::StructCopy>> {
+    let chain = chain_of(tree)?;
+    if !rooted_at(&chain, root_name) {
+        return None;
+    }
+    // Typed first by the declarations it binds to, never by running it, so a body that
+    // comes to anything but a struct (`p.IsOlderThan(30)`) is walked once, by the fold.
+    let root_type = values::peel(live).ok()?.ty;
+    let declared = declared_chain_type(tree, &[(root_name.to_string(), LambdaParamType::Declared(root_type))], modules)?;
+    let mut et = 0u32;
+    com_call!(declared, GetType, &mut et).ok()?;
+    let name = types::type_name(&declared, modules).ok()?;
+    if et != ELEMENT_TYPE_VALUETYPE || cs_type(&name).is_some() || name.ends_with('?') {
+        return None;
+    }
+    match continue_chain(Carried::Live(live.clone()), chain.links, None, source, frame, modules) {
+        Ok(Carried::Copy(inner)) if !inner.nullable => Some(Ok(inner)),
+        Err(e @ Error::Thrown(_)) => Some(Err(e)),
+        _ => None,
+    }
+}
+
 /// An operator in a lambda's body over a parameter held as a struct copy -- `d > dates[0]`
 /// on a `DateTime` -- as the C# value it answers: the operator the operand types declare
 /// (C# §12.4.4), bound and interpreted by [`user_operator`] exactly as for two locals, the

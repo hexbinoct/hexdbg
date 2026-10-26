@@ -1628,8 +1628,26 @@ impl Memory for DebuggeeMemory<'_> {
         // answers that object itself (2026-10-24): `people.Select(p => p.Home).First()` hands
         // the program's own `Address` on, as a field read hands it on. Only a chain of members
         // and literal indexes from a parameter: anything that computes is the fold's, below.
-        if let Some(live) = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| MemoryError(e.to_string()))? {
-            return Ok(Value::Obj(self.intern(&live)));
+        // A null of a class type goes back as the null it is, and a struct the program holds
+        // through a live parameter (`t => t.Start`) as a copy of it, read once and never
+        // written back (2026-10-26). A read through a null on the way is the program's
+        // `NullReferenceException`, raised where the delegate was invoked, as a throw in a
+        // body the fold evaluates is.
+        let reached = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| {
+            if let crate::Error::Thrown(t) = &e {
+                self.lambda_threw = Some(t.type_name.clone());
+            }
+            MemoryError(e.to_string())
+        })?;
+        match reached {
+            Some(super::LambdaLive::Object(live)) => return Ok(Value::Obj(self.intern(&live))),
+            Some(super::LambdaLive::Null) => return Ok(Value::Obj(Ref::NULL)),
+            Some(super::LambdaLive::Struct(live)) => return self.to_stack(&live),
+            Some(super::LambdaLive::Copy(copy)) => {
+                let held = copy.held.as_ref().map_err(|why| MemoryError(format!("this lambda answers a '{}' that cannot be read back: {why}", copy.type_name)))?;
+                return self.import(&held.clone());
+            }
+            None => {}
         }
         // A body that answers a struct held as a copy -- the parameter itself (`s => s`), or
         // a struct a chain from one comes to (`d => d.Date`) -- goes back as that struct, the

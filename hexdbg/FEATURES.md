@@ -102,6 +102,9 @@ its copy (`dates.FindIndex(d => d.Year == 2025)`, `spots.FindIndex(s => s.Total 
 decimal member `s.Price > 10`, its type's own operator in `d > dates[0]`, also inside `&&`, `||`,
 `!` and `?:` -- `s > spots[0] && s.X > 3`, and over locals), a lambda that answers a struct
 (`spots.Select(s => s).First()`, `dates.Select(d => d.AddDays(1))`, the result a read-only copy),
+or a struct the program holds through a class element (`trips.Select(t => t.Start).First()`,
+`t => t.Start.AddDays(1)`, again a read-only copy; nothing written back), a lambda that answers
+null (`trips.Select(t => t.Next.Next).First()`),
 methods of a number the evaluation computed (`nums.Select(n => n.CompareTo(5)).Sum()`,
 `n.Equals(9)`, `n.GetHashCode()`, CoreLib's own body interpreted), type arguments inferred from an array (`Array.FindIndex(prices, p
 => p > 2)`) and from a call in a lambda (`nums.Select(n => n.ToString())`), `nameof`, `default`, `is T`, patterns (`is null`,
@@ -121,7 +124,8 @@ struct by a cast.
 
 An expression that throws -- a null dereference, an index past the end, a division by zero, an
 invalid cast, a `switch` with no matching arm, a call that throws, a lambda the expression wrote
-whose body throws (`nums.Select(n => 10 / (n - n)).First()`), a type initializer that throws (the
+whose body throws (`nums.Select(n => 10 / (n - n)).First()`) or reads through a null
+(`trips.ConvertAll(t => t.Next.Next).Count`, `NullReferenceException`), a type initializer that throws (the
 program's `TypeInitializationException`, opened to; `always`, or `onRequest` once the offer is
 taken) -- is answered as Visual Studio
 answers it, not refused: `'names[9]' threw an exception of type
