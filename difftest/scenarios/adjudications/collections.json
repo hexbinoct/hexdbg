@@ -448,6 +448,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "501542dd0596510c": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictionary[\"a\"].presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "51ae7c4a65d08699": {
       "left": "'{System.Span<int>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -894,6 +902,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).result",
       "right": "'991'",
+      "verdict": "gap"
+    },
+    "a516adc9c4c5b6ed": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.x => x.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "a6d957aeb4fb7e61": {
@@ -1374,6 +1390,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.list.Find(v => v > 990).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "f52b8c3c0feaafab": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.grid[1,2].presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "fa10c8c855e4fbae": {

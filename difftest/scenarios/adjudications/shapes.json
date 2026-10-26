@@ -40,6 +40,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "28d709b451779fb1": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.person.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "29a0813c58bc5ac8": {
       "left": "'{Shapes.Person}'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 4 (rendering; EVALUATOR.md section 8 question 10): a value whose PRESENTATION needs a call in the program is offered by name, never made, on an implicit read -- a listing or a watch is never a request. The ToString override or [DebuggerDisplay] member is interpreted first; where that refuses (Shapes.Person's record ToString reaches StringBuilder, Display.Called.Describe's $\"called {Value}\" the interpolation handler) escalation names the nearest enclosing call that takes only program values, and the row is the first slice's lazy node: '<not evaluated: this needs a call to 'X' run in the program; expand to run it>', the type kept, no namedVariables promised. The harness expands it (that is the request): one child, the value rendered with the call made. netcoredbg shows '{Ns.Type}' and expands the raw members. The mode's contract, as the step 3 offers.",
