@@ -276,6 +276,13 @@ fn a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open() {
     let rows = children["body"]["variables"].as_array().unwrap();
     let message = rows.iter().find(|v| v["name"] == "_message").unwrap_or_else(|| panic!("no _message in {children}"));
     assert!(message["value"].as_str().unwrap().contains("Unable to load shared library"), "{message}");
+    // A type initializer that throws (2026-10-26): the program's read raises its
+    // `TypeInitializationException`, and so does the answer, opening to it.
+    let r = dap.evaluate(frame, "Throws.Value", "watch");
+    assert_throw(&r, "Throws.Value", "System.TypeInitializationException");
+    let opened = dap.request("variables", json!({ "variablesReference": r["body"]["variablesReference"] }));
+    let rows = opened["body"]["variables"].as_array().unwrap_or_else(|| panic!("{opened}"));
+    assert!(rows.iter().any(|v| v["name"] == "_innerException" && v["value"].as_str().unwrap_or("").contains("InvalidOperationException")), "{opened}");
     // The session is whole, and a refusal is still one.
     let local = dap.evaluate(frame, "local", "watch");
     assert_eq!((local["success"].clone(), local["body"]["result"].clone()), (json!(true), json!("1")), "{local}");
@@ -309,4 +316,60 @@ fn an_offer_stays_an_offer_and_taking_it_answers_the_throw() {
     assert_eq!(row["type"], "System.DllNotFoundException", "{taken}");
     assert_eq!(row["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{taken}");
     assert_throw(&dap.evaluate(frame, "Calls.Throws()", "repl"), "Calls.Throws()", "System.DllNotFoundException");
+}
+
+/// A lambda the expression wrote, whose body throws (2026-10-26): a throw like any other on
+/// the wire, where it was a refusal; a `catch` the program has around the call is still the
+/// catch rule's refusal.
+#[test]
+fn a_lambda_whose_body_throws_is_a_throw_on_the_wire() {
+    let source = repo_root().join("difftest/corpus/Linq/Program.cs");
+    let (mut dap, frame) = Dap::launch("Linq", "onRequest", vec![json!({ "line": marker_line(&source, "linq") })]);
+    let expression = "people.FindIndex(p => 1 / (p.Age - p.Age) == 0)";
+    let r = dap.evaluate(frame, expression, "watch");
+    assert_throw(&r, expression, "System.DivideByZeroException");
+    assert_eq!(r["body"]["variablesReference"], 0, "raised by the evaluation, so no object: {r}");
+    assert_refusal(&dap.evaluate(frame, "youngest.Apply(p => p.Age / (p.Age - 27))", "watch"), "the program would have handled this");
+}
+
+/// The rows of a `variables` request on `reference`.
+fn rows_of(dap: &mut Dap, reference: &Value) -> Vec<Value> {
+    let listed = dap.request("variables", json!({ "variablesReference": reference }));
+    assert_eq!(listed["success"], true, "{listed}");
+    listed["body"]["variables"].as_array().unwrap().clone()
+}
+
+fn named<'a>(rows: &'a [Value], name: &str) -> &'a Value {
+    rows.iter().find(|v| v["name"] == name).unwrap_or_else(|| panic!("no row {name} in {rows:?}"))
+}
+
+/// A property row whose getter throws, over the wire (2026-10-26): the row's full expression
+/// and the exception's type as its value, the type as its type, and
+/// `presentationHint.attributes: ["failedEvaluation"]`, as Visual Studio shows such a row
+/// (Roslyn's `ResultProvider`, `Resources.ExceptionThrown`). Under `always` the getter that
+/// needs a call made in the program (`Loaded`) is the program's exception, to be opened;
+/// under `onRequest` it is offered (`lazy`), and the interpreted ones are throws already.
+#[test]
+fn a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire() {
+    let source = repo_root().join("difftest/corpus/Members/Program.cs");
+    for mode in ["always", "onRequest"] {
+        let (mut dap, frame) = Dap::launch("Members", mode, vec![json!({ "line": marker_line(&source, "members") })]);
+        let scopes = dap.request("scopes", json!({ "frameId": frame }));
+        let locals = rows_of(&mut dap, &scopes["body"]["scopes"][0]["variablesReference"]);
+        let raising = named(&locals, "raising")["variablesReference"].clone();
+        let rows = rows_of(&mut dap, &raising);
+        let refused = named(&rows, "Refused");
+        assert_eq!(refused["value"], "'raising.Refused' threw an exception of type 'System.InvalidOperationException'", "{mode}: {refused}");
+        assert_eq!(refused["type"], "System.InvalidOperationException", "{mode}: {refused}");
+        assert_eq!(refused["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{mode}: {refused}");
+        let loaded = named(&rows, "Loaded");
+        if mode == "onRequest" {
+            assert_eq!(loaded["presentationHint"], json!({ "lazy": true }), "an offer stays an offer: {loaded}");
+            continue;
+        }
+        assert_eq!(loaded["value"], "'raising.Loaded' threw an exception of type 'System.DllNotFoundException'", "{loaded}");
+        assert_eq!(loaded["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{loaded}");
+        let exception = rows_of(&mut dap, &loaded["variablesReference"]);
+        assert!(named(&exception, "_message")["value"].as_str().unwrap().contains("hexdbg-no-such-library"), "{exception:?}");
+    }
 }

@@ -1537,7 +1537,7 @@ impl Memory for DebuggeeMemory<'_> {
     /// element bound to the lambda's parameter. Nothing runs in the debuggee: the two
     /// oracles answer the same expression by compiling an assembly and loading it into the
     /// program under inspection, and this is the whole of what it costs not to.
-    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> R<Value> {
+    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> R<Made> {
         let index = match d {
             Delegate::Expression(index) => *index,
             // A delegate the *program* made. `ICorDebugDelegateObjectValue::GetFunction`
@@ -1581,17 +1581,23 @@ impl Memory for DebuggeeMemory<'_> {
         // answers that object itself (2026-10-24): `people.Select(p => p.Home).First()` hands
         // the program's own `Address` on, as a field read hands it on. Only a chain of members
         // and literal indexes from a parameter: anything that computes is the fold's, below.
-        if let Some(live) = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| MemoryError(e.to_string()))? {
-            return Ok(Value::Obj(self.intern(&live)));
+        let object = match super::lambda_body_object(&body, &source, &bindings, frame, self.modules) {
+            Ok(object) => object,
+            Err(e) => return lambda_failed(self, e),
+        };
+        if let Some(live) = object {
+            return Ok(Made::Returned(Some(Value::Obj(self.intern(&live)))));
         }
-        let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules)
-            .map_err(|e| MemoryError(e.to_string()))?;
+        let value = match super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules) {
+            Ok(value) => value,
+            Err(e) => return lambda_failed(self, e),
+        };
         // A decimal answer goes back as the struct the delegate's `decimal` return is,
         // the layout the program's own decimals have (`prices.Select(p => p * 2)`).
         if let CsValue::Decimal(d) = &value {
-            return self.decimal_value(d);
+            return self.decimal_value(d).map(|v| Made::Returned(Some(v)));
         }
-        super::binder::cs_value_to_stack_public(&value).ok_or_else(|| {
+        super::binder::cs_value_to_stack_public(&value).map(|v| Made::Returned(Some(v))).ok_or_else(|| {
             MemoryError(format!(
                 "this lambda answered a '{}', which the interpreter's stack does not hold",
                 value.ty().name()
@@ -3971,4 +3977,24 @@ fn rendered_arguments(name: &str) -> Option<Vec<String>> {
 pub(super) fn zeroed_copy(ty: &ComPtr<ICorDebugType>, modules: &Modules, frame: &crate::frames::FrameInfo) -> std::result::Result<Option<values::StructCopy>, String> {
     let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
     memory.zeroed_copy_of(ty).map_err(|e| e.0)
+}
+
+/// A lambda body that did not answer: a throw is handed back as one (`Made::Threw`), for the
+/// interpreter to throw on at the `Invoke` (`EVALUATOR.md` section 8 question 4, 2026-10-26)
+/// -- `n => 10 / (n - n)` raised the program's `DivideByZeroException`, an exception the
+/// evaluation raised itself and never allocated, so it has no object, as for every other throw
+/// the interpretation raises (`walked::threw`, a built array's `IndexOutOfRangeException`).
+/// Where the program raised it (a call the body made in the program threw), its object goes
+/// with it. Anything else stays a refusal, worded as before.
+fn lambda_failed(memory: &mut DebuggeeMemory<'_>, e: crate::Error) -> R<Made> {
+    match e {
+        crate::Error::Thrown(thrown) => {
+            let exception = match &thrown.exception {
+                Some(live) => memory.intern(live),
+                None => Ref::NULL,
+            };
+            Ok(Made::Threw { exception, type_name: thrown.type_name })
+        }
+        other => Err(MemoryError(other.to_string())),
+    }
 }

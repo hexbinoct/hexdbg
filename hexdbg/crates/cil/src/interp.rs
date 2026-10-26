@@ -1851,15 +1851,22 @@ impl Interpreter {
         // A lambda reads its arguments as values, and the implementation cannot see our heap:
         // a boxed element goes over as what the box holds.
         let popped: Vec<Value> = popped.into_iter().map(|v| self.box_contents(&v).unwrap_or(v)).collect();
-        // **A lambda that fails under a `catch` is refused.** The implementation evaluates the
-        // body and reports a throw in it as an error of its own, which this crate cannot tell
-        // from any other failure -- so were a live frame inside a `try` with a handler, the
-        // program might have caught what the lambda threw, and the failure is not the answer.
-        // Nothing in the corpus reaches this: `List<T>`'s and `Enumerable`'s loops call the
-        // delegate with no `catch` around it. It is here so that the day one does, the rule
-        // `run_top` keeps for IL holds for a lambda too.
+        // **A lambda that throws is a throw** (2026-10-26, `EVALUATOR.md` section 8 question 4):
+        // the implementation says so ([`Made::Threw`]) and it is thrown on at the `Invoke`, as
+        // a call made in the program that threw is ([`Interpreter::made`]) -- `run_top` runs a
+        // `finally` around it and refuses by the catch rule where a live frame would catch it
+        // (`Person.Apply`'s `catch (DivideByZeroException)`).
+        //
+        // **A lambda that fails otherwise under a `catch` is refused.** A failure that is not a
+        // throw cannot be told apart from one the program might have caught, so were a live
+        // frame inside a `try` with a handler, the failure is not the answer.
         let value = match memory.invoke_delegate(&delegate, &popped) {
-            Ok(value) => value,
+            Ok(Made::Returned(Some(value))) => value,
+            Ok(Made::Returned(None)) if !returns_value => Value::I32(0),
+            Ok(Made::Returned(None)) => {
+                return Err(ExecError::Invalid("a delegate that returns a value answered nothing".to_string()));
+            }
+            Ok(made @ Made::Threw { .. }) => return self.made(memory, made),
             Err(e) => {
                 return Err(match self.catching_frame() {
                     Some((method, ip, handler)) => {
