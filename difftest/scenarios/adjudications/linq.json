@@ -472,6 +472,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "0b56a81829557b16": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "0b5d43c363ea15ff": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): the twelve answered, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. The first two were CS0411 ('cannot be inferred'): the binder's unify never descended an array parameter, and output type inference never typed a call in a lambda body. The struct rows were refused at the parameter ('holds a 'System.DateTime' ...'): a struct copy had no reading; now its members are the copy's (getter::copy_member), a call binds on it and an operator over it is its type's own. Nothing is made or run in the program for any of it beyond the iterator's CurrentManagedThreadId this mode makes. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -728,6 +736,14 @@
       "right": "'int?[3]'",
       "verdict": "gap"
     },
+    "11c84528846d1049": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "11dc4a3813ee0d9d": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -928,6 +944,14 @@
       "right": "'double'",
       "verdict": "gap"
     },
+    "1815eaeac21d0084": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
     "181640b9611231c1": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 8, stage 1, built 2026-10-24 (a chain through what it built): the iterator the first operator builds is no longer refused as the chain's intermediate -- it is handed to the terminal operator in the same interpretation (binder::Kept, Carried::Built) -- so the wall moved again, to the next one the terminal operator's own body reaches, named: Sum's TryGetSpan asks source.GetType() of an object only this evaluation has, and Object.GetType's body is RuntimeHelpers.GetMethodTable, a JIT placeholder that cannot be made in the program for a receiver the program does not have (answering GetType for a built object would be a new placeholder answer, which the 2026-09-24 decision leaves refused; raised for the user); ListWhereIterator.GetCount spans the list's array, MemoryMarshal.GetArrayDataReference (the held decision, wip/spans-2026-10-24). sharpdbg answers 50, 8 and 3, the program's own locals. gap on hexdbg.",
@@ -1006,6 +1030,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "1ad8b1784588da1a": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "1ae5b107b8636f47": {
@@ -1168,6 +1200,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "1dab0538c147ee59": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "1dda63be93a7c7d7": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
@@ -1248,6 +1288,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "1f89c1c50b3e1007": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
     "1fcdb25a7bb48cf2": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
@@ -1312,12 +1360,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "214c0adf4960e669": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "214f08825c96877b": {
       "left": "<absent>",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Age > 40).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "21921bd9bd4d048c": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().result",
+      "right": "'2'",
       "verdict": "gap"
     },
     "21c0185b28dfa1cd": {
@@ -1366,6 +1430,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.spots.Where(s => s.X > 3).Sum(s => s.Y).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "23adbfca309062b1": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "23eefff7e8affbcf": {
@@ -1447,6 +1519,14 @@
       "path": ".stops[0].evaluate.prices.Select(p => p.ToString()).First().result",
       "right": "'\"1.5\"'",
       "verdict": "gap"
+    },
+    "250fa2fa1b02f457": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().type",
+      "right": "''",
+      "verdict": "expected"
     },
     "2543517023493200": {
       "left": "<absent>",
@@ -1584,6 +1664,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "27842031299ec550": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "27ca319484831634": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ-corpus expression that carries a lambda: sharpdbg answers all twelve and netcoredbg answers none. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. sharpdbg answers each with the program's value (it Roslyn-compiles a helper assembly and loads it INTO THE TARGET PROCESS). gap on netcoredbg.",
@@ -1720,6 +1808,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2ad46b5b6e8e56ce": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "2b1b9422f96cbd82": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -1774,6 +1870,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dates.FindIndex(d => d > dates[0]).result",
       "right": "'2'",
+      "verdict": "gap"
+    },
+    "2c610d47f11ea401": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "2c9a400245268a2d": {
@@ -1944,6 +2048,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2fa350d747d15d6e": {
+      "left": "False",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().success",
+      "right": "True",
+      "verdict": "expected"
+    },
     "2fb1488a883288e4": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -1998,6 +2110,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "30a0cd33ab0e3c3b": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "30b6c5a436365c81": {
@@ -2144,6 +2264,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "334996c502e01653": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "3372056ae0257420": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg/net10.0 (funcEval onRequest): the eight rows that build no iterator (Array.FindIndex, List<T>.FindIndex) answered in this mode too, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. Before, the first two were CS0411 and the struct rows were refused at the lambda's parameter. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -2272,6 +2400,14 @@
       "right": "'long'",
       "verdict": "gap"
     },
+    "36f1839d01d5a22e": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "3737556ea42d2690": {
       "left": "<absent>",
       "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse.",
@@ -2374,6 +2510,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[44:ratios].indexedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "3a7b369c72569080": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "3aa4ec47c6735468": {
@@ -2480,6 +2624,14 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "3c183c3c7d13e7ea": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "3c50b0723fab8ca2": {
       "left": "<absent>",
       "note": "hexdbg/net10.0 (funcEval onRequest): the eight rows that build no iterator (Array.FindIndex, List<T>.FindIndex) answered in this mode too, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. Before, the first two were CS0411 and the struct rows were refused at the lambda's parameter. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -2517,6 +2669,14 @@
       "note": "hexdbg/net10.0 (funcEval onRequest): the eight rows that build no iterator (Array.FindIndex, List<T>.FindIndex) answered in this mode too, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. Before, the first two were CS0411 and the struct rows were refused at the lambda's parameter. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.spots.FindIndex(s => s > spots[0]).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3d59276d30e76031": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -2646,6 +2806,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n > 4).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "41389dd45a885acd": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().result",
+      "right": "'2'",
       "verdict": "gap"
     },
     "415f0d97d4533c0c": {
@@ -2854,6 +3022,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "44d647e8f68ed2b3": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "44fb0b73b0d528e8": {
@@ -3784,6 +3960,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "5e1cbb71842a87ca": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "5e1db1279b24b27b": {
       "left": "True",
       "note": "youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
@@ -3807,6 +3991,14 @@
       "path": ".stops[0].evaluate.nums.Where(n => n > 100).Sum().result",
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "5ea8224520aafc9d": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().success",
+      "right": "True",
+      "verdict": "gap"
     },
     "5eccf05564068944": {
       "left": "False",
@@ -4072,6 +4264,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "667502313d8c91d2": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "66adb662c74ee07f": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
@@ -4184,6 +4384,14 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "6abe36fa652f574c": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "6ad9663fec2256aa": {
       "left": "'error: 0xADDR'",
       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
@@ -4286,6 +4494,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().presentationHint",
       "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "6cc287fd0335454f": {
+      "left": "False",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().success",
+      "right": "True",
       "verdict": "expected"
     },
     "6ccc53bdf0559baa": {
@@ -4512,6 +4728,14 @@
       "right": "'2'",
       "verdict": "gap"
     },
+    "7010bae8e895d046": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "7024757d36935e72": {
       "left": "13",
       "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
@@ -4718,6 +4942,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).success",
       "right": "True",
+      "verdict": "expected"
+    },
+    "754212a354cf692b": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().presentationHint",
+      "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
     "7551c85416674974": {
@@ -5392,6 +5624,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8499d51db142df23": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "84c27419fd79d17a": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -5496,6 +5736,14 @@
       "right": "'decimal'",
       "verdict": "gap"
     },
+    "87a61897b2ade0d8": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "87f93f583b30f3c7": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -5511,6 +5759,14 @@
       "path": ".stops[0].evaluate.people.Where(p => p.Age > 30).Sum(p => p.Age).type",
       "right": "''",
       "verdict": "expected"
+    },
+    "885284ae5c6c5061": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "88a36248158e536b": {
       "left": "<absent>",
@@ -5655,6 +5911,14 @@
       "path": ".stops[0].evaluate.nums.Last(n => n > 4).result",
       "right": "'7'",
       "verdict": "gap"
+    },
+    "8ba1a73f1993df40": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().message",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "8c10aa6f6c006f99": {
       "left": "\"error: The name 'Empty' does not exist in the current context\"",
@@ -5821,6 +6085,14 @@
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n.ToString()).Last().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "8fc6cbd78b0fa5bb": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().presentationHint",
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
@@ -6176,6 +6448,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "9972a0ba670d7fab": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "998b0dcd5ec1e194": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
@@ -6190,6 +6470,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "9a4c5adb83fcae35": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "9ab76c6ca8f566ba": {
@@ -6568,6 +6856,14 @@
       "right": "3",
       "verdict": "gap"
     },
+    "a30fccce6dff6e0f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "a3130d81617b2129": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -6806,6 +7102,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Max().type",
       "right": "''",
+      "verdict": "expected"
+    },
+    "a8cf80d4fd67e376": {
+      "left": "False",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().success",
+      "right": "True",
       "verdict": "expected"
     },
     "a8e69546a374508d": {
@@ -7264,6 +7568,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b540a9954da7ad9a": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "b58e1dd78cf158cd": {
       "left": "'int'",
       "note": "youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
@@ -7614,6 +7926,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:spots].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "bc62bbfb560b5a5a": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().success",
+      "right": "True",
       "verdict": "gap"
     },
     "bca91bc101f0a32c": {
@@ -8448,6 +8768,22 @@
       "right": "True",
       "verdict": "gap"
     },
+    "d04f7226be8358b4": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "d094e41747b7d025": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "d0d9a7ddd4e9faf6": {
       "left": "False",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. System.Array.IndexOf(words, words[1]) under always: RuntimeHelpers.IsBitwiseEquatable<string>, a JIT placeholder whose IL only throws, is made in the program -- the JIT's own answer -- and the rest of the search is interpreted: 1, the index the program's array has and what sharpdbg answers. netcoredbg cannot evaluate the call ('error: 0xADDR'). gap on netcoredbg.",
@@ -8784,6 +9120,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "da8564fcc437bbdb": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "dae5dec028c0fbfe": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -8791,6 +9135,14 @@
       "path": ".stops[0].evaluate.people.Select(p => p.Age).Average().message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "daefcdfdd70ebdd4": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().message",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "db11cba52b9648bf": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -8831,6 +9183,14 @@
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Age > 40).success",
       "right": "True",
       "verdict": "gap"
+    },
+    "dbc26c1b4cd1e57a": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "dbee8c939740813e": {
       "left": "<absent>",
@@ -9104,6 +9464,14 @@
       "right": "155",
       "verdict": "expected"
     },
+    "e26ef54b112c665c": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Equals(m, 8)).Count().type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "e2729c8e8804b119": {
       "left": "13",
       "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
@@ -9328,6 +9696,14 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "ea9f40ecf7baa11c": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "eac4ee42338a9374": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Now answered: people.FindIndex(p => p.Initial == 'C') is 2 (String.get_Chars made whole inside the lambda's getter) and people.Exists(p => p.Name.StartsWith(p.Home.City)) is false (String.StartsWith made whole; the program's own nameStartsWithCity is false), both agreeing with sharpdbg. netcoredbg cannot parse a lambda at all (SyntaxKindNotImplementedException). Gap on netcoredbg.",
@@ -9407,6 +9783,14 @@
       "path": ".stops[0].evaluate.nums.All(n => n > 0).success",
       "right": "True",
       "verdict": "expected"
+    },
+    "ecd27603a868f042": {
+      "left": "<absent>",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault(9) > 5).Count().type",
+      "right": "'int'",
+      "verdict": "gap"
     },
     "ece875c787a3b3e8": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -9509,6 +9893,14 @@
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ee8a2dcc67ef6b76": {
+      "left": "False",
+      "note": "An int? lambda parameter's GetValueOrDefault and a T? passed on to a call, built 2026-10-26 (eval::get_value_or_default; binder: a T? argument typed T?, the implicit nullable conversion of C# 10.6.1 to a U? parameter, DebuggeeMemory::nullable_value; EVALUATOR.md section 8, 'the nullable follow-ups'): maybes.Where(m => m.GetValueOrDefault() > 3).Count() 2, m.GetValueOrDefault(9) > 5 2, Nullable.Equals(m, 8) 1, Nullable.Compare(m + 1, 5) == 0 1 -- each checked on the .NET 10 runtime with a scratch copy, and sharpdbg's answers word for word. Before, each refused at the parameter ('of which only the value, HasValue and Value are read'; 'not passed on to a call yet'). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m.GetValueOrDefault() > 3).Count().success",
       "right": "True",
       "verdict": "gap"
     },
@@ -9661,6 +10053,14 @@
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. What the expansion answers is what the always arm answers (its own entries). netcoredbg fails each: its lambda parse, or a bare HRESULT for prices.Skip(1) over an array. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.OrderBy(n => n).Max().message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f137e5587f9cf6d5": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().message",
       "right": "<absent>",
       "verdict": "expected"
     },
@@ -9920,6 +10320,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "f865d9e6815ecb1e": {
+      "left": "<absent>",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "f8714c4cd3688352": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always), the wall after the Type-identity one (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4): nums.Any / All / Count / First with a lambda, and toSort.Sort with one, get past source.GetType() == typeof(...) now and stop at MemoryMarshal.GetArrayDataReference, a JIT placeholder returning a managed pointer (not made as a leaf, as recorded), where every enclosing frame takes the lambda written in the expression, which has no delegate in the program -- so no call can stand in. Predicted before the run by reading the source, and measured. sharpdbg answers them (true, true, 3, 5; the sort throws); netcoredbg does not parse a lambda. Gap on hexdbg: a lambda as a delegate in the program is not built.",
@@ -10159,6 +10567,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[46:ratios].value",
       "right": "'Count = 3'",
       "verdict": "gap"
+    },
+    "ff024a29fd816c29": {
+      "left": "False",
+      "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => Nullable.Compare(m + 1, 5) == 0).Count().success",
+      "right": "True",
+      "verdict": "expected"
     },
     "ff40a8786189fba9": {
       "left": "False",
