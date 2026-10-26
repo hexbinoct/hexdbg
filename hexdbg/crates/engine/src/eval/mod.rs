@@ -892,6 +892,14 @@ impl Leaves for LambdaLeaves<'_> {
             Err(other) => Err(leaf_failed(other)),
         }
     }
+
+    /// An operator over a parameter held as a struct copy, nested in another operator --
+    /// `s > spots[0] && s.X > 3` (2026-10-26): the frame's resolver binds it, and the binder
+    /// reads `s` through the lambda scope, as `evaluate_lambda_body` does for a body that is
+    /// the operator alone.
+    fn operator(&mut self, expr: &Expr) -> FoldResult {
+        self.inner.operator(expr)
+    }
 }
 
 /// The identifier a chain of members, indices and calls is rooted at, if it is rooted at
@@ -1236,6 +1244,20 @@ impl Leaves for DebuggeeLeaves<'_> {
             Err(other) => return Err(leaf_failed(other)),
         };
         described.map(read_operand).ok_or(FoldError::NotPrimitive)
+    }
+
+    /// An operator over a program type nested in another operator (`spots[1] > spots[0] &&
+    /// spots[1].X > 3`, 2026-10-26): bound and run by the binder as at the root
+    /// ([`binder::operator_as_value`]), and its answer an operand when it is a C# primitive.
+    /// A throw is the whole expression's; an answer that is no primitive (a struct the
+    /// operator built) hands back, as does a shape the binder does not take.
+    fn operator(&mut self, expr: &Expr) -> FoldResult {
+        match binder::operator_as_value(expr, self.text, self.frame, self.modules) {
+            Some(Ok(value)) => Ok(read_operand(value)),
+            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
+            Some(Err(e)) => Err(leaf_failed(e)),
+            None => Err(FoldError::NotPrimitive),
+        }
     }
 }
 

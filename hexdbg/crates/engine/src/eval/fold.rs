@@ -55,6 +55,36 @@ pub type FoldResult = Result<Operand, FoldError>;
 /// can use", and the caller then refuses the whole expression rather than guessing.
 pub trait Leaves {
     fn leaf(&mut self, expr: &Expr) -> FoldResult;
+
+    /// An operator the fold handed back, met as the **operand of another operator**: `s >
+    /// spots[0]` inside `s > spots[0] && s.X > 3`, where `>` is the one `Spot` declares
+    /// (2026-10-26). The fold cannot bind a user-defined operator, and before this the whole
+    /// expression went back with it -- and no caller binds `&&`, `||`, `!` or `?:` over what
+    /// such an operator answers. A resolver that can bind one (C# §12.4.4, the binder's
+    /// `user_operator`) answers it here as the primitive it returns; anything else, and every
+    /// resolver that cannot, hands back as before. The root of an expression is never offered
+    /// here: its caller binds it after the fold, as it always has.
+    fn operator(&mut self, _expr: &Expr) -> FoldResult {
+        Err(FoldError::NotPrimitive)
+    }
+}
+
+/// An operand of an operator, folded; where it is itself an operator the fold hands back,
+/// offered to [`Leaves::operator`].
+fn operand(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
+    match fold(expr, leaves) {
+        Err(FoldError::NotPrimitive) if is_operator_node(expr) => leaves.operator(expr),
+        other => other,
+    }
+}
+
+/// A unary or binary operator, parenthesised or not.
+fn is_operator_node(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Paren(inner) => is_operator_node(inner),
+        ExprKind::Unary { .. } | ExprKind::Binary { .. } => true,
+        _ => false,
+    }
 }
 
 /// A [`Leaves`] that has none: every leaf is outside the subset, so only fully constant
@@ -88,7 +118,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                     }
                 }
             }
-            let value = fold(operand, leaves)?;
+            let value = self::operand(operand, leaves)?;
             if value.lifted {
                 return lifted_unary(*op, &value);
             }
@@ -126,10 +156,10 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
 
         ExprKind::Binary { op, left, right } => {
             use csharp_expr::ast::BinaryOp;
-            let a = fold(left, leaves)?;
+            let a = operand(left, leaves)?;
             let short_circuits = matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr)
                 && a.value == CsValue::Bool(*op == BinaryOp::LogicalOr);
-            let b = fold(right, leaves);
+            let b = operand(right, leaves);
             // `&&` and `||` are not lifted (§12.4.8 lists neither): over a `bool?` they are
             // CS0019, whichever side it is on and however little the right side is needed.
             if matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr) && (a.lifted || matches!(&b, Ok(r) if r.lifted)) {
@@ -176,7 +206,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
         }
 
         ExprKind::Conditional { condition, when_true, when_false } => {
-            let test = fold(condition, leaves)?;
+            let test = operand(condition, leaves)?;
             let CsValue::Bool(taken) = test.value else {
                 return Err(FoldError::NotPrimitive);
             };

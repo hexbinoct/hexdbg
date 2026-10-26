@@ -232,6 +232,10 @@ public readonly struct Spot(int x, int y)
     public int X { get; } = x;
     public readonly int Y = y;
     public int Total => X + Y;
+    /// <summary>A decimal member, stored and computed (2026-10-26): read on a copy as the
+    /// decimal it is, as a decimal local or parameter is.</summary>
+    public readonly decimal Fee = y * 0.25m;
+    public decimal Price => X * 2.5m;
     public int Dot(Spot other) => X * other.X + Y * other.Y;
     public static bool operator >(Spot a, Spot b) => a.Total > b.Total;
     public static bool operator <(Spot a, Spot b) => a.Total < b.Total;
