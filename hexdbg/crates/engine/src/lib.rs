@@ -44,7 +44,7 @@ pub use agent::{Cell, TraceEnd, TraceRow, TraceSpec, TraceTable};
 pub use children::{alive as process_alive, ChildProcess, HOLD as CHILD_HOLD};
 pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
-pub use error::{msg, Error, Result};
+pub use error::{msg, Error, Result, Thrown};
 pub use launch::{paused_at_startup, program_argv, HeldLaunch, LaunchConfig, OutputChunk};
 pub use procs::find_process_by_name;
 pub use locations::SourceLocation;

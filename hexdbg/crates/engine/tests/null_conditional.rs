@@ -95,7 +95,11 @@ const ACCESS2: &str = "VSCodeTestEvaluate.conditional_access2";
 const A: &str = "VSCodeTestEvaluate.coalesce_test_A";
 const B: &str = "VSCodeTestEvaluate.coalesce_test_B";
 const STRUCT: &str = "VSCodeTestEvaluate.test_struct1_t";
-const NRE: &str = "Object reference not set to an instance of an object.";
+/// A throw is an answer (`EVALUATOR.md` section 8 question 4): the expression and the
+/// exception named, the exception's type as the type.
+fn threw(expression: &str, exception: &str) -> std::result::Result<(String, String), String> {
+    Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
+}
 
 /// `?.` and `?[`, as the compiler types and evaluates them: every expression `nc-evaluate`
 /// asks at `BREAK10` and `BREAK11` that has one, and a few more of the same shapes.
@@ -156,7 +160,7 @@ fn null_conditional() -> Vec<(&'static str, std::result::Result<(String, String)
             Err("'VSCodeTestEvaluate.MethodCallTest2' does not contain a definition for 'member' and no accessible extension method 'member' accepting a first argument of type 'VSCodeTestEvaluate.MethodCallTest2' could be found".into()),
         ),
         // Parentheses end what `?.` short-circuits: `.i` is then read from a null.
-        ("(conditional_access_null?.member).i", Err(NRE.into())),
+        ("(conditional_access_null?.member).i", threw("(conditional_access_null?.member).i", "System.NullReferenceException")),
     ]
 }
 
@@ -233,7 +237,7 @@ fn coalesce_evaluates_the_right_operand_only_when_it_is_needed() {
     assert_eq!(s.answer("A_class ?? conditional_access_null.member.i"), Err(format!("Operator '??' cannot be applied to operands of type '{A}' and 'int'")));
     assert_eq!(s.answer("A_class ?? test_null"), a);
     // When the left is null the right is evaluated, and its failure is the answer.
-    assert_eq!(s.answer("test_null ?? conditional_array_null[0]"), Err(NRE.to_string()));
+    assert_eq!(s.answer("test_null ?? conditional_array_null[0]"), threw("test_null ?? conditional_array_null[0]", "System.NullReferenceException"));
 }
 
 /// Two `string` locals that hold null are `string`s to `+`: concatenation, "" -- the row the
@@ -264,7 +268,7 @@ fn a_short_circuit_is_typed_through_an_indexer_and_a_generic_method() {
     let s = Stop::in_project("ported/VSCodeTestGeneric", "BREAK1", "never");
     assert_eq!(s.answer("uninitialized?.uninitialized?.test3<string>('c',456,\"cde\")"), ok("null", "string"));
     assert_eq!(s.answer("testnested.uninitialized?.test3<string>('c',456,\"cde\")"), ok("null", "string"));
-    assert_eq!(s.answer("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")"), Err(NRE.to_string()));
+    assert_eq!(s.answer("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")"), threw("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")", "System.NullReferenceException"));
 }
 
 /// An operator over a program type inside a primitive expression: the operand is the call

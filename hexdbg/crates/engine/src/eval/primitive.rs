@@ -351,9 +351,26 @@ impl PrimError {
     }
 }
 
+impl PrimError {
+    /// The exception the program would raise, for the two that are not compile errors.
+    pub fn thrown_type(&self) -> Option<&'static str> {
+        match self {
+            PrimError::DivideByZero => Some("System.DivideByZeroException"),
+            PrimError::Overflow => Some("System.OverflowException"),
+            _ => None,
+        }
+    }
+}
+
+/// A compile error is a refusal; a division by zero or a decimal overflow is the expression
+/// running and the program's semantics raising (`EVALUATOR.md` section 8 question 4), so it
+/// is a throw, with the sentence it has always read as.
 impl From<PrimError> for Error {
     fn from(e: PrimError) -> Error {
-        Error::Message(e.message())
+        match e.thrown_type() {
+            Some(type_name) => Error::thrown(type_name, e.message(), None),
+            None => Error::Message(e.message()),
+        }
     }
 }
 

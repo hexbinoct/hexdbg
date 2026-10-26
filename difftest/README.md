@@ -2947,7 +2947,8 @@ it without the func-eval it refuses. Left unbuilt.
 one-row curiosity: `simpleInt[11]` runs the real getter, `ints[11]` throws, and hexdbg reports
 `success: false` with a reason. §8 question 4's settled rule follows vsdbg — `success: true`,
 the exception, `presentationHint.attributes ["failedEvaluation"]`. Twelve rows now sit on it.
-It is a session change, not evaluator work.
+It is a session change, not evaluator work. (Built 2026-10-25: "A throw answered as a throw",
+below.)
 
 ### A string's length is not a field ICorDebug will read (2026-09-18, Windows)
 
@@ -4878,6 +4879,55 @@ compiler on copies of the corpus types, and there is nothing to triage. No scena
 for them in this sitting; one that asks them is how both oracles would be put beside the
 compiler. `linq`, `collections`, `display`, `gates` and `nc-evaluate` ran live on the final tree
 (all six entries in): green.
+### A throw answered as a throw (2026-10-25, linux-x64)
+
+`EVALUATOR.md` §8 question 4's response shape, built: an expression that ran and threw is
+answered `success: true`, result `'<expr>' threw an exception of type '<T>'`, type `<T>`,
+`presentationHint.attributes ["failedEvaluation"]` (vsdbg's, measured for netcoredbg#239),
+and only a refusal stays `success: false`. The engine carries a throw typed
+(`Error::Thrown`) from the interpreter, a call made in the program, and its own reads (a
+null, an index past an array's end or a `List<T>`'s count, a division by zero), and the DAP
+layer picks the shape from it. The whole suite on the change (00:52Z-01:15Z): 35 of 41 green,
+five re-opening the throw rows and `nc-nojmcasyncstepping` two oracle-only rows that are not
+this change's (below). Triaged by class, fingerprinted:
+
+- **A throw answered as a throw, against netcoredbg's exception-as-value** (44 rows: `basics`
+  2, `comparer` 2, `nc-evaluate` 4, `nc-evalarraysindexers` 36; both hexdbg arms). `success`
+  and `type` now agree with netcoredbg -- every arm says it raised, and which exception --
+  so only `.result` diverges: `'{System.IndexOutOfRangeException}'` against the throw's
+  sentence. netcoredbg carries no `presentationHint` (the recorded "AN EXPRESSION THAT
+  THROWS" class: an agent reads the exception as the value). **gap on netcoredbg.** The rows
+  that said "gap on hexdbg until then" now pair differently: in shape, no longer in kind.
+- **A throw through a doubted static is offered** (12 rows, `nc-evaluate`, onRequest):
+  `MethodCallTest2.member1` reads null because its type's initializer has not run, and a
+  call through it threw in the interpretation -- the default's null, not the program's
+  (which would run the initializer and answer 6). A throw is now an answer, so it is doubted
+  as a value is (§8 question 3): offered, the expansion runs the initializer. Against
+  netcoredbg's `6` for `Calc2()` **expected** (each arm right for its mode, the grown-refusal
+  offers' precedent); against its `error: 0xADDR` for `Calc1()` (a static named through an
+  instance, CS0176 once the initializer has run) **gap on netcoredbg**, the no-diagnostic
+  class.
+- **`uninitialized.uninitialized?.test3<string>(...)`** (4 rows, `nc-generic`): the NRE in
+  the throw shape, against netcoredbg's "the name does not exist". **gap on netcoredbg**, as
+  before.
+
+**Pruned: 187 entries this change superseded** -- stale against the new captures, matched by
+the archive taken just before it (`captures-run5`), under a hexdbg pairing, on an evaluate
+row that received a new entry above: the refusal-shaped `success`/`message`/`type` rows of
+"A THROW PRESENTED AS A REFUSAL", "An indexer whose getter genuinely throws", "Calling a
+method on a null receiver throws", the engine's-own-read and escalation throws, and their
+always-arm copies. Every other stale entry was left alone. The 52-entry netcoredbg-vs-sharpdbg
+class keeps its verdict; its last sentence, which still said our engine "must answer
+success:false", is reworded to the settled rule (52 notes, no verdict changed).
+**`presentationHint` is not in the capture**, so the harness sees `success`, `result` and
+`type`; `hexdbg/crates/hexdbg/tests/throws.rs` drives the binary over DAP and asserts the hint
+(fails against the previous build), and vscode-smoke gains one check (105/105).
+
+**Not this change's:** `nc-nojmcasyncstepping` re-opens two netcoredbg-vs-sharpdbg rows,
+sharpdbg's line 470 for a runtime frame (`Thread.StartCallback`) at an index where netcoredbg
+has 0. The captures are byte-identical to `captures-run5`'s, taken before this change, so
+they are untriaged on this branch's base too; left for the stepping work that is triaging
+that class.
 
 ## Reported upstream
 

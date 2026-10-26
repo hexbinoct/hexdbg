@@ -6,6 +6,13 @@
 //! refusal text is what the user would have seen in the watch window for the same
 //! expression. A `{` that is never closed is text.
 //!
+//! **A hole that throws renders what the watch window shows for a throw** (`EVALUATOR.md`
+//! section 8 question 4, built 2026-10-25): `{'d[7]' threw an exception of type
+//! 'System.Collections.Generic.KeyNotFoundException'}`, still in braces -- the braces are
+//! what says a hole is not a value. The rule above is the reason: the hole says what the
+//! watch window would have said, and the watch window now tells a throw from a refusal, so
+//! the hole does too, and a refusal keeps its own sentence.
+//!
 //! This is the primitive `ROADMAP.md` §5's trace-collect is built on, which is why the
 //! splitting is separate from the evaluating and tested on its own.
 
@@ -61,6 +68,15 @@ pub fn pieces(message: &str) -> Vec<Piece> {
     out
 }
 
+/// What a hole that failed renders, inside its braces: a throw as the watch window's result
+/// for it, anything else as the refusal's own sentence.
+pub fn hole_failed(expression: &str, error: &crate::Error) -> String {
+    match error {
+        crate::Error::Thrown(thrown) => thrown.result_text(expression),
+        other => other.to_string(),
+    }
+}
+
 /// Render a message, `evaluate` answering each expression with its rendering or the
 /// refusal to put in its place.
 pub fn render(message: &str, mut evaluate: impl FnMut(&str) -> std::result::Result<String, String>) -> String {
@@ -92,6 +108,17 @@ mod tests {
             "i + 1" => Ok("4".into()),
             other => Err(format!("The name '{other}' does not exist in the current context")),
         })
+    }
+
+    /// A throw renders as the watch window's answer for it, a refusal as its sentence.
+    #[test]
+    fn a_hole_that_throws_says_so_and_a_refusal_keeps_its_sentence() {
+        let thrown = crate::Error::thrown("System.DivideByZeroException", "Attempted to divide by zero", None);
+        assert_eq!(hole_failed("i / zero", &thrown), "'i / zero' threw an exception of type 'System.DivideByZeroException'");
+        let refused = crate::Error::Message("The name 'x' does not exist in the current context".into());
+        assert_eq!(hole_failed("x", &refused), "The name 'x' does not exist in the current context");
+        let line = render("q = {i / zero}", |e| Err(hole_failed(e, &thrown)));
+        assert_eq!(line, "q = {'i / zero' threw an exception of type 'System.DivideByZeroException'}");
     }
 
     #[test]

@@ -1128,8 +1128,8 @@ impl Adapter {
                             "namedVariables": v.named,
                             "indexedVariables": v.indexed,
                         });
-                        if v.lazy {
-                            body["presentationHint"] = json!({ "lazy": true });
+                        if let Some(hint) = presentation_hint(v) {
+                            body["presentationHint"] = hint;
                         }
                         self.memory_reference(&mut body, v);
                         Some(body)
@@ -1193,6 +1193,11 @@ impl Adapter {
                     Reply::Evaluate(v) => {
                         let mut body = json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference });
                         self.memory_reference(&mut body, v);
+                        // DAP's `SetExpressionResponse` carries a presentation hint (its
+                        // `SetVariableResponse` does not): a read-back that threw says so.
+                        if let Some(hint) = presentation_hint(v) {
+                            body["presentationHint"] = hint;
+                        }
                         Some(body)
                     }
                     _ => None,
@@ -1678,12 +1683,27 @@ fn variable_json(v: &engine::Variable) -> Value {
     if let Some(n) = v.indexed {
         out["indexedVariables"] = json!(n);
     }
-    // The value needs program code run to be read and the setting is `onRequest`: a client
-    // shows an affordance, and its `variables` request on the reference is the request.
-    if v.lazy {
-        out["presentationHint"] = json!({ "lazy": true });
+    if let Some(hint) = presentation_hint(v) {
+        out["presentationHint"] = hint;
     }
     out
+}
+
+/// DAP's `VariablePresentationHint` for a value, where it needs one.
+///
+/// `lazy`: the value needs program code run to be read and the setting is `onRequest`; a
+/// client shows an affordance, and its `variables` request on the reference is the request.
+///
+/// `attributes: ["failedEvaluation"]`: the evaluation ran and threw (`EVALUATOR.md` section 8
+/// question 4) -- vsdbg's answer for a throw, measured for netcoredbg#239, and sharpdbg's.
+/// The response is `success: true`, because the throw is the answer; a refusal is
+/// `success: false` and never reaches here. Chosen by the engine's typed outcome
+/// (`Variable::thrown`), never by reading the result's text.
+fn presentation_hint(v: &engine::Variable) -> Option<Value> {
+    if v.thrown.is_some() {
+        return Some(json!({ "attributes": ["failedEvaluation"] }));
+    }
+    v.lazy.then(|| json!({ "lazy": true }))
 }
 
 /// A request wrapped in the client's `format` (DAP `ValueFormat`), where it asked for hex.

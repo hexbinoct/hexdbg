@@ -132,7 +132,7 @@ fn table() -> Vec<Row> {
         ("default(test_this_t)", ok("null", "VSCodeTestEvaluate.test_this_t")),
         ("default(test_struct1_t)", ok("{VSCodeTestEvaluate.test_struct1_t}", "VSCodeTestEvaluate.test_struct1_t")),
         ("default(test_struct1_t).field_i1", ok("0", "int")),
-        ("default(test_this_t).this_i", refused("Object reference not set to an instance of an object.")),
+        ("default(test_this_t).this_i", threw("default(test_this_t).this_i", "System.NullReferenceException")),
         // The literal takes its type from a cast, or from the other operand of `==`/`!=`.
         ("(int)default", ok("0", "int")),
         ("(long)default", ok("0", "long")),
@@ -153,6 +153,12 @@ fn table() -> Vec<Row> {
     ]
 }
 
+
+/// A throw is an answer (`EVALUATOR.md` section 8 question 4): the expression and the
+/// exception named, the exception's type as the type.
+fn threw(expression: &str, exception: &str) -> std::result::Result<(String, String), String> {
+    Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
+}
 #[test]
 fn nameof_and_default_are_csharps_in_every_mode() {
     for mode in ["never", "onRequest", "always"] {

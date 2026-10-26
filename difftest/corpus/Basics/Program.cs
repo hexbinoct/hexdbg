@@ -120,3 +120,20 @@ public static class Probes
 
     private static T Id<T>(T value) => value;
 }
+
+/// <summary>
+/// Throws the interpreter raises itself, for the response shape of a throw (`EVALUATOR.md`
+/// section 8 question 4, built 2026-10-25): a null dereference and a division by zero inside
+/// a getter. <c>hexdbg/crates/hexdbg/tests/throws.rs</c> reads them over DAP. Appended, like
+/// <c>Probes</c>, and never touched by <c>Main</c>.
+/// </summary>
+public static class Raises
+{
+    /// <summary>`callvirt` on a null `this`: the program's NullReferenceException.</summary>
+    public static int NullLength => Id<string>(null!).Length;
+
+    /// <summary>`div` by a zero the compiler cannot see: the program's DivideByZeroException.</summary>
+    public static int Quotient => 7 / Id(0);
+
+    private static T Id<T>(T value) => value;
+}

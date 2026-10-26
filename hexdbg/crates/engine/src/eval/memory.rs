@@ -158,6 +158,11 @@ pub(super) struct LambdaBinding {
 }
 
 impl<'a> DebuggeeMemory<'a> {
+    /// The modules this memory reads through.
+    pub(super) fn modules(&self) -> &'a Modules {
+        self.modules
+    }
+
     pub fn new(modules: &'a Modules, frame: Option<&'a ComPtr<ICorDebugFrame>>) -> Self {
         DebuggeeMemory {
             modules,

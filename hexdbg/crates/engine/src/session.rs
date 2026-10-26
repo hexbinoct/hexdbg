@@ -895,6 +895,13 @@ impl Stopped {
                 let value = self.resolve(parent)?;
                 render::proxy_value(&value, &self.process.modules)
             }
+            // The exception a throw's answer opens to: the parent evaluated again, through
+            // the request's replay like any other read, and what it throws kept.
+            Source::Exception { parent } => match self.resolve(parent) {
+                Err(Error::Thrown(t)) => t.exception.ok_or_else(|| Error::Message("the exception was raised by the evaluator, not allocated in the program, so it has no object to read".into())),
+                Err(e) => Err(e),
+                Ok(_) => Err(Error::Message("evaluated again, the expression no longer throws".into())),
+            },
             // A walked collection view's hops (`values::Source::Walk`), as a loop.
             Source::Walk { parent, field, steps } => {
                 let mut value = self.resolve(parent)?;
@@ -904,6 +911,22 @@ impl Stopped {
                 Ok(value)
             }
         }
+    }
+
+    /// The answer to an evaluation that threw (`EVALUATOR.md` section 8 question 4): not a
+    /// refusal but the evaluation's own result, which names the expression and the
+    /// exception's type, and opens to the exception where the program holds one. The
+    /// surface presents it as a failed evaluation (`Variable::thrown`).
+    fn thrown_answer(&mut self, name: String, source: Source, thrown: crate::Thrown) -> Variable {
+        let reference = match &thrown.exception {
+            Some(_) => {
+                let frame = self.frames.get(source.frame()).map(|(_, info)| info.frame.clone());
+                self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame })
+            }
+            None => 0,
+        };
+        let value = thrown.result_text(&name);
+        Variable { name, value, type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
     }
 
     /// A source as the *target of a write*. The same as `resolve` for everything but a
@@ -952,7 +975,7 @@ impl Stopped {
                 };
                 return values::assign(target, &literal, &self.process.modules);
             }
-            Err(Error::Unsupported(_)) | Err(Error::Message(_)) => {
+            Err(Error::Unsupported(_)) | Err(Error::Message(_)) | Err(Error::Thrown(_)) => {
                 return Err(Error::Message(format!("'{text}' is neither a literal nor an expression the Phase 1 evaluator resolves (identifiers, fields, array elements)")));
             }
             Err(e) => return Err(e),
@@ -1865,7 +1888,8 @@ impl Controller {
                 Ok(read) => Ok(read),
                 Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
                 Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
-                Err(e) => Err(e.to_string()),
+                // A throw renders as the watch window's answer for it (section 8 question 4).
+                Err(e) => Err(logpoint::hole_failed(expr, &e)),
             }
         })
     }
@@ -2174,7 +2198,12 @@ impl Controller {
                 s.assign(&source, &target, &value)?;
                 // Re-fetched, so the response is what a fresh read shows, not the handle
                 // the write went through.
-                let fresh = s.resolve(&source)?;
+                let fresh = match s.resolve(&source) {
+                    Ok(v) => v,
+                    // Written, and the read-back threw: that throw is the answer (section 8 question 4).
+                    Err(Error::Thrown(thrown)) => return Ok(Reply::Evaluate(s.thrown_answer(name, source, *thrown))),
+                    Err(e) => return Err(e),
+                };
                 let raw_frame = s.frames[source.frame()].1.frame.clone();
                 Ok(Reply::Evaluate(values::variable(name, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
             }
@@ -2194,7 +2223,12 @@ impl Controller {
                     Err(e) => return Err(e),
                 };
                 s.assign(&source, &target, &value)?;
-                let fresh = s.resolve(&source)?;
+                let fresh = match s.resolve(&source) {
+                    Ok(v) => v,
+                    // Written, and the read-back threw: that throw is the answer (section 8 question 4).
+                    Err(Error::Thrown(thrown)) => return Ok(Reply::Evaluate(s.thrown_answer(expression, source, *thrown))),
+                    Err(e) => return Err(e),
+                };
                 let raw_frame = s.frames[idx].1.frame.clone();
                 Ok(Reply::Evaluate(values::variable(expression, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
             }
@@ -3335,7 +3369,7 @@ impl Controller {
         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
-            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
+            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None }
         };
         match result {
             // Offered for its presentation (step 4): the value is in hand, its rendering is
@@ -3351,7 +3385,7 @@ impl Controller {
                 Ok(v)
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
@@ -3359,11 +3393,20 @@ impl Controller {
             // true in this mode. A refusal for any other reason stays one, whatever else
             // the evaluation read on the way (a JIT placeholder is not one initializer
             // away just because a globalization switch read `false` before it).
+            // **A throw is an answer, so it is doubted as a value is** (section 8 question 4,
+            // 2026-10-25): a throw from an evaluation that read a static as its default,
+            // where that type's initializer may not have run, may be the default's throw and
+            // not the program's -- `MethodCallTest2.member1.Calc2()` calls through a `member1`
+            // the initializer would have set, and the program answers 6. Offered, as the
+            // value would have been; expanding runs the initializer and answers the truth.
+            // Since the working branch: a null-reference throw through a doubted null static
+            // (`threw_null_reference`) is offered the same way, by its own rule.
             Err(e)
                 if allow == Allow::Offer
                     && (noted.iter().any(|p| p.why == Why::Missing)
                         || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))
-                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))) =>
+                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))
+                        || (!doubts.is_empty() && matches!(e, Error::Thrown(_)))) =>
             {
                 let mut owners = funceval::missing_owner_names(&noted, &s.process.modules);
                 for (name, declared) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
@@ -3372,7 +3415,7 @@ impl Controller {
                     }
                 }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
-                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
+                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
             }
             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
             // placeholder, a method with no IL body), so it is offered; expanding the offer
@@ -3381,8 +3424,12 @@ impl Controller {
             // shown with the wall the last call left it at.
             Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
-                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
+                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
             }
+            // It ran and the program's semantics raised: the throw is the answer (section 8
+            // question 4). After the offers above, so a read that is a call or an
+            // initializer away stays an offer and is not answered with what it threw.
+            Err(Error::Thrown(thrown)) => Ok(s.thrown_answer(expression, source, *thrown)),
             Err(e) => Err(e),
         }
     }
@@ -3454,8 +3501,11 @@ impl Controller {
             s.values.offer_calls = false;
             return Ok(vec![match read {
                 Ok(v) => v,
-                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
-                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
+                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
+                // The offer taken, and what it ran threw: answered as the evaluation that
+                // made the offer would answer a throw under `always`.
+                Err(Error::Thrown(thrown)) => s.thrown_answer(name, source, *thrown),
+                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
             }]);
         }
         // Listing a tree is never the user asking for program code to run -- unless it
@@ -4097,7 +4147,10 @@ impl Controller {
         }
         match read {
             // A property whose getter computes its value answers with no live value behind it.
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
+            // The write was made; reading it back threw (a getter that throws on what was
+            // set): the read-back's answer is that throw, not a refusal of the set.
+            Err(Error::Thrown(thrown)) => Ok(s.thrown_answer(name, source, *thrown)),
             other => other,
         }
     }
@@ -5468,7 +5521,8 @@ fn hole(expr: &str, top: Option<&FrameInfo>, modules: &Modules) -> std::result::
         Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| (d.value, d.type_name)).map_err(|e| e.to_string()),
         Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
         Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
-        Err(e) => Err(e.to_string()),
+        // A throw renders as the watch window's answer for it (section 8 question 4).
+        Err(e) => Err(logpoint::hole_failed(expr, &e)),
     })
 }
 
@@ -5690,7 +5744,7 @@ fn source_text(source: &Source) -> String {
             let indices: Vec<String> = indices.iter().map(u32::to_string).collect();
             format!("{}[{}]", source_text(parent), indices.join(", "))
         }
-        Source::Proxy { parent } => source_text(parent),
+        Source::Proxy { parent } | Source::Exception { parent } => source_text(parent),
         Source::Walk { parent, field, steps } => {
             let mut text = source_text(parent);
             if *steps <= 4 {

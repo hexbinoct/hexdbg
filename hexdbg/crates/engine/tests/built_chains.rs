@@ -121,7 +121,15 @@ fn a_list_the_interpretation_built_is_read_by_the_next_link() {
         let err = stop.answer("list.FindAll(v => v > 995)._size").unwrap_err();
         assert!(err.contains("'_size' is not a property of the 'System.Collections.Generic.List<int>' this evaluation built"), "{mode}: {err}");
         // Past the end is the program's ArgumentOutOfRangeException, never an element.
-        assert!(stop.answer("list.FindAll(v => v > 995)[9]").is_err(), "{mode}");
+        // Answered as that throw (section 8 question 4), not as a refusal -- where the mode
+        // lets the throw be reached: under `never` building its message stops at `System.SR`'s
+        // static, which is not loaded, and that is a refusal.
+        let past = stop.answer("list.FindAll(v => v > 995)[9]");
+        if mode == "never" {
+            assert!(past.is_err(), "{mode}: {past:?}");
+        } else {
+            assert!(matches!(&past, Ok((_, t)) if t == "System.ArgumentOutOfRangeException"), "{mode}: {past:?}");
+        }
         if mode != "never" {
             // `GetRange` copies with `Array.Copy`, which is made in the program where a mode
             // allows it; its list is then read in the interpretation that built it.

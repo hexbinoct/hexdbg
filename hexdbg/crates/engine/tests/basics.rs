@@ -148,9 +148,11 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     assert_eq!(v.value, "\"beta\"");
     let Reply::Evaluate(v) = eval("lookup.Count").unwrap() else { panic!() };
     assert_eq!(v.value, "2");
-    // Past the end is an out-of-range answer, not a refusal: the view knows the count.
-    let err = eval("names[9]").unwrap_err().to_string();
-    assert!(err.contains("outside the bounds"), "{err}");
+    // Past the end is an out-of-range answer, not a refusal: the view knows the count, and
+    // `List<T>`'s indexer would throw, so the answer is that throw (section 8 question 4).
+    let Reply::Evaluate(v) = eval("names[9]").unwrap() else { panic!() };
+    assert_eq!(v.thrown.as_deref(), Some("System.ArgumentOutOfRangeException"), "{v:?}");
+    assert_eq!(v.value, "'names[9]' threw an exception of type 'System.ArgumentOutOfRangeException'");
     // But a dictionary is NOT indexed by position -- `lookup[0]` is C# for "the value
     // under the key 0", so it must never hand back the first entry. M4 runs the real
     // indexer, and the refusal is now the one C# gives (CS1503): the key is a `string` and
@@ -192,9 +194,11 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
 
     // `(long)(object)5`: unboxing is exact (III.4.32), and the box's type was never
     // compared with the token, so this answered 5. A throw is what the program does, and a
-    // throw reads differently from a refusal -- section 8 question 4.
-    let err = eval("Basics.Probes.FiveAsLong").unwrap_err().to_string();
-    assert!(err.contains("InvalidCastException"), "unboxing to the wrong type raises: {err}");
+    // throw reads differently from a refusal -- section 8 question 4: it is the answer.
+    let Reply::Evaluate(v) = eval("Basics.Probes.FiveAsLong").unwrap() else { panic!() };
+    assert_eq!(v.thrown.as_deref(), Some("System.InvalidCastException"), "unboxing to the wrong type raises: {v:?}");
+    assert_eq!(v.value, "'Basics.Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'");
+    assert_eq!((v.type_name.as_str(), v.reference, v.lazy), ("System.InvalidCastException", 0, false));
 
     // 4. run to the end.
     engine.request(Request::Continue).unwrap();
