@@ -3726,8 +3726,10 @@ netcoredbg#239.
    with a none; `&&`/`||` are CS0019. `??` (§12.15) answers `A0` where the right converts to
    it (`someInt ?? 0` is an `int`), else `A`, else `B`; `?:` (§12.18) takes the branch the
    other converts to, else CS0173; `(int)noneInt` is the runtime's InvalidOperationException
-   ("Nullable object must have a value.", `PrimError::NoValue`, a throw shaped as every fold
-   throw is today); `default(int?)` and `x == default` against a `T?` are no value. A
+   ("Nullable object must have a value.", `PrimError::NoValue`, answered as a throw since the
+   throw presentation merged, `thrown_type`; inside a lambda -- `maybes.Where(m => m.Value >
+   4).Count()` -- the body's throw is raised by the interpreter where the delegate was
+   invoked, `cil::Memory::delegate_threw`, so the whole expression threw, as in the program); `default(int?)` and `x == default` against a `T?` are no value. A
    `Nullable<T>` local becomes such an operand in `DebuggeeLeaves` (`lifted_of`), and a lambda
    parameter in `LambdaLeaves` (`lifted_parameter`) once `DebuggeeMemory::lambda_arg` binds a
    `Nullable<T>` copy as its value or `Null` under `T?` (in the arm the decimal-parameter work

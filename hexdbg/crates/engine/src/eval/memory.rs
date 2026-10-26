@@ -139,6 +139,9 @@ pub struct DebuggeeMemory<'a> {
     /// needs other threads, or a frame was found to write to the program. A frame enclosing
     /// a call that failed would fail the same way, and one enclosing a store is the store.
     settled: bool,
+    /// The exception type a lambda's body threw, from the last `invoke_delegate` that failed
+    /// that way, for [`cil::Memory::delegate_threw`] to hand the interpreter (2026-10-26).
+    lambda_threw: Option<String>,
     /// The innermost frame offered that could be made only with a string or a box the
     /// request has still to make in the program (step 5), and that prerequisite: passed over
     /// while a frame further out can be made without one, taken when none can (`escalate`).
@@ -179,6 +182,7 @@ impl<'a> DebuggeeMemory<'a> {
             frame_info: None,
             addressed: Vec::new(),
             settled: false,
+            lambda_threw: None,
             deferred: None,
         }
     }
@@ -1627,8 +1631,14 @@ impl Memory for DebuggeeMemory<'_> {
         if let Some(live) = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| MemoryError(e.to_string()))? {
             return Ok(Value::Obj(self.intern(&live)));
         }
-        let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules)
-            .map_err(|e| MemoryError(e.to_string()))?;
+        let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules).map_err(|e| {
+            // A throw in the body (`m.Value` with no value, `n / 0`) is the program's
+            // exception, raised by the interpreter where the delegate was invoked.
+            if let crate::Error::Thrown(t) = &e {
+                self.lambda_threw = Some(t.type_name.clone());
+            }
+            MemoryError(e.to_string())
+        })?;
         // A decimal answer goes back as the struct the delegate's `decimal` return is,
         // the layout the program's own decimals have (`prices.Select(p => p * 2)`).
         if let CsValue::Decimal(d) = &value {
@@ -1640,6 +1650,10 @@ impl Memory for DebuggeeMemory<'_> {
                 value.ty().name()
             ))
         })
+    }
+
+    fn delegate_threw(&mut self) -> Option<String> {
+        self.lambda_threw.take()
     }
 
     /// Which body a `callvirt` reaches: the most derived override of the named method.

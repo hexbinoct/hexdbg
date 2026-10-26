@@ -555,4 +555,12 @@ pub trait Memory {
 
     /// Back into the AST evaluator, for a lambda the interpreter was handed.
     fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, Self::Error>;
+
+    /// Whether the failure [`Memory::invoke_delegate`] just returned was the lambda's body
+    /// *throwing* (`m => m.Value > 4` over a null `int?` is the runtime's
+    /// InvalidOperationException), and of which type: the interpreter then raises it as the
+    /// program would, rather than failing. Taken once; `None` for any other failure.
+    fn delegate_threw(&mut self) -> Option<String> {
+        None
+    }
 }

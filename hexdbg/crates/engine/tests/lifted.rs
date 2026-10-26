@@ -141,7 +141,12 @@ fn a_nullable_lambda_parameter_is_lifted() {
         ("maybes.Where(m => m.HasValue).Count()", Ok(("2", "int"))),
         ("maybes.Where(m => m.HasValue && m.Value > 4).Count()", Ok(("1", "int"))),
         // The program's own answer is the throw.
-        ("maybes.Where(m => m.Value > 4).Count()", Err("Nullable object must have a value.")),
+        // A throw in the lambda's body is raised where the delegate was invoked
+        // (`cil::Memory::delegate_threw`), so the whole expression threw, as in the program.
+        (
+            "maybes.Where(m => m.Value > 4).Count()",
+            Ok(("'maybes.Where(m => m.Value > 4).Count()' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException")),
+        ),
     ];
     for mode in ["onRequest", "always"] {
         Stop::at("Linq", "linq", mode).check(rows, mode);
