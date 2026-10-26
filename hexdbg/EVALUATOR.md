@@ -4204,7 +4204,9 @@ netcoredbg#239.
    t.Next.Start).Last()` is refused "'t.Next.Start' is a 'System.DateTime'" before its throw is
    reached; the computed-copy
    answer off -- `trips.Select(t => t.Start.Date).Last()` refused). The throw shortcut off
-   changes no answer (the fold raises the same throw), as said above.
+   changes no answer (the fold raises the same throw), as said above. `cargo test --release
+   --no-fail-fast` **547** green in the full run (none failed, warning-free), on this branch
+   (`196f68b` and these commits).
 
 ## 9. Kick-off checklist, 2026-09-11
 
