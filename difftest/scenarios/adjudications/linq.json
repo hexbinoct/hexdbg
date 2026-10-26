@@ -3840,6 +3840,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "74ab1980624dbd24": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "7516bc05da35b14d": {
       "left": "<absent>",
       "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
@@ -5015,6 +5023,14 @@
       "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "97109d532d7ab31c": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Where(p => p > 2).Max().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "97115aae4501cc0d": {
       "left": "False",
@@ -7157,6 +7173,14 @@
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Count(n => n > 3).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "d662c286d4f0358e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.prices.Select(p => p * 2).Sum().presentationHint",
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
