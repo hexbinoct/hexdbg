@@ -412,6 +412,48 @@ pub(super) fn evaluate_as_value_from(
     })
 }
 
+/// [`evaluate_as_value_from`] for a lambda parameter held as a **struct copy** (2026-10-26):
+/// `d.Year` on a `DateTime`, `s.X` and `s.Total` on a user's struct, `s.Dot(s)`. Every chain
+/// shape is taken here, plain members included, because a copy has no live value for the
+/// member walk to start from: the copy's own walk reads a field from the copy and a property
+/// through its getter interpreted against it ([`super::getter::copy_member`]), and a call binds
+/// on the copy's type with the copy as its receiver, as for a struct a call computed. A chain
+/// that ends at a struct (a copy, or one the program holds) is refused with the member walk's
+/// sentence, because the fold cannot hold one.
+pub(super) fn evaluate_as_value_from_copy(
+    copy: &values::StructCopy,
+    root_name: &str,
+    tree: &Expr,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Option<Result<CsValue>> {
+    let mut links = Vec::new();
+    let root = walk(tree, &mut links)?;
+    links.reverse();
+    if links.is_empty() || !matches!(&root, Root::Name { name, type_args } if name == root_name && type_args.is_empty()) {
+        return None;
+    }
+    let text = tree.span.slice(source).unwrap_or_default();
+    Some(match continue_chain(Carried::Copy(copy.clone()), links, None, source, frame, modules) {
+        Ok(Carried::Live(v)) if super::primitive_of(&v, modules, frame).is_none() => Err(Error::Message(super::not_a_primitive(text, &v, frame, modules))),
+        Ok(Carried::Copy(inner)) => Err(Error::Message(format!(
+            "'{text}' is a '{}', and a lambda's body is evaluated only when it comes to a C# primitive",
+            inner.type_name
+        ))),
+        other => as_value(other, frame, modules),
+    })
+}
+
+/// An operator in a lambda's body over a parameter held as a struct copy -- `d > dates[0]`
+/// on a `DateTime` -- as the C# value it answers: the operator the operand types declare
+/// (C# §12.4.4), bound and interpreted by [`user_operator`] exactly as for two locals, the
+/// copy passed as the argument it is (2026-10-26). `None` where the expression is not an
+/// operator over a program type.
+pub(super) fn operator_as_value(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<CsValue>> {
+    Some(as_value(user_operator(tree, source, frame, modules)?, frame, modules))
+}
+
 /// Whether the chain hangs off the plain name `name`: `p.Name.StartsWith('B')` is rooted at
 /// `p`; `Calc()`, `7.ToString()` and `p<int>.M()` are rooted at nothing a lambda parameter
 /// could be.
@@ -3126,6 +3168,9 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
                         arg.name, arg.type_name
                     ))),
                     (None, Some(value)) => Ok(computed_argument(value.clone(), false, modules)),
+                    // A struct copy (2026-10-26) is passed on as the copy it is, as a struct a
+                    // call computed is: `d > dates[0]`'s operator, `s.Dot(s)`'s argument.
+                    (None, None) if arg.copy.is_some() => Ok(copy_arg(arg.copy.clone().expect("checked just above"), modules)),
                     (None, None) => Err(Error::Message(format!(
                         "'{}' is this lambda's parameter and holds a '{}' the evaluation has neither as a C# primitive nor as a value in the program, so it is not passed on",
                         arg.name, arg.type_name
@@ -3147,10 +3192,11 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
         }
         if let Some(chain) = chain_of(expr) {
             if rooted_at(&chain, &arg.name) {
-                let start = match (&arg.live, &arg.value) {
-                    (Some(live), _) => Carried::Live(live.clone()),
-                    (None, Some(value)) => Carried::Computed(value.clone()),
-                    (None, None) => return None,
+                let start = match (&arg.live, &arg.value, &arg.copy) {
+                    (Some(live), _, _) => Carried::Live(live.clone()),
+                    (None, Some(value), _) => Carried::Computed(value.clone()),
+                    (None, None, Some(copy)) => Carried::Copy(copy.clone()),
+                    (None, None, None) => return None,
                 };
                 return Some(match continue_chain(start, chain.links, None, source, frame, modules) {
                     Ok(Carried::Live(value)) => argument_of_value(value, false, frame, modules),

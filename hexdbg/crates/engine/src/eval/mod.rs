@@ -712,6 +712,10 @@ pub(super) struct LambdaArg {
     pub(super) live: Option<ComPtr<ICorDebugValue>>,
     /// What a refusal calls the value's type: `'Linq.Person'`.
     pub(super) type_name: String,
+    /// The third reading (2026-10-26): a struct the program passed by value -- a
+    /// `DateTime`, a user's struct -- as the copy the interpretation holds, read through
+    /// its members as any struct copy is (`getter::copy_member`) and passed on as one.
+    pub(super) copy: Option<values::StructCopy>,
 }
 
 /// M5: the body of a lambda the user wrote, with its parameters bound to the values the
@@ -760,6 +764,11 @@ impl Leaves for LambdaLeaves<'_> {
                     if let Some(operand) = lifted_parameter(arg) {
                         return Ok(operand);
                     }
+                    // A struct copy is no C# primitive: handed back, so an operator over it is
+                    // the one its type declares (`evaluate_lambda_body`, 2026-10-26).
+                    if arg.value.is_none() && arg.copy.is_some() {
+                        return Err(FoldError::NotPrimitive);
+                    }
                     // Never a constant, for `DebuggeeLeaves`' own reason: it came out of a
                     // running program, so no implicit constant conversion applies to it.
                     return match &arg.value {
@@ -797,6 +806,18 @@ impl Leaves for LambdaLeaves<'_> {
         }
         let frame = self.inner.frame;
         let modules = self.inner.modules;
+        // A struct copy (2026-10-26): every chain from it is the copy's own walk -- a field
+        // from the copy, a property's getter and a call interpreted against it.
+        if let (None, None, Some(copy)) = (&arg.live, &arg.value, &arg.copy) {
+            return match binder::evaluate_as_value_from_copy(copy, root, expr, self.inner.text, frame, modules) {
+                Some(Ok(value)) => Ok(Operand::live(value)),
+                Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
+                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                None => Err(FoldError::Leaf(format!(
+                    "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
+                ))),
+            };
+        }
         // Not a plain chain of members and literal indexes: a call somewhere in it, an
         // index by an expression, a `?.`. The binder's shape, walked from the bound value;
         // an argument that names a parameter is the scope's (`LambdaScope`), which the
@@ -1039,10 +1060,30 @@ pub(super) fn evaluate_lambda_body(
         Ok(operand) => Ok(operand.value),
         Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
-        Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(
-            "the body of this lambda is not an expression this evaluator folds".into(),
-        )),
+        // An operator over a parameter held as a struct copy -- `d > dates[0]` -- is the one
+        // its type declares, bound and run as for two locals (2026-10-26).
+        Err(fold::FoldError::NotPrimitive) => match binder::operator_as_value(body, text, frame, modules) {
+            Some(Ok(value)) => Ok(value),
+            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(not_folded(body, &visible)),
+            Some(Err(e)) => Err(e),
+            None => Err(not_folded(body, &visible)),
+        },
     }
+}
+
+/// Why a lambda body the fold handed back is not evaluated: a body that *is* a parameter held
+/// as a struct copy names it (handing a struct back to the program's code is not built);
+/// anything else keeps the sentence it had.
+fn not_folded(body: &Expr, bindings: &[LambdaArg]) -> Error {
+    if let ExprKind::Ident { name, type_args } = &unparenthesised(body).kind {
+        if let Some(arg) = bindings.iter().find(|a| &a.name == name && a.copy.is_some()).filter(|_| type_args.is_empty()) {
+            return Error::Unsupported(format!(
+                "this lambda answers its parameter '{name}', a '{}' held as a copy, and handing a struct back to the program's code is not built yet",
+                arg.type_name
+            ));
+        }
+    }
+    Error::Unsupported("the body of this lambda is not an expression this evaluator folds".into())
 }
 
 /// The object a lambda body comes to, when it is a chain of members and literal indexes
@@ -1823,6 +1864,7 @@ mod tests {
             value: Some(CsValue::Int(n)),
             live: None,
             type_name: "int".into(),
+            copy: None,
         };
         let seen = |text: &str| -> Vec<(String, Option<CsValue>)> {
             LambdaScope::visible(text).into_iter().map(|a| (a.name, a.value)).collect()
