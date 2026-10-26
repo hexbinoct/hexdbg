@@ -89,7 +89,19 @@
     "nums.Where(n => n > 100).Sum()",
     "nums.Select(n => 10 / (n - n)).First()",
     "nums.Where(n => n > 100).Max()",
-    "nums.Where(n => n > 100).Average()"
+    "nums.Where(n => n > 100).Average()",
+    "Array.FindIndex(prices, p => p > 2)",
+    "Array.FindIndex(words, w => w.Length > 3)",
+    "prices.Select(p => p.ToString()).First()",
+    "nums.Select(n => n.ToString()).Last()",
+    "dates.FindIndex(d => d.Year == 2025)",
+    "dates.FindIndex(d => d > dates[0])",
+    "spots.FindIndex(s => s.X > 3)",
+    "spots.FindIndex(s => s.Total == 11)",
+    "spots.FindIndex(s => s.Dot(s) > 50)",
+    "spots.FindIndex(s => s > spots[0])",
+    "spots.Where(s => s.X > 3).Sum(s => s.Y)",
+    "dates.Select(d => d.Month).Sum()"
   ],
   "arms": [
     {

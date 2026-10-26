@@ -329,7 +329,7 @@ fn a_lambda_whose_body_throws_is_a_throw_on_the_wire() {
     let r = dap.evaluate(frame, expression, "watch");
     assert_throw(&r, expression, "System.DivideByZeroException");
     assert_eq!(r["body"]["variablesReference"], 0, "raised by the evaluation, so no object: {r}");
-    assert_refusal(&dap.evaluate(frame, "youngest.Apply(p => p.Age / (p.Age - 27))", "watch"), "the program would have handled this");
+    assert_refusal(&dap.evaluate(frame, "youngest.Apply(p => p.Age / (p.Age - 27))", "watch"), "the lambda failed inside a try block");
 }
 
 /// The rows of a `variables` request on `reference`.

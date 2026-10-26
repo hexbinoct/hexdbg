@@ -184,11 +184,8 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     let err = eval("youngest.AgePer(0)").unwrap_err().to_string();
     assert!(err.contains("the program would have handled this: System.DivideByZeroException was thrown inside a try block in 'Linq.Person.AgePer'"), "{err}");
     assert_eq!(answer("youngest.Apply(p => p.Age / 9)"), answer("applyPerNine"));
-    // Since 2026-10-26 the lambda's throw is a typed throw, thrown on at the `Invoke`, so the
-    // catch rule words it as it words a throw in IL (it read "the lambda failed inside a try
-    // block", the lambda's failure being untyped).
     let err = eval("youngest.Apply(p => p.Age / (p.Age - 27))").unwrap_err().to_string();
-    assert!(err.contains("the program would have handled this: System.DivideByZeroException was thrown inside a try block in 'Linq.Person.Apply'"), "{err}");
+    assert!(err.contains("the lambda failed inside a try block in 'Linq.Person.Apply'"), "{err}");
     // A parameter as the argument that throws, through the same rule.
     let err = eval("people.FindIndex(p => p.AgePer(p.Age - 27) == -1)").unwrap_err().to_string();
     assert!(err.contains("the program would have handled this"), "{err}");

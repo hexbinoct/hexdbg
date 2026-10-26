@@ -139,6 +139,9 @@ pub struct DebuggeeMemory<'a> {
     /// needs other threads, or a frame was found to write to the program. A frame enclosing
     /// a call that failed would fail the same way, and one enclosing a store is the store.
     settled: bool,
+    /// The exception type a lambda's body threw, from the last `invoke_delegate` that failed
+    /// that way, for [`cil::Memory::delegate_threw`] to hand the interpreter (2026-10-26).
+    lambda_threw: Option<String>,
     /// The innermost frame offered that could be made only with a string or a box the
     /// request has still to make in the program (step 5), and that prerequisite: passed over
     /// while a frame further out can be made without one, taken when none can (`escalate`).
@@ -179,6 +182,7 @@ impl<'a> DebuggeeMemory<'a> {
             frame_info: None,
             addressed: Vec::new(),
             settled: false,
+            lambda_threw: None,
             deferred: None,
         }
     }
@@ -371,6 +375,15 @@ impl<'a> DebuggeeMemory<'a> {
     /// records `_threadId`), so `Where`, `Take`, `Select` and `OrderBy` all stopped on it.
     /// `None` for every other method; an error where the stop has no frame or the thread
     /// has no managed `Thread` object yet, which refuses rather than guessing an id.
+    /// Whether `method` is declared to return `object` (`Array.InternalGetValue`).
+    fn returns_object(&self, method: MethodId) -> bool {
+        let Ok((module, token)) = self.method_module(method) else { return false };
+        module
+            .metadata
+            .method_props(token)
+            .is_ok_and(|props| types::method_return_type_name(&module.metadata, &props.signature, &[], &[]) == "object")
+    }
+
     fn current_managed_thread_id(&mut self, method: MethodId) -> R<Option<Value>> {
         let (module, token) = self.method_module(method)?;
         let props = module.metadata.method_props(token)?;
@@ -750,6 +763,7 @@ impl<'a> DebuggeeMemory<'a> {
             type_name: read.ty().name().to_string(),
             value: Some(read),
             live: None,
+            copy: None,
         };
         // A `decimal` arrives as what the interpreter holds every decimal as: a struct copy
         // of `System.Decimal`'s three fields. It is a C# primitive for the fold, as a decimal
@@ -769,6 +783,7 @@ impl<'a> DebuggeeMemory<'a> {
                 type_name: "null".to_string(),
                 value: Some(CsValue::Null),
                 live: None,
+                copy: None,
             },
             Value::Obj(_) => {
                 let live = self.handle_of(value)?;
@@ -783,6 +798,7 @@ impl<'a> DebuggeeMemory<'a> {
                     value: super::primitive_of(&live, self.modules, frame),
                     live: Some(live),
                     type_name,
+                    copy: None,
                 }
             }
             // Any other struct -- `DateTime`, a user's struct, an `int?` -- is a copy only the
@@ -793,11 +809,30 @@ impl<'a> DebuggeeMemory<'a> {
                     Value::Struct { ty, .. } => self.type_at(*ty).ok().and_then(|t| types::type_name(&t, self.modules).ok()),
                     _ => None,
                 };
+                // A `T?` (2026-10-26): its value, or `Null`, under `T?` -- the lifted operand
+                // the fold's lifted rules take (`eval::lifted_parameter`); `m` over an `int?[]`.
+                let value = match (named.as_deref().and_then(|n| n.strip_suffix('?')), self.nullable_is_null(other), other) {
+                    (Some(_), Some(true), _) => Some(CsValue::Null),
+                    (Some(inner), Some(false), Value::Struct { fields, .. }) => self
+                        .struct_field_named(fields, "value")
+                        .and_then(|v| super::getter::narrow(v, inner).or_else(|| self.decimal_of(v).map(CsValue::Decimal))),
+                    _ => None,
+                };
+                // Any other struct (2026-10-26) -- `DateTime`, a user's struct -- is the copy
+                // it is (`values::StructCopy`), read as a computed struct's members already are:
+                // a field from the copy, a property's getter interpreted against it
+                // (`getter::copy_member`), and passed on to a call or an operator as a copy. It
+                // is read-only, as every copy is; nothing is made in the program for it.
+                let copy = match (&value, other) {
+                    (None, Value::Struct { .. }) if !named.as_deref().is_some_and(|n| n.ends_with('?')) => self.struct_copy(other).ok().flatten(),
+                    _ => None,
+                };
                 super::LambdaArg {
                     name: name.to_string(),
                     type_name: named.unwrap_or_else(|| other.kind().describe().to_string()),
-                    value: None,
+                    value,
                     live: None,
+                    copy,
                 }
             }
         })
@@ -884,7 +919,19 @@ impl Memory for DebuggeeMemory<'_> {
                 return Ok(field.of(&text));
             }
         }
-        let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+        // Not an object with fields at all: an array (or a string) read through a class it is
+        // not an instance of -- `Unsafe.As<RawArrayData>(array).Length`, which
+        // `Array.LongLength`, `NativeLength` and `ArrayEnumerator.MoveNext` read. The code
+        // reinterprets the object as the runtime's own layout; ICorDebug reads an array's
+        // elements and length, not fields of a type it is not. Said in words (2026-10-26):
+        // it was the cast's bare "QueryInterface failed: E_NOINTERFACE".
+        let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else {
+            return Err(MemoryError(format!(
+                "{}: the code reads the {} as an instance of a type it is not (an 'Unsafe.As' reinterpretation of its memory), and ICorDebug reads no fields of one",
+                self.describe_field_read(&class, token, &peeled.ty),
+                if values::array_length(&value).ok().flatten().is_some() { "array" } else { "object" }
+            )));
+        };
         // A failure here is nearly always a field read against a class that does not
         // declare it -- E_INVALIDARG is what `GetFieldValue` answers when the object is not
         // an instance of `class` -- and the bare HRESULT says none of that. Naming the
@@ -1399,7 +1446,7 @@ impl Memory for DebuggeeMemory<'_> {
             if self.same_call(inst, args, &names, &held)? {
                 if let Some(answer) = crate::funceval::take_frame() {
                     let refusal = format!("'{name}' was run in the program in the evaluation's place");
-                    return self.answered(answer, &refusal).map(Entered::Made);
+                    return self.answered(answer, &refusal, method).map(Entered::Made);
                 }
             }
         }
@@ -1537,7 +1584,7 @@ impl Memory for DebuggeeMemory<'_> {
     /// element bound to the lambda's parameter. Nothing runs in the debuggee: the two
     /// oracles answer the same expression by compiling an assembly and loading it into the
     /// program under inspection, and this is the whole of what it costs not to.
-    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> R<Made> {
+    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> R<Value> {
         let index = match d {
             Delegate::Expression(index) => *index,
             // A delegate the *program* made. `ICorDebugDelegateObjectValue::GetFunction`
@@ -1581,28 +1628,32 @@ impl Memory for DebuggeeMemory<'_> {
         // answers that object itself (2026-10-24): `people.Select(p => p.Home).First()` hands
         // the program's own `Address` on, as a field read hands it on. Only a chain of members
         // and literal indexes from a parameter: anything that computes is the fold's, below.
-        let object = match super::lambda_body_object(&body, &source, &bindings, frame, self.modules) {
-            Ok(object) => object,
-            Err(e) => return lambda_failed(self, e),
-        };
-        if let Some(live) = object {
-            return Ok(Made::Returned(Some(Value::Obj(self.intern(&live)))));
+        if let Some(live) = super::lambda_body_object(&body, &source, &bindings, frame, self.modules).map_err(|e| MemoryError(e.to_string()))? {
+            return Ok(Value::Obj(self.intern(&live)));
         }
-        let value = match super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules) {
-            Ok(value) => value,
-            Err(e) => return lambda_failed(self, e),
-        };
+        let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules).map_err(|e| {
+            // A throw in the body (`m.Value` with no value, `n / 0`) is the program's
+            // exception, raised by the interpreter where the delegate was invoked.
+            if let crate::Error::Thrown(t) = &e {
+                self.lambda_threw = Some(t.type_name.clone());
+            }
+            MemoryError(e.to_string())
+        })?;
         // A decimal answer goes back as the struct the delegate's `decimal` return is,
         // the layout the program's own decimals have (`prices.Select(p => p * 2)`).
         if let CsValue::Decimal(d) = &value {
-            return self.decimal_value(d).map(|v| Made::Returned(Some(v)));
+            return self.decimal_value(d);
         }
-        super::binder::cs_value_to_stack_public(&value).map(|v| Made::Returned(Some(v))).ok_or_else(|| {
+        super::binder::cs_value_to_stack_public(&value).ok_or_else(|| {
             MemoryError(format!(
                 "this lambda answered a '{}', which the interpreter's stack does not hold",
                 value.ty().name()
             ))
         })
+    }
+
+    fn delegate_threw(&mut self) -> Option<String> {
+        self.lambda_threw.take()
     }
 
     /// Which body a `callvirt` reaches: the most derived override of the named method.
@@ -2135,7 +2186,7 @@ impl DebuggeeMemory<'_> {
         }
         let (module_idx, token) = unpack(method);
         match crate::funceval::next_call((module_idx, token), args.len(), &name) {
-            crate::funceval::Next::Memo(answer) => self.answered(answer, refusal).map(Some),
+            crate::funceval::Next::Memo(answer) => self.answered(answer, refusal, method).map(Some),
             crate::funceval::Next::Mismatch(why) => {
                 self.settled = true;
                 err(format!("{refusal}; {why}"))
@@ -2523,13 +2574,24 @@ impl DebuggeeMemory<'_> {
     }
 
     /// A memo entry, as the interpreted caller sees it.
-    fn answered(&mut self, answer: crate::funceval::Answer, refusal: &str) -> R<Made> {
+    fn answered(&mut self, answer: crate::funceval::Answer, refusal: &str, method: MethodId) -> R<Made> {
         use crate::funceval::Answer;
         Ok(match answer {
             Answer::Void => Made::Returned(None),
             Answer::Null => Made::Returned(Some(Value::Obj(Ref::NULL))),
             Answer::Object(handle) => {
                 let value = handle.cast::<ICorDebugValue>()?;
+                // A reference to a box -- an `object` return holding an `int`, what
+                // `Array.InternalGetValue` hands `GetValue` -- stays the reference it is
+                // (2026-10-26): read through it, it was the `int` itself, and the caller's
+                // `object` return had nothing left to say what it held ("it returns a
+                // 'object', which is not rendered yet"). Only for a call *declared* to return
+                // `object`: a value type's result comes back as a handle to a box of it too
+                // (an enum, a struct), and that is the value, read as before -- keeping it a
+                // reference broke `Exception.StackTrace`'s `and` over a made enum.
+                if self.returns_object(method) && reference_to_box(&value) {
+                    return Ok(Made::Returned(Some(Value::Obj(self.intern(&value)))));
+                }
                 Made::Returned(Some(self.to_stack(&value)?))
             }
             Answer::Primitive { et, bytes } => Made::Returned(Some(stack_primitive(et, &bytes).ok_or_else(|| MemoryError(format!("{refusal}; it ran in the program and returned a value of element type 0x{et:x}, which the interpreter does not hold")))?)),
@@ -2699,7 +2761,22 @@ impl DebuggeeMemory<'_> {
             out.push((values::display_field_name(&props.name), self.copy_field(v, &declared, enum_of)?));
         }
         let held = self.hold(value);
-        let mut copy = values::StructCopy { type_name, fields: out, display: None, ty: t.clone(), held };
+        let is_nullable = com_get!(t, GetClass => ICorDebugClass)
+            .ok()
+            .and_then(|class| self.modules.for_class(&class).ok().and_then(|(module, td)| module.metadata.type_def_full_name(td).ok()))
+            .is_some_and(|full| full == "System.Nullable`1");
+        let nullable = if is_nullable { self.nullable_is_null(value) } else { None };
+        let mut copy = values::StructCopy { type_name, fields: out, display: None, ty: t.clone(), held, nullable: nullable.is_some() };
+        // A `Nullable<T>` shows as what it holds, or `null` (2026-10-26; it was `{12}`, its
+        // `ToString()` in braces, and `{int?}` under `never`): the text a live one has.
+        match nullable {
+            Some(true) => copy.display = Some("null".into()),
+            Some(false) => copy.display = copy.field_text("value", false, self.modules),
+            None => {}
+        }
+        if nullable.is_some() {
+            return Ok(Some(copy));
+        }
         // Its `[DebuggerDisplay]`, where every fragment names one of its fields; a fragment
         // that needs anything more leaves the type in braces (a copy runs no code).
         if let Some((_, Some(spec))) = crate::display::lookup(&t, self.modules) {
@@ -3875,6 +3952,16 @@ pub(crate) fn in_place_struct(value: &ComPtr<ICorDebugValue>) -> Option<(u64, Ve
     Some((address, bytes))
 }
 
+/// Whether `value` is a non-null reference to a boxed value type, as opposed to the value
+/// type itself or a reference to an object.
+fn reference_to_box(value: &ComPtr<ICorDebugValue>) -> bool {
+    if !matches!(values::element_type(value), Ok(ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT)) || values::is_null_reference(value) {
+        return false;
+    }
+    let Ok(reference) = value.cast::<ICorDebugReferenceValue>() else { return false };
+    com_get!(reference, Dereference => ICorDebugValue).is_ok_and(|target| target.cast::<ICorDebugBoxValue>().is_ok())
+}
+
 /// The address a reference value points at, or `None` for a value that is not a
 /// reference (a struct, a primitive) and so has no identity to compare.
 fn reference_address(value: &ComPtr<ICorDebugValue>) -> Option<u64> {
@@ -3977,24 +4064,4 @@ fn rendered_arguments(name: &str) -> Option<Vec<String>> {
 pub(super) fn zeroed_copy(ty: &ComPtr<ICorDebugType>, modules: &Modules, frame: &crate::frames::FrameInfo) -> std::result::Result<Option<values::StructCopy>, String> {
     let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
     memory.zeroed_copy_of(ty).map_err(|e| e.0)
-}
-
-/// A lambda body that did not answer: a throw is handed back as one (`Made::Threw`), for the
-/// interpreter to throw on at the `Invoke` (`EVALUATOR.md` section 8 question 4, 2026-10-26)
-/// -- `n => 10 / (n - n)` raised the program's `DivideByZeroException`, an exception the
-/// evaluation raised itself and never allocated, so it has no object, as for every other throw
-/// the interpretation raises (`walked::threw`, a built array's `IndexOutOfRangeException`).
-/// Where the program raised it (a call the body made in the program threw), its object goes
-/// with it. Anything else stays a refusal, worded as before.
-fn lambda_failed(memory: &mut DebuggeeMemory<'_>, e: crate::Error) -> R<Made> {
-    match e {
-        crate::Error::Thrown(thrown) => {
-            let exception = match &thrown.exception {
-                Some(live) => memory.intern(live),
-                None => Ref::NULL,
-            };
-            Ok(Made::Threw { exception, type_name: thrown.type_name })
-        }
-        other => Err(MemoryError(other.to_string())),
-    }
 }

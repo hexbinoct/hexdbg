@@ -1,18 +1,43 @@
 # Resume here
 
-## Cloud session, 2026-10-26 (linux-x64) -- in progress
+## Cloud session, 2026-10-26 (linux-x64) -- start here
 
 Branch `ccr-dd15b025-18p34d`, off `main` at `796e76d` (the Mac branch merged as PR #3).
-**Windows is deferred** by the user ("some day"); the fourteen questions wait.
-**Decided by the user 2026-10-26** (wip/throws' open questions):
-- **A breakpoint condition that throws behaves as vsdbg's does.**
-- **difftest records `presentationHint`** (the rows it re-opens are triaged per class).
+**Windows is deferred** by the user ("some day"); the fourteen questions below wait.
+**Decided by the user 2026-10-26** (wip/throws' open questions): **a breakpoint condition that
+throws behaves as vsdbg's does** (it stops and says what the condition threw; Microsoft's
+"Use the right type of breakpoint" page, and vscode-csharp#2683 for the Debug Console line), and
+**difftest records `presentationHint`**.
 
-**Under way, three agents in parallel:** (a) take `wip/throws-2026-10-25/` onto `main` with the
-two decisions above and its follow-ups (`walked::threw` typed, `SwitchExpressionException` as a
-throw); (b) the four binder defects ("Found 2026-10-25" below); (c) `Object.GetType()` on an
-object the interpretation built (question 14), for `Sum`/`Max`/`Min`/`Average` over an iterator.
-Then a linux-x64 run8 on the merged binary (linux-x64 has not had a whole-suite run since run7).
+**Merged today, each by an agent in its own worktree, each with tests that fail with it off:**
+- **A throw answered as a throw** (`wip/throws-2026-10-25` taken onto `main`): `success: true`,
+  `'<expr>' threw an exception of type 'X'`, `failedEvaluation`, the exception expandable; typed
+  throws for a failed reference cast, an empty-sequence `Max`, a `switch` with no arm
+  (`SwitchExpressionException`), a built array's index past its end; a throwing breakpoint
+  condition names its throw; `binder::through_type` keeps the uninitialised-static doubt.
+  difftest captures `presentationHint` (six new negative controls); ~690 entries triaged in ten
+  classes, 287 superseded entries pruned by rule against fresh captures (difftest/README.md, "A
+  throw answered as a throw, and `presentationHint` in the capture").
+- **The four binder defects** plus nullable inference: boxing in argument conversion
+  (`Id<object>(7)` is 7, boxed in the interpreter), casts to reference types (`Root::Cast`,
+  CS0030 in the compiler's words), `System.Array`'s members on an array, member lookup by the
+  static type (`iterator.Current` is 7), `int?` type-argument inference; a wrong answer fixed on
+  the way (`numbers is IList<int>` was false).
+- **`Object.GetType()` on a built object** (question 14 as decided): `Sum`/`Max`/`Min`/`Average`
+  over `Where`/`Select`/`Take`/`Skip` for int, long, double, decimal; static abstract interface
+  members dispatched (`IMinMaxCalc<T>.Compare`).
+- **A decimal lambda parameter** read as the decimal it is (`prices.Where(p => p > 2).Sum()` 12.25).
+
+**run8 on linux-x64: 45 of 45 green** on `36075b8` (the throw work, binder, GetType, decimal merged; ~27 min under two agents' load, no re-run needed) -- the first linux-x64 whole-suite run since run7. Dump not kept (scratch).
+**Numbers on the merged tree (`36075b8`):** `cargo test --release` **528** green (two failed in
+the full run -- `children` timing, `procs` with no `vscode-smoke/debuggee` built -- and passed
+alone); `linq` green live; the throw agent's tree: vscode-smoke **238/238**, `test_diffing` 208.
+
+**Questions added today (none blocks):** (a) vsdbg also writes a failed condition to the Debug
+Console; hexdbg says it only on the breakpoint -- add the console line? (b) a throw's `type` is the
+exception's alone; vsdbg's reads `int {System.Exception}`. (c) delete `wip/throws-2026-10-25/` now
+it has landed? (d) `OrderBy(..).Max()`: answer `ceq` of a lambda the expression wrote against a
+program delegate as `false` (it can never be the same object)? It unlocks aggregates after OrderBy.
 
 ## Mac session, 2026-10-25 (osx-arm64, and linux-arm64 in Docker) -- start here
 

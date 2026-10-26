@@ -151,6 +151,27 @@ public static class Program
         var emptySum = nums.Where(n => n > 100).Sum();
         var emptyMax = Thrown(() => nums.Where(n => n > 100).Max());
         var emptyAverage = Thrown(() => nums.Where(n => n > 100).Average());
+        // Generic method type INFERENCE with a lambda (2026-10-26, C# 12.6.3): T from a T[]
+        // argument, then the lambda checked against Predicate<T>; and TResult from the return
+        // type of a call in the lambda's body (output type inference).
+        var pricesIndexOver2 = Array.FindIndex(prices, p => p > 2);
+        var wordsIndexOver3 = Array.FindIndex(words, w => w.Length > 3);
+        var pricesFirstText = prices.Select(p => p.ToString()).First();
+        var numsLastText = nums.Select(n => n.ToString()).Last();
+        // STRUCT lambda parameters (2026-10-26): a DateTime and a user's struct reach the
+        // lambda as a copy only the evaluation holds. A member is read through the copy (a
+        // field, a computed property's getter run against it), a call binds on the copy, and an
+        // operator between two of them is the one the type declares.
+        var dates = new List<DateTime> { new(2025, 3, 9), new(2024, 5, 1), new(2026, 1, 2) };
+        var spots = new List<Spot> { new(1, 2), new(6, 1), new(4, 7) };
+        var dateIndex2025 = dates.FindIndex(d => d.Year == 2025);
+        var dateIndexAfterFirst = dates.FindIndex(d => d > dates[0]);
+        var spotIndexXOver3 = spots.FindIndex(s => s.X > 3);
+        var spotIndexTotal11 = spots.FindIndex(s => s.Total == 11);
+        var spotIndexDot = spots.FindIndex(s => s.Dot(s) > 50);
+        var spotIndexBeyond = spots.FindIndex(s => s > spots[0]);
+        var spotsWideYSum = spots.Where(s => s.X > 3).Sum(s => s.Y);
+        var datesMonthSum = dates.Select(d => d.Month).Sum();
 
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
@@ -175,7 +196,13 @@ public static class Program
                           $"pricesWhereMax={pricesWhereMax} pricesWhereAverage={pricesWhereAverage} " +
                           $"pricesDoubledSum={pricesDoubledSum} maybesSum={maybesSum} " +
                           $"maybesMax={maybesMax} maybesNoneMax={maybesNoneMax} emptySum={emptySum} " +
-                          $"emptyMax={emptyMax} emptyAverage={emptyAverage}"); // BREAK: linq
+                          $"emptyMax={emptyMax} emptyAverage={emptyAverage} " +
+                          $"pricesIndexOver2={pricesIndexOver2} wordsIndexOver3={wordsIndexOver3} " +
+                          $"pricesFirstText={pricesFirstText} numsLastText={numsLastText} " +
+                          $"dateIndex2025={dateIndex2025} dateIndexAfterFirst={dateIndexAfterFirst} " +
+                          $"spotIndexXOver3={spotIndexXOver3} spotIndexTotal11={spotIndexTotal11} " +
+                          $"spotIndexDot={spotIndexDot} spotIndexBeyond={spotIndexBeyond} " +
+                          $"spotsWideYSum={spotsWideYSum} datesMonthSum={datesMonthSum}"); // BREAK: linq
     }
 
     /// <summary>What a call threw, as the expected value for an expression that throws.</summary>
@@ -195,6 +222,19 @@ public static class Program
 public sealed class Address(string city)
 {
     public string City = city;
+}
+
+/// <summary>A user's struct for a lambda parameter held as a copy: an auto-property (a
+/// backing field), a plain field, a computed property, a method taking another of itself, and
+/// an operator.</summary>
+public readonly struct Spot(int x, int y)
+{
+    public int X { get; } = x;
+    public readonly int Y = y;
+    public int Total => X + Y;
+    public int Dot(Spot other) => X * other.X + Y * other.Y;
+    public static bool operator >(Spot a, Spot b) => a.Total > b.Total;
+    public static bool operator <(Spot a, Spot b) => a.Total < b.Total;
 }
 
 public sealed class Person(string name, int age, Address home)

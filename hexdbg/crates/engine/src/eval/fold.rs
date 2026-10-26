@@ -89,6 +89,9 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 }
             }
             let value = fold(operand, leaves)?;
+            if value.lifted {
+                return lifted_unary(*op, &value);
+            }
             Ok(Operand::computed(primitive::unary(*op, &value)?, value.constant))
         }
 
@@ -111,8 +114,12 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 return Err(FoldError::Leaf(format!("Operator '{}' is ambiguous on operands 'default' and 'default'", op.text())));
             }
             let (known, written_left) = if is_default_literal(left) { (fold(right, leaves)?, false) } else { (fold(left, leaves)?, true) };
-            let zero = default_operand(known.ty())?;
+            // Against a `T?` the literal is a `T?`'s default: no value (`someInt == default`).
+            let zero = if known.lifted { Operand::nullable(None, known.ty()) } else { default_operand(known.ty())? };
             let (a, b) = if written_left { (known, zero) } else { (zero, known) };
+            if a.lifted || b.lifted {
+                return lifted_binary(*op, &a, &b);
+            }
             let constant = a.constant && b.constant;
             Ok(Operand::computed(primitive::binary(*op, &a, &b)?, constant))
         }
@@ -123,6 +130,12 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             let short_circuits = matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr)
                 && a.value == CsValue::Bool(*op == BinaryOp::LogicalOr);
             let b = fold(right, leaves);
+            // `&&` and `||` are not lifted (§12.4.8 lists neither): over a `bool?` they are
+            // CS0019, whichever side it is on and however little the right side is needed.
+            if matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr) && (a.lifted || matches!(&b, Ok(r) if r.lifted)) {
+                let right = b.as_ref().map(|r| r.type_name()).unwrap_or_else(|_| "?".into());
+                return Err(no_operator(op.text(), &a.type_name(), &right));
+            }
 
             // `&&` and `||` short-circuit the **evaluation** and nothing else. C# still
             // binds both operands, so `true || 2` is CS0019 however little the right side
@@ -156,6 +169,9 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             }
 
             let b = b?;
+            if a.lifted || b.lifted {
+                return lifted_binary(*op, &a, &b);
+            }
             Ok(Operand::computed(primitive::binary(*op, &a, &b)?, a.constant && b.constant))
         }
 
@@ -180,6 +196,9 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 return yes;
             }
             let (yes, no) = (yes?, no?);
+            if yes.lifted || no.lifted {
+                return lifted_conditional(if taken { &yes } else { &no }, &yes, &no);
+            }
             let common = primitive::conditional_type(&yes, &no)?;
             let chosen = if taken { yes } else { no };
             let value = if chosen.value.ty() == common || common == CsType::Null {
@@ -193,6 +212,9 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
         ExprKind::Coalesce { left, right } => {
             let a = fold(left, leaves)?;
             let b = fold(right, leaves)?;
+            if a.lifted || b.lifted {
+                return lifted_coalesce(&a, &b);
+            }
             // The operands' own types, so a `string` that holds null is named `string`.
             let (lt, rt) = (a.ty(), b.ty());
 
@@ -214,6 +236,20 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             Ok(if a.value == CsValue::Null { b } else { a })
         }
 
+        // `(int?)x`: a nullable conversion to `T?` (§10.6.1), the value converted to `T`, or
+        // none; `(int?)null` is a `T?` with none.
+        ExprKind::Cast { ty, operand } if nullable_primitive_type(ty).is_some() => {
+            let target = nullable_primitive_type(ty).expect("checked just above");
+            if is_default_literal(operand) {
+                return Ok(Operand::nullable(None, target));
+            }
+            let value = fold(operand, leaves)?;
+            if value.is_null() && (value.lifted || value.null_of.is_none()) {
+                return Ok(Operand::nullable(None, target));
+            }
+            Ok(Operand::nullable(Some(primitive::cast(target, &value.value)?), target))
+        }
+
         ExprKind::Cast { ty, operand } => {
             let Some(target) = primitive_type(ty) else {
                 return Err(FoldError::NotPrimitive);
@@ -223,14 +259,24 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 return default_operand(target);
             }
             let value = fold(operand, leaves)?;
+            // `(int)someInt`: the explicit nullable conversion (§10.3.4), which unwraps --
+            // and throws where there is nothing to unwrap, as `Nullable<T>.Value` does.
+            if value.lifted {
+                if value.is_null() {
+                    return Err(FoldError::Prim(PrimError::NoValue));
+                }
+                return Ok(Operand::computed(primitive::cast(target, &value.value)?, false));
+            }
             Ok(Operand::computed(primitive::cast(target, &value.value)?, value.constant))
         }
 
         // `default(T)` of a C# primitive: its zero, a constant (§9.3); `default(string)` is a
         // null *string*. Anything else -- a `T?`, a class, a struct -- is the caller's.
-        ExprKind::Default(Some(ty)) => match primitive_type(ty) {
-            Some(target) => default_operand(target),
-            None => Err(FoldError::NotPrimitive),
+        ExprKind::Default(Some(ty)) => match (primitive_type(ty), nullable_primitive_type(ty)) {
+            (Some(target), _) => default_operand(target),
+            // `default(int?)`: no value.
+            (None, Some(target)) => Ok(Operand::nullable(None, target)),
+            (None, None) => Err(FoldError::NotPrimitive),
         },
 
         ExprKind::SizeOf(ty) => {
@@ -262,7 +308,7 @@ fn is_default_literal(expr: &Expr) -> bool {
 /// `string`, which the operators and the rendering keep.
 fn default_operand(target: CsType) -> FoldResult {
     match target {
-        CsType::String => Ok(Operand { value: CsValue::Null, constant: true, null_of: Some(CsType::String) }),
+        CsType::String => Ok(Operand { value: CsValue::Null, constant: true, null_of: Some(CsType::String), lifted: false }),
         other => super::names::zero_of(other).map(Operand::constant).ok_or(FoldError::NotPrimitive),
     }
 }
@@ -294,6 +340,179 @@ pub fn primitive_type(ty: &TypeRef) -> Option<CsType> {
     }
 }
 
+/// `T?` for a C# primitive `T` that is a value type: `int?`, `System.Int32?`. `None` for
+/// anything else, `string?` included (a nullable *reference* annotation, not a type).
+pub fn nullable_primitive_type(ty: &TypeRef) -> Option<CsType> {
+    if !ty.nullable {
+        return None;
+    }
+    let inner = TypeRef { nullable: false, ..ty.clone() };
+    primitive_type(&inner).filter(|t| *t != CsType::String && *t != CsType::Null)
+}
+
+// =========================================================================================
+// Lifted operators (C# §12.4.8)
+// =========================================================================================
+//
+// Built 2026-10-26. A `T?` operand -- a `Nullable<T>` the program holds, a lambda's `int?`
+// parameter, or what one of these computed -- takes the lifted form of the predefined
+// operator over `T`: the operator is the one `T` has (so its result type and every CS0019
+// are `T`'s, named with `?`), and
+//   * `+ - * / % & | ^ << >>` and unary `+ - ~ !` answer no value when an operand has none,
+//     else the operator over the values, as a `T?`; `&` and `|` over `bool?` are the
+//     three-valued ones (§12.13.5): `false & null` is false, `true | null` true;
+//   * `==` and `!=` answer a `bool`: two with no value are equal, one is unequal to anything
+//     else, two values compare as `T`;
+//   * `< > <= >=` answer a `bool`, false when either has no value;
+//   * `&&` and `||` are not lifted: CS0019.
+// The `null` literal beside a `T?` is a `T?` with no value. A non-nullable operand beside
+// only the `null` literal (`3 + null`) is not routed here: it hands back as before.
+
+fn no_operator(op: &str, left: &str, right: &str) -> FoldError {
+    FoldError::Leaf(format!("Operator '{op}' cannot be applied to operands of type '{left}' and '{right}'"))
+}
+
+/// The `null` literal, as an operand: null, and of no type.
+fn is_untyped_null(o: &Operand) -> bool {
+    o.is_null() && !o.lifted && o.null_of.is_none()
+}
+
+fn lifted_unary(op: UnaryOp, value: &Operand) -> FoldResult {
+    let ty = match primitive::unary_type(op, value.ty(), None) {
+        Ok(ty) => ty,
+        Err(PrimError::NoUnaryOperator { .. }) => {
+            return Err(FoldError::Leaf(format!("Operator '{}' cannot be applied to operand of type '{}'", op.text(), value.type_name())))
+        }
+        Err(e) => return Err(e.into()),
+    };
+    if value.is_null() {
+        return Ok(Operand::nullable(None, ty));
+    }
+    Ok(Operand::nullable(Some(primitive::unary(op, &value.unlifted())?), ty))
+}
+
+fn lifted_binary(op: csharp_expr::ast::BinaryOp, a: &Operand, b: &Operand) -> FoldResult {
+    use csharp_expr::ast::BinaryOp;
+    // A string beside a `T?` is concatenation (or a reference comparison), not a lifted
+    // operator, and is handed back as it was.
+    if a.ty() == CsType::String || b.ty() == CsType::String {
+        return Err(FoldError::NotPrimitive);
+    }
+    let refused = || no_operator(op.text(), &a.type_name(), &b.type_name());
+    if matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr) {
+        return Err(refused());
+    }
+    // The operator `T` has. The null literal takes the other operand's `T`.
+    let ua = if is_untyped_null(a) { b.ty() } else { a.ty() };
+    let ub = if is_untyped_null(b) { a.ty() } else { b.ty() };
+    let ty = match primitive::binary_type(op, ua, None, ub, None) {
+        Ok(ty) => ty,
+        Err(PrimError::NoBinaryOperator { .. } | PrimError::Ambiguous { .. }) => return Err(refused()),
+        Err(e) => return Err(e.into()),
+    };
+    let (an, bn) = (a.is_null(), b.is_null());
+    let values = || primitive::binary(op, &a.unlifted(), &b.unlifted());
+    Ok(match op {
+        BinaryOp::Equal | BinaryOp::NotEqual if an || bn => {
+            let equal = an && bn;
+            Operand::computed(CsValue::Bool(equal == (op == BinaryOp::Equal)), false)
+        }
+        BinaryOp::Less | BinaryOp::Greater | BinaryOp::LessOrEqual | BinaryOp::GreaterOrEqual if an || bn => {
+            Operand::computed(CsValue::Bool(false), false)
+        }
+        BinaryOp::Equal
+        | BinaryOp::NotEqual
+        | BinaryOp::Less
+        | BinaryOp::Greater
+        | BinaryOp::LessOrEqual
+        | BinaryOp::GreaterOrEqual => Operand::computed(values()?, false),
+        BinaryOp::And | BinaryOp::Or if ty == CsType::Bool => {
+            let side = |o: &Operand| match o.value {
+                CsValue::Bool(v) => Some(v),
+                _ => None,
+            };
+            let (x, y) = (side(a), side(b));
+            // `false` decides `&`, `true` decides `|`, whatever the other side holds.
+            let decides = op == BinaryOp::Or;
+            if x == Some(decides) || y == Some(decides) {
+                Operand::nullable(Some(CsValue::Bool(decides)), CsType::Bool)
+            } else if x.is_none() || y.is_none() {
+                Operand::nullable(None, CsType::Bool)
+            } else {
+                Operand::nullable(Some(values()?), CsType::Bool)
+            }
+        }
+        _ if an || bn => Operand::nullable(None, ty),
+        _ => Operand::nullable(Some(values()?), ty),
+    })
+}
+
+/// `c ? x : y` with a `T?` branch (§12.18): the type is the branch the other converts to
+/// implicitly -- `U` to `T?` when `U` converts to `T`, the `null` literal to any `T?`,
+/// between `T?` and `U?` as between `T` and `U`; a `T?` never converts to a `U` -- else
+/// CS0173.
+fn lifted_conditional(chosen: &Operand, yes: &Operand, no: &Operand) -> FoldResult {
+    let converts = |from: &Operand, to: &Operand| -> bool {
+        if !to.lifted {
+            return false;
+        }
+        if is_untyped_null(from) {
+            return true;
+        }
+        from.ty() == to.ty() || primitive::implicit_numeric_conversion(from.ty(), to.ty())
+    };
+    let target = if converts(no, yes) {
+        yes.ty()
+    } else if converts(yes, no) {
+        no.ty()
+    } else {
+        return Err(FoldError::Leaf(format!(
+            "Type of conditional expression cannot be determined because there is no implicit conversion between '{}' and '{}'",
+            yes.type_name(),
+            no.type_name()
+        )));
+    };
+    if chosen.is_null() {
+        return Ok(Operand::nullable(None, target));
+    }
+    Ok(Operand::nullable(Some(primitive::cast(target, &chosen.value)?), target))
+}
+
+/// `a ?? b` with a `T?` operand (§12.15): with `A0` the `T` of a `T?` `a`, the result is
+/// `A0` when `b` converts to it, else `A` when `b` converts to that, else `B` when `A0`
+/// converts to it; else CS0019. `b` is the answer only when `a` has no value.
+fn lifted_coalesce(a: &Operand, b: &Operand) -> FoldResult {
+    let refused = || no_operator("??", &a.type_name(), &b.type_name());
+    // A `T` on the left can never be null: the operator has nothing to do (CS0019).
+    if !a.lifted || b.ty() == CsType::String {
+        return Err(refused());
+    }
+    let converts = |from: CsType, to: CsType| from == to || primitive::implicit_numeric_conversion(from, to);
+    let chosen = if a.is_null() { b } else { a };
+    // `A0`: the answer is a `T`, never null.
+    if !b.lifted && !is_untyped_null(b) && converts(b.ty(), a.ty()) {
+        return Ok(Operand::computed(primitive::cast(a.ty(), &chosen.value)?, false));
+    }
+    let lifted_to = |target: CsType| -> FoldResult {
+        if chosen.is_null() {
+            return Ok(Operand::nullable(None, target));
+        }
+        Ok(Operand::nullable(Some(primitive::cast(target, &chosen.value)?), target))
+    };
+    // `A`: a `T?` (the `null` literal, or a `U?` whose `U` converts to `T`).
+    if is_untyped_null(b) || (b.lifted && converts(b.ty(), a.ty())) {
+        return lifted_to(a.ty());
+    }
+    // `B`: `A0` converts to it.
+    if converts(a.ty(), b.ty()) {
+        if b.lifted {
+            return lifted_to(b.ty());
+        }
+        return Ok(Operand::computed(primitive::cast(b.ty(), &chosen.value)?, false));
+    }
+    Err(refused())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,6 +523,58 @@ mod tests {
         let tree = parsed.expr.as_ref().expect(text);
         assert!(parsed.diagnostics.is_empty(), "{text} did not parse");
         fold(tree, &mut ConstantsOnly).map(|o| o.value)
+    }
+
+    /// `t`, `f`, `n`: the `bool?`s true, false and none; `i`, `none`: the `int?`s 7 and none.
+    struct Nullables;
+
+    impl Leaves for Nullables {
+        fn leaf(&mut self, expr: &Expr) -> FoldResult {
+            let ExprKind::Ident { name, .. } = &expr.kind else { return Err(FoldError::NotPrimitive) };
+            Ok(match name.as_str() {
+                "t" => Operand::nullable(Some(CsValue::Bool(true)), CsType::Bool),
+                "f" => Operand::nullable(Some(CsValue::Bool(false)), CsType::Bool),
+                "n" => Operand::nullable(None, CsType::Bool),
+                "i" => Operand::nullable(Some(CsValue::Int(7)), CsType::Int),
+                "none" => Operand::nullable(None, CsType::Int),
+                _ => return Err(FoldError::NotPrimitive),
+            })
+        }
+    }
+
+    /// Lifted operators (§12.4.8), each answer checked on the .NET 10 runtime (2026-10-26):
+    /// as `(value, type)`, `None` for a `T?` with no value.
+    fn lifted(text: &str) -> Result<(Option<CsValue>, String), FoldError> {
+        let parsed = parse(text);
+        let tree = parsed.expr.as_ref().expect(text);
+        fold(tree, &mut Nullables).map(|o| ((!o.is_null()).then(|| o.value.clone()), o.type_name()))
+    }
+
+    #[test]
+    fn bool_nullable_and_and_or_are_three_valued() {
+        let b = |v: Option<bool>| (v.map(CsValue::Bool), "bool?".to_string());
+        assert_eq!(lifted("f & n").unwrap(), b(Some(false)));
+        assert_eq!(lifted("n & f").unwrap(), b(Some(false)));
+        assert_eq!(lifted("t & n").unwrap(), b(None));
+        assert_eq!(lifted("t | n").unwrap(), b(Some(true)));
+        assert_eq!(lifted("f | n").unwrap(), b(None));
+        assert_eq!(lifted("t ^ n").unwrap(), b(None));
+        assert_eq!(lifted("t & f").unwrap(), b(Some(false)));
+        assert_eq!(lifted("!n").unwrap(), b(None));
+        assert_eq!(lifted("!t").unwrap(), b(Some(false)));
+        assert_eq!(lifted("n == null").unwrap(), (Some(CsValue::Bool(true)), "bool".into()));
+        assert_eq!(lifted("t == true").unwrap(), (Some(CsValue::Bool(true)), "bool".into()));
+        assert!(matches!(lifted("t && f"), Err(FoldError::Leaf(m)) if m == "Operator '&&' cannot be applied to operands of type 'bool?' and 'bool?'"));
+    }
+
+    #[test]
+    fn a_nullable_conversion_and_the_untyped_null() {
+        assert_eq!(lifted("i + null").unwrap(), (None, "int?".into()));
+        assert_eq!(lifted("none ?? i").unwrap(), (Some(CsValue::Int(7)), "int?".into()));
+        assert_eq!(lifted("i << 1").unwrap(), (Some(CsValue::Int(14)), "int?".into()));
+        assert_eq!(lifted("(long)i").unwrap(), (Some(CsValue::Long(7)), "long".into()));
+        assert_eq!(lifted("(long)none"), Err(FoldError::Prim(PrimError::NoValue)));
+        assert!(matches!(lifted("i + t"), Err(FoldError::Leaf(m)) if m == "Operator '+' cannot be applied to operands of type 'int?' and 'bool?'"));
     }
 
     #[test]

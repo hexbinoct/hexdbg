@@ -553,11 +553,14 @@ pub trait Memory {
         Ok(())
     }
 
-    /// Back into the AST evaluator, for a lambda the interpreter was handed: what the body
-    /// answered, or [`Made::Threw`] where it raised -- `n => 10 / (n - n)` divides by zero as
-    /// the program would have (`EVALUATOR.md` section 8 question 4). The interpreter throws it
-    /// on at the `Invoke`, as for a call made in the program, so a `finally` around it runs
-    /// and a `catch` around it is refused by the catch rule. `exception` is `Ref::NULL` for an
-    /// exception the evaluation raised itself. An `Err` is a refusal, never a throw.
-    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Made, Self::Error>;
+    /// Back into the AST evaluator, for a lambda the interpreter was handed.
+    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, Self::Error>;
+
+    /// Whether the failure [`Memory::invoke_delegate`] just returned was the lambda's body
+    /// *throwing* (`m => m.Value > 4` over a null `int?` is the runtime's
+    /// InvalidOperationException), and of which type: the interpreter then raises it as the
+    /// program would, rather than failing. Taken once; `None` for any other failure.
+    fn delegate_threw(&mut self) -> Option<String> {
+        None
+    }
 }

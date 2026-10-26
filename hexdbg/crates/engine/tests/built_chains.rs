@@ -258,14 +258,13 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
 }
 
 /// A lambda the expression wrote whose body throws is answered as a throw (2026-10-26,
-/// `EVALUATOR.md` section 8 question 4): the body's `DivideByZeroException` is carried typed
-/// across the delegate boundary (`Memory::invoke_delegate` answers `Made::Threw`) and thrown on
-/// at the `Invoke`, where until then it crossed as an untyped error and the answer was a
-/// refusal ("cannot divide by zero"-shaped text under `success: false`). The exception is one
-/// the evaluation raised itself, so there is no object (reference 0), as for a built array's
-/// `IndexOutOfRangeException`. What the program says, on .NET 10: `DivideByZeroException`
-/// from `First()` and from `FindIndex` (a scratch program, 2026-10-26). A `catch` around the
-/// `Invoke` is still the catch rule's refusal (`linq.rs`, `Person.Apply`).
+/// `EVALUATOR.md` section 8 question 4): the body's `DivideByZeroException` is raised where
+/// the delegate was invoked (`cil::Memory::delegate_threw`, the lifted branch's mechanism),
+/// where until then it crossed the delegate boundary as an untyped error and the answer was a
+/// refusal. The exception is one the evaluation raised itself, so there is no object
+/// (reference 0), as for a built array's `IndexOutOfRangeException`. What the program says, on
+/// .NET 10: `DivideByZeroException` from `First()`, `FindIndex` and `Exists` (a scratch
+/// program, 2026-10-26). A `catch` around the `Invoke` is still the catch rule's refusal.
 #[test]
 fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
     let threw = "System.DivideByZeroException";
@@ -282,9 +281,9 @@ fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
             assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
             assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
         }
-        // The catch rule holds for a lambda's throw as for IL's: `Person.Apply` catches it.
+        // The catch rule holds for a lambda's throw: `Person.Apply` catches it.
         let err = stop.answer("youngest.Apply(p => p.Age / (p.Age - 27))").unwrap_err();
-        assert!(err.contains("the program would have handled this: System.DivideByZeroException was thrown inside a try block in 'Linq.Person.Apply'"), "{mode}: {err}");
+        assert!(err.contains("the lambda failed inside a try block in 'Linq.Person.Apply'"), "{mode}: {err}");
     }
 }
 
@@ -331,10 +330,10 @@ fn a_decimal_lambda_parameter_is_read_as_the_decimal_it_is() {
         if mode != "never" {
             stop.check(mode, table);
         }
-        // Another struct is still a copy with neither reading, refused by its type's name --
-        // which read "holds a 'a value type held by value'" before.
-        let err = stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)").unwrap_err();
-        assert!(err.contains("'m' is this lambda's parameter and holds a 'int?'"), "{mode}: {err}");
+        // An `int?` parameter, refused by its type's name here until the lifted operators
+        // (2026-10-26, `lifted.rs`): `m > 5` is the lifted comparison, and 8 is at index 2.
+        // Another struct is still refused by its type's name; the corpus has none to ask.
+        assert_eq!(stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)"), Ok(("2".into(), "int".into())), "{mode}");
     }
 }
 

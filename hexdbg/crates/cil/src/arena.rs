@@ -55,8 +55,7 @@ pub struct Arena {
     /// What `call_out` should answer, in order. Empty means it refuses.
     pub call_out_results: Vec<Value>,
     pub delegate_invocations: Vec<(Delegate, Vec<Value>)>,
-    /// What `invoke_delegate` answers, in order: a value, or a throw the lambda's body raised.
-    pub delegate_results: Vec<Made>,
+    pub delegate_results: Vec<Value>,
     /// Every placeholder the interpreter offered to `placeholder_call`, and what to answer,
     /// in order. Empty means "not made", and the interpreter refuses as it always has.
     pub placeholder_calls: Vec<(MethodId, Vec<Value>)>,
@@ -399,7 +398,7 @@ impl Memory for Arena {
         Ok(())
     }
 
-    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Made, ArenaError> {
+    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, ArenaError> {
         self.delegate_invocations.push((d.clone(), args.to_vec()));
         if self.delegate_results.is_empty() {
             return Err(ArenaError("no delegate result staged".into()));

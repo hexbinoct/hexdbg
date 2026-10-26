@@ -1062,7 +1062,7 @@ fn invoke_body() -> Body {
 fn a_lambda_receiver_reaches_invoke_delegate_and_its_answer_is_the_call_s() {
     let mut arena = Arena::new();
     arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
-    arena.delegate_results.push(cil::memory::Made::Returned(Some(Value::I32(1))));
+    arena.delegate_results.push(Value::I32(1));
 
     let out = run(&mut arena, invoke_body(), vec![Value::Lambda(7), Value::I32(991)]).unwrap();
 
@@ -1071,24 +1071,11 @@ fn a_lambda_receiver_reaches_invoke_delegate_and_its_answer_is_the_call_s() {
     assert_eq!(arena.delegate_invocations, vec![(cil::Delegate::Expression(7), vec![Value::I32(991)])]);
 }
 
-/// A lambda body that raised is a throw at the `Invoke` (2026-10-26), typed as the
-/// implementation named it -- not a failure of the memory, which is a refusal.
-#[test]
-fn a_lambda_that_throws_is_thrown_on_at_the_invoke() {
-    let mut arena = Arena::new();
-    arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
-    arena.delegate_results.push(cil::memory::Made::Threw { exception: cil::Ref::NULL, type_name: "System.DivideByZeroException".into() });
-
-    let err = run(&mut arena, invoke_body(), vec![Value::Lambda(0), Value::I32(1)]).unwrap_err();
-
-    assert_eq!(err, "the evaluation threw System.DivideByZeroException");
-}
-
 #[test]
 fn a_delegate_the_program_made_arrives_as_an_object_rather_than_a_lambda() {
     let mut arena = Arena::new();
     arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
-    arena.delegate_results.push(cil::memory::Made::Returned(Some(Value::I32(0))));
+    arena.delegate_results.push(Value::I32(0));
 
     run(&mut arena, invoke_body(), vec![Value::Obj(cil::Ref(42)), Value::I32(1)]).unwrap();
 
@@ -1101,7 +1088,7 @@ fn an_action_pushes_nothing_where_a_func_pushes_its_answer() {
     // without one is a void method, so the flag decides what the caller sees.
     let mut arena = Arena::new();
     arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: false });
-    arena.delegate_results.push(cil::memory::Made::Returned(Some(Value::I32(5))));
+    arena.delegate_results.push(Value::I32(5));
 
     let out = run(&mut arena, invoke_body(), vec![Value::Lambda(0), Value::I32(1)]).unwrap();
 
