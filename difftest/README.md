@@ -4896,7 +4896,7 @@ green, untriaged 0 in every pairing. No scenario was added, as for the staples.
 
 EVALUATOR.md section 8, "the binder's follow-ups". Three changes, each triaged per class;
 `tools/triage_classes_binder_followups.json` is the table the new rows were recorded from
-(16 classes over 88 divergences, every one claimed exactly once by `triage_coverage.py`).
+(20 classes over 105 divergences, every one claimed exactly once by `triage_coverage.py`).
 
 - **A `Nullable<T>` result renders as its value** (`linq`): `maybes.Take(3).Sum()` and `.Max()`
   under `always` were the struct copy `{12}` / `{8}`, recorded `gap on hexdbg`. Now `12` and
@@ -4937,6 +4937,13 @@ EVALUATOR.md section 8, "the binder's follow-ups". Three changes, each triaged p
     raised rather than decided: Visual Studio's answer was not checked (vsdbg's EULA).
   - The rest are the classes every scenario records (breakpoint wording and resolution,
     frame names, sharpdbg's missing paging hints, collection views).
+
+- **The three refusals the binder left** (`basics`, two more rows): `((object)5) + 1` is the
+  compiler's CS0019 on both hexdbg arms, the sentence sharpdbg gives too (as `success: true`
+  with "error: "); `numbers.GetValue(2)` is 4, `int`, under `always` (sharpdbg's answer) and
+  offered under `onRequest` (`expected`); netcoredbg has no cast and a bare HRESULT for the
+  call (`gap on netcoredbg`). `numbers.LongLength`'s refusal under `never` is a sentence now;
+  no scenario has a `never` arm, so it is `binder_basics.rs`'s.
 
   `enumerators` live and `basics` from its dump: green. One netcoredbg arm printed
   `OSError(9, 'Bad file descriptor')` at teardown in the first `enumerators` run under four

@@ -74,7 +74,9 @@
     "numbers.GetLength(0)",
     "numbers.GetEnumerator()",
     "((System.Collections.IEnumerable)numbers).GetEnumerator()",
-    "(string)(object)chain"
+    "(string)(object)chain",
+    "numbers.GetValue(2)",
+    "((object)5) + 1"
   ],
   "arms": [
     {

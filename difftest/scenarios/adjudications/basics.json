@@ -32,6 +32,14 @@
       "right": "\"Request 'setExpression' is not supported.\"",
       "verdict": "gap"
     },
+    "05d8c5c10a9751c5": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "An operator over an operand typed object (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): object declares no operator and converts implicitly to no operand type of +, so ((object)5) + 1 is the compiler's CS0019, \"Operator '+' cannot be applied to operands of type 'object' and 'int'\", read off a .NET 10 SDK build. hexdbg (both arms) refuses with that sentence word for word (until today the Phase 1 catch-all); sharpdbg says the same sentence as success:true with 'error: ' before it. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((object)5) + 1.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "07180a6552effdc4": {
       "left": "'2.5'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -71,6 +79,14 @@
       "path": ".stops[0].evaluate.numbers.GetLength(0).result",
       "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "0db1cc0ba4bf4d28": {
+      "left": "'error: 0xADDR'",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "0dbe26a446aaa362": {
       "left": "False",
@@ -144,6 +160,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "14087ef47dcda06a": {
+      "left": "'error: 0xADDR'",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row). numbers.GetValue(2) (row added 2026-10-26) reaches RuntimeHelpers.GetMethodTable, a JIT placeholder answered only by a call made in the program, so the row is OFFERED as a lazy node naming that call; expanded (or under always, its own entries) it is 4, typed int. netcoredbg answers a bare HRESULT. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "141bb5735485e8f1": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when the user's decision on writing calls made the mode reach it: Dictionary.Keys and Values, getters that cache into _keys/_values, are made in the lookup's Raw View, rows the scenario's collection-view rule covers): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing here is an offer or a call the mode makes (a setBreakpoints answer, a set's response, a binder or interpreter answer, a value's layout), so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -175,6 +199,14 @@
       "path": ".stops[0].set.chain.Next.Name = \"deep\".value",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "1e5a4d96e3536f08": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row). numbers.GetValue(2) (row added 2026-10-26) reaches RuntimeHelpers.GetMethodTable, a JIT placeholder answered only by a call made in the program, so the row is OFFERED as a lazy node naming that call; expanded (or under always, its own entries) it is 4, typed int. netcoredbg answers a bare HRESULT. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "2119900fb4c24036": {
       "left": "'\"renamed\"'",
@@ -216,6 +248,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "26517c7af8954c15": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "An operator over an operand typed object (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): object declares no operator and converts implicitly to no operand type of +, so ((object)5) + 1 is the compiler's CS0019, \"Operator '+' cannot be applied to operands of type 'object' and 'int'\", read off a .NET 10 SDK build. hexdbg (both arms) refuses with that sentence word for word (until today the Phase 1 catch-all); sharpdbg says the same sentence as success:true with 'error: ' before it. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((object)5) + 1.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'object' and 'int'\"",
+      "verdict": "gap"
+    },
     "27c5be6c352df9d3": {
       "left": "'System.InvalidCastException'",
       "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by `(long)(object)5`, whose InvalidCastException both oracles agree on. netcoredbg answers success:true with the exception object as the value (result '{System.InvalidCastException}', type 'System.InvalidCastException'); sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a cast that raised is reported as a successful evaluation, so an agent reads the exception as the value. Neither carries presentationHint, which is the one field that would say so. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
@@ -238,6 +278,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.chain.Next.Name = \"deep\".success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "2b7e0f9a0ebb64da": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "An operator over an operand typed object (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): object declares no operator and converts implicitly to no operand type of +, so ((object)5) + 1 is the compiler's CS0019, \"Operator '+' cannot be applied to operands of type 'object' and 'int'\", read off a .NET 10 SDK build. hexdbg (both arms) refuses with that sentence word for word (until today the Phase 1 catch-all); sharpdbg says the same sentence as success:true with 'error: ' before it. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((object)5) + 1.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'object' and 'int'\"",
       "verdict": "gap"
     },
     "2fa05a6a2498152a": {
@@ -424,6 +472,14 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
+    "513126ba3eb01749": {
+      "left": "False",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "5208160346ff789c": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -462,6 +518,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.numbers.Length.type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "59c102dd8f774415": {
+      "left": "<absent>",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).result",
+      "right": "'4'",
       "verdict": "gap"
     },
     "5a603aaefa3369e3": {
@@ -543,6 +607,14 @@
       "path": ".stops[0].set.Locals:total = 42.message",
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
+    },
+    "646c438ee1f9b626": {
+      "left": "False",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row). numbers.GetValue(2) (row added 2026-10-26) reaches RuntimeHelpers.GetMethodTable, a JIT placeholder answered only by a call made in the program, so the row is OFFERED as a lazy node naming that call; expanded (or under always, its own entries) it is 4, typed int. netcoredbg answers a bare HRESULT. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).success",
+      "right": "True",
+      "verdict": "expected"
     },
     "6566855ebeae09e6": {
       "left": "<absent>",
@@ -630,6 +702,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:text = \"changed\".readback.value",
       "right": "'\"hello\"'",
+      "verdict": "gap"
+    },
+    "6f27ce61cc2e9193": {
+      "left": "<absent>",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "701fbb3f62568275": {
@@ -736,6 +816,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "7a4d24776c93a3e2": {
+      "left": "False",
+      "note": "An operator over an operand typed object (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): object declares no operator and converts implicitly to no operand type of +, so ((object)5) + 1 is the compiler's CS0019, \"Operator '+' cannot be applied to operands of type 'object' and 'int'\", read off a .NET 10 SDK build. hexdbg (both arms) refuses with that sentence word for word (until today the Phase 1 catch-all); sharpdbg says the same sentence as success:true with 'error: ' before it. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((object)5) + 1.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "7b7d5a36053521aa": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -768,6 +856,30 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7f831a8e7df1893d": {
+      "left": "<absent>",
+      "note": "An operator over an operand typed object (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): object declares no operator and converts implicitly to no operand type of +, so ((object)5) + 1 is the compiler's CS0019, \"Operator '+' cannot be applied to operands of type 'object' and 'int'\", read off a .NET 10 SDK build. hexdbg (both arms) refuses with that sentence word for word (until today the Phase 1 catch-all); sharpdbg says the same sentence as success:true with 'error: ' before it. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((object)5) + 1.result",
+      "right": "\"error: Operator '+' cannot be applied to operands of type 'object' and 'int'\"",
+      "verdict": "gap"
+    },
+    "82cf645ce5862852": {
+      "left": "<absent>",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "868aab15ac955f39": {
+      "left": "<absent>",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).result",
+      "right": "'4'",
+      "verdict": "gap"
+    },
     "8a686b22a4dde7a0": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when the user's decision on writing calls made the mode reach it: Dictionary.Keys and Values, getters that cache into _keys/_values, are made in the lookup's Raw View, rows the scenario's collection-view rule covers): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing here is an offer or a call the mode makes (a setBreakpoints answer, a set's response, a binder or interpreter answer, a value's layout), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -781,6 +893,14 @@
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/numbers:[2] = 99.value",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8e26618d7423f489": {
+      "left": "'error: 0xADDR'",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -848,6 +968,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "9d90f93a5bb64176": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row). numbers.GetValue(2) (row added 2026-10-26) reaches RuntimeHelpers.GetMethodTable, a JIT placeholder answered only by a call made in the program, so the row is OFFERED as a lazy node naming that call; expanded (or under always, its own entries) it is 4, typed int. netcoredbg answers a bare HRESULT. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -886,6 +1014,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children",
       "right": "3 members; only here: Raw View, [\"one\"], [\"two\"]",
+      "verdict": "gap"
+    },
+    "a2ebbd2d9bb88067": {
+      "left": "False",
+      "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.numbers.GetValue(2).success",
+      "right": "True",
       "verdict": "gap"
     },
     "a71b039c5068d663": {

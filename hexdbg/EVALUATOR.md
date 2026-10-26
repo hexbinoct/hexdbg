@@ -3538,7 +3538,8 @@ netcoredbg#239.
    type 'Basics.Node' to type 'System.String'.", is not reproduced: the refusal names the
    exception, as a call's throw is named).
 
-   *Found, not fixed.* `numbers.GetValue(2)` under `onRequest`/`always` is still "it returns a
+   *Found, not fixed* (all three fixed 2026-10-26, "the binder's follow-ups" below).
+   `numbers.GetValue(2)` under `onRequest`/`always` is still "it returns a
    'object', which is not rendered yet" -- its `InternalGetValue` is made in the program, and a
    made call's `object` return holding a box is read unboxed; `numbers.LongLength` and
    `ArrayEnumerator.MoveNext` under `never` refuse with a bare `QueryInterface failed:
@@ -3553,8 +3554,9 @@ netcoredbg#239.
    CS0411. `inferred_type_of` builds `System.Nullable<T>` over `T`'s type; any other constructed
    name is still not inferred. Under `always` `maybes.Take(3).Sum()`/`.Max()` compute the
    program's 12 and 8 but render as the `Nullable<int>` copy they are, `{12}` -- a presentation
-   gap of struct copies, triaged `gap`; `maybes.Where(m => m > 100).Max()` now stops at the
-   lambda's `int?` parameter (a lifted comparison over a Nullable parameter is not built),
+   gap of struct copies, triaged `gap` (fixed the same day: follow-ups, item 1);
+   `maybes.Where(m => m > 100).Max()` now stops at the lambda's `int?` parameter (a lifted
+   comparison over a Nullable parameter is not built; built the same day: follow-ups, item 2),
    `gap`; under `onRequest` all three are offered at `CurrentManagedThreadId` like every
    neighbouring chain, `expected`. `tests/nullable_inference.rs` +1, all three modes, failing
    with `inferred_type_of` switched off (CS0411 under `never`, the first mode run).
@@ -3633,6 +3635,30 @@ netcoredbg#239.
    interpretation built (question 8, stage 2). The new scenario also raised one presentation
    question, not decided: an iterator's expansion lists the lowering's `<>1__state`-style
    fields, which netcoredbg hides by design (`gap` on hexdbg, recorded and raised).
+
+   *4. The three "found, not fixed".* **`((object)5) + 1`** is the compiler's CS0019
+   (`user_operator`): an operand whose static type is `object` -- a cast's target, carried as
+   `Carried::Typed` -- has no operator but reference equality between references and
+   concatenation beside a `string`, so anything else is `none_applies`'s CS0019/CS0023, word
+   for word against a .NET 10 SDK build (`+`, `==` against an `int`, `>`, unary `-`, either
+   side); the two that could apply keep the sentence they had. Only a cast's `object` is
+   seen: a live reference cast to `object` is carried at its runtime type (the recorded
+   leniency of item 4 above), so `(object)text + 1` is still the old sentence where C# says
+   CS0019. **`numbers.GetValue(2)`** is 4, `int`, under `onRequest`/`always`: a made call's
+   `object` return that is a reference to a box (`memory::reference_to_box`) now stays the
+   reference on the interpreter's stack (`answered`), where `to_stack` had peeled it to the
+   bare `int` and the caller's `object` signature had nothing left to read it by; the box is
+   the program's own (the call made it there), so it renders at the type it holds. A struct a
+   made call returns by value is read as before. **`numbers.LongLength`** under `never` (and
+   `ArrayEnumerator.MoveNext`, and every `NativeLength` read) is refused in words:
+   `read_field` on an object that is no `ICorDebugObjectValue` -- an array read through
+   `Unsafe.As<RawArrayData>` (CoreLib `Array.CoreCLR.cs`, `NativeLength`) -- names the field,
+   the receiver and the reinterpretation, where the `?` on the cast surfaced a bare
+   "QueryInterface failed: E_NOINTERFACE". Not answered: the length is a fact of the runtime's
+   layout, and reading it there is a decision, not this fix. `tests/binder_basics.rs` +9 rows
+   (five operators, `GetValue(2)` and its `ToString()`, and the two `never` refusals), each
+   failing with its change switched off; `basics` asks `numbers.GetValue(2)` and
+   `((object)5) + 1` (sharpdbg: 4, and the same CS0019 sentence).
 
 ## 9. Kick-off checklist, 2026-09-11
 

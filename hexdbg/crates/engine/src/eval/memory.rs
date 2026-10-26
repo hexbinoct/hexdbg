@@ -888,7 +888,19 @@ impl Memory for DebuggeeMemory<'_> {
                 return Ok(field.of(&text));
             }
         }
-        let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+        // Not an object with fields at all: an array (or a string) read through a class it is
+        // not an instance of -- `Unsafe.As<RawArrayData>(array).Length`, which
+        // `Array.LongLength`, `NativeLength` and `ArrayEnumerator.MoveNext` read. The code
+        // reinterprets the object as the runtime's own layout; ICorDebug reads an array's
+        // elements and length, not fields of a type it is not. Said in words (2026-10-26):
+        // it was the cast's bare "QueryInterface failed: E_NOINTERFACE".
+        let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else {
+            return Err(MemoryError(format!(
+                "{}: the code reads the {} as an instance of a type it is not (an 'Unsafe.As' reinterpretation of its memory), and ICorDebug reads no fields of one",
+                self.describe_field_read(&class, token, &peeled.ty),
+                if values::array_length(&value).ok().flatten().is_some() { "array" } else { "object" }
+            )));
+        };
         // A failure here is nearly always a field read against a class that does not
         // declare it -- E_INVALIDARG is what `GetFieldValue` answers when the object is not
         // an instance of `class` -- and the bare HRESULT says none of that. Naming the
@@ -2528,6 +2540,15 @@ impl DebuggeeMemory<'_> {
             Answer::Null => Made::Returned(Some(Value::Obj(Ref::NULL))),
             Answer::Object(handle) => {
                 let value = handle.cast::<ICorDebugValue>()?;
+                // A reference to a box -- an `object` return holding an `int`, what
+                // `Array.InternalGetValue` hands `GetValue` -- stays the reference it is
+                // (2026-10-26): read through it, it was the `int` itself, and the caller's
+                // `object` return had nothing left to say what it held ("it returns a
+                // 'object', which is not rendered yet"). A struct a call returned by value
+                // is not a reference and is read as before.
+                if reference_to_box(&value) {
+                    return Ok(Made::Returned(Some(Value::Obj(self.intern(&value)))));
+                }
                 Made::Returned(Some(self.to_stack(&value)?))
             }
             Answer::Primitive { et, bytes } => Made::Returned(Some(stack_primitive(et, &bytes).ok_or_else(|| MemoryError(format!("{refusal}; it ran in the program and returned a value of element type 0x{et:x}, which the interpreter does not hold")))?)),
@@ -3886,6 +3907,16 @@ pub(crate) fn in_place_struct(value: &ComPtr<ICorDebugValue>) -> Option<(u64, Ve
     let _ = com_call!(value, GetAddress, &mut address);
     let bytes = values::read_generic(value).ok()?;
     Some((address, bytes))
+}
+
+/// Whether `value` is a non-null reference to a boxed value type, as opposed to the value
+/// type itself or a reference to an object.
+fn reference_to_box(value: &ComPtr<ICorDebugValue>) -> bool {
+    if !matches!(values::element_type(value), Ok(ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT)) || values::is_null_reference(value) {
+        return false;
+    }
+    let Ok(reference) = value.cast::<ICorDebugReferenceValue>() else { return false };
+    com_get!(reference, Dereference => ICorDebugValue).is_ok_and(|target| target.cast::<ICorDebugBoxValue>().is_ok())
 }
 
 /// The address a reference value points at, or `None` for a value that is not a

@@ -126,5 +126,37 @@
   "globs": [".stops[0].evaluate.(string)(object)chain.*"],
   "verdict": "gap",
   "note": "A cast that fails at run time (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; row added 2026-10-26): (object)chain is a Basics.Node, which is no string, so the program's answer is InvalidCastException -- the compiler accepts it, and the runtime throws \"Unable to cast object of type 'Basics.Node' to type 'System.String'.\" (checked on the .NET 10 runtime, EVALUATOR.md). hexdbg (both arms) refuses \"the cast threw System.InvalidCastException\", the shape every throw has today (a throw presentation is being reworked separately); sharpdbg answers success:true with \"error: CIL execution failed at IL_0001 (castclass): InvalidCastException...\" naming its own resolver types -- the same exception, presented as a value. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg."
+ },
+ {
+  "id": "basics-object-operator",
+  "scenarios": ["basics"],
+  "pair": "*",
+  "globs": [".stops[0].evaluate.((object)5) + 1.*"],
+  "verdict": "gap",
+  "note": "An operator over an operand typed object (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): object declares no operator and converts implicitly to no operand type of +, so ((object)5) + 1 is the compiler's CS0019, \"Operator '+' cannot be applied to operands of type 'object' and 'int'\", read off a .NET 10 SDK build. hexdbg (both arms) refuses with that sentence word for word (until today the Phase 1 catch-all); sharpdbg says the same sentence as success:true with 'error: ' before it. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg."
+ },
+ {
+  "id": "basics-getvalue-sharpdbg",
+  "scenarios": ["basics"],
+  "pair": "*vs sharpdbg*",
+  "globs": [".stops[0].evaluate.numbers.GetValue(2).*"],
+  "verdict": "gap",
+  "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg."
+ },
+ {
+  "id": "basics-getvalue-always",
+  "scenarios": ["basics"],
+  "pair": "*hexdbg-always*",
+  "globs": [".stops[0].evaluate.numbers.GetValue(2).*"],
+  "verdict": "gap",
+  "note": "Array.GetValue (row added 2026-10-26; EVALUATOR.md section 8, the binder's follow-ups, item 4): numbers.GetValue(2) is the box of numbers[2], 4 (checked on the .NET 10 runtime: 4, a System.Int32). sharpdbg and hexdbg under funcEval always answer 4 typed int -- hexdbg since today, when the box InternalGetValue returns from the program stays a reference and is read at the type it holds (it was \"it returns a 'object', which is not rendered yet\"). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg."
+ },
+ {
+  "id": "basics-getvalue-onrequest",
+  "scenarios": ["basics"],
+  "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+  "globs": [".stops[0].evaluate.numbers.GetValue(2).*"],
+  "verdict": "expected",
+  "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row). numbers.GetValue(2) (row added 2026-10-26) reaches RuntimeHelpers.GetMethodTable, a JIT placeholder answered only by a call made in the program, so the row is OFFERED as a lazy node naming that call; expanded (or under always, its own entries) it is 4, typed int. netcoredbg answers a bare HRESULT. The oracles run code on an implicit read; not doing so is this mode's contract, so expected."
  }
 ]
