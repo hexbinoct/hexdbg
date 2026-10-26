@@ -788,10 +788,19 @@ impl<'a> DebuggeeMemory<'a> {
                     Value::Struct { ty, .. } => self.type_at(*ty).ok().and_then(|t| types::type_name(&t, self.modules).ok()),
                     _ => None,
                 };
+                // A `T?` (2026-10-26): its value, or `Null`, under `T?` -- the lifted operand
+                // the fold's lifted rules take (`eval::lifted_parameter`); `m` over an `int?[]`.
+                let value = match (named.as_deref().and_then(|n| n.strip_suffix('?')), self.nullable_is_null(other), other) {
+                    (Some(_), Some(true), _) => Some(CsValue::Null),
+                    (Some(inner), Some(false), Value::Struct { fields, .. }) => self
+                        .struct_field_named(fields, "value")
+                        .and_then(|v| super::getter::narrow(v, inner).or_else(|| self.decimal_of(v).map(CsValue::Decimal))),
+                    _ => None,
+                };
                 super::LambdaArg {
                     name: name.to_string(),
                     type_name: named.unwrap_or_else(|| other.kind().describe().to_string()),
-                    value: None,
+                    value,
                     live: None,
                 }
             }

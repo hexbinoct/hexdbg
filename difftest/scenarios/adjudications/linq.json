@@ -1984,6 +1984,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "4031b7d6c5f3586f": {
+      "left": "<absent>",
+      "note": "A lifted comparison over an int? lambda parameter, built 2026-10-26 (eval::fold lifted_binary and its siblings, C# section 12.4.8; DebuggeeMemory::lambda_arg binds a Nullable<T> parameter as its value, or none, under T?; EVALUATOR.md section 8, the binder's follow-ups, item 2): maybes.Where(m => m > 100).Max() was refused at the lambda's int? parameter (\"holds a 'int?'\"); m > 100 is now the lifted comparison, false for the null element and for 4 and 8, so Max over the empty int? sequence is the program's maybesNoneMax, null, typed int? -- sharpdbg's answer word for word, and checked on the .NET 10 runtime with a scratch copy. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
     "40ac3f60b0dc7567": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -3904,6 +3912,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "7d851c487babb198": {
+      "left": "False",
+      "note": "A lifted comparison over an int? lambda parameter, built 2026-10-26 (eval::fold lifted_binary and its siblings, C# section 12.4.8; DebuggeeMemory::lambda_arg binds a Nullable<T> parameter as its value, or none, under T?; EVALUATOR.md section 8, the binder's follow-ups, item 2): maybes.Where(m => m > 100).Max() was refused at the lambda's int? parameter (\"holds a 'int?'\"); m > 100 is now the lifted comparison, false for the null element and for 4 and 8, so Max over the empty int? sequence is the program's maybesNoneMax, null, typed int? -- sharpdbg's answer word for word, and checked on the .NET 10 runtime with a scratch copy. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "7daf108f89964f4c": {
       "left": "'System.Reflection.TargetParameterCountException'",
       "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
@@ -5776,6 +5792,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "b7f70ed565f3ac23": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "A lifted comparison over an int? lambda parameter, built 2026-10-26 (eval::fold lifted_binary and its siblings, C# section 12.4.8; DebuggeeMemory::lambda_arg binds a Nullable<T> parameter as its value, or none, under T?; EVALUATOR.md section 8, the binder's follow-ups, item 2): maybes.Where(m => m > 100).Max() was refused at the lambda's int? parameter (\"holds a 'int?'\"); m > 100 is now the lifted comparison, false for the null element and for 4 and 8, so Max over the empty int? sequence is the program's maybesNoneMax, null, typed int? -- sharpdbg's answer word for word, and checked on the .NET 10 runtime with a scratch copy. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "b87dbc0a887404ef": {
       "left": "'System.Reflection.TargetParameterCountException'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. funcEval onRequest, this arm's mode: an implicit read -- an evaluate in context 'watch', which is how the harness asks every row -- never runs program code, so an evaluation that needs such a call is OFFERED as a lazy node naming it ('<not evaluated: this needs a call to 'X' run in the program; expand to run it>', success with an empty type) where it used to be refused; the node's expansion, or the same expression in the Debug Console (context 'repl'), makes the call and replays the evaluation. The calls offered here: RuntimeHelpers.IsBitwiseEquatable, IsReferenceOrContainsReferences and GetMethodTable (placeholders), Environment.get_CurrentManagedThreadId where the thread has no Thread object, RuntimeHelpers.TryGetHashCode, Thread.SleepInternal. What the expansion answers is what the always arm answers, where it carries one; for some it is the next wall (GetMethodTable's MethodTable* is read through as an unmanaged pointer, not built). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -6270,14 +6294,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
       "right": "\"'nums.OrderBy(n => n)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
-      "verdict": "gap"
-    },
-    "c5ca610482c13c4c": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "int? inference, fixed 2026-10-26 (EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Where(m => m > 100).Max() was CS0411 on Where<int?>; inference now passes and the chain stops at the next wall -- the lambda's parameter m holds an int? (a Nullable<int> struct copy), which a lambda body reads only as a C# primitive or through its members, so m > 100 is refused by name and Max cannot be made in the program for the Where iterator the evaluation built. Re-opened 2026-10-26 only by the refusal's wording: it now names the parameter's type ('holds a 'int?'') where it read 'holds a 'a value type held by value'' (the decimal-lambda increment, which reads a decimal parameter as a primitive and names any other struct's type); the cause is unchanged. sharpdbg answers null, the program's maybesNoneMax; netcoredbg fails its lambda parse (its own recorded gap). gap on hexdbg: a lifted comparison over a Nullable lambda parameter is not built.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().message",
-      "right": "\"'maybes.Where(m => m > 100).Max()' is not evaluated: 'm' is this lambda's parameter and holds a 'int?', which is read through its members (m.Field) and on its own only as a C# primitive; and 'System.Linq.Enumerable.Max', the call it was reached from, cannot be made in the program in its place: its argument 1 is an object this evaluation built (section 8 question 8), which exists nowhere in the program\"",
       "verdict": "gap"
     },
     "c648d12d67f3f4c3": {
@@ -6966,6 +6982,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.First(n => n > 4).result",
       "right": "'5'",
+      "verdict": "gap"
+    },
+    "de7808ab98520363": {
+      "left": "<absent>",
+      "note": "A lifted comparison over an int? lambda parameter, built 2026-10-26 (eval::fold lifted_binary and its siblings, C# section 12.4.8; DebuggeeMemory::lambda_arg binds a Nullable<T> parameter as its value, or none, under T?; EVALUATOR.md section 8, the binder's follow-ups, item 2): maybes.Where(m => m > 100).Max() was refused at the lambda's int? parameter (\"holds a 'int?'\"); m > 100 is now the lifted comparison, false for the null element and for 4 and 8, so Max over the empty int? sequence is the program's maybesNoneMax, null, typed int? -- sharpdbg's answer word for word, and checked on the .NET 10 runtime with a scratch copy. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().type",
+      "right": "'int?'",
       "verdict": "gap"
     },
     "deaa2a77138d7ed2": {
