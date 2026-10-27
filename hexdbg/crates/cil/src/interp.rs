@@ -352,6 +352,15 @@ impl Interpreter {
         self.allocate::<()>(Built::Array { ty, element, items }).ok()
     }
 
+    /// `value`, of the value type `ty`, boxed in this interpretation's heap as `box` boxes
+    /// one: what a C# boxing conversion (§10.2.9) makes of an argument the expression hands a
+    /// parameter of type `object`, `System.ValueType` or an interface. The box exists only in
+    /// this evaluation, like every box the interpreter makes. `None` when the heap's budget
+    /// is spent.
+    pub fn build_box(&mut self, ty: TypeId, value: Value) -> Option<Value> {
+        self.allocate::<()>(Built::Box { ty, value }).ok()
+    }
+
     /// Ready this interpreter for another top-level [`invoke`](Interpreter::invoke) **on the
     /// same heap**: the next link of one chain (`EVALUATOR.md` section 8 question 8, stage 1 --
     /// "the iterator `Where` returns to `Count`"), whose receiver is an object the previous
@@ -1859,7 +1868,12 @@ impl Interpreter {
                             "the lambda failed inside a try block in '{name}' (IL_{ip:04x}) that has {handler}, so if it threw, the program would have handled it: {e}"
                         ))
                     }
-                    None => ExecError::Memory(e),
+                    // The body threw: the program's exception, raised here as the delegate's
+                    // own throw would be (2026-10-26).
+                    None => match memory.delegate_threw() {
+                        Some(type_name) => thrown(&type_name),
+                        None => ExecError::Memory(e),
+                    },
                 })
             }
         };
@@ -2363,6 +2377,10 @@ impl Interpreter {
                 (JitIntrinsic::AsObject, [reference @ (Value::Obj(_) | Value::Built(_) | Value::Str(_) | Value::Lambda(_))]) => {
                     Some(reference.clone())
                 }
+                // The type this evaluation built the object as -- a box's is the value's type,
+                // as the CLR's box is -- and only for one it built: a program object's
+                // `GetType()` goes on to the body, and to the program, as before.
+                (JitIntrinsic::BuiltType, [Value::Built(h)]) => Some(Value::TypeHandle(self.built(*h)?.ty())),
                 _ => None,
             };
             if answer.is_some() {

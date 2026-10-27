@@ -96,6 +96,14 @@
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
     },
+    "0cf6753053bdac21": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "0d118184e8f4c89e": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -175,6 +183,14 @@
       "path": ".stops[5].frames",
       "right": "5 items",
       "verdict": "flaky"
+    },
+    "1376171b3d7cbe0a": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "16e68a8cdfee4e92": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
@@ -408,6 +424,14 @@
       "right": "14 items",
       "verdict": "gap"
     },
+    "33d874ef75a59795": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "3518ea79b1aa08ad": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
@@ -503,6 +527,14 @@
       "path": ".stops[5].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "439d3e95187731f3": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "43ab816b4fe480d3": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
@@ -704,6 +736,14 @@
       "right": "13 items",
       "verdict": "flaky"
     },
+    "6132313045410292": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[0].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "6147961af4a23a37": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
@@ -782,6 +822,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[0].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "674d14b4d86f5f63": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[1].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "67fb78d283b4d954": {
@@ -864,6 +912,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "73a78b6c0eaeefec": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "73d81eb0855fd03e": {
       "left": "12 items",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -871,6 +927,14 @@
       "path": ".stops[5].frames",
       "right": "13 items",
       "verdict": "expected"
+    },
+    "746c821022ff3c57": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "76a1b3e62b5f8793": {
       "left": "13 items",
@@ -894,6 +958,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[2].evaluate.$returnValue * 2.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7b454b0615494a7d": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "7cf3c7fc80ea679a": {
@@ -943,6 +1015,14 @@
       "path": ".stops[4].frames",
       "right": "5 items",
       "verdict": "flaky"
+    },
+    "80b7b7112aafe894": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "80dbaa39abcd9337": {
       "left": "<absent>",
@@ -1048,6 +1128,14 @@
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
     },
+    "8f10420d81f7f311": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue * 2.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "8f7789e7ea0877bd": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
@@ -1150,6 +1238,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].steps[2].evaluate.$returnValue.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "9cda68f6a0b6da22": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "9dd4f4f274b0fdcf": {
@@ -1432,6 +1528,22 @@
       "right": "0",
       "verdict": "expected"
     },
+    "c72c15e1b7dd8789": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "c8ee9978fd4ea62b": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.$returnValue * 2.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "c9fb421ec8ffbf12": {
       "left": "13 items",
       "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
@@ -1528,6 +1640,14 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "d68d1233a714b416": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue * 2.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "d6d0d1565d893f12": {
       "left": "'Program.cs'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -1535,6 +1655,14 @@
       "path": ".stops[4].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "d850085b7f252a08": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
     },
     "d90b9cc0c9fb0fe2": {
       "left": "5 items",
@@ -1550,6 +1678,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "d99d6ec96c42284a": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "db0977641f93ad8a": {
@@ -1710,6 +1846,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].steps[1].evaluate.$returnValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ecfa28822d2239be": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.$returnValue.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "ed0fd620d858638f": {

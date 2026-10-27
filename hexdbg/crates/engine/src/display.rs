@@ -270,9 +270,9 @@ fn fragment_value(
                 }
                 // A property or a method of that name exists, so this needs its code run
                 // rather than being a name the program does not have.
-                Err(Error::Message(m)) if values::has_accessor_named(&current, name, modules) => {
+                Err(e @ (Error::Message(_) | Error::Thrown(_))) if values::has_accessor_named(&current, name, modules) => {
                     if !crate::funceval::rendering() {
-                        return Err(Error::Unsupported(m));
+                        return Err(Error::Unsupported(e.to_string()));
                     }
                 }
                 Err(e) => return Err(e),
@@ -289,14 +289,10 @@ fn fragment_value(
             // is an expression, and the evaluator reads on from a computed value
             // (`after_computed`); until 2026-10-24 the display was abandoned here.
             Some(Ok(Got::Computed { .. })) => return expression_value(root, expr, modules, frame),
-            Some(Err(e)) => {
-                let sentence = e.to_string();
-                // The program's own answer: the member threw.
-                if sentence.starts_with("the getter threw") || sentence.starts_with("the method threw") || sentence == values::NULL_REFERENCE {
-                    return Err(Error::Message(sentence));
-                }
-                return Err(Error::Unsupported(sentence));
-            }
+            // The program's own answer: the member threw. Told by the error's kind, not by
+            // its sentence.
+            Some(Err(e @ Error::Thrown(_))) => return Err(e),
+            Some(Err(e)) => return Err(Error::Unsupported(e.to_string())),
             // No parameterless member of that name: as before, not this evaluator's to
             // render (a property that takes arguments, an overload set).
             None => return Err(unsupported(expr)),
@@ -344,6 +340,8 @@ fn expression_value(
             let text = if type_name == "string" { crate::eval::string_literal(&value) } else { None };
             Ok(Fragmented::Computed { value, text })
         }
+        // A throw is typed (`Error::Thrown`, section 8 question 4): the program's answer.
+        Err(e @ Error::Thrown(_)) => Err(e),
         Err(Error::Message(sentence)) if programs_answer(&sentence) => Err(Error::Message(sentence)),
         Err(e) => Err(Error::Unsupported(e.to_string())),
     }

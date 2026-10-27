@@ -94,6 +94,12 @@ public class Holder
     public static string Label = MakeLabel();
     public int Field = 3;
 
+    /// <summary>A row whose getter reads <c>Label</c>: before the initializer has run it reads
+    /// null, and the getter's NullReferenceException is the default's, not the program's (the
+    /// program would read "holder" and answer 6) -- offered under <c>onRequest</c>, never shown
+    /// as a throw (EVALUATOR.md section 8 question 4, 2026-10-26).</summary>
+    public int LabelLength => Label.Length;
+
     public Holder()
     {
     }

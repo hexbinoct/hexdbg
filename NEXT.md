@@ -1,5 +1,89 @@
 # Resume here
 
+## Cloud session, 2026-10-26 (linux-x64) -- start here
+
+Branch `ccr-dd15b025-18p34d` (off `main` at `796e76d`, the Mac branch merged as PR #3), all
+pushed; **not yet merged to `main`** (the user's call). Eleven agent worktrees, merged one by one.
+**Windows is deferred** by the user ("some day"); the older fourteen questions below wait.
+
+**Decided by the user 2026-10-26** (wip/throws' open questions): **a breakpoint condition that
+throws behaves as vsdbg's does** (it stops and says what the condition threw; Microsoft's "Use the
+right type of breakpoint" page; vscode-csharp#2683 quotes the Debug Console line), and **difftest
+records `presentationHint`**.
+
+**State on ``5a3f93e``:** `cargo test --release` **549 of 549 green in one full run** (first try,
+after the test-suite fixes below); vscode-smoke **238/238**; `test_diffing` all controls pass;
+**run10 (linux-x64, whole suite): 46 of 46 green, no re-run**. Earlier today: run8 45/45 on `36075b8`, run9
+46/46 on `1a3d24e` (`enumerators` new).
+
+**Built and merged today** (each with tests that fail with it off, each answer checked against the
+.NET 10 compiler and runtime, every re-opened row triaged per class with fingerprinted entries):
+- **A throw answered as a throw** (`wip/throws-2026-10-25`, taken): `success: true`,
+  `'<expr>' threw an exception of type 'X'`, `failedEvaluation`, the exception expandable when the
+  program threw it. Typed throws: a failed reference cast, an empty-sequence `Max`, a `switch` with
+  no arm, a built array's index, a lambda body's throw (`delegate_threw`, incl. a chain through a
+  null), `(int)noneInt`, **a property row whose getter throws** (Roslyn ResultProvider's text),
+  **a throwing type initializer** (`TypeInitializationException`, remembered per session). A
+  throwing breakpoint condition names its throw. difftest captures `presentationHint`.
+- **Binder:** boxing in argument conversion; casts to reference types (CS0030 verbatim);
+  `System.Array`'s members on arrays; member lookup by the static type (`iterator.Current`);
+  inference: nullable type arguments, an array argument (`Array.FindIndex(prices, p => p > 2)`),
+  a call in a lambda body (`Select(n => n.ToString())`), `!!0?` from a `U?`; CS0019/CS0023 for
+  `((object)5) + 1`; `GetValue(2)`; `LongLength` under `never` refused in words. Wrong answers
+  fixed: `numbers is IList<int>` was false; `p is > 2` at a decimal lambda parameter was -1.
+- **LINQ aggregates:** `Object.GetType()` on a built object (question 14), so `Sum`/`Max`/`Min`/
+  `Average` over `Where`/`Select`/`Take`/`Skip`; static abstract interface members dispatched.
+- **Lambda parameters** of any value type: decimal, `int?` (with `HasValue`, `Value`,
+  `GetValueOrDefault`), `DateTime` and user structs (members, calls, the type's operators, inside
+  `&&`/`||`); a lambda answering a struct, its own or one read from a live object, as a read-only
+  copy.
+- **Nullable:** C#'s lifted operators everywhere, three-valued `bool?`, CS0019/CS0023/CS0173 and
+  CS0030 verbatim; a `T?` renders as its value (was `{12}`); casts to `T?`; a `T?` passed on.
+- **Computed primitives:** `CompareTo`/`Equals`/`GetHashCode` answered by interpreting CoreLib's
+  own body with the value as `this` (question (i) below).
+- **difftest:** scenario `enumerators`, rows in `basics`/`linq`/`generics`/`members`; the path
+  fold covers native libraries and the Linux loader's extensionless probe lines (a sharpdbg
+  `DllNotFoundException` row had fingerprinted an agent's checkout path).
+- **Test suite under load** (every agent hit these): one cross-process lock around every corpus
+  build (`tests/common/build.rs`, `std::fs::File::lock` -- **needs Rust 1.89+ on the Mac and
+  Windows**), the smoke debuggee built on demand, `step_returns`/`async_void` launch one at a
+  time, `children`' precondition is the child's `Main`; and an engine fix it exposed: **a launched
+  program's last output is relayed before `exited`/`terminated`** (was overtaken, DAP-visible).
+
+**Next, in order:**
+1. Merge `ccr-dd15b025-18p34d` to `main` (the user's call). On the Mac (and Windows when it
+   comes): `cargo build --release`, `cargo test`, vscode-smoke, whole suite; expect today's new
+   rows to need their platform shapes (dates, `DllNotFoundException` text) triaged per class.
+2. `difftest --stale`: `linq.json` carries stale entries from today's corpus reorders (breakpoint
+   lines 205/176, 221/188, old local paths). Prune across all three platforms' dumps, not one.
+3. Unexplained, from the test-suite agent: a launch occasionally gets no first stop within 60 s
+   under load; the stalled debuggee held ~20 inherited `clr-debug-pipe-*` FIFO handles from
+   earlier sessions in the same test process (opened inheritable; `ICorDebug::Terminate` does not
+   close them). A plausible root cause of "two ICorDebug sessions in one process collide"
+   (`gates.rs`); unproven. `0x80131C08` not yet decoded. `agent.rs` leaves ~2 orphaned
+   `Agent.dll` debuggees per run. `difftest/run.py` builds corpora without the lock (don't run it
+   alongside `cargo test`). `crates/engine/build.rs` has no `rerun-if-changed` (every edit
+   rebuilds the engine).
+4. Still refused by name (each recorded in EVALUATOR.md): a lambda returning `T?`; members of a
+   `T?` parameter beyond `HasValue`/`Value`/`GetValueOrDefault`; a cast to `T?` followed by a
+   member; boxing a computed `T?`; `OrderBy(..)` then an aggregate (question (d)); decimal
+   `CompareTo` inside a lambda under `never` (`Type.get_TypeHandle` placeholder); a null answer's
+   `type` reads `object`.
+5. The questions below, then `wip/spans-2026-10-24/` (old question 1).
+
+**Questions from today (none blocks; each has a recorded default):**
+(a) vsdbg also writes a failed condition to the Debug Console; hexdbg says it only on the
+breakpoint -- add the console line? (b) a throw's `type` is the exception's alone; VS reads
+`int {System.Exception}` (for a row the declared type is known) -- switch? (c) delete
+`wip/throws-2026-10-25/` now it has landed? (d) `OrderBy(..).Max()`: answer `ceq` of a lambda the
+expression wrote against a program delegate as `false` (it can never be the same object)? It
+unlocks aggregates after OrderBy. (e) hexdbg lists an iterator's compiler-generated fields
+(`<>1__state`, ...); netcoredbg hides every `<`-named field -- hide them? (recorded gap on hexdbg)
+(f) `namedVariables` on a throw's reference? (g) a getter the interpreter runs alone throws with
+no exception object to open (VS would have one) -- acceptable as a recorded gap? (h) interpreting a
+framework struct's own methods on a computed primitive (`7.CompareTo(5)`) -- acceptable as a
+standing rule under "never made in the program"?
+
 ## Mac session, 2026-10-25 (osx-arm64, and linux-arm64 in Docker) -- start here
 
 Branch `mac-2026-10-25` (off `main` at `901bd34`, not pushed). The cloud session's work, run on

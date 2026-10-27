@@ -800,6 +800,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "4d00850abc942e6e": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.byName[\"unit\"].presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
     "4e637d59843aa7c1": {
       "left": "'{System.Collections.Generic.List<System.Collections.Generic.List<int>>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -1342,6 +1350,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children[9:System.Collections.ICollection.SyncRoot].children[9:System.Collections.ICollection.SyncRoot].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "81555eb0fee8daad": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[\"c\"].presentationHint",
+      "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
     "833de27b3421f621": {

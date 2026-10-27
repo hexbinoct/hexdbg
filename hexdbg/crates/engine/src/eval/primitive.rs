@@ -249,28 +249,33 @@ pub struct Operand {
     /// concatenation ("") where `null + null` is CS0034. `None` for every other value, and
     /// for the literal, which has no type (2026-10-24).
     pub null_of: Option<CsType>,
+    /// Its type is `T?` (C# §12.4.8, 2026-10-26): `T` is `value`'s type, or `null_of` when it
+    /// holds no value. A `Nullable<T>` the program holds or a lambda is handed, and what a
+    /// lifted operator over one computes; only the fold's lifted rules (`fold::lifted_*`)
+    /// take one, every other operator is handed its `T` explicitly.
+    pub lifted: bool,
 }
 
 impl Operand {
     pub fn constant(value: CsValue) -> Operand {
-        Operand { value, constant: true, null_of: None }
+        Operand { value, constant: true, null_of: None, lifted: false }
     }
 
     /// A value read out of the debuggee: the same value, but not a constant expression, so
     /// no implicit constant conversion applies to it.
     pub fn live(value: CsValue) -> Operand {
-        Operand { value, constant: false, null_of: None }
+        Operand { value, constant: false, null_of: None, lifted: false }
     }
 
     /// A `string` read out of the debuggee that holds null.
     pub fn null_string() -> Operand {
-        Operand { value: CsValue::Null, constant: false, null_of: Some(CsType::String) }
+        Operand { value: CsValue::Null, constant: false, null_of: Some(CsType::String), lifted: false }
     }
 
     /// A value an operator, a cast or a branch computed: only the constant flag is the
     /// caller's to say.
     pub fn computed(value: CsValue, constant: bool) -> Operand {
-        Operand { value, constant, null_of: None }
+        Operand { value, constant, null_of: None, lifted: false }
     }
 
     pub fn ty(&self) -> CsType {
@@ -280,8 +285,32 @@ impl Operand {
         }
     }
 
-    fn is_null(&self) -> bool {
+    pub fn is_null(&self) -> bool {
         self.value == CsValue::Null
+    }
+
+    /// A `T?`: the value it holds, or none. Never a constant: it came from the program or
+    /// from an operator over something that did.
+    pub fn nullable(value: Option<CsValue>, underlying: CsType) -> Operand {
+        match value {
+            Some(value) => Operand { value, constant: false, null_of: None, lifted: true },
+            None => Operand { value: CsValue::Null, constant: false, null_of: Some(underlying), lifted: true },
+        }
+    }
+
+    /// The `T` a `T?` holds, as an operand the primitive operators take. Only for one that
+    /// holds a value.
+    pub fn unlifted(&self) -> Operand {
+        Operand { value: self.value.clone(), constant: false, null_of: None, lifted: false }
+    }
+
+    /// Its C# type as a message names it: `int?`, `int`, `<null>` for the literal.
+    pub fn type_name(&self) -> String {
+        match (self.lifted, self.ty()) {
+            (true, ty) => format!("{}?", ty.name()),
+            (false, CsType::Null) => "<null>".to_string(),
+            (false, ty) => ty.name().to_string(),
+        }
     }
 }
 
@@ -308,6 +337,9 @@ pub enum PrimError {
     DivideByZero,
     /// `System.OverflowException`, which only decimal throws — the integral types wrap.
     Overflow,
+    /// `System.InvalidOperationException`: a `T?` with no value converted to `T`
+    /// (`(int)noneInt`, `m.Value`), the runtime's `Nullable<T>.Value` (2026-10-26).
+    NoValue,
     /// A pattern's variable read on a path where it is unassigned. Only the fold's typing of a
     /// branch it will not take gets here -- C#'s definite assignment refuses every other use
     /// before evaluation (`eval::patterns`) -- so it is a value nobody reads, like a throw the
@@ -324,7 +356,7 @@ impl PrimError {
             PrimError::NoUnaryOperator { .. } => "CS0023",
             PrimError::NullOperand { .. } => "CS8310",
             PrimError::NoConversion { .. } => "CS0030",
-            PrimError::Lifted | PrimError::DivideByZero | PrimError::Overflow | PrimError::Unassigned(_) => return None,
+            PrimError::Lifted | PrimError::DivideByZero | PrimError::Overflow | PrimError::NoValue | PrimError::Unassigned(_) => return None,
         })
     }
 
@@ -352,14 +384,34 @@ impl PrimError {
             PrimError::Lifted => "the operator is lifted to a nullable type".to_string(),
             PrimError::DivideByZero => "Attempted to divide by zero".to_string(),
             PrimError::Overflow => "Value was either too large or too small for a Decimal".to_string(),
+            // The runtime's own sentence (`SR.InvalidOperation_NoValue`).
+            PrimError::NoValue => "Nullable object must have a value.".to_string(),
             PrimError::Unassigned(name) => format!("Use of unassigned local variable '{name}'"),
         }
     }
 }
 
+impl PrimError {
+    /// The exception the program would raise, for the three that are not compile errors.
+    pub fn thrown_type(&self) -> Option<&'static str> {
+        match self {
+            PrimError::DivideByZero => Some("System.DivideByZeroException"),
+            PrimError::Overflow => Some("System.OverflowException"),
+            PrimError::NoValue => Some("System.InvalidOperationException"),
+            _ => None,
+        }
+    }
+}
+
+/// A compile error is a refusal; a division by zero or a decimal overflow is the expression
+/// running and the program's semantics raising (`EVALUATOR.md` section 8 question 4), so it
+/// is a throw, with the sentence it has always read as.
 impl From<PrimError> for Error {
     fn from(e: PrimError) -> Error {
-        Error::Message(e.message())
+        match e.thrown_type() {
+            Some(type_name) => Error::thrown(type_name, e.message(), None),
+            None => Error::Message(e.message()),
+        }
     }
 }
 

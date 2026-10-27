@@ -3872,6 +3872,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "2dd7d3a3a15a6823": {
+      "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.inside_user_code.throw_Exception_with_catch() in Program.cs:line 38\"'",
+      "note": "hexdbg-always/net10.0 (funcEval always), $exception's SerializationStackTraceString at one stop, offered past the request's 64-call budget since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the listing makes the calls TargetSite's and _exceptionMethod's ToString renderings need, so the budget is spent before this row, which is offered by name (step 4's rule: past the budget every row still waiting is offered, its expansion a request of its own); netcoredbg func-evaluates it. Gap on hexdbg: the budget, as recorded for this mode. Re-recorded 2026-10-26: the call the offer names moved from SR.get_StackTrace_InFileLineNumber to SR.get_Word_At once the GetType-on-built-objects and binder work merged (the budget runs out one call further on); same cause, the old entry pruned.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
+      "right": "\"<not evaluated: this needs a call to 'System.SR.get_Word_At' run in the program; expand to run it>\"",
+      "verdict": "gap"
+    },
     "2dd878b7c2cdc77e": {
       "left": "11",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -18159,14 +18167,6 @@
       "path": ".breakpoints[16].message",
       "right": "<absent>",
       "verdict": "expected"
-    },
-    "db15fa4320b807a8": {
-      "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.inside_user_code.throw_Exception_with_catch() in Program.cs:line 38\"'",
-      "note": "hexdbg-always/net10.0 (funcEval always), $exception's SerializationStackTraceString at one stop, offered past the request's 64-call budget since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\"): the listing now makes the calls TargetSite's and _exceptionMethod's ToString renderings need (they used to stop before any call), so the budget is spent before this row, which is offered by name (step 4's rule: past the budget every row still waiting is offered, its expansion a request of its own); netcoredbg func-evaluates it. Gap on hexdbg: the budget, as recorded for this mode.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
-      "right": "\"<not evaluated: this needs a call to 'System.SR.get_StackTrace_InFileLineNumber' run in the program; expand to run it>\"",
-      "verdict": "gap"
     },
     "db1f9f8a16b30b94": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",

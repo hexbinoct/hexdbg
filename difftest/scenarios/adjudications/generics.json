@@ -8,6 +8,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "040dcd10585a773c": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
     "05ba491041761130": {
       "left": "'string'",
       "note": "An evaluate offer for a call (onRequest), newly reached by func-eval's step 5: point.ToString() needs Generics.Point.ToString made in the program (the interpolation it is written with is not interpreted alone), and since step 5 a struct the program holds in place is passed to a made call as its live value, so the call is eligible and a watch offers it by name -- <not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type -- where step 3 refused it ('its receiver is a struct the program holds in place'). The expansion makes it and answers \"(2,3)\", the oracles' value. The mode's contract: an implicit read never runs a call.",
@@ -56,6 +64,14 @@
       "right": "\"<not evaluated: this needs a call to 'Generics.Point.ToString' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "116a65210f81c39f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(bool?)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "12462568f6e9bbad": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
@@ -70,6 +86,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "16a60c7d9322267b": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "174913aec4cd57ae": {
@@ -88,6 +112,30 @@
       "right": "True",
       "verdict": "gap"
     },
+    "182e06b03d41a68a": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1afc60db5c81b821": {
+      "left": "False",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "21775401cc4eb6f7": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.type",
+      "right": "'long?'",
+      "verdict": "gap"
+    },
     "2264970b0e36e6b8": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -104,12 +152,36 @@
       "right": "1",
       "verdict": "gap"
     },
+    "263e8b9df368248f": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "2f9dc8812cdc5a13": {
       "left": "'{Generics.Point}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[7:point].value",
       "right": "'(2,3)'",
+      "verdict": "gap"
+    },
+    "302a7493dc3b47bc": {
+      "left": "'error: 0xADDR'",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "305543d551474af0": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "305a38cf93c4f333": {
@@ -120,11 +192,27 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "32110a3b0eba95f8": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
     "33310399694c9a98": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.someInt.HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "341ef93ac7e93854": {
+      "left": "False",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).success",
       "right": "True",
       "verdict": "gap"
     },
@@ -136,12 +224,60 @@
       "right": "'(10, ten)'",
       "verdict": "gap"
     },
+    "370e43f1e799ce2d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "375a48b259d06380": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.type",
+      "right": "'long?'",
+      "verdict": "gap"
+    },
+    "3a73925296d34f9d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3b3dd2e25568f84a": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.result",
+      "right": "'5'",
+      "verdict": "gap"
+    },
+    "3c2150a9703f4e41": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(bool?)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "3c6ba69b12f48ed8": {
       "left": "'{Generics.Point}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): a struct's ToString override that needs a call (Generics.Point's interpolation, ValueTuple's StringBuilder) is made with the struct in place as the receiver -- its live value, passed at its home -- so the value is the override's text in braces as Visual Studio shows one (step 4's rule): {(2,3)}, {(1, one, (2,3))}, {(10, ten)}, sharpdbg's text without the braces. netcoredbg calls no ToString and renders the type. The step 4 class (a ToString made), now reaching a struct. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].children[2:Item3].value",
       "right": "'{(2,3)}'",
+      "verdict": "gap"
+    },
+    "3d3bbbcb1571a529": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "3e78851a40c46fc3": {
@@ -184,6 +320,14 @@
       "right": "3",
       "verdict": "gap"
     },
+    "47bdf52aba18b26a": {
+      "left": "False",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "48378fc98a1db217": {
       "left": "4 members; only here: Item1, Item2, System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
       "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
@@ -191,6 +335,30 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
       "right": "1 members; only here: plain",
       "verdict": "expected"
+    },
+    "48540bd4360442fe": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4d0659b98943c975": {
+      "left": "False",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4e2f95af3edb6fd9": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "4ed9b88930e710dc": {
       "left": "2",
@@ -208,12 +376,44 @@
       "right": "4 members; Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
     },
+    "5278b75fa468422c": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "545e1e7440f456ec": {
+      "left": "'error: 0xADDR'",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "57471831a68bf61b": {
+      "left": "'error: 0xADDR'",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "592323fdf7ba331d": {
       "left": "\"error: The name 'noneInt.HasValue' does not exist in the current context\"",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5f3bb7657e8ba1e3": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.result",
+      "right": "'null'",
       "verdict": "gap"
     },
     "620189075fc17500": {
@@ -248,12 +448,44 @@
       "right": "True",
       "verdict": "gap"
     },
+    "67fffcfffb40aea5": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.type",
+      "right": "'long?'",
+      "verdict": "gap"
+    },
+    "68819bb4e0e6a1a6": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).result",
+      "right": "\"<not evaluated: this may need the type initializer of 'System.Collections.Generic.Comparer<int>' to run first; expand to run it>\"",
+      "verdict": "gap"
+    },
     "6b6c54507be444ba": {
       "left": "\"error: The name 'someInt.HasValue' does not exist in the current context\"",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.someInt.HasValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6b9c17dd9e4db7e6": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.type",
+      "right": "'long?'",
+      "verdict": "gap"
+    },
+    "6c3dc647eb3bc723": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.success",
+      "right": "True",
       "verdict": "gap"
     },
     "726d2b8a4107492d": {
@@ -264,12 +496,28 @@
       "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Name' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
+    "777aedfac16872fc": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "7817cbbba94edf0c": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.result",
       "right": "'3'",
+      "verdict": "gap"
+    },
+    "791bafedc2511dff": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(bool?)someInt.message",
+      "right": "\"Cannot convert type 'int?' to 'bool?'\"",
       "verdict": "gap"
     },
     "792431bedd73c0a7": {
@@ -287,6 +535,22 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "7d682d164c6429c3": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
+    "7dcf5860fe72e3fc": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "7dd87fc0d9f124b1": {
       "left": "'UIntPtr'",
@@ -312,6 +576,22 @@
       "right": "True",
       "verdict": "gap"
     },
+    "81d04759db57fa9f": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(bool?)someInt.result",
+      "right": "\"error: Cannot convert type 'int?' to 'bool?'\"",
+      "verdict": "gap"
+    },
+    "8205894ed8a61128": {
+      "left": "False",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "8714d1dcaac391ac": {
       "left": "5 members; only here: System.Runtime.CompilerServices.ITuple.Item",
       "note": "netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a tuple, System.Collections.IDictionary.Item on a SortedList), and hexdbg does not. An indexer is a property that takes arguments (get_Item), so the property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. Gap on hexdbg, because the member exists and a reader may want to know the type is indexable, but the fix is M4, not here. Same judgement as M2b recorded for non-generic types; these rows are on generic types (Span<T>, ValueTuple, SortedList<K,V>), whose properties M3b lists for the first time, so every other property on them now agrees and only the indexer is left.",
@@ -320,12 +600,44 @@
       "right": "4 members; Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
     },
+    "87e641b432a206aa": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
+    "882beaaeaa352de1": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "89e01890a5f3b044": {
       "left": "\"error: The name 'noneInt.HasValue' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8a74e6740001babb": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8be711c0ec5df136": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "8c70c719c05c2554": {
@@ -344,12 +656,52 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8f610322c1d6b542": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "9199229ea7a875c4": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "9244723da109ec18": {
+      "left": "False",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "9385a1e8b6b26a37": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "956d6709a6e39950": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].indexedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "9644a86293f577eb": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "98fea90620fcd3cf": {
@@ -359,6 +711,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "993b8e2cb19d684f": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "9dd4f4f274b0fdcf": {
       "left": "False",
@@ -400,6 +760,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "a67f767136447e9b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(bool?)someInt.message",
+      "right": "\"Cannot convert type 'int?' to 'bool?'\"",
+      "verdict": "gap"
+    },
     "a7d7b702ae5f787c": {
       "left": "\"error: The name 'named.Name' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -432,12 +800,68 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "b1381216e7f915ef": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b475e1f913b75acb": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b48bd5ce03e55b5c": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.type",
+      "right": "'long?'",
+      "verdict": "gap"
+    },
+    "b50edf08df4d3cea": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
+    "b617930f8be93091": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
+    "b692a3f9def9c645": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "b87b9e997c58d088": {
       "left": "\"error: The name 'named.Where.Y' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "baee4c3c694aebeb": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "bb296eebe70e308b": {
@@ -456,12 +880,44 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "bd757e2c55804ffc": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bd9ee35d560be563": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "bf620784e9a1bc9b": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "c23e115e3dd022bf": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "c2e2f766c8193ce8": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.result",
+      "right": "'7'",
       "verdict": "gap"
     },
     "c39c6d9e0feedd85": {
@@ -496,6 +952,22 @@
       "right": "4",
       "verdict": "gap"
     },
+    "c4cc62f3d608c4ed": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "c4db5ef1f29b1f88": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "c4f0c8e6cd34fdcb": {
       "left": "'{System.ValueTuple<int, string, Generics.Point>}'",
       "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
@@ -520,12 +992,52 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "c9edd5a9bf315c13": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(bool?)someInt.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "cb54400d775c8716": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.result",
       "right": "'false'",
+      "verdict": "gap"
+    },
+    "cd1a252f9382a846": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cdc91dd51123cf12": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "cedefc10c79c357e": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
+    "ceeaee7daae0f926": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.result",
+      "right": "'null'",
       "verdict": "gap"
     },
     "cf49e1e82e3353f5": {
@@ -576,12 +1088,28 @@
       "right": "1",
       "verdict": "gap"
     },
+    "d770f5c400289d56": {
+      "left": "<absent>",
+      "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "d97bdad88d7d7e09": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].value",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "dadbc6a3bad1b9ad": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.success",
+      "right": "True",
       "verdict": "gap"
     },
     "daf75b06e231d8a4": {
@@ -600,6 +1128,14 @@
       "right": "'(1, one, (2,3))'",
       "verdict": "gap"
     },
+    "df7d351b62a77e36": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
     "e05bcb828a4bb5b5": {
       "left": "'{Generics.Point}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's step 5 (EVALUATOR.md section 8 question 10): a struct's ToString override that needs a call (Generics.Point's interpolation, ValueTuple's StringBuilder) is made with the struct in place as the receiver -- its live value, passed at its home -- so the value is the override's text in braces as Visual Studio shows one (step 4's rule): {(2,3)}, {(1, one, (2,3))}, {(10, ten)}, sharpdbg's text without the braces. netcoredbg calls no ToString and renders the type. The step 4 class (a ToString made), now reaching a struct. Gap on netcoredbg.",
@@ -608,12 +1144,84 @@
       "right": "'{(2,3)}'",
       "verdict": "gap"
     },
+    "e14cabd333c5b036": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
+    "e14e6f61ff4c766d": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "e15cb93d6a07c96a": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e15e7e04d474e065": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "e1b8f8605fc60270": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
+    "e295c3498709e84a": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.result",
+      "right": "'5'",
+      "verdict": "gap"
+    },
+    "e4ebedfb8fd0f5dc": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e85bdd3d8320d51b": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "e8d927298a866a13": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.someInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "e99bb7286be5cbe4": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)null.type",
+      "right": "'int?'",
       "verdict": "gap"
     },
     "ea717530a1b2005a": {
@@ -638,6 +1246,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.point.ToString().success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "ecb4a061128cc8d7": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)someInt.result",
+      "right": "'7'",
       "verdict": "gap"
     },
     "ed1f82bbe2ec3091": {
@@ -672,6 +1288,22 @@
       "right": "4",
       "verdict": "gap"
     },
+    "f3c98ebb9ff6a4c5": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(long?)noneInt.type",
+      "right": "'long?'",
+      "verdict": "gap"
+    },
+    "f5ef3473ea653014": {
+      "left": "<absent>",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.result",
+      "right": "'5'",
+      "verdict": "gap"
+    },
     "f78c8df5258cb679": {
       "left": "\"error: The name 'someInt.HasValue' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -686,6 +1318,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "fa910efc85898f39": {
+      "left": "False",
+      "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(int?)5.success",
+      "right": "True",
       "verdict": "gap"
     },
     "fe74584b7dc0f818": {

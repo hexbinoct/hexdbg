@@ -180,6 +180,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
 | `Embedded` | built as a CI package is: every source embedded in the PDB (`EmbedAllSources`) and the build directory mapped to `/_/Embedded` (`PathMap`), so the text exists only in the PDB. No scenario (below, "Modules, loaded sources and embedded source"); the engine's `modules.rs`, `ppdb`'s corpus test and vscode-smoke use it |
 | `SourceLinked` | built as a package whose sources are linked, not embedded: the build directory mapped to `/_/SourceLinked`, the SDK's own SourceLink generation off and `sourcelink.json` given to the compiler instead, sending `/_/SourceLinked/*` to `http://127.0.0.1:28461/hexdbg/SourceLinked/*` -- a server the tests run, so nothing needs the internet. Three documents: one the server has, one it answers with another revision, one it does not have. No scenario (below, "SourceLink"); the engine's `sourcelink.rs` and vscode-smoke's eighth session use it |
+| `Enumerators` | added 2026-10-25, scenario 2026-10-26 (`enumerators.json`): enumerators seen through the non-generic `IEnumerator` -- a `List<int>.Enumerator` the program boxed, and a compiler-generated iterator whose `Current` is implemented explicitly -- for member lookup by the static type, boxing casts and a failing cast; the engine's `enumerators.rs` uses it too |
 | `Modern` | added 2026-10-25 (below, "Modern C#: a bug hunt"): a multi-line switch expression with a `when` arm, a static and a capturing local function in one statement, an async chain whose continuations run inline inside the completion of the method each awaited (`Task.Delay` underneath, so every await suspends), and an async iterator consumed by `await foreach`; the synchronous shapes run last; with the argument `rethrown` only, an exception that faults a task and is rethrown, unhandled, by `Main`'s await. Scenario `modern.json`; the engine's `modern.rs` and `ppdb`'s corpus test use it too |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
@@ -2947,7 +2948,8 @@ it without the func-eval it refuses. Left unbuilt.
 one-row curiosity: `simpleInt[11]` runs the real getter, `ints[11]` throws, and hexdbg reports
 `success: false` with a reason. §8 question 4's settled rule follows vsdbg — `success: true`,
 the exception, `presentationHint.attributes ["failedEvaluation"]`. Twelve rows now sit on it.
-It is a session change, not evaluator work.
+It is a session change, not evaluator work. (Built 2026-10-25, merged 2026-10-26: "A throw
+answered as a throw, and `presentationHint` in the capture", below.)
 
 ### A string's length is not a field ICorDebug will read (2026-09-18, Windows)
 
@@ -4879,6 +4881,146 @@ for them in this sitting; one that asks them is how both oracles would be put be
 compiler. `linq`, `collections`, `display`, `gates` and `nc-evaluate` ran live on the final tree
 (all six entries in): green.
 
+### A throw answered as a throw, and `presentationHint` in the capture (2026-10-25/26, linux-x64)
+
+`EVALUATOR.md` §8 question 4's response shape, built 2026-10-25 and held as
+`wip/throws-2026-10-25/` (its agent was stopped while re-verifying), merged 2026-10-26: an
+expression that ran and threw is answered `success: true`, result `'<expr>' threw an exception
+of type '<T>'`, type `<T>`, `presentationHint.attributes ["failedEvaluation"]` (vsdbg's, measured
+for netcoredbg#239), and only a refusal stays `success: false`. The engine carries a throw typed
+(`Error::Thrown`) from the interpreter, a call made in the program, its own reads (a null, an
+index past an array's end or a `List<T>`'s count, a division by zero), a walked view's indexer
+(`walked::threw`) and a `switch` with no matching arm (`SwitchExpressionException`), and the DAP
+layer picks the shape from it. A breakpoint condition that throws stops and names the throw as
+its error (the user's decision, 2026-10-26; `EVALUATOR.md` §8 q4).
+
+**`presentationHint` is recorded since 2026-10-26** (the user's decision): an `evaluate`
+answer's hint, as the adapter sent it, `attributes` sorted (`capture._presentation_hint`).
+`normalize` drops a hint's empty members and an empty hint -- sharpdbg puts
+`customUIVisualizers: []` (a vsdbg extension field) in every answer's hint, which says nothing.
+Absent stays absent: netcoredbg sends no hint at all, and that is a divergence, not an
+agreement about nothing. `variables` rows' hints are not recorded (their `lazy` offers are
+judged on the row's value, and no throw reached a listing; since a throwing getter's row takes the
+throw shape, below, its value carries the shape too). Six negative controls in
+`tests/test_diffing.py` (recorded, sorted, absent and empty dropped, a throw against no hint and
+against an offer caught at the hint, an empty member no answer and a full one compared).
+
+**Triage, from fresh dumps on `33f071a`** (the merged tree; first the evaluator scenarios and
+every scenario with a breakpoint condition, then the whole suite), one note and one verdict per
+class, fingerprinted -- 668 entries, recorded by a classifier whose rules are the class definitions, a row no rule
+claimed left untriaged:
+
+- **No hint where both arms say it raised** (97, `gap` on netcoredbg): both arms name the same
+  exception; sharpdbg or hexdbg marks the answer `failedEvaluation`, netcoredbg sends no hint, so
+  a client cannot tell its exception-as-the-value from a value -- the recorded netcoredbg#239
+  gap, now visible in the capture.
+- **The throw's result text** (59, `gap` on netcoredbg): `success` and `type` now agree with
+  netcoredbg and only `.result` differs, `'{System.IndexOutOfRangeException}'` against the
+  throw's sentence. The rows that said "gap on hexdbg until the shape changes" are superseded.
+- **An onRequest offer's `lazy` hint** (176, `expected`): hexdbg marks an offer as DAP says to;
+  netcoredbg runs the code implicitly. The offer itself stays judged on its `.result` row.
+- **The hint follows its row** (302, `gap`, netcoredbg against sharpdbg): sharpdbg marks *every*
+  failure `failedEvaluation` (a refusal included, over its success-true error transport), where
+  netcoredbg refused or answered; the row's own `.success`/`.result` entry already judges that
+  disagreement, a gap in every row recorded here. Worth knowing for the hint's meaning:
+  sharpdbg's `failedEvaluation` is not "threw", vsdbg's is.
+- **`defaultArray[0]`** (6, `gap` on netcoredbg), **`sortedInt[25]`** (10, `gap` on
+  netcoredbg), **`uninitialized.uninitialized?.test3<string>(...)`** (5, `gap` on netcoredbg):
+  the recorded classes, re-opened by the shape -- netcoredbg's `InvalidOperationException` from
+  an interface indexer C# cannot reach, its `error: 0xADDR` for an unconverted key, its "the name
+  does not exist" for a null dereference.
+- **A throw through a doubted static is offered** (`nc-evaluate`, onRequest):
+  `MethodCallTest2.member1` reads null because its type's initializer has not run, and a call
+  through it would throw in the interpretation -- the default's null, not the program's.
+  Offered; against netcoredbg's `6` for `Calc2()` `expected` (4), against its `error: 0xADDR`
+  for `Calc1()` (CS0176 once initialized) `gap` on netcoredbg (8).
+- **The throwing condition** (1, `nc-breakpoint`, `gap` on netcoredbg): hexdbg's breakpoint says
+  `'method_with_exc()' threw an exception of type 'System.Exception'`; netcoredbg says the
+  condition must evaluate to a boolean, result type `System.Exception` -- the thrown exception
+  taken for the call's value.
+
+**Pruned: 283 entries this change superseded**, chosen by rule, not by eye: stale against the
+same dump, under a hexdbg pairing, on a row (an expression at a stop, or a stop's breakpoint
+message) that received one of the throw-class entries above under the same pairing -- the
+refusal-shaped rows of "A THROW PRESENTED AS A REFUSAL", "An indexer whose getter genuinely
+throws", "Calling a method on a null receiver throws", the escalation throws, the old condition
+sentence, and the always-arm copies (`basics` 8, `comparer` 12, `nodeviews` 70, `nc-evaluate`
+26, `nc-evalarraysindexers` 165, `nc-generic` 1, `nc-breakpoint` 1). The shape changed on every
+platform, so these are dead everywhere; every other stale entry was left alone. The patch's own
+prune of 187, judged against captures from before its merge, was not taken. The 52-entry
+netcoredbg-vs-sharpdbg throw class keeps its verdict; its last sentence, which still said our
+engine "must answer success:false", is reworded to the settled rule (52 notes).
+
+**The whole suite, live on the merged tree** (45 scenarios, 15:06Z-15:41Z, re-diffed from its
+dump once the second batch above was recorded): 42 green; `stepping` (netcoredbg's recorded await-continuation race, its frame counts),
+`nc-nojmcasyncstepping` (sharpdbg's step errors at a runtime frame) and `nc-unhandledexception`
+(the netcoredbg .NET 9 arm) showed only oracle-side rows of recorded races and were green on a
+live re-run. `tests/test_diffing.py`: every control passes (208 checks). The classifier and the
+prune were scratch tools (rules over the divergence and the two arms' evaluate records); a row
+no rule claimed was never recorded.
+
+**On the merge with the binder and `GetType` work** (2026-10-26, `33cc036`, the whole suite
+live again, 45 scenarios): two more throws take the shape -- a failed reference cast
+(`InvalidCastException`, no scenario asks one) and `Max`/`Average` over an empty sequence the
+interpretation built (`linq`, always arm: **empty-sequence throw**, 10, `gap` on netcoredbg,
+which cannot evaluate a lambda; 2 superseded entries pruned), with `linq`'s new rows' `lazy`
+(23) and sharpdbg-hint (2) rows in their classes. One row moved for a reason that is not a
+throw: the always arm's `SerializationStackTraceString` budget offer in `nc-exceptionbreakpoint`
+and `nc-nojmcexceptionbreakpoint` now names `SR.get_Word_At` where it named
+`SR.get_StackTrace_InFileLineNumber` -- the 64-call listing budget (question 7 in NEXT.md) runs
+out one call further on after the merge; same cause, same `gap`, re-recorded and the old entry
+pruned. 40 green live; `linq` and those two green once recorded; `threads` (sharpdbg naming a
+thread `<No Name>` that netcoredbg calls `<No name>`, one row) green on a live re-run; and
+`stepping` showed the recorded
+await-continuation race (frame counts only, the program's dispatched-or-inline continuation) on
+three of four runs today, green on the fourth.
+
+#### The three that were still refusals: a getter's row, a lambda's body, a type initializer (2026-10-26, linux-x64)
+
+`EVALUATOR.md` §8 question 4 named three places a throw was still a refusal; all three now take
+the throw shape. **A property row whose getter throws** is answered as Visual Studio shows one --
+`'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'`, the
+row's full expression (Roslyn's `ResultProvider`, `Resources.ExceptionThrown`, the C# result
+formatter's public source), typed, `failedEvaluation` on the wire, opening to the exception where
+the program holds one -- where it read `<unavailable: the getter threw ...>`; under `onRequest` a
+getter a call away stays an offer. **A lambda's body that throws** is raised at the `Invoke`
+(`cil::Memory::delegate_threw`, built the same day by the lifted `int?` work and reused, not
+duplicated); the catch rule's refusal around `Person.Apply` is unchanged. **A type initializer
+that throws** is the program's `TypeInitializationException`, opened to and held for the session.
+
+**What the oracles send for a throwing getter's row**, read off the wire (`DIFFTEST_DAP_LOG`,
+`members`): netcoredbg runs the getter and shows the exception as the value
+(`{System.InvalidOperationException}`, type the exception's, expandable, an `evaluateName`, no
+hint); sharpdbg shows the exception's `ToString()` -- type, message, stack trace with the source
+path -- typed and expandable, no hint on a row. `variables` rows' hints are still not captured;
+the row's value carries the shape.
+
+**Corpus and rows.** `corpus/Members` gains `Raising` (`Refused` constructs and throws, `Quotient`
+divides by zero, `Loaded` calls a P/Invoke whose library is absent) under `Raised.Getters`, the
+local declared last so no recorded local moves, and one level down so the scenario's depth
+captures the throwing rows' shape and not every exception's fields (the exception scenarios'
+subject; at depth they were 50-odd rows of `_ipForWatsonBuckets`, `TargetSite` and the like per
+pairing). `members` evaluates `raised` and the three getters; `linq` adds
+`nums.Select(n => 10 / (n - n)).First()`. No scenario reaches a throwing type initializer.
+
+**Triage** (from a dump of the merged tree, fingerprinted, one note per class): the recorded
+classes where the cause is the same -- the 52-entry oracle throw class for the getters' evaluates
+(netcoredbg vs sharpdbg, `gap`), no hint where both arms say it raised (`gap` on netcoredbg), the
+throw's result text (`gap` on netcoredbg), the onRequest offer of `Loaded` and its `lazy` hint
+(`expected`) -- and five new classes: **the row's form of the throw** (hexdbg's sentence against
+netcoredbg's exception-as-the-value, `gap` on netcoredbg); **the oracles' row values**
+(netcoredbg's `{T}` against sharpdbg's `ToString()`, neither Visual Studio's text, `gap`); **no
+object for an interpreter-raised throw** (`Refused`, `Quotient`: nothing ran in the program, so no
+`namedVariables` where netcoredbg expands 26 members; `gap` on hexdbg -- Visual Studio, which
+func-evals the getter, would open one); **no count on a throw's reference** (`Loaded` under
+`always` opens to the program's `DllNotFoundException` but sends no `namedVariables`; `gap` on
+hexdbg, small); and for linq's row, **netcoredbg cannot parse a lambda** against hexdbg's offer
+(`onRequest`, `expected`), hexdbg's throw (`always`, `gap` on netcoredbg) and sharpdbg's
+`error: Evaluation threw System.DivideByZeroException` (`gap` on netcoredbg). The `linq` rows of
+`youngest.Apply(...)` keep their recorded refusal. `graphs`' four `ReturnType`/`ReturnParameter`
+entries that read `<unavailable: the getter threw System.NotImplementedException>` are no longer
+reached (green before and after).
+
 ### Patterns and `switch` expressions: nothing recorded moves (2026-10-25, linux-x64)
 
 EVALUATOR.md section 8's "patterns after `is`, and `switch` expressions". No scenario asks a
@@ -4890,6 +5032,93 @@ fifteen scenarios ran live on the tree merged with the working branch: `linq`, `
 `nc-evaluate`, `collections`, `display`, `generics`, `members`, `views`, `shapes`, `usings`,
 `modern`, `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` --
 green, untriaged 0 in every pairing. No scenario was added, as for the staples.
+
+### The binder's follow-ups, and oracle evidence for its rows (2026-10-26, linux-x64)
+
+EVALUATOR.md section 8, "the binder's follow-ups". Three changes, each triaged per class;
+`tools/triage_classes_binder_followups.json` is the table the new rows were recorded from
+(24 classes: 105 divergences on the first runs, and 25 the throw presentation's merge re-opened,
+each claimed exactly once by `triage_coverage.py`).
+
+- **A `Nullable<T>` result renders as its value** (`linq`): `maybes.Take(3).Sum()` and `.Max()`
+  under `always` were the struct copy `{12}` / `{8}`, recorded `gap on hexdbg`. Now `12` and
+  `8` typed `int?`, sharpdbg's answer; the eight rows are re-noted to the one cause left,
+  netcoredbg's bare HRESULT (`gap on netcoredbg`), and the two `{12}`/`{8}` entries retired.
+- **Lifted operators** (`linq`): `maybes.Where(m => m > 100).Max()` under `always` stopped at
+  the lambda's `int?` parameter; it is `null`, `int?`, the program's `maybesNoneMax` and
+  sharpdbg's answer (4 rows, `gap on netcoredbg`, which cannot evaluate a lambda). The
+  operators themselves were missing everywhere (`someInt > 3` on a local was the Phase 1
+  catch-all), but no scenario asks an operator over a `T?` local, so `generics`,
+  `nc-evaluate`, `display` and `members` ran live on the change with nothing moved; the
+  rows are `hexdbg/crates/engine/tests/lifted.rs`'s, checked against the .NET 10 compiler.
+- **A scenario for corpus `Enumerators`** (`scenarios/enumerators.json`, new), and five rows
+  appended to `basics` (whose corpus holds `numbers`, `chain` and `Probes`), so the binder's
+  2026-10-25 rows have both oracles beside them. `enumerators` asks `iterator.Current`,
+  `boxed.Current`, `(object)5` and the failing `(System.Collections.IList)iterator`; `basics`
+  adds `Basics.Probes.Id<object>(7)`, `numbers.GetLength(0)` (`numbers.Length` was already
+  asked), `numbers.GetEnumerator()`, `((System.Collections.IEnumerable)numbers).GetEnumerator()`
+  and the failing `(string)(object)chain`. What the oracles said:
+  - **sharpdbg agrees with every answer hexdbg gives**: `iterator.Current` 7, `(object)5` 5,
+    `Id<object>(7)` 7 (each typed `int`), `GetLength(0)` 5 under `always`; `boxed.Current`
+    is 4 on all five arms. Both failing casts are InvalidCastException on both, sharpdbg
+    presenting it as `success: true` with "error: CIL execution failed ... (castclass):
+    InvalidCastException" and hexdbg -- since the throw presentation merged -- as Visual Studio
+    does, "'expr' threw an exception of type 'System.InvalidCastException'" with
+    `failedEvaluation` (re-triaged as one class per scenario; sharpdbg's own
+    `failedEvaluation` hint on them is the recorded hint class). netcoredbg has no
+    cast at all (`CastExpression not implemented!`), cannot find an explicitly implemented
+    `Current` by name, and answers a bare HRESULT for the calls. All `gap on netcoredbg`.
+  - **The one row where sharpdbg is ahead**: `numbers.GetEnumerator()` (both spellings).
+    sharpdbg runs it in the program and shows the new `{System.ArrayEnumerator}`; hexdbg runs
+    it in the interpretation and refuses the object it built (question 8, stage 2, not
+    decided). `gap` on hexdbg and on netcoredbg.
+  - Under `onRequest`, `GetLength(0)` is offered (its IL reaches
+    `RuntimeHelpers.GetMethodTable`, made only by a call in the program, which a watch read
+    never makes): `expected`, the mode's contract.
+  - **A presentation question the new scenario raised**: expanding the iterator, hexdbg lists
+    the lowering's own fields (`<>1__state`, `<>2__current`, `<>l__initialThreadId`,
+    `<>3__start`) where netcoredbg hides every field whose name begins with `<` by design
+    (`IsSynthesizedLocalName` in its evaluator). Recorded `gap` on hexdbg, not blessed, and
+    raised rather than decided: Visual Studio's answer was not checked (vsdbg's EULA).
+  - The rest are the classes every scenario records (breakpoint wording and resolution,
+    frame names, sharpdbg's missing paging hints, collection views).
+
+- **The three refusals the binder left** (`basics`, two more rows): `((object)5) + 1` is the
+  compiler's CS0019 on both hexdbg arms, the sentence sharpdbg gives too (as `success: true`
+  with "error: "); `numbers.GetValue(2)` is 4, `int`, under `always` (sharpdbg's answer) and
+  offered under `onRequest` (`expected`); netcoredbg has no cast and a bare HRESULT for the
+  call (`gap on netcoredbg`). `numbers.LongLength`'s refusal under `never` is a sentence now;
+  no scenario has a `never` arm, so it is `binder_basics.rs`'s.
+
+  `enumerators` live and `basics` from its dump: green. One netcoredbg arm printed
+  `OSError(9, 'Bad file descriptor')` at teardown in the first `enumerators` run under four
+  agents' load and captured its stop; the live re-run did not repeat it.
+
+### The nullable follow-ups (2026-10-26, linux-x64)
+
+EVALUATOR.md section 8, the binder's follow-ups, item 2a: a cast to a primitive's `T?`,
+`GetValueOrDefault` on an `int?` lambda parameter, a `T?` passed on to a call taking one.
+Thirteen rows, every value checked on the .NET 10 runtime; sharpdbg agrees with every hexdbg
+value. Triaged from a `--dump` of the live run, one class per cause, fingerprinted entries only:
+
+- `generics`, **a cast to `T?`** (`(long?)someInt`, `(int?)5`, `(int?)null`, `(long?)noneInt`,
+  `(bool?)someInt`'s CS0030): netcoredbg parses no nullable type in a cast
+  (`SyntaxKindNotImplementedException: NullableType not implemented!`, net10.0 and net9.0).
+  `gap on netcoredbg`, every pairing with it.
+- `generics`, `someInt.GetValueOrDefault()` and `noneInt.GetValueOrDefault(5)`: all five arms
+  agree (7, 5). No entry.
+- `generics`, `Nullable.Compare(someInt, noneInt)`: netcoredbg's bare `error: 0xADDR`;
+  `gap on netcoredbg`.
+- `generics`, `Nullable.Compare(someInt + 1, someInt)`: netcoredbg's CS0019 over `int?` and
+  `int`, which C# does not say (it has no lifted operators); `gap on netcoredbg`. hexdbg under
+  `onRequest` offers the row (`Comparer<int>.Default`'s initializer); its `presentationHint`
+  under the recorded `{"lazy": true}` note (linq `01188d841099c633`), `expected`.
+- `linq`, four rows over `maybes`' lambda parameter (`m.GetValueOrDefault() > 3`,
+  `GetValueOrDefault(9) > 5`, `Nullable.Equals(m, 8)`, `Nullable.Compare(m + 1, 5) == 0`):
+  netcoredbg evaluates no lambda, `gap on netcoredbg` against sharpdbg and hexdbg `always`;
+  against hexdbg `onRequest` the row is the LINQ chain's offer (the iterator's
+  `CurrentManagedThreadId`), the mode's contract, `expected`, and its hint under the same
+  recorded note.
 
 ## Reported upstream
 

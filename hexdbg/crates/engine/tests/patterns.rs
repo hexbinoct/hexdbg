@@ -89,6 +89,12 @@ fn ok(value: &str, ty: &str) -> Answer {
 fn err(sentence: &str) -> Answer {
     Err(sentence.into())
 }
+/// A throw is an answer (`EVALUATOR.md` section 8 question 4): the expression and the
+/// exception named, the exception's type as the type.
+fn threw(expression: &str, exception: &str) -> Answer {
+    Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.into()))
+}
+const SWITCH_EXCEPTION: &str = "System.Runtime.CompilerServices.SwitchExpressionException";
 
 const CS0165_S: &str = "Use of unassigned local variable 's'";
 const CS8510: &str = "The pattern is unreachable. It has already been handled by a previous arm of the switch expression or it is impossible to match.";
@@ -290,7 +296,10 @@ fn evaluate_table() -> Vec<Row> {
         ("1 switch { 1 => 2, _ => 3 }", ok("2", "int")),
         ("test_int switch { _ when A_string is string s => s.Length, _ => 0 }", ok("1", "int")),
         ("A_string is string s && test_int switch { 1 => s.Length, _ => 0 } == 1", yes()),
-        ("test_int switch { 2 => \"two\" }", err("Non-exhaustive switch expression failed to match its input.")),
+        // No arm matches: the program's SwitchExpressionException, answered as a throw -- the
+        // whole expression's, and an operand's, which the fold carries out as the same throw.
+        ("test_int switch { 2 => \"two\" }", threw("test_int switch { 2 => \"two\" }", SWITCH_EXCEPTION)),
+        ("(test_int switch { 2 => 2 }) + 1", threw("(test_int switch { 2 => 2 }) + 1", SWITCH_EXCEPTION)),
         ("test_int switch { _ => 1, 1 => 2 }", err(CS8510)),
         ("test_int switch { > 0 => 1, 1 => 2, _ => 3 }", err(CS8510)),
         ("test_int switch { 1 or 2 => 1, 2 => 2, _ => 0 }", err(CS8510)),

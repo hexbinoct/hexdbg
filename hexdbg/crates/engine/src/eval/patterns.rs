@@ -61,6 +61,10 @@ const CS8780: &str = "A variable may not be declared within a 'not' or 'or' patt
 const CS8782: &str = "Relational patterns may not be used for a floating-point NaN.";
 /// `SwitchExpressionException`'s own message: no arm matched (a throw, not a refusal).
 const NO_ARM: &str = "Non-exhaustive switch expression failed to match its input.";
+/// What the compiler's lowering throws when no arm matches (it emits
+/// `ThrowHelper.ThrowSwitchExpressionException`, or `new SwitchExpressionException(input)`,
+/// wherever the type exists, which is every .NET this debugger attaches to).
+const NO_ARM_TYPE: &str = "System.Runtime.CompilerServices.SwitchExpressionException";
 
 fn msg(text: String) -> Error {
     Error::Message(text)
@@ -355,6 +359,9 @@ fn declared_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
     if let Some(ty) = binder::declared_type(operand, cx.source, cx.frame, cx.modules) {
         return Some(Static::of_type(&ty, cx.modules));
     }
+    if let Some(s) = lambda_static(operand, cx) {
+        return Some(s);
+    }
     let leaf = |e: &Expr| binder::declared_type(e, cx.source, cx.frame, cx.modules).and_then(|t| match Static::of_type(&t, cx.modules).kind {
         Kind::Prim(p) => Some(p),
         _ => None,
@@ -366,6 +373,38 @@ fn declared_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
         }
     }
     None
+}
+
+/// The static type of an operand rooted at a lambda's parameter, where the value it was
+/// passed says what it is (2026-10-26). A parameter the delegate passed **unboxed** -- a
+/// struct copy, or a C# primitive the interpreter holds as one -- is of exactly that type
+/// (a delegate's `object` parameter would have been handed a box, which arrives as a live
+/// value), so `p is > 2` over a `decimal[]` converts the `2` to `decimal` as the compiler
+/// does, where it was an `int` constant that could never match a decimal: a wrong `false`.
+/// A member chain from a copy or a live value is typed by its members' declarations
+/// (`s.Price is > 10`). A live parameter on its own, a `T?` and anything else stay unknown.
+fn lambda_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
+    let e = unparen(operand);
+    let root = super::chain_root(e)?;
+    let arg = super::LambdaScope::visible(cx.source).into_iter().find(|a| a.name == root)?;
+    if let ExprKind::Ident { type_args, .. } = &e.kind {
+        if !type_args.is_empty() {
+            return None;
+        }
+        if let Some(copy) = &arg.copy {
+            return Some(Static::of_type(&copy.ty, cx.modules));
+        }
+        return match (&arg.live, &arg.value) {
+            (None, Some(v)) if *v != CsValue::Null && !arg.type_name.ends_with('?') && v.ty() != CsType::String => Some(Static::of_prim(v.ty(), cx.modules)),
+            _ => None,
+        };
+    }
+    let root_ty = match (&arg.copy, &arg.live) {
+        (Some(copy), _) => copy.ty.clone(),
+        (None, Some(live)) if !values::is_null_reference(live) => values::peel(live).ok()?.ty,
+        _ => return None,
+    };
+    binder::declared_type_from(&root_ty, root, e, cx.source, cx.frame, cx.modules).map(|t| Static::of_type(&t, cx.modules))
 }
 
 fn is_operator(e: &Expr) -> bool {
@@ -503,6 +542,8 @@ fn constant_of(expr: &Expr, cx: &Ctx) -> Result<Option<Const>> {
         Err(FoldError::Prim(e)) => Err(msg(e.message())),
         Err(FoldError::Leaf(m)) if m == NOT_CONSTANT => Ok(None),
         Err(FoldError::Leaf(m)) => Err(msg(m)),
+        // Unreachable from `ConstLeaves`, which reads no value; carried as a throw all the same.
+        Err(FoldError::Thrown(t)) => Err(Error::Thrown(t)),
     }
 }
 
@@ -977,7 +1018,7 @@ impl Subject {
     /// integer, which C# would not let it be used as.
     fn binding(&self, name: &str, ty: &Static) -> LambdaArg {
         let value = if matches!(ty.value().kind, Kind::Enum(_)) { None } else { self.value.clone() };
-        LambdaArg { name: name.to_string(), value, live: self.live.clone(), type_name: ty.name.clone() }
+        LambdaArg { name: name.to_string(), value, live: self.live.clone(), type_name: ty.name.clone(), copy: None }
     }
 }
 
@@ -1621,7 +1662,7 @@ pub(super) fn leaf(expr: &Expr, text: &str, frame: &FrameInfo, modules: &Modules
     let to_fold = |e: Error| match e {
         Error::Message(m) | Error::Unsupported(m) if !m.is_empty() => FoldError::Leaf(m),
         Error::Unsupported(_) => FoldError::NotPrimitive,
-        other => FoldError::Leaf(other.to_string()),
+        other => super::leaf_failed(other),
     };
     match &expr.kind {
         ExprKind::IsPattern { operand, pattern } => {
@@ -1750,6 +1791,7 @@ fn choose<'s>(governing: &Expr, arms: &'s [SwitchArm], cx: &Ctx) -> Result<(&'s 
         if let Some(guard) = &arm.guard {
             let mut leaves = DebuggeeLeaves { text: cx.source, frame: cx.frame, modules: cx.modules };
             match fold::fold(guard, &mut leaves) {
+                Ok(op) if op.lifted => return Err(cs0029(&op.type_name(), "bool")),
                 Ok(op) => match op.value {
                     CsValue::Bool(true) => {}
                     CsValue::Bool(false) => continue,
@@ -1767,14 +1809,19 @@ fn choose<'s>(governing: &Expr, arms: &'s [SwitchArm], cx: &Ctx) -> Result<(&'s 
     let best = best_type(arms, &bound, cx)?;
     match chosen {
         Some(arm) => Ok((arm, best)),
-        None => Err(msg(NO_ARM.to_string())),
+        // The program's throw, typed (`EVALUATOR.md` section 8 question 4): no arm matched is
+        // an answer, not a refusal. Raised by the interpreter, so there is no object to open.
+        None => Err(Error::thrown(NO_ARM_TYPE, format!("{NO_ARM_TYPE}: {NO_ARM}"), None)),
     }
 }
 
 fn fold_error(e: FoldError, expr: &Expr, cx: &Ctx) -> Error {
     match e {
-        FoldError::Prim(p) => msg(p.message()),
+        // A division by zero in a guard or an arm is the program's throw; a compile error a refusal.
+        FoldError::Prim(p) => p.into(),
         FoldError::Leaf(m) => msg(m),
+        // A leaf (a call, a getter, a read through a null) threw: the whole switch threw it.
+        FoldError::Thrown(t) => Error::Thrown(t),
         FoldError::NotPrimitive => not_built(expr.span.slice(cx.source).unwrap_or_default(), "it is not a C# primitive this evaluator computes with"),
     }
 }
@@ -1989,12 +2036,14 @@ fn arm_value(value: &Expr, cx: &Ctx) -> Result<ComPtr<ICorDebugValue>> {
 /// A `switch` inside a larger expression, which the fold computes with: its chosen arm
 /// folded and converted to the switch's type.
 fn switch_operand(expr: &Expr, governing: &Expr, arms: &[SwitchArm], cx: &Ctx) -> FoldResult {
-    let to_fold = |e: Error| FoldError::Leaf(e.to_string());
-    let (arm, best) = choose(governing, arms, cx).map_err(to_fold)?;
+    let (arm, best) = choose(governing, arms, cx).map_err(super::leaf_failed)?;
     let mut leaves = DebuggeeLeaves { text: cx.source, frame: cx.frame, modules: cx.modules };
     let op = fold::fold(&arm.value, &mut leaves);
     unbind(cx.source, &arm_scope(arm));
     let op = op?;
+    if op.lifted {
+        return Err(FoldError::NotPrimitive);
+    }
     match best {
         Best::Prim(CsType::String) => Ok(if op.value == CsValue::Null { Operand::null_string() } else { Operand::live(op.value) }),
         Best::Prim(t) => Ok(Operand::live(primitive::convert(&op.value, t)?)),

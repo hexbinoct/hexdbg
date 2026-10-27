@@ -599,7 +599,20 @@ struct Process {
     /// Of those, the ones whose initializer failed, with what it said: the answer for every
     /// later read that would have needed it, since the runtime does not run one twice and
     /// the storage it leaves is not a value the program will ever see.
-    init_failed: HashMap<String, String>,
+    init_failed: HashMap<String, InitFailed>,
+}
+
+/// How a type initializer the debugger ran failed (`Process::init_failed`).
+enum InitFailed {
+    /// It threw: the runtime's `TypeInitializationException`, which is what the program's
+    /// own read of the type would raise, then and at every later read (the runtime does not
+    /// run an initializer twice; it rethrows). A throw, answered as one (`EVALUATOR.md`
+    /// section 8 question 4, 2026-10-26), its object held by the eval's strong handle for
+    /// the session so the answer opens to it.
+    Threw(crate::Thrown),
+    /// It did not finish for another reason (aborted at the timeout, the program left): a
+    /// refusal, with what it said.
+    Refused(String),
 }
 
 /// A step in an async method's `MoveNext`, where the runtime's stepper alone is not
@@ -895,6 +908,26 @@ impl Stopped {
                 let value = self.resolve(parent)?;
                 render::proxy_value(&value, &self.process.modules)
             }
+            // The exception a throw's answer opens to: the parent evaluated again, through
+            // the request's replay like any other read, and what it throws kept.
+            Source::Exception { parent } => {
+                let (read, noted, _) = funceval::watch_all(|| self.resolve(parent));
+                match read {
+                    Err(Error::Thrown(t)) => t.exception.ok_or_else(|| Error::Message("the exception was raised by the evaluator, not allocated in the program, so it has no object to read".into())),
+                    Err(e) => Err(e),
+                    // A throw that was a type initializer's failure (`InitFailed::Threw`): read
+                    // again plainly, the path reads the storage the failure left, which is no
+                    // value of the program's; the failure, held for the session, is its answer.
+                    Ok(_) => noted
+                        .iter()
+                        .filter_map(|p| owner_identity(&p.owner, &self.process.modules))
+                        .find_map(|(name, _)| match self.process.init_failed.get(&name) {
+                            Some(InitFailed::Threw(t)) => t.exception.clone(),
+                            _ => None,
+                        })
+                        .ok_or_else(|| Error::Message("evaluated again, the expression no longer throws".into())),
+                }
+            }
             // A walked collection view's hops (`values::Source::Walk`), as a loop.
             Source::Walk { parent, field, steps } => {
                 let mut value = self.resolve(parent)?;
@@ -904,6 +937,28 @@ impl Stopped {
                 Ok(value)
             }
         }
+    }
+
+    /// The answer to an evaluation that threw (`EVALUATOR.md` section 8 question 4): not a
+    /// refusal but the evaluation's own result, which names the expression and the
+    /// exception's type, and opens to the exception where the program holds one. The
+    /// surface presents it as a failed evaluation (`Variable::thrown`).
+    ///
+    /// The result names the path's full expression, not the row's name: a lazy row taken,
+    /// or a `setVariable` read-back, of `Refused` under `raising` reads `'raising.Refused'
+    /// threw ...`, as Visual Studio names a row that threw (Roslyn's `ResultProvider`:
+    /// `Resources.ExceptionThrown` formatted with the row's full name). For an `evaluate`
+    /// the source is the expression itself, so nothing changes there.
+    fn thrown_answer(&mut self, name: String, source: Source, thrown: crate::Thrown) -> Variable {
+        let value = thrown.result_text(&source.text());
+        let reference = match &thrown.exception {
+            Some(_) => {
+                let frame = self.frames.get(source.frame()).map(|(_, info)| info.frame.clone());
+                self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame })
+            }
+            None => 0,
+        };
+        Variable { name, value, type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
     }
 
     /// A source as the *target of a write*. The same as `resolve` for everything but a
@@ -952,7 +1007,7 @@ impl Stopped {
                 };
                 return values::assign(target, &literal, &self.process.modules);
             }
-            Err(Error::Unsupported(_)) | Err(Error::Message(_)) => {
+            Err(Error::Unsupported(_)) | Err(Error::Message(_)) | Err(Error::Thrown(_)) => {
                 return Err(Error::Message(format!("'{text}' is neither a literal nor an expression the Phase 1 evaluator resolves (identifiers, fields, array elements)")));
             }
             Err(e) => return Err(e),
@@ -1237,7 +1292,18 @@ struct Controller {
     watch_children: bool,
     /// The watcher of the debuggee's children while it runs (`children.rs`).
     children: Option<crate::children::Watcher>,
+    /// Set by the launched debuggee's output forwarder once its stdout and stderr have both
+    /// closed and everything read from them is in `msgs` (`drain_output`). `None` for an
+    /// attach, whose output was never ours.
+    output_closed: Option<OutputClosed>,
 }
+
+/// Whether a launched debuggee's output has all been forwarded, and the signal that says so.
+type OutputClosed = std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>;
+
+/// How long an exit waits for the debuggee's last output: its pipes close with it, unless
+/// a process it started still holds them, which is what the bound is for.
+const OUTPUT_DRAIN: Duration = Duration::from_secs(2);
 
 /// A trace being collected (`Request::Trace`): its breakpoint id, what to evaluate, and
 /// what it has so far.
@@ -1279,6 +1345,7 @@ impl Controller {
             launch_cfg: None,
             exception_filters: ExceptionFilters::default(),
             postponed: Vec::new(),
+            output_closed: None,
             trace: None,
             evaluating: false,
             goto_places: Vec::new(),
@@ -1865,7 +1932,8 @@ impl Controller {
                 Ok(read) => Ok(read),
                 Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
                 Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
-                Err(e) => Err(e.to_string()),
+                // A throw renders as the watch window's answer for it (section 8 question 4).
+                Err(e) => Err(logpoint::hole_failed(expr, &e)),
             }
         })
     }
@@ -1977,8 +2045,31 @@ impl Controller {
             t.end.get_or_insert(crate::agent::TraceEnd::Exited(code));
         }
         self.state = State::Exited;
+        self.drain_output();
         self.emit(DebugEvent::Exited { code });
         self.emit(DebugEvent::Terminated);
+    }
+
+    /// Relay what the debuggee wrote before it exited, ahead of the exit: its readers are
+    /// threads, and `ExitProcess` can overtake the last lines they have still to read, which
+    /// then arrived after `terminated` (a DAP client is gone by then; a test missed them,
+    /// 2026-10-26, under load). Waits for both pipes to close (bounded by [`OUTPUT_DRAIN`])
+    /// and relays the output queued meanwhile; anything else queued keeps its order behind.
+    fn drain_output(&mut self) {
+        let Some(closed) = self.output_closed.take() else { return };
+        {
+            let (done, changed) = &*closed;
+            let guard = done.lock().unwrap();
+            let _ = changed.wait_timeout_while(guard, OUTPUT_DRAIN, |done| !*done).unwrap();
+        }
+        while let Ok(msg) = self.msgs.try_recv() {
+            match msg {
+                Msg::Output(chunk) => {
+                    let _ = self.events.send(DebugEvent::Output(chunk));
+                }
+                other => self.postponed.push(other),
+            }
+        }
     }
 
     // -------------------------------------------------------------- requests
@@ -2174,7 +2265,12 @@ impl Controller {
                 s.assign(&source, &target, &value)?;
                 // Re-fetched, so the response is what a fresh read shows, not the handle
                 // the write went through.
-                let fresh = s.resolve(&source)?;
+                let fresh = match s.resolve(&source) {
+                    Ok(v) => v,
+                    // Written, and the read-back threw: that throw is the answer (section 8 question 4).
+                    Err(Error::Thrown(thrown)) => return Ok(Reply::Evaluate(s.thrown_answer(name, source, *thrown))),
+                    Err(e) => return Err(e),
+                };
                 let raw_frame = s.frames[source.frame()].1.frame.clone();
                 Ok(Reply::Evaluate(values::variable(name, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
             }
@@ -2194,7 +2290,12 @@ impl Controller {
                     Err(e) => return Err(e),
                 };
                 s.assign(&source, &target, &value)?;
-                let fresh = s.resolve(&source)?;
+                let fresh = match s.resolve(&source) {
+                    Ok(v) => v,
+                    // Written, and the read-back threw: that throw is the answer (section 8 question 4).
+                    Err(Error::Thrown(thrown)) => return Ok(Reply::Evaluate(s.thrown_answer(expression, source, *thrown))),
+                    Err(e) => return Err(e),
+                };
                 let raw_frame = s.frames[idx].1.frame.clone();
                 Ok(Reply::Evaluate(values::variable(expression, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
             }
@@ -2800,6 +2901,8 @@ impl Controller {
         });
         let (otx, orx) = channel::<OutputChunk>();
         let forward = self.tx.clone();
+        let closed: OutputClosed = Default::default();
+        self.output_closed = Some(closed.clone());
         std::thread::Builder::new()
             .name("hexdbg-output".into())
             .spawn(move || {
@@ -2808,6 +2911,8 @@ impl Controller {
                         break;
                     }
                 }
+                *closed.0.lock().unwrap() = true;
+                closed.1.notify_all();
             })
             .map_err(Error::Io)?;
         let attached = match &held {
@@ -3337,7 +3442,7 @@ impl Controller {
         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
-            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None }
+            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None }
         };
         match result {
             // Offered for its presentation (step 4): the value is in hand, its rendering is
@@ -3353,7 +3458,7 @@ impl Controller {
                 Ok(v)
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
@@ -3361,11 +3466,20 @@ impl Controller {
             // true in this mode. A refusal for any other reason stays one, whatever else
             // the evaluation read on the way (a JIT placeholder is not one initializer
             // away just because a globalization switch read `false` before it).
+            // **A throw is an answer, so it is doubted as a value is** (section 8 question 4,
+            // 2026-10-25): a throw from an evaluation that read a static as its default,
+            // where that type's initializer may not have run, may be the default's throw and
+            // not the program's -- `MethodCallTest2.member1.Calc2()` calls through a `member1`
+            // the initializer would have set, and the program answers 6. Offered, as the
+            // value would have been; expanding runs the initializer and answers the truth.
+            // Since the working branch: a null-reference throw through a doubted null static
+            // (`threw_null_reference`) is offered the same way, by its own rule.
             Err(e)
                 if allow == Allow::Offer
                     && (noted.iter().any(|p| p.why == Why::Missing)
                         || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))
-                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))) =>
+                        || (doubts.iter().any(|p| p.null) && funceval::threw_null_reference(&e))
+                        || (!doubts.is_empty() && matches!(e, Error::Thrown(_)))) =>
             {
                 let mut owners = funceval::missing_owner_names(&noted, &s.process.modules);
                 for (name, declared) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
@@ -3374,7 +3488,7 @@ impl Controller {
                     }
                 }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
-                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
+                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
             }
             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
             // placeholder, a method with no IL body), so it is offered; expanding the offer
@@ -3383,8 +3497,12 @@ impl Controller {
             // shown with the wall the last call left it at.
             Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
-                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None })
+                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
             }
+            // It ran and the program's semantics raised: the throw is the answer (section 8
+            // question 4). After the offers above, so a read that is a call or an
+            // initializer away stays an offer and is not answered with what it threw.
+            Err(Error::Thrown(thrown)) => Ok(s.thrown_answer(expression, source, *thrown)),
             Err(e) => Err(e),
         }
     }
@@ -3456,8 +3574,11 @@ impl Controller {
             s.values.offer_calls = false;
             return Ok(vec![match read {
                 Ok(v) => v,
-                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
-                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None },
+                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
+                // The offer taken, and what it ran threw: answered as the evaluation that
+                // made the offer would answer a throw under `always`.
+                Err(Error::Thrown(thrown)) => s.thrown_answer(name, source, *thrown),
+                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
             }]);
         }
         // Listing a tree is never the user asking for program code to run -- unless it
@@ -4099,7 +4220,10 @@ impl Controller {
         }
         match read {
             // A property whose getter computes its value answers with no live value behind it.
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
+            // The write was made; reading it back threw (a getter that throws on what was
+            // set): the read-back's answer is that throw, not a refusal of the set.
+            Err(Error::Thrown(thrown)) => Ok(s.thrown_answer(name, source, *thrown)),
             other => other,
         }
     }
@@ -4193,7 +4317,10 @@ impl Controller {
                 continue;
             }
             if let (Some(failed), Some(subject)) = (s.process.init_failed.get(&name), subject) {
-                return Err(Error::Message(format!("'{subject}' is not evaluated: {failed}")));
+                return Err(match failed {
+                    InitFailed::Threw(thrown) => Error::Thrown(Box::new(thrown.clone())),
+                    InitFailed::Refused(failed) => Error::Message(format!("'{subject}' is not evaluated: {failed}")),
+                });
             }
             if !s.process.initialised.insert(name.clone()) {
                 continue;
@@ -4206,7 +4333,15 @@ impl Controller {
                     if !matches!(self.state, State::Transition) {
                         return Err(e);
                     }
-                    s.process.init_failed.insert(name.clone(), e.to_string());
+                    // A throw is the answer as it is, for this read and every later one.
+                    if let Error::Thrown(thrown) = e {
+                        s.process.init_failed.insert(name.clone(), InitFailed::Threw((*thrown).clone()));
+                        if subject.is_some() {
+                            return Err(Error::Thrown(thrown));
+                        }
+                        continue;
+                    }
+                    s.process.init_failed.insert(name.clone(), InitFailed::Refused(e.to_string()));
                     if let Some(subject) = subject {
                         return Err(Error::Message(format!("'{subject}' is not evaluated: {e}")));
                     }
@@ -4236,13 +4371,23 @@ impl Controller {
             Ok(())
         })?;
         match outcome {
-            EvalOutcome::Threw(exception) => {
-                let described = exception.as_ref().map(|e| describe_exception(&exception_details(e, &s.process.modules, 0))).unwrap_or_else(|| "an exception".into());
-                if let Some(e) = &exception {
-                    dispose(e);
+            // The runtime's `TypeInitializationException` (measured: `EvalException` with it):
+            // what the program's own read of the type raises, so a throw (section 8 question 4,
+            // 2026-10-26), its sentence the refusal's text it was until then. The handle is kept
+            // (`Process::init_failed`), since every later read answers with the same exception.
+            EvalOutcome::Threw(Some(exception)) => {
+                let details = exception_details(&exception, &s.process.modules, 0);
+                let sentence = format!("running {what} threw {}", describe_exception(&details));
+                match values::describe(&exception, &s.process.modules, None) {
+                    Ok(d) => Err(Error::thrown(d.type_name, sentence, Some(exception))),
+                    // A throw whose type cannot be named stays a refusal (`interpreter_threw`'s rule).
+                    Err(_) => {
+                        dispose(&exception);
+                        Err(Error::Message(sentence))
+                    }
                 }
-                Err(Error::Message(format!("running {what} threw {described}")))
             }
+            EvalOutcome::Threw(None) => Err(Error::Message(format!("running {what} threw an exception"))),
             EvalOutcome::Value(None) => Ok(()),
             EvalOutcome::Value(Some(object)) => {
                 if let Some(suppress) = suppress_finalize(&s.process.modules) {
@@ -5470,7 +5615,8 @@ fn hole(expr: &str, top: Option<&FrameInfo>, modules: &Modules) -> std::result::
         Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| (d.value, d.type_name)).map_err(|e| e.to_string()),
         Err(Error::Synthetic { value, type_name }) => Ok((value, type_name)),
         Err(Error::Copy(copy)) => Ok((copy.text(), copy.type_name)),
-        Err(e) => Err(e.to_string()),
+        // A throw renders as the watch window's answer for it (section 8 question 4).
+        Err(e) => Err(logpoint::hole_failed(expr, &e)),
     })
 }
 
@@ -5695,28 +5841,9 @@ mod tests {
     }
 }
 
-/// A path as the expression a user would write for it, for a message: `byName["unit"]`,
-/// `byName["unit"].Inner`, `local.Field[2]`.
+/// A path as the expression a user would write for it, for a message (`Source::text`).
 fn source_text(source: &Source) -> String {
-    match source {
-        Source::Local { name, .. } => name.clone(),
-        Source::Expression { expression, .. } => expression.clone(),
-        Source::Member { parent, name } => format!("{}.{name}", source_text(parent)),
-        Source::Element { parent, indices } => {
-            let indices: Vec<String> = indices.iter().map(u32::to_string).collect();
-            format!("{}[{}]", source_text(parent), indices.join(", "))
-        }
-        Source::Proxy { parent } => source_text(parent),
-        Source::Walk { parent, field, steps } => {
-            let mut text = source_text(parent);
-            if *steps <= 4 {
-                (0..*steps).for_each(|_| text.push_str(&format!(".{field}")));
-            } else {
-                text.push_str(&format!(".{field}(x{steps})"));
-            }
-            text
-        }
-    }
+    source.text()
 }
 
 /// The value a write's target is a part of, and how a user would write it: a row's parent,

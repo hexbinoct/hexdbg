@@ -12,10 +12,19 @@
 
 mod common;
 
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use common::{built, marker_line, repo_root, wait_exit};
 use engine::{DebugEvent, Engine, ExceptionFilter, LaunchConfig, Reply, Request, StopReason};
+
+/// One debuggee at a time: two ICorDebug sessions starting at once in one test process
+/// collide (`gates.rs`; `step_returns.rs` failed so in `DebugActiveProcess` under load).
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+fn serial() -> MutexGuard<'static, ()> {
+    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn launch(args: Vec<String>) -> (Engine, std::sync::mpsc::Receiver<DebugEvent>) {
     let dll = built("AsyncVoid");
@@ -30,6 +39,7 @@ fn launch(args: Vec<String>) -> (Engine, std::sync::mpsc::Receiver<DebugEvent>) 
 
 #[test]
 fn an_exception_escaping_async_void_is_user_unhandled() {
+    let _one = serial();
     let source = repo_root().join("difftest/corpus/AsyncVoid/Program.cs");
     let (engine, events) = launch(vec![]);
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
@@ -49,6 +59,7 @@ fn an_exception_escaping_async_void_is_user_unhandled() {
 
 #[test]
 fn a_catch_the_method_writes_is_still_the_users() {
+    let _one = serial();
     let (engine, events) = launch(vec!["handled".into()]);
     let (code, _) = wait_exit(&events, Duration::from_secs(60));
     assert_eq!(code, 0);

@@ -81,24 +81,70 @@ answers need no code to run in the program at all. When something does need the 
 `always`.
 
 What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
-`checked` rules, casts between numeric types, string concatenation and interpolation, `?.`
+`checked` rules, lifted operators over nullable values (`someInt > 3`, `noneInt + 1` is
+`null`, `someInt ?? 0`, `(int)someInt`; an `int?` lambda parameter, `maybes.Where(m => m >
+100)`, with its `HasValue`, `Value` and `GetValueOrDefault()`), casts to a nullable type
+(`(long?)someInt`, `(int?)null`), a nullable passed on to a method taking one
+(`Nullable.Compare(someInt, noneInt)`, `maybes.Where(m => Nullable.Equals(m, 8))`), a nullable result shown as its value or `null`,
+casts between numeric types and to reference types (`(object)5`,
+`((IEnumerable)numbers).GetEnumerator()`; a failed one is InvalidCastException or C#'s CS0030),
+boxing a value where `object` or an interface is taken (`Id<object>(7)`), `System.Array`'s
+members on an array (`numbers.Rank`, `GetLength(0)`, `GetValue(2)`), members of the interface a variable is
+declared as (`iterator.Current` on an `IEnumerator`), string concatenation and interpolation, `?.`
 `?[ ]` `??`, `?:`, user-defined operators and conversions, method calls with overload resolution
 and generic inference, extension methods, lambdas, LINQ chains (`people.Where(p => p.Age >
-30).Select(p => p.Name).First()`), `nameof`, `default`, `is T`, patterns (`is null`,
+30).Select(p => p.Name).First()`), `Sum`/`Max`/`Min`/`Average` over a chain
+(`nums.Select(x => x * 2).Max()`, `people.Select(p => p.Age).Average()`; `int`, `long`,
+`double`, `decimal`; `Object.GetType()` on the iterator answered in the interpreter, nothing run
+in the program for it), a `decimal` lambda parameter (`prices.Where(p => p > 2).Sum()`,
+`prices.Select(p => p * 2).Sum()` at decimal's own scale), a struct lambda parameter read through
+its copy (`dates.FindIndex(d => d.Year == 2025)`, `spots.FindIndex(s => s.Total == 11)`, a
+decimal member `s.Price > 10`, its type's own operator in `d > dates[0]`, also inside `&&`, `||`,
+`!` and `?:` -- `s > spots[0] && s.X > 3`, and over locals), a lambda that answers a struct
+(`spots.Select(s => s).First()`, `dates.Select(d => d.AddDays(1))`, the result a read-only copy),
+or a struct the program holds through a class element (`trips.Select(t => t.Start).First()`,
+`t => t.Start.AddDays(1)`, again a read-only copy; nothing written back), a lambda that answers
+null (`trips.Select(t => t.Next.Next).First()`),
+methods of a number the evaluation computed (`nums.Select(n => n.CompareTo(5)).Sum()`,
+`n.Equals(9)`, `n.GetHashCode()`, CoreLib's own body interpreted), type arguments inferred from an array (`Array.FindIndex(prices, p
+=> p > 2)`) and from a call in a lambda (`nums.Select(n => n.ToString())`), `nameof`, `default`, `is T`, patterns (`is null`,
 `is not`, `is string s && s.Length > 2`, relational, property patterns), `switch` expressions,
 tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `, d` `, nq`.
 
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
 iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-over an iterator (they need `Object.GetType()` on an object only the debugger has -- decided
-2026-10-25 to answer it in the interpreter, not built yet); `Span<T>`
+after an `OrderBy` (a delegate comparison inside the sorted iterator); a lambda that answers a
+nullable (`maybes.Select(m => m + 1)`), or passes a nullable on to a call; a decimal's
+`CompareTo`/`Equals` inside a lambda body under `never` (a JIT placeholder,
+`Type.get_TypeHandle`), and `GetHashCode()` of a computed `double`; a cast to a nullable type (`(long?)x`); `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
-list and slice patterns; `typeof`; casts to `object` or an interface (`(object)5`); passing an
-`int` where `object` is taken; `System.Array` methods on an array; members reached only through
-an interface the variable is declared as. An expression that throws is currently answered as a
-refusal naming the exception (a change to answer it as Visual Studio does is held in
-`wip/throws-2026-10-25/`).
+list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
+struct by a cast.
+
+An expression that throws -- a null dereference, an index past the end, a division by zero, an
+invalid cast, a `switch` with no matching arm, a call that throws, a lambda the expression wrote
+whose body throws (`nums.Select(n => 10 / (n - n)).First()`) or reads through a null
+(`trips.ConvertAll(t => t.Next.Next).Count`, `NullReferenceException`), a type initializer that throws (the
+program's `TypeInitializationException`, opened to; `always`, or `onRequest` once the offer is
+taken) -- is answered as Visual Studio
+answers it, not refused: `'names[9]' threw an exception of type
+'System.ArgumentOutOfRangeException'`, the exception's type as the type, and DAP's
+`presentationHint.attributes: ["failedEvaluation"]`; where the program holds the exception (a call
+made in it threw), it expands to the exception object. A logpoint hole that throws prints the
+same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
+evaluated does, and the breakpoint says "The condition for a breakpoint failed to execute. The
+condition was '...'. The error returned was ''x' threw an exception of type '...''" (Visual
+Studio's behaviour; decided 2026-10-26). A property row whose getter throws, when an object is
+expanded, reads the same way with the row's full expression -- `'raising.Refused' threw an
+exception of type 'System.InvalidOperationException'`, marked a failed evaluation (it read
+`<unavailable: the getter threw ...>` until 2026-10-26) -- in every mode where the getter runs: a
+getter the interpreter runs alone is answered in every mode; one that needs a call made in the
+program is refused under `never`, offered under `onRequest` (expanding the offer answers the
+throw), and run under `always`. Limits: a throw the interpreter raised itself (a getter that
+builds and throws its exception, a division by zero) has no exception object to open, where
+Visual Studio, which runs the getter in the program, has one; the `type` is the exception's
+type alone, where Visual Studio's is `int {System.InvalidOperationException}`.
 
 ## Launching and attaching
 

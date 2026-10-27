@@ -8,6 +8,22 @@
       "right": "'ThreadSafetyMode = , IsValueCreated = True, IsValueFaulted = False, Value = 99'",
       "verdict": "gap"
     },
+    "027eaa5939204442": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "A property row whose getter throws (members' raised.Getters, added 2026-10-26; EVALUATOR.md section 8 question 4). Both oracles run the getter while listing the object and show what it threw as the row's value, typed as the exception and expandable to it: netcoredbg as the exception object '{System.X}', sharpdbg as the exception's ToString() (type, message, and the stack trace with file and line). Visual Studio shows \"'raised.Getters.Refused' threw an exception of type 'System.X'\" (Roslyn's ResultProvider, Resources.ExceptionThrown over the row's full name, read 2026-10-26); neither oracle's text is that, and both carry the same exception. Gap: neither is blessed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].value",
+      "right": "'System.InvalidOperationException: getter refused\\n   at Members.Raising.get_Refused() in Program.cs:line 221'",
+      "verdict": "gap"
+    },
+    "02fed8e8a19bd3f7": {
+      "left": "32",
+      "note": "funcEval always: raised.Getters.Loaded's row is the throw of a call made in the program (the P/Invoke Members.Raising.Missing, DllNotFoundException) and its reference opens to that exception (engine test funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw), but hexdbg sends no namedVariables count on a throw's answer (Variable::thrown rows carry none); netcoredbg counts 32. DAP's count is optional and a client asks by expanding, so the members are reachable. Gap on hexdbg, small.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -32,6 +48,14 @@
       "right": "2 members; only here: Proxy View",
       "verdict": "expected"
     },
+    "0ddb806483371758": {
+      "left": "26",
+      "note": "A property row whose getter throws, where the interpreter raised the exception (members' raised.Getters.Refused constructs and throws an InvalidOperationException, .Quotient divides by zero; EVALUATOR.md section 8 question 4, 2026-10-26): the getter is interpreted to its end in every mode, nothing runs in the program, so no exception object is ever allocated and the throw's row has nothing to open (variablesReference 0, no namedVariables). netcoredbg func-evals the getter and expands the program's exception (26 members); Visual Studio, which func-evals too, would open one. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "0e1c05e8809830a0": {
       "left": "3",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
@@ -55,6 +79,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[13:lazy].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "1337811cbc3f721d": {
+      "left": "'System.DllNotFoundException'",
+      "note": "funcEval onRequest, this arm's mode (EVALUATOR.md section 8 question 10, steps 1 and 2, the recorded offer class): raised.Getters.Loaded's getter calls a P/Invoke (Members.Raising.Missing), a method with no IL body that only a call made in the program can run; an implicit read -- the harness's watch evaluate, and a listing -- never runs program code, so the value is offered as a lazy node naming the call ('<not evaluated: this needs a call to ... run in the program; expand to run it>', success with an empty type, no count). Taking the offer is the request and answers the throw (engine test funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw; section 8 question 4: an offer stays an offer). netcoredbg runs it implicitly and shows its DllNotFoundException as the value. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "1620d4083cda5968": {
       "left": "2",
@@ -96,12 +128,28 @@
       "right": "4 members; only here: [0], [1], [2]",
       "verdict": "gap"
     },
+    "1f6ce27b5662fa10": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "A throw answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-25, merged 2026-10-26): success, type and the hint now say both arms raised the same exception, and only the result text differs -- hexdbg's is vsdbg's sentence \"'<expr>' threw an exception of type '<T>'\", netcoredbg's is the exception as the value ('{<T>}') with no failedEvaluation hint (netcoredbg#239). Supersedes the \"throw presented as a refusal\" entries (gap on hexdbg) on these rows. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.result",
+      "right": "\"'raised.Getters.Loaded' threw an exception of type 'System.DllNotFoundException'\"",
+      "verdict": "gap"
+    },
     "2315e7775d59cd3a": {
       "left": "'{System.Lazy<int>}'",
       "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerDisplay] fragment that names a member with a body (a property's getter, a method spelt Name()) is INTERPRETED, as a property row's getter is, where before step 4 the whole display fell back to '{Ns.Type}': Display.Summed's '{Sum}' is 42, CoreLib's 'Count = {Count}' on LinkedList, SortedDictionary, SortedSet and its inner TreeSet is 'Count = N', Lazy<int>'s display reads its four properties ('ThreadSafetyMode = null' -- Mode is null once the value is created; sharpdbg prints it empty). No call is made: each answered call-free. These are sharpdbg's answers modulo its own rendering; netcoredbg honours no display. Gap on netcoredbg, as every display row before it.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:lazy].value",
       "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
+    "24468865a9b08a78": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "A property row whose getter throws, answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-26, members' raised.Getters): hexdbg's row reads Visual Studio's sentence over the row's full expression ('raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException', Roslyn's ResultProvider), typed as the exception and marked failedEvaluation (rows' hints are not captured); netcoredbg's is the exception as the value ('{System.X}'), its evaluate shape (netcoredbg#239). The row's form of the recorded throw's-result-text class. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].value",
+      "right": "\"'raised.Getters.Loaded' threw an exception of type 'System.DllNotFoundException'\"",
       "verdict": "gap"
     },
     "2870e14653b29fc5": {
@@ -111,6 +159,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[12:mixed].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "28b2e9cdba43b40f": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "A throw answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-25, merged 2026-10-26): success, type and the hint now say both arms raised the same exception, and only the result text differs -- hexdbg's is vsdbg's sentence \"'<expr>' threw an exception of type '<T>'\", netcoredbg's is the exception as the value ('{<T>}') with no failedEvaluation hint (netcoredbg#239). Supersedes the \"throw presented as a refusal\" entries (gap on hexdbg) on these rows. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.result",
+      "right": "\"'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
     },
     "28fbdbd7bcb317c1": {
       "left": "7 members; only here: ValueForDebugDisplay, _factory, _state, _value",
@@ -126,6 +182,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].children",
       "right": "1 members; ShownStatic",
+      "verdict": "gap"
+    },
+    "3420a3740e278a8b": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "A throw answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-25, merged 2026-10-26): success, type and the hint now say both arms raised the same exception, and only the result text differs -- hexdbg's is vsdbg's sentence \"'<expr>' threw an exception of type '<T>'\", netcoredbg's is the exception as the value ('{<T>}') with no failedEvaluation hint (netcoredbg#239). Supersedes the \"throw presented as a refusal\" entries (gap on hexdbg) on these rows. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.result",
+      "right": "\"'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
+    },
+    "391b203280c47b38": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: the recorded 52-entry class (nc-evaluate), reached here by members' raised.Getters.Refused, .Quotient and .Loaded (added 2026-10-26), getters that throw the program's InvalidOperationException, DivideByZeroException and DllNotFoundException. Both oracles run the getter and name the same exception: netcoredbg answers success:true with the exception object as the value (result '{System.X}', type 'System.X') and no failedEvaluation hint; sharpdbg answers 'error: Evaluation threw System.X' with the hint and no type field. Gap on netcoredbg, as recorded for the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.result",
+      "right": "'error: Evaluation threw System.DllNotFoundException'",
       "verdict": "gap"
     },
     "3ca28725656e6b0d": {
@@ -152,6 +224,14 @@
       "right": "27 members; only here: Data, HResult, HasBeenThrown, HelpLink, InnerException, Message, Raw View, SerializationStackTraceString, SerializationWatsonBuckets, Source (+17 more)",
       "verdict": "gap"
     },
+    "41ede0e672ecf6f3": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "funcEval onRequest, this arm's mode (EVALUATOR.md section 8 question 10, steps 1 and 2, the recorded offer class): raised.Getters.Loaded's getter calls a P/Invoke (Members.Raising.Missing), a method with no IL body that only a call made in the program can run; an implicit read -- the harness's watch evaluate, and a listing -- never runs program code, so the value is offered as a lazy node naming the call ('<not evaluated: this needs a call to ... run in the program; expand to run it>', success with an empty type, no count). Taking the offer is the request and answers the throw (engine test funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw; section 8 question 4: an offer stays an offer). netcoredbg runs it implicitly and shows its DllNotFoundException as the value. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].value",
+      "right": "\"<not evaluated: this needs a call to 'Members.Raising.Missing' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "462a2c4528d8f591": {
       "left": "'{Members.Mixed}'",
       "note": "hexdbg honours [DebuggerDisplay] and netcoredbg honours none of the three presentation attributes (difftest/README.md \"`DebuggerDisplay`\"). Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and it still renders 'mixed 40': hiding a member hides it from the tree, not from a display that names it. Gap on netcoredbg.",
@@ -159,6 +239,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[12:mixed].value",
       "right": "'mixed 40'",
       "verdict": "gap"
+    },
+    "476e54ca1fbe8f43": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.presentationHint",
+      "right": "{\"lazy\": true}",
+      "verdict": "expected"
     },
     "489549ed499a8ff3": {
       "left": "2",
@@ -208,6 +296,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "588c385b7f62cd05": {
+      "left": "26",
+      "note": "A property row whose getter throws, where the interpreter raised the exception (members' raised.Getters.Refused constructs and throws an InvalidOperationException, .Quotient divides by zero; EVALUATOR.md section 8 question 4, 2026-10-26): the getter is interpreted to its end in every mode, nothing runs in the program, so no exception object is ever allocated and the throw's row has nothing to open (variablesReference 0, no namedVariables). netcoredbg func-evals the getter and expands the program's exception (26 members); Visual Studio, which func-evals too, would open one. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "58b6e1ded6426dfe": {
       "left": "2 members; only here: Items",
       "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep.",
@@ -247,6 +343,30 @@
       "path": ".stops[0].scopes[0:Locals].variables[4:derived].children",
       "right": "2 members; Own, BaseShown",
       "verdict": "gap"
+    },
+    "6bd5053f5febefbb": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "6dbc438adb0b4b2c": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "AN EXPRESSION THAT THROWS: the recorded 52-entry class (nc-evaluate), reached here by members' raised.Getters.Refused, .Quotient and .Loaded (added 2026-10-26), getters that throw the program's InvalidOperationException, DivideByZeroException and DllNotFoundException. Both oracles run the getter and name the same exception: netcoredbg answers success:true with the exception object as the value (result '{System.X}', type 'System.X') and no failedEvaluation hint; sharpdbg answers 'error: Evaluation threw System.X' with the hint and no type field. Gap on netcoredbg, as recorded for the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.result",
+      "right": "'error: Evaluation threw System.InvalidOperationException'",
+      "verdict": "gap"
+    },
+    "6fcd25496cf4a79b": {
+      "left": "'System.DllNotFoundException'",
+      "note": "funcEval onRequest, this arm's mode (EVALUATOR.md section 8 question 10, steps 1 and 2, the recorded offer class): raised.Getters.Loaded's getter calls a P/Invoke (Members.Raising.Missing), a method with no IL body that only a call made in the program can run; an implicit read -- the harness's watch evaluate, and a listing -- never runs program code, so the value is offered as a lazy node naming the call ('<not evaluated: this needs a call to ... run in the program; expand to run it>', success with an empty type, no count). Taking the offer is the request and answers the throw (engine test funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw; section 8 question 4: an offer stays an offer). netcoredbg runs it implicitly and shows its DllNotFoundException as the value. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.type",
+      "right": "''",
+      "verdict": "expected"
     },
     "71cbf63f8a8b9cfb": {
       "left": "1 members; only here: Raw",
@@ -296,6 +416,30 @@
       "right": "True",
       "verdict": "expected"
     },
+    "7cbf200ad1f885dd": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "funcEval onRequest, this arm's mode (EVALUATOR.md section 8 question 10, steps 1 and 2, the recorded offer class): raised.Getters.Loaded's getter calls a P/Invoke (Members.Raising.Missing), a method with no IL body that only a call made in the program can run; an implicit read -- the harness's watch evaluate, and a listing -- never runs program code, so the value is offered as a lazy node naming the call ('<not evaluated: this needs a call to ... run in the program; expand to run it>', success with an empty type, no count). Taking the offer is the request and answers the throw (engine test funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw; section 8 question 4: an offer stays an offer). netcoredbg runs it implicitly and shows its DllNotFoundException as the value. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.result",
+      "right": "\"<not evaluated: this needs a call to 'Members.Raising.Missing' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "82c075f989cae6c7": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "83d4741acc0bccd8": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "87bfb61a20b86106": {
       "left": "1",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
@@ -303,6 +447,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:counted].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "89fa8565e588848b": {
+      "left": "32",
+      "note": "funcEval onRequest, this arm's mode (EVALUATOR.md section 8 question 10, steps 1 and 2, the recorded offer class): raised.Getters.Loaded's getter calls a P/Invoke (Members.Raising.Missing), a method with no IL body that only a call made in the program can run; an implicit read -- the harness's watch evaluate, and a listing -- never runs program code, so the value is offered as a lazy node naming the call ('<not evaluated: this needs a call to ... run in the program; expand to run it>', success with an empty type, no count). Taking the offer is the request and answers the throw (engine test funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw; section 8 question 4: an offer stays an offer). netcoredbg runs it implicitly and shows its DllNotFoundException as the value. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "8aaf049f01d56764": {
       "left": "1",
@@ -318,6 +470,30 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].namedVariables",
       "right": "4",
+      "verdict": "gap"
+    },
+    "907677092923c646": {
+      "left": "'{System.DivideByZeroException}'",
+      "note": "A property row whose getter throws (members' raised.Getters, added 2026-10-26; EVALUATOR.md section 8 question 4). Both oracles run the getter while listing the object and show what it threw as the row's value, typed as the exception and expandable to it: netcoredbg as the exception object '{System.X}', sharpdbg as the exception's ToString() (type, message, and the stack trace with file and line). Visual Studio shows \"'raised.Getters.Refused' threw an exception of type 'System.X'\" (Roslyn's ResultProvider, Resources.ExceptionThrown over the row's full name, read 2026-10-26); neither oracle's text is that, and both carry the same exception. Gap: neither is blessed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].value",
+      "right": "'System.DivideByZeroException: Attempted to divide by zero.\\n   at Members.Raising.get_Quotient() in Program.cs:line 222'",
+      "verdict": "gap"
+    },
+    "90e4088f2751ef1d": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "90fd05a828166da9": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "91023da9b675df84": {
@@ -368,6 +544,54 @@
       "right": "True",
       "verdict": "expected"
     },
+    "9fb7e4dd1347ea65": {
+      "left": "'{System.DivideByZeroException}'",
+      "note": "A property row whose getter throws, answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-26, members' raised.Getters): hexdbg's row reads Visual Studio's sentence over the row's full expression ('raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException', Roslyn's ResultProvider), typed as the exception and marked failedEvaluation (rows' hints are not captured); netcoredbg's is the exception as the value ('{System.X}'), its evaluate shape (netcoredbg#239). The row's form of the recorded throw's-result-text class. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].value",
+      "right": "\"'raised.Getters.Quotient' threw an exception of type 'System.DivideByZeroException'\"",
+      "verdict": "gap"
+    },
+    "a1274d84bc0bc699": {
+      "left": "'{System.DivideByZeroException}'",
+      "note": "A throw answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-25, merged 2026-10-26): success, type and the hint now say both arms raised the same exception, and only the result text differs -- hexdbg's is vsdbg's sentence \"'<expr>' threw an exception of type '<T>'\", netcoredbg's is the exception as the value ('{<T>}') with no failedEvaluation hint (netcoredbg#239). Supersedes the \"throw presented as a refusal\" entries (gap on hexdbg) on these rows. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.result",
+      "right": "\"'raised.Getters.Quotient' threw an exception of type 'System.DivideByZeroException'\"",
+      "verdict": "gap"
+    },
+    "a204c4e633deff52": {
+      "left": "'System.InvalidOperationException'",
+      "note": "AN EXPRESSION THAT THROWS: the recorded 52-entry class (nc-evaluate), reached here by members' raised.Getters.Refused, .Quotient and .Loaded (added 2026-10-26), getters that throw the program's InvalidOperationException, DivideByZeroException and DllNotFoundException. Both oracles run the getter and name the same exception: netcoredbg answers success:true with the exception object as the value (result '{System.X}', type 'System.X') and no failedEvaluation hint; sharpdbg answers 'error: Evaluation threw System.X' with the hint and no type field. Gap on netcoredbg, as recorded for the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a4b993e2292f7284": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "aa012138410e42b7": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "A property row whose getter throws (members' raised.Getters, added 2026-10-26; EVALUATOR.md section 8 question 4). Both oracles run the getter while listing the object and show what it threw as the row's value, typed as the exception and expandable to it: netcoredbg as the exception object '{System.X}', sharpdbg as the exception's ToString() (type, message, and the stack trace with file and line). Visual Studio shows \"'raised.Getters.Refused' threw an exception of type 'System.X'\" (Roslyn's ResultProvider, Resources.ExceptionThrown over the row's full name, read 2026-10-26); neither oracle's text is that, and both carry the same exception. Gap: neither is blessed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].value",
+      "right": "\"System.DllNotFoundException: Unable to load shared library 'hexdbg-no-such-library' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library: cannot open shared object file: No such file or directory\\n\\n   at Members.Raising.Missing()\\n   at Members.Raising.get_Loaded() in Program.cs:line 223\"",
+      "verdict": "gap"
+    },
+    "ac71eabc8e00c18d": {
+      "left": "'{System.DivideByZeroException}'",
+      "note": "A property row whose getter throws, answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-26, members' raised.Getters): hexdbg's row reads Visual Studio's sentence over the row's full expression ('raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException', Roslyn's ResultProvider), typed as the exception and marked failedEvaluation (rows' hints are not captured); netcoredbg's is the exception as the value ('{System.X}'), its evaluate shape (netcoredbg#239). The row's form of the recorded throw's-result-text class. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].value",
+      "right": "\"'raised.Getters.Quotient' threw an exception of type 'System.DivideByZeroException'\"",
+      "verdict": "gap"
+    },
     "ad69d7612a21260f": {
       "left": "2 members; only here: Part",
       "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
@@ -384,6 +608,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "b048993fee1ec056": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "b1df95622cd99234": {
       "left": "1",
       "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
@@ -391,6 +623,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:counted].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "b1e7bffc177ee195": {
+      "left": "'System.DllNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: the recorded 52-entry class (nc-evaluate), reached here by members' raised.Getters.Refused, .Quotient and .Loaded (added 2026-10-26), getters that throw the program's InvalidOperationException, DivideByZeroException and DllNotFoundException. Both oracles run the getter and name the same exception: netcoredbg answers success:true with the exception object as the value (result '{System.X}', type 'System.X') and no failedEvaluation hint; sharpdbg answers 'error: Evaluation threw System.X' with the hint and no type field. Gap on netcoredbg, as recorded for the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.type",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "b475ed0c3630f88f": {
       "left": "1 members; X",
@@ -440,6 +680,14 @@
       "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
       "verdict": "gap"
     },
+    "ca8c018edcfe0cf7": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "A property row whose getter throws, answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-26, members' raised.Getters): hexdbg's row reads Visual Studio's sentence over the row's full expression ('raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException', Roslyn's ResultProvider), typed as the exception and marked failedEvaluation (rows' hints are not captured); netcoredbg's is the exception as the value ('{System.X}'), its evaluate shape (netcoredbg#239). The row's form of the recorded throw's-result-text class. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].value",
+      "right": "\"'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
+    },
     "cc470091bb675636": {
       "left": "2",
       "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
@@ -462,6 +710,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[12:mixed].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d33d8f18dc6143dd": {
+      "left": "'{System.DivideByZeroException}'",
+      "note": "AN EXPRESSION THAT THROWS: the recorded 52-entry class (nc-evaluate), reached here by members' raised.Getters.Refused, .Quotient and .Loaded (added 2026-10-26), getters that throw the program's InvalidOperationException, DivideByZeroException and DllNotFoundException. Both oracles run the getter and name the same exception: netcoredbg answers success:true with the exception object as the value (result '{System.X}', type 'System.X') and no failedEvaluation hint; sharpdbg answers 'error: Evaluation threw System.X' with the hint and no type field. Gap on netcoredbg, as recorded for the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.result",
+      "right": "'error: Evaluation threw System.DivideByZeroException'",
       "verdict": "gap"
     },
     "d6356e9b194cb02b": {
@@ -504,6 +760,14 @@
       "right": "2 members; only here: Doubled, Raw View",
       "verdict": "gap"
     },
+    "e9ff440900dd8d6c": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "A property row whose getter throws, answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-26, members' raised.Getters): hexdbg's row reads Visual Studio's sentence over the row's full expression ('raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException', Roslyn's ResultProvider), typed as the exception and marked failedEvaluation (rows' hints are not captured); netcoredbg's is the exception as the value ('{System.X}'), its evaluate shape (netcoredbg#239). The row's form of the recorded throw's-result-text class. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].value",
+      "right": "\"'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
+    },
     "eaddb62dbe40c7b2": {
       "left": "3 members; only here: Hidden",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
@@ -518,6 +782,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].children",
       "right": "4 members; only here: [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "eaf60b2b27a1937f": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "eb9e9fb425f55b0d": {
+      "left": "26",
+      "note": "A property row whose getter throws, where the interpreter raised the exception (members' raised.Getters.Refused constructs and throws an InvalidOperationException, .Quotient divides by zero; EVALUATOR.md section 8 question 4, 2026-10-26): the getter is interpreted to its end in every mode, nothing runs in the program, so no exception object is ever allocated and the throw's row has nothing to open (variablesReference 0, no namedVariables). netcoredbg func-evals the getter and expands the program's exception (26 members); Visual Studio, which func-evals too, would open one. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "ec6bf140ccf1c90b": {
@@ -536,12 +816,36 @@
       "right": "3 members; only here: Count, First, Raw View",
       "verdict": "gap"
     },
+    "ef91ca1e6da2c7f1": {
+      "left": "26",
+      "note": "A property row whose getter throws, where the interpreter raised the exception (members' raised.Getters.Refused constructs and throws an InvalidOperationException, .Quotient divides by zero; EVALUATOR.md section 8 question 4, 2026-10-26): the getter is interpreted to its end in every mode, nothing runs in the program, so no exception object is ever allocated and the throw's row has nothing to open (variablesReference 0, no namedVariables). netcoredbg func-evals the getter and expands the program's exception (26 members); Visual Studio, which func-evals too, would open one. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f14264d85a44250a": {
+      "left": "'System.DivideByZeroException'",
+      "note": "AN EXPRESSION THAT THROWS: the recorded 52-entry class (nc-evaluate), reached here by members' raised.Getters.Refused, .Quotient and .Loaded (added 2026-10-26), getters that throw the program's InvalidOperationException, DivideByZeroException and DllNotFoundException. Both oracles run the getter and name the same exception: netcoredbg answers success:true with the exception object as the value (result '{System.X}', type 'System.X') and no failedEvaluation hint; sharpdbg answers 'error: Evaluation threw System.X' with the hint and no type field. Gap on netcoredbg, as recorded for the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "f8763d6ad0664176": {
       "left": "2 members; only here: Real",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[12:mixed].children",
       "right": "1 members; Also",
+      "verdict": "gap"
+    },
+    "fc5b5a3203763d68": {
+      "left": "'{System.DivideByZeroException}'",
+      "note": "A throw answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-25, merged 2026-10-26): success, type and the hint now say both arms raised the same exception, and only the result text differs -- hexdbg's is vsdbg's sentence \"'<expr>' threw an exception of type '<T>'\", netcoredbg's is the exception as the value ('{<T>}') with no failedEvaluation hint (netcoredbg#239). Supersedes the \"throw presented as a refusal\" entries (gap on hexdbg) on these rows. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.result",
+      "right": "\"'raised.Getters.Quotient' threw an exception of type 'System.DivideByZeroException'\"",
       "verdict": "gap"
     },
     "fc8d9d490de3b543": {

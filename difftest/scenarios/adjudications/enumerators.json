@@ -1,0 +1,453 @@
+{
+  "entries": {
+    "018f7aadae97aa48": {
+      "left": "False",
+      "note": "A cast that fails at run time (C# section 12.9.7; scenario added 2026-10-26): an interface-to-interface cast compiles, and <Counter>d__1 implements no IList, so the program's answer is InvalidCastException -- checked on the .NET 10 runtime: \"Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'.\" (the scratch copy's name). hexdbg (both arms) refuses \"the cast threw System.InvalidCastException\", the shape every throw has today (a throw presentation is being reworked separately); sharpdbg answers success:true with the text \"error: CIL execution failed at IL_0001 (castclass): InvalidCastException...\" naming its own resolver types -- the same exception, presented as a value. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "028d8dc72bcecacc": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees. The class every scenario records, on both hexdbg arms (scenario added 2026-10-26).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "04154239a0bc91b1": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify. The class every scenario records (scenario added 2026-10-26).",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "0417001da5558c58": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.result",
+      "right": "\"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\"",
+      "verdict": "gap"
+    },
+    "0e5aefa5ea1bd7cc": {
+      "left": "<absent>",
+      "note": "Collection views, on the Enumerators corpus's List<int> local (scenario added 2026-10-26). netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. sharpdbg and hexdbg value it 'Count = 2' (the [DebuggerDisplay] CoreLib itself puts on the type); hexdbg presents the elements as indexed children and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables/indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "0fa1f4476b7bedd7": {
+      "left": "<absent>",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "12fe3a196ff4d3ba": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "1822239d5f138540": {
+      "left": "<absent>",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "1a7263067174991d": {
+      "left": "<absent>",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)5.result",
+      "right": "'5'",
+      "verdict": "gap"
+    },
+    "1a9e02549fbeb53d": {
+      "left": "<absent>",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "26795c25d56733dd": {
+      "left": "13",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. A client that pages a large collection through namedVariables gets different behaviour. The class basics records as a rule, recorded here as entries (scenario added 2026-10-26). gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2708f2fc2c47fe88": {
+      "left": "False",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "3973982d98df4f19": {
+      "left": "3",
+      "note": "A compiler-generated iterator's fields (scenario added 2026-10-26; read at depth 2 on a throwaway copy of the scenario). hexdbg lists all seven of <Counter>d__1's members: the fields <>1__state 1, <>2__current 7, <>l__initialThreadId, start 7, <>3__start 7, and the two explicit Current properties (7, 7). netcoredbg lists three: it hides every field whose name begins with '<' by design (src/debugger/evaluator.cpp, IsSynthesizedLocalName: 'Prevent access to internal compiler added fields (without visible name)... hidden from user/ide'), keeping start and the two Current properties (and renders the non-generic IEnumerator.Current box as '{int}'). sharpdbg shows a 'Raw View' and a 'Results' node. hexdbg hides only an auto-property's backing field (renamed to its property); whether Roslyn's other generated names should be hidden is a presentation decision not taken here, and Visual Studio's own answer was not checked (vsdbg's EULA). Recorded as gap on hexdbg, not blessed: a reader of the expansion sees the lowering's bookkeeping.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:iterator].namedVariables",
+      "right": "7",
+      "verdict": "gap"
+    },
+    "3d2c6fb57c52cb9d": {
+      "left": "<absent>",
+      "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "57e40babb843d511": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)5.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5cc7d2c739ebb42a": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "5e960b1cbb5722da": {
+      "left": "False",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "620189075fc17500": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees. The class every scenario records, on both hexdbg arms (scenario added 2026-10-26).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "64a2dd6f76c00311": {
+      "left": "<absent>",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "6737becba0d384f4": {
+      "left": "\"error: The name 'iterator.Current' does not exist in the current context\"",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6820e5d2d8c50fda": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views, on the Enumerators corpus's List<int> local (scenario added 2026-10-26). netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. sharpdbg and hexdbg value it 'Count = 2' (the [DebuggerDisplay] CoreLib itself puts on the type); hexdbg presents the elements as indexed children and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables/indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "6d5064189b2a6297": {
+      "left": "3",
+      "note": "A compiler-generated iterator's fields (scenario added 2026-10-26; read at depth 2 on a throwaway copy of the scenario). hexdbg lists all seven of <Counter>d__1's members: the fields <>1__state 1, <>2__current 7, <>l__initialThreadId, start 7, <>3__start 7, and the two explicit Current properties (7, 7). netcoredbg lists three: it hides every field whose name begins with '<' by design (src/debugger/evaluator.cpp, IsSynthesizedLocalName: 'Prevent access to internal compiler added fields (without visible name)... hidden from user/ide'), keeping start and the two Current properties (and renders the non-generic IEnumerator.Current box as '{int}'). sharpdbg shows a 'Raw View' and a 'Results' node. hexdbg hides only an auto-property's backing field (renamed to its property); whether Roslyn's other generated names should be hidden is a presentation decision not taken here, and Visual Studio's own answer was not checked (vsdbg's EULA). Recorded as gap on hexdbg, not blessed: a reader of the expansion sees the lowering's bookkeeping.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:iterator].namedVariables",
+      "right": "7",
+      "verdict": "gap"
+    },
+    "6fde564a5a5d24dc": {
+      "left": "False",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "785b3b1955f3bf0e": {
+      "left": "False",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)5.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "7ba9ac09056ff714": {
+      "left": "<absent>",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.result",
+      "right": "'5'",
+      "verdict": "gap"
+    },
+    "7cb23185eabce985": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees. The class every scenario records, on both hexdbg arms (scenario added 2026-10-26).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "7cc412045d0c16f6": {
+      "left": "<absent>",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.result",
+      "right": "'5'",
+      "verdict": "gap"
+    },
+    "7e2bfdb009a721fa": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.type",
+      "right": "'System.InvalidCastException'",
+      "verdict": "gap"
+    },
+    "827d6a9fbac99a53": {
+      "left": "<absent>",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "82cd8397b67cf8ed": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "891c5a459bedea51": {
+      "left": "False",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "89eddec5d56eabd7": {
+      "left": "<absent>",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "917bc6153fcca23e": {
+      "left": "<absent>",
+      "note": "Collection views, on the Enumerators corpus's List<int> local (scenario added 2026-10-26). netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. sharpdbg and hexdbg value it 'Count = 2' (the [DebuggerDisplay] CoreLib itself puts on the type); hexdbg presents the elements as indexed children and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables/indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "9247c8272603177a": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "93084d32caae91bf": {
+      "left": "\"error: The name 'iterator.Current' does not exist in the current context\"",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "99e6ca358ab3b9d4": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views, on the Enumerators corpus's List<int> local (scenario added 2026-10-26). netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. sharpdbg values it 'Count = 2' (the [DebuggerDisplay] CoreLib itself puts on the type). The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "9c63297972e50bc8": {
+      "left": "False",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "9ccd29fb4789ad68": {
+      "left": "<absent>",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees. The class every scenario records, on both hexdbg arms (scenario added 2026-10-26).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9f27404d873f7c91": {
+      "left": "<absent>",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "aab138436efba071": {
+      "left": "<absent>",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)5.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "be3728432a8f04fe": {
+      "left": "'Enumerators.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The class every scenario records (scenario added 2026-10-26).",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:Enumerators.Program.Main()].name",
+      "right": "'Enumerators.dll!Enumerators.Program.Main()'",
+      "verdict": "expected"
+    },
+    "c3980917eadf743b": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.type",
+      "right": "'System.InvalidCastException'",
+      "verdict": "gap"
+    },
+    "ca9b606c78f53ae6": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.result",
+      "right": "\"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\"",
+      "verdict": "gap"
+    },
+    "cfa95cdfed2344f9": {
+      "left": "False",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "d1172f20d03e6b98": {
+      "left": "13",
+      "note": "Collection views, on the Enumerators corpus's List<int> local (scenario added 2026-10-26). netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. sharpdbg and hexdbg value it 'Count = 2' (the [DebuggerDisplay] CoreLib itself puts on the type); hexdbg presents the elements as indexed children and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables/indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "d680ac9f986b1bcc": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast that fails at run time (C# section 12.9.7; scenario added 2026-10-26): an interface-to-interface cast compiles, and <Counter>d__1 implements no IList, so the program's answer is InvalidCastException -- checked on the .NET 10 runtime: \"Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'.\" (the scratch copy's name). hexdbg (both arms) refuses \"the cast threw System.InvalidCastException\", the shape every throw has today (a throw presentation is being reworked separately); sharpdbg answers success:true with the text \"error: CIL execution failed at IL_0001 (castclass): InvalidCastException...\" naming its own resolver types -- the same exception, presented as a value. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e39b532be660a2e9": {
+      "left": "13",
+      "note": "Collection views, on the Enumerators corpus's List<int> local (scenario added 2026-10-26). netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. sharpdbg and hexdbg value it 'Count = 2' (the [DebuggerDisplay] CoreLib itself puts on the type); hexdbg presents the elements as indexed children and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables/indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "e3abbf8e58e0d7b8": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views, on the Enumerators corpus's List<int> local (scenario added 2026-10-26). netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. sharpdbg and hexdbg value it 'Count = 2' (the [DebuggerDisplay] CoreLib itself puts on the type); hexdbg presents the elements as indexed children and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables/indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:list].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "e61068201815b7a4": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e852dc07502117e3": {
+      "left": "\"error: The name 'iterator.Current' does not exist in the current context\"",
+      "note": "Member lookup by the static type (C# section 12.8.7; EVALUATOR.md section 8, the binder's four defects, item 4; scenario added 2026-10-26 as the binder's oracle evidence): iterator is an IEnumerator local holding the compiler-generated <Counter>d__1, which implements Current explicitly as System.Collections.IEnumerator.Current. sharpdbg and hexdbg (both arms) bind the interface's member and answer 7, typed int (the box's contents) -- the program's own iterator.Current, checked on the .NET 10 runtime. netcoredbg looks the member up by name on the runtime type and answers \"The name 'iterator.Current' does not exist in the current context\". boxed.Current (a boxed List<int>.Enumerator, public Current) is 4 on every arm and diverges nowhere. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.iterator.Current.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e9565b942d782a44": {
+      "left": "3",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. A client that pages a large collection through namedVariables gets different behaviour. The class basics records as a rule, recorded here as entries (scenario added 2026-10-26). gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:iterator].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e987c844cdc6645a": {
+      "left": "False",
+      "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)5.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "f0f436bda0c3db28": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time (C# section 12.9.7; scenario added 2026-10-26): an interface-to-interface cast compiles, and <Counter>d__1 implements no IList, so the program's answer is InvalidCastException -- checked on the .NET 10 runtime: \"Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'.\" (the scratch copy's name). hexdbg (both arms) refuses \"the cast threw System.InvalidCastException\", the shape every throw has today (a throw presentation is being reworked separately); sharpdbg answers success:true with the text \"error: CIL execution failed at IL_0001 (castclass): InvalidCastException...\" naming its own resolver types -- the same exception, presented as a value. netcoredbg has no cast ('CastExpression not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.result",
+      "right": "\"error: CIL execution failed at IL_0001 (castclass): InvalidCastException: InvalidCastException: Cannot cast the debuggee value to 'ResolvedRuntimeType { Module = SharpDbg.Infrastructure.Debugger.ModuleInfo, Handle = System.Reflection.Metadata.TypeDefinitionHandle, TypeArguments = System.Collections.Immutable.ImmutableArray`1[SharpDbg.Infrastructure.Debugger.ExpressionEvaluator.Cil.ResolvedCilType], Class = System.Runtime.InteropServices.Marshalling.ComObject }'\"",
+      "verdict": "gap"
+    },
+    "fb075b95207b4c32": {
+      "left": "6",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. A client that pages a large collection through namedVariables gets different behaviour. The class basics records as a rule, recorded here as entries (scenario added 2026-10-26). gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:boxed].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    }
+  },
+  "rules": []
+}

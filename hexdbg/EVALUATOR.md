@@ -1172,7 +1172,8 @@ netcoredbg#239.
    | vsdbg | `success: true`, result `'Bcd(5,6)' threw an exception of type 'System.Exception'`, type `int {System.Exception}`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` so it expands |
    | sharpdbg | `success: true`, result `error: Evaluation threw System.IndexOutOfRangeException`, `presentationHint.attributes: ["failedEvaluation"]` |
    | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, `variablesReference` set — and **no `presentationHint` field at all** |
-   | hexdbg today | `success: false` with a message |
+   | hexdbg until 2026-10-25 | `success: false` with a message |
+   | hexdbg since 2026-10-25 | `success: true`, result `'Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'`, type `System.InvalidCastException`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` where the program holds the exception (built; see below) |
 
    The netcoredbg and sharpdbg rows are read off the raw DAP wire
    (`DIFFTEST_DAP_LOG`, `nc-evalarraysindexers`, 2026-09-12), not off a difftest capture,
@@ -1208,7 +1209,7 @@ netcoredbg#239.
    nothing was executed; there is no such path today, and `Interpreter::null_reference`
    carries that note so adding one is a decision rather than a default.
 
-   **What this does not change yet is the response shape.** A throw still reaches the client
+   **What this does not change yet is the response shape** (built 2026-10-25, below). A throw still reaches the client
    as `success: false` with a message — now "the getter threw System.NullReferenceException"
    rather than "reading a field of a null reference", which is the truer sentence but the
    same DAP shape. The vsdbg-shaped answer this question settles on (`success: true`, the
@@ -1229,6 +1230,208 @@ netcoredbg#239.
    there is now a fingerprinted `gap` entry in `scenarios/adjudications/basics.json` that
    re-opens the moment the surface changes. Nothing else in the corpus reaches a throw
    through the interpreter, which is why this row had to be written to see it at all.
+
+   **Built 2026-10-25 (linux-x64): the surface answers a throw as a throw.** A throw is now a
+   typed outcome, `engine::Error::Thrown { type_name, sentence, exception }`, from every
+   place one is born, and the DAP layer chooses the shape from it (`Variable::thrown`),
+   never from a message's text. The places: the interpreter's `ExecError::Thrown` at its two
+   entry points (`getter::interpret` -- getters, `ToString`, display members -- and
+   `binder::run_call` -- calls and indexers), which includes a call made in the program that
+   threw and was thrown on at the call; the engine's own reads that the program's code would
+   have raised on -- a member, an element or a call's receiver through a null, an element
+   past an array's end (`IndexOutOfRangeException`) or past a `List<T>`'s count
+   (`ArgumentOutOfRangeException`, both oracles' answer for `lists[5]`); and a division by
+   zero or a decimal overflow in the fold. `Display` is the sentence the refusal shape
+   carried, so every surface that renders an error inline reads as it did. What each
+   surface answers:
+
+   - **`evaluate`** (watch, hover, repl): `success: true`, result `'<expr>' threw an exception
+     of type '<T>'` with the expression as the user wrote it, type `<T>`,
+     `presentationHint.attributes: ["failedEvaluation"]`. `variablesReference` opens the
+     exception where the program holds one (a call made in the program threw it): a new
+     path, `Source::Exception`, read again by evaluating the expression again through the
+     request's replay, as every other path is read again. An exception the interpreter or
+     the engine raised itself was never allocated in the program, so it has no object and
+     the reference is 0; making one would be an allocation and a constructor call nobody
+     asked for.
+   - **An offer stays an offer.** Under `onRequest` an implicit read a call or an
+     initializer away is still the lazy node, whatever the call would do: the throw arm
+     comes after the offer arms. **Taking the offer** (its `variables` request) is the
+     request, and what it ran threw is that request's answer, in the same shape, as the
+     one child.
+   - **`setExpression` / `setVariable` read-back**: the write was made; a read-back that
+     throws is answered as a throw (with the hint on `setExpression`, whose DAP response has
+     one; `setVariable`'s has no hint field). A setter that throws still refuses the set with
+     what it threw (step 5's decision: the write did not happen as asked).
+   - **A logpoint hole** that throws renders the watch window's result in its braces,
+     `{'Raises.Quotient' threw an exception of type 'System.DivideByZeroException'}`. The
+     braces are what says a hole is not a value; the logpoint's own rule (`logpoint.rs`:
+     the hole says what the watch window would have said) is the reason the text follows
+     the watch window now that the watch window tells the two apart. A refusal keeps its
+     sentence.
+   - **A breakpoint condition that throws behaves as vsdbg's does. Decided by the user,
+     2026-10-26** (the question this work left open: should a condition that *throws* differ
+     from one that cannot be evaluated?). What vsdbg and Visual Studio do, from public
+     sources only (vsdbg is never decompiled): Microsoft's "Use the right type of
+     breakpoint" (learn.microsoft.com, `using-breakpoints`, "Create a conditional
+     expression") -- "If you specify a breakpoint condition with valid syntax but invalid
+     semantics, a warning message appears the first time the breakpoint is hit. In either
+     case, the debugger breaks when it hits the invalid breakpoint. The breakpoint is
+     skipped only if the condition is valid and evaluates to `false`"; and vsdbg's wording,
+     quoted in dotnet/vscode-csharp#2683 (2018, VS Code's Debug Console): "The condition for
+     a breakpoint failed to execute. The condition was '<condition>'. The error returned was
+     '<error>'." -- the sentence netcoredbg copied and hexdbg already sent. So a throw and an
+     unreadable condition are treated alike: **the stop is taken and the condition and the
+     error are said**. What changed is the error: for a throw it is now the throw, in
+     Visual Studio's words for one -- `'<operand>' threw an exception of type '<T>'`, the
+     operand that threw as written (`condition::operand`) -- where it was the refusal
+     sentence "'<operand>' is not evaluated: the call threw <T>", which said a throw was a
+     refusal. A condition that cannot be evaluated keeps its sentence, as recorded. The
+     public record does not give vsdbg's exact error text for a throw; this is the evaluator's
+     own vsdbg answer for one (above), so the two surfaces say a throw the same way. Not
+     changed, and named for the user: vsdbg writes the failure to the Debug Console (#2683);
+     hexdbg says it on the breakpoint (a `breakpoint` changed event with the message, as
+     netcoredbg does), for both kinds of failure. Engine test
+     `funceval_calls::a_breakpoint_condition_that_throws_stops_and_says_what_it_threw`
+     (`always` throws, `never` refuses), DAP test `throws.rs` (an interpreted throw).
+   - **A null through a static that may show an unrun initializer** (section 8 question 3's
+     doubt grown into the sentence): under `never` it stays a refusal, because the doubt is
+     the answer and hexdbg will not resolve it; in a mode that runs initializers the
+     sentence says the default is the program's own, so the dereference is the program's
+     `NullReferenceException` and is a throw.
+   - **A throw is doubted as a value is.** Under `onRequest`, an implicit read that threw
+     after reading a static as its default, where that type's initializer may not have run
+     (question 3's doubts, at any depth), is offered rather than answered:
+     `MethodCallTest2.member1.Calc2()` calls through a `member1` the initializer would have
+     set, the program answers 6, and presenting `NullReferenceException` would be a
+     confident wrong answer. Found by the first whole-suite run on the change, which showed
+     exactly that row as a throw. Under `never` there are no doubts to consult (nothing is
+     watched); the root's note does that work, and until 2026-10-26 the binder's
+     `Type.field.Call()` path (`binder::through_type`) dropped it, so there the throw was
+     presented. **Fixed 2026-10-26:** `values::static_of_type` answers the note as
+     `static_of_class` does, `through_type` carries it to the first link, and a call through
+     a null receiver grows it as a member read through one already did; under `never`
+     `MethodCallTest2.member1.Calc2()` is the doubt's refusal (engine test
+     `null_conditional::a_call_through_a_types_doubted_static_is_not_presented_as_a_throw`,
+     which fails with the fix off).
+
+   The harness (difftest/README.md, "A throw answered as a throw, and `presentationHint` in the
+   capture"; merged and re-triaged 2026-10-26 against fresh captures): the throw rows agree
+   with netcoredbg on `success` and `type` and differ in `.result` (59 rows, gap on netcoredbg,
+   whose result is the exception as the value) and, since the capture records
+   `presentationHint` (the user's decision, 2026-10-26), in the hint netcoredbg never sends
+   (97 rows, gap on netcoredbg, netcoredbg#239); an onRequest offer's `lazy` hint is
+   `expected` (159); the doubted-static rows are offered; 283 superseded refusal-shape
+   entries pruned by rule (the patch's own prune of 187, judged against pre-merge captures,
+   was not taken).
+
+   **Also since the merge (2026-10-26):** a walked view's indexer that throws
+   (`walked::threw`) is a typed throw, as the patch made it; a `switch` expression with no
+   matching arm is the program's `System.Runtime.CompilerServices.SwitchExpressionException`
+   as a typed throw (`patterns.rs`, was its sentence as a message -- whole and as an operand,
+   `tests/patterns.rs`); an index past the end of an array the evaluation built is the
+   program's `IndexOutOfRangeException` (`built_chains.rs`). From the binder work merged the
+   same day: a reference cast whose `castclass` would fail (`(string)(object)chain`) is the
+   program's `InvalidCastException` as a typed throw (`binder::cast_to`, was a refusal
+   sentence; `binder_basics.rs`), and `Max`/`Min`/`Average` over an empty built sequence --
+   already a typed throw through the interpreter -- is asserted in the throw shape
+   (`built_chains.rs`).
+
+   **Decided here, and open to the user:** `type` is the exception's type alone. vsdbg's is
+   `int {System.Exception}`, the expression's static type and then the exception's; hexdbg's
+   binder has no static type for an expression the throw interrupted (it binds by the values
+   it reaches), so it names the one type it knows rather than guess the other. (A property
+   row has its declared type in hand; it follows the same rule for one answer in both places,
+   and the question stays the user's.) (The difftest capture records an `evaluate` answer's
+   `presentationHint` since 2026-10-26; the engine's tests, `hexdbg/tests/throws.rs`, see it
+   over the wire.)
+
+   **The three that were still refusals, built 2026-10-26 (linux-x64).** Until then this
+   paragraph said "Not built" of each.
+
+   - **A property row whose getter throws** (`values::property_row`). What Visual Studio
+     shows, from public sources only (vsdbg is never decompiled): its C# result formatter is
+     Roslyn's `ResultProvider` (MIT, `src/ExpressionEvaluator/Core/Source/ResultProvider`,
+     read at `e3c31f1`, 2026-10-23), whose `Resources.ExceptionThrown` is `'{0}' threw an
+     exception of type '{1}'`, formatted for a row by `ValueHelpers.GetExceptionMessage` with
+     the row's *full name* (`result.FullNameWithoutFormatSpecifiers ?? result.Name`), the
+     type `declared {runtime}` (`GetTypeName`), and an expansion of the exception's own type
+     (`CreateDataItem`: `value.HasExceptionThrown() ? GetTypeExpansion(..., value.Type, ...)`),
+     whose children have no full name. The two oracles, read off the wire (`DIFFTEST_DAP_LOG`,
+     `members`, `Raising`): netcoredbg runs the getter and shows the exception as the value,
+     `{System.InvalidOperationException}`, type the exception's, expandable, no hint (its
+     `evaluate` shape, netcoredbg#239); sharpdbg shows the exception's `ToString()` -- type,
+     message and stack trace, with the source path -- type the exception's, expandable, no
+     hint on a row. hexdbg until 2026-10-26: `<unavailable: the getter threw
+     System.InvalidOperationException>`, type empty, not expandable, a listing not having been
+     an evaluation the user asked for. **Now** the row is answered as the watch window answers
+     an expression: `'raising.Refused' threw an exception of type
+     'System.InvalidOperationException'` (the row's full path, `Source::text`; a static row
+     `Ns.Type.Name`), type the exception's, `failedEvaluation`, the exception behind the
+     reference where the program holds it (an instance row on a live receiver, re-read through
+     its path, `Source::Exception`). **Per mode**, which is the getter's, not the throw's: a
+     getter the interpreter runs to its end is not program code run (nothing moves in the
+     program), so what it raised is the row's answer in every mode, exactly as its value would
+     have been -- `Refused` and `Quotient` read the same under `never`, `onRequest` and
+     `always`, with no object (the interpretation raised it; Visual Studio, which func-evals,
+     would have one); a getter that needs a call made in the program (`Loaded`, a P/Invoke
+     whose library is absent) is refused under `never`, **offered under `onRequest`** -- the
+     throw arm comes after the offer arms, as in `evaluate` -- and taking the offer answers the
+     throw (`'raising.Loaded' threw ...`, opening to the program's `DllNotFoundException`);
+     under `always` it is that throw at once. A throw computed from a static read as its
+     default where the initializer may not have run is offered under `onRequest`, as a value
+     would be (the `evaluate` rule above): `corpus/FuncEval`'s `Holder.LabelLength` reads
+     `Label` as null before its initializer has run, and the row is offered, not answered as a
+     `NullReferenceException`; once the initializer has run it reads 6
+     (`funceval::on_request_offers_a_static_row_in_the_tree`, which fails with that arm off). The taken offer and a `setVariable` read-back now
+     name the full path as well (`thrown_answer` formats `source.text()`, which for an
+     `evaluate` is the expression itself). Tests: engine
+     `funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw` (the three
+     modes), DAP `throws.rs::a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire`;
+     both fail with the arm off.
+   - **A lambda the expression wrote whose body throws.** Built the same day by the lifted
+     `int?` work (`27424a7`), and taken as it is rather than as a second mechanism: the
+     engine's `invoke_delegate` keeps the body's throw type and the interpreter asks for it
+     (`cil::Memory::delegate_threw`) where the delegate's failure arrives, raising it as the
+     program's exception at the `Invoke`. Outside a `try`, so `nums.Select(n => 10 / (n -
+     n)).First()`, `FindIndex(p => 1 / (p.Age - p.Age) == 0)` and `Exists(p => p.Age % (p.Age -
+     p.Age) == 0)` are the program's `DivideByZeroException` as a typed throw (.NET 10, a
+     scratch program, 10.0.13: all three raise it). **The catch rule holds**:
+     `youngest.Apply(p => p.Age / (p.Age - 27))`, inside `Person.Apply`'s `catch`, is still
+     the refusal "the lambda failed inside a try block ...". The exception is one the
+     evaluation raised itself, so no object, as for `walked::threw` and a built array's
+     `IndexOutOfRangeException`. Not covered then: a body that is a member chain answering an
+     object (`lambda_body_object`, `p => p.Home`) and throws through a null on the way --
+     no corpus value reached it -- **built 2026-10-26** (section 8, "Built 2026-10-26 ... a
+     lambda through a null, and a struct through a live parameter"); and a
+     body whose call made in the program threw loses that exception's object across the
+     boundary (the type alone is carried). Tests (this branch):
+     `built_chains::a_lambda_whose_body_throws_is_answered_as_a_throw` (every mode;
+     `Select(...).First()` where the iterator's `CurrentManagedThreadId` call is made), DAP
+     `throws.rs::a_lambda_whose_body_throws_is_a_throw_on_the_wire`; `linq` gains the
+     `Select(...).First()` row.
+   - **A type initializer that throws.** Section 8 question 3's rules for initializers are
+     unchanged and decide *when* one runs: never under `never` (the static's doubt is the
+     answer), on the request under `onRequest` (the offer taken, or a `repl` evaluate),
+     whenever a read needs one under `always`; conditions and logpoints never run one. What
+     changed is the answer when the run throws: the runtime hands the eval its
+     `TypeInitializationException` (measured above, `EvalException`), which is exactly what the
+     program's own read of the type raises, then and at every later read (.NET 10, a scratch
+     program: `Bad.Value` twice, `TypeInitializationException` both times). So it is a throw,
+     not a refusal: `'Throws.Value' threw an exception of type
+     'System.TypeInitializationException'`, opening to the exception (its `_innerException` the
+     initializer's own `InvalidOperationException`). The failure is still remembered per
+     session, now as the throw (`Process::init_failed`, `InitFailed::Threw`), with the eval's
+     strong handle kept so every later read (`Throws.Value + 1`) answers the same exception and
+     the reference opens: `Source::Exception`, re-reading a path whose plain read now reads the
+     storage the failure left, takes the held exception of a failed type the read noted. An
+     initializer that did not finish for another reason (aborted at the timeout, the program
+     gone) is still a refusal with what it said (`InitFailed::Refused`). A listing still keeps
+     its row's own reading (recorded above). Tests: `funceval::always_runs_the_initializer_and_reports_one_that_throws`,
+     `funceval::on_request_offers_a_lazy_node_and_runs_it_when_asked`, DAP
+     `throws.rs::a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open`; each
+     fails with the throw arm off. No scenario reaches a throwing initializer (`FuncEval` has
+     none), so no recorded row moves for this one.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —
@@ -3005,8 +3208,8 @@ netcoredbg#239.
    accepted: the answer is the one the program's own code computes -- the interpreter runs
    `Enumerable.Sum`'s real IL over the program's real data, checked against the compiler and
    runtime as every built answer is -- and it changes nothing in the program, which is what a
-   watch re-read at every stop must not do. Not built yet; it is NEXT.md's next evaluator item
-   after the queued binder defects. *Considered and not chosen:* recreating the built iterator in
+   watch re-read at every stop must not do. **Built 2026-10-26** ("Built 2026-10-26 ...
+   `Object.GetType()` on an object the interpretation built", below). *Considered and not chosen:* recreating the built iterator in
    the program and calling `Sum` there (breaks "never made in the program", and the user's own
    lambda has no code in the program to call), and Visual Studio's way, compiling the whole
    expression and running it in the program. **Recorded as a planned phase, not decided:** an
@@ -3034,6 +3237,162 @@ netcoredbg#239.
    interpretation off -- three fail; class-typed inference off; the bare-call walk off; the
    extension fallback, the interface walk and the object-answering lambda off together, the
    three rows they carry probed failing).
+
+   **Built 2026-10-26 (linux-x64): `Object.GetType()` on an object the interpretation built --
+   the user's 2026-10-25 decision above** (`cil/src/memory.rs` `JitIntrinsic::BuiltType`;
+   `cil/src/interp.rs` `invoke_with`; `eval/memory.rs` `jit_intrinsic`, `interface_target`,
+   `implementation_on`). *What.* `Object.GetType()` whose receiver is a `Value::Built` -- an
+   object, array or box this interpretation allocated -- is answered by the interpreter as
+   `Value::TypeHandle` of the type it built the object as (a box's is the value's type, as the
+   CLR's is; an array's is the array type). That is the type value `typeof` already makes, so
+   `source.GetType() == typeof(TSource[])` in `Enumerable.TryGetSpan` compares the two by the
+   identity `same_type` already settles (`Type.op_Equality` reaches `ceq` of two handles, then
+   `isinst RuntimeType` on a handle, as before). It is asked where the admitted JIT placeholders
+   are, after dispatch and on the argument *as it is* (a box, not what it holds); the method is
+   named by `Memory::jit_intrinsic`, the answer computed by the interpreter, because only it can
+   see its heap. Nothing is made or run in the program. **Not answered:** `GetType()` on a
+   program object (`Value::Obj`), which goes on to its body and the program as before -- under
+   `never`, `nums.Sum()` on the program's list still stops at `RuntimeHelpers.GetMethodTable`;
+   on a string the evaluation holds (`Value::Str`) or an expression lambda, which no LINQ path
+   asked; and the type value as a *result* -- `nums.Select(...).GetType()` is refused "it returns
+   a 'System.Type', which is not rendered yet" (no reflection over the value, as decided).
+
+   *A defect it uncovered, fixed* (`interface_target`): past `GetType()`, `Max`/`Min` call
+   `TMinMax.Compare(x, value)` -- a `constrained.` call of a **static abstract interface member**
+   (`IMinMaxCalc<T>.Compare`), and `double`'s and `decimal`'s reach `INumberBase<double>.IsNaN`
+   and `IAdditionOperators<decimal>.op_Addition` the same way. An implicit implementation of a
+   static member is a plain *static* method of the same name and parameters, never `virtual`;
+   the walk accepted only virtual methods, found nothing, and the call was refused on the
+   interface method's missing body. A static interface member is now implemented by a static
+   method (an explicit one was already found through `MethodImpl`, which is why `int`'s `Sum`,
+   explicit throughout, already ran).
+
+   *Checked against the runtime.* Every answer below is the .NET 10 runtime's, from the corpus's
+   own locals (`difftest/corpus/Linq`, new sources `bigs` `long[]`, `ratios` `List<double>`,
+   `prices` `decimal[]`, `maybes` `int?[]`) and a scratch copy of the corpus types run with the
+   .NET 10 SDK; under `onRequest` (REPL) and `always`: `nums.Select(x => x * 2).Max()` 18,
+   `.Min()` 2, `.Sum()` 50; `nums.Where(n => n > 2).Sum()` 24, `.Average()` 6;
+   `nums.Where(n => n > 3).Max()` 9; `nums.Take(2).Sum()` 8, `.Max()` 5; `nums.Skip(1).Average()`
+   5; `people.Select(p => p.Age).Max()` 41, `.Average()` 34; `words.Select(w => w.Length).Max()`
+   7; `bigs.Where(b => b > 4).Sum()` 3000000012, `.Max()` 3000000000, `.Min()` 5, `.Average()`
+   1000000004; `bigs.Skip(1).Sum()`/`Max()`/`Min()`/`Average()` 12/7/5/6;
+   `ratios.Where(r => r > 1).Sum()` 3.75, `.Max()` 2.25, `.Min()` 1.5, `.Average()` 1.875;
+   `prices.Skip(1).Sum()` 12.25, `.Max()` 10, `.Min()` 2.25, `.Average()` 6.125 (decimal); an
+   empty sequence's `Sum()` 0, and its `Max()`/`Min()`/`Average()` (int, double, decimal) the
+   program's own `InvalidOperationException` ("Sequence contains no elements"), presented as a
+   throw is presented today. The selector overloads (`people.Where(p => p.Age > 30).Sum(p =>
+   p.Age)` 75, `.Average(p => p.Age)` 37.5) ask no span question and answered before. A built
+   *array* answers `int[]`, so `new int[] { 4, 6 }.Sum()` now takes the span path and stops at
+   the held `GetArrayDataReference` placeholder (question 1) instead of at `GetType()`.
+
+   *What still refuses, by name.* `nums.OrderBy(n => n).Max()`/`.Sum()` get past `GetType()` and
+   stop at the recorded delegate comparison in the ordered iterator's enumeration ("comparing a
+   lambda from this expression rather than a delegate the debuggee holds with an object
+   reference") -- answering that comparison (an expression lambda is a new delegate, so never
+   reference-equal to one the program holds) is a separate decision, not taken here.
+   `prices.Where(p => p > 2)` stopped inside the lambda (a decimal parameter was read on its own
+   only as a C# primitive) -- **built 2026-10-26**, the next paragraph. The `int?` operators never bind: `maybes.Take(3)` is CS0411 "cannot
+   be inferred", where C# infers `int?` from an `int?[]` -- a binder inference defect over a
+   `Nullable<T>` element, not this increment's (and the nullable operators never ask `GetType()`).
+   Under `never` every chain still stops at its first link (`CurrentManagedThreadId`), as
+   recorded.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains 23 rows (int, long, double, decimal and
+   `int?` sources, an empty sequence); sixteen classes, all fingerprinted: the always arm's
+   answers `gap` on netcoredbg (split by netcoredbg's failure: its lambda parse, a bare HRESULT
+   for an operator over an array, the recorded `TargetParameterCountException` on
+   `nums.Take(2).Sum()`, a row that moved with `nums.Select(n => n * 2).Sum()`); the empty
+   sequence's throws `gap` on netcoredbg; the three refusals above `gap` on hexdbg; the onRequest
+   arm's watch rows offer `CurrentManagedThreadId`, `expected` (the mode's contract); the
+   breakpoint line re-opened by the longer statement, `expected`; the new locals' collection
+   views and paging hints, `gap` as recorded. `collections`, `views`, `nodeviews`, `basics`,
+   `generics`, `nc-evaluate`: green live, nothing moved.
+
+   *Tests.* `cargo test` 513 -> **515** (`--no-fail-fast` under three agents' load: 512 passed
+   and three failed that pass alone -- `children`'s found-late timing, `procs` before this
+   worktree had built `vscode-smoke/debuggee`, and `step_returns` when two of its tests built
+   the `Returns` corpus at once): `cil` +1 (`get_type_on_an_object_we_built_is_its_type_and_on_a_program_object_is_not_answered`:
+   a built object and a built array against `ldtoken`, and a program object not answered),
+   `tests/built_chains.rs` +1 (`sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter`:
+   the table above under `onRequest` and `always`, the empty sequence's throws, the built
+   array's next wall, the type value not shown, `never`'s program-object wall) and two adjusted
+   (the old `GetMethodTable` assertion; `people.Select(p => p.Age).Max()` now answers). Each fails
+   with its change switched off (checked: `BuiltType` off -- both fail; the static-member match
+   off -- the `Max`/`Min` rows fail).
+
+   **Built 2026-10-26 (linux-x64): a decimal lambda parameter** (`eval/memory.rs`
+   `DebuggeeMemory::lambda_arg`, `invoke_delegate`). *The defect.* The interpreter holds every
+   decimal as a struct copy of `System.Decimal`'s three fields (`Value::Struct`, read by
+   `decimal_of`), and a lambda's binding knew two readings -- a C# primitive for the fold and a
+   live value for a member chain -- and neither for a struct copy, so `prices.Where(p => p > 2)`
+   was refused inside the lambda: "'p' is this lambda's parameter and holds a 'a value type held
+   by value', which is read through its members (p.Field) and on its own only as a C# primitive".
+   *The fix.* A decimal copy is bound as the C# primitive a decimal *local* already is
+   (`primitive_of` reads one as `CsValue::Decimal`), so the body is the fold's, as for an `int`:
+   `p > 2` is C#'s decimal comparison over the literal converted implicitly to decimal (the
+   operator C# binds is `decimal.op_GreaterThan`; the fold computes it with `eval::decimal`,
+   checked against Roslyn's folding), and `p * 2` keeps decimal's scale (`3.0`, `27.50`). A
+   decimal the body *answers* goes back as the `System.Decimal` struct the delegate returns
+   (`decimal_value`), where it was refused "this lambda answered a 'decimal', which the
+   interpreter's stack does not hold" -- `prices.Select(p => p * 2)` and `prices.Sum(p => p)`.
+   Nothing new is made or run in the program.
+
+   *Checked against the runtime.* Every answer is the .NET 10 runtime's, from the corpus's own
+   locals (`pricesWhereSum`, `pricesWhereMax`, `pricesWhereAverage`, `pricesDoubledSum`, new) and
+   a scratch program run 2026-10-26: under `onRequest` (REPL) and `always`,
+   `prices.Where(p => p > 2).Sum()` 12.25, `.Max()` 10, `.Min()` 2.25, `.Average()` 6.125,
+   `.First()` 2.25; `prices.Where(p => p > 2.25m).Sum()` 10; `prices.Where(p => p >=
+   2.25m).Count()` 2; `prices.Select(p => p * 2).Sum()` 27.50, `.Max()` 20, `.Min()` 3.0,
+   `.First()` 3.0; `prices.Select(p => p / 3).First()` 0.5; `prices.Select(p => p +
+   0.10m).Sum()` 14.05; `prices.Select(p => p > 2).First()` false; `prices.Select(p =>
+   (double)p).Sum()` 13.75 (double); `prices.Max(p => p * 2)` 20. In every mode, `never`
+   included (no iterator, so no `CurrentManagedThreadId`): `Array.FindIndex<decimal>(prices, p
+   => p > 2)` 1, `Array.Exists<decimal>(prices, p => p == 10)` true,
+   `Array.FindLastIndex<decimal>(prices, p => p * 4 == 9)` 1 (9.00 equals 9 whatever the scale),
+   `prices.Sum(p => p)` 13.75. Under `never`, `prices.Max(p => p * 2)` stops at
+   `Type.get_TypeHandle`, a JIT placeholder, before any lambda runs.
+
+   *The other value types, checked and not fixed* -- a different cause each, so reported rather
+   than folded in. All three arrive as a struct copy too, and now refuse by their type's name
+   (`'System.DateTime'`, `'Linq.Spot'`, `'int?'`) where the sentence read "holds a 'a value type
+   held by value'". **`DateTime` and a user's struct** (`dates.FindIndex(d => d.Year == 2025)`,
+   `spots.FindIndex(s => s.X > 3)`, `spots.FindIndex(s => s.Total == 11)`; .NET 10: 1, 1, 1; and a
+   call, `s.Equals(s)`) are not
+   primitives at all: their members want a *third* reading, the struct copy walked by
+   `getter::copy_member` as a computed struct's members already are (`Error::Copy`), and an
+   operator between two of them (`d > dates[0]`) is a user-defined operator over a copy, the
+   binder's -- an increment of its own, **built 2026-10-26** ("Built 2026-10-26 ... a struct lambda
+   parameter", the end of this section). **`int?`** (`maybeList.FindIndex(m => m > 5)` 2, `m ==
+   null` 1, `m.HasValue` 0) is not a primitive the fold has: it has no nullable types and hands
+   a lifted operator back (`PrimError::Lifted`), and binding an `int?` as its `int` or as `null`
+   would answer `m > 5` and then hand an `int` back where the delegate returns a `Nullable<int>`
+   (`maybeList.Select(m => m)`), a wrong answer rather than a missing one. With the binder's
+   `int?[]` inference merged (the binder's defects, below), `maybes.Where(m => m > 100).Max()`
+   reaches this parameter and is refused naming it (`'int?'`); its `linq` entry was re-recorded
+   for the wording alone, same cause, `gap` on hexdbg. Found on the way, both the binder's, both
+   refused by name, and both still there after that merge: `Array.FindIndex(prices, p => p > 2)` --
+   `Array.FindIndex` without explicit type arguments, `words` included (and `Array.Exists`, seen
+   before the merge) -- is CS0411 "cannot be
+   inferred" where C# infers `T` from the `T[]` argument (with `<decimal>` written it answers);
+   and `prices.Select(p => p.ToString())` / `nums.Select(n => n.ToString())` are CS0411 too, a
+   call on the parameter not typed for output inference. Both **built 2026-10-26** ("Built
+   2026-10-26 ... inference with a lambda", the end of this section).
+
+   *Measured, difftest* (live, linux-x64): `linq` gains 3 rows (`prices.Where(p => p > 2).Max()`,
+   `.Average()`, `prices.Select(p => p * 2).Sum()`); five classes, all fingerprinted: the always
+   arm's four decimal-lambda answers `gap` on netcoredbg (its lambda parse); sharpdbg's answers to
+   the three new rows `gap` on netcoredbg, the existing class; the onRequest arm's watch rows
+   offer `CurrentManagedThreadId`, `expected` (the mode's contract); the breakpoint line
+   re-opened by the longer statement (178/155), `expected`, once per hexdbg arm. The one entry
+   recording the old refusal (`gap` on hexdbg) was removed: it fingerprints a sentence that can
+   no longer occur.
+
+   *Tests.* `tests/built_chains.rs` +1 (`a_decimal_lambda_parameter_is_read_as_the_decimal_it_is`:
+   the table above under `onRequest` and `always`, the `Array` and selector rows in all three
+   modes, and the `int?` refusal naming its type). It fails with each change switched off
+   (checked: the decimal binding off -- the `Array.FindIndex<decimal>` row refused as before;
+   the decimal return off -- `prices.Sum(p => p)` refused "the interpreter's stack does not
+   hold"; the type's name off -- the `int?` row).
 
    **Built 2026-10-24 (linux-x64): `nameof` and `default`** (`eval/names.rs`; `eval/fold.rs`
    `Default`, `is_default_literal`, `default_operand`; `eval/mod.rs` `DebuggeeLeaves::leaf`'s
@@ -3163,7 +3522,8 @@ netcoredbg#239.
    index into `new int[3]` and C# reads as a jagged array's (invalid) rank specifier: found by the
    compiler check, refused with its sentence (`(new int[3])[2]` is the index, 0). An index past
    the end is the program's IndexOutOfRangeException sentence. `new[] { 1, 2, 3 }.Sum()` stops at
-   `Sum`'s `GetType()` wall (the LINQ entry). *Not built*: multi-dimensional and jagged
+   `Sum`'s `GetType()` wall (the LINQ entry); since 2026-10-26 `GetType()` answers `int[]` and it
+   stops at the span path's `GetArrayDataReference` instead. *Not built*: multi-dimensional and jagged
    creation, an array as a call's argument (it is the end of its own chain there, so refused),
    object creation (`new T(...)`), collection initializers.
 
@@ -3273,7 +3633,9 @@ netcoredbg#239.
    `SwitchExpressionException`'s own sentence ("Non-exhaustive switch expression failed to
    match its input."), carried as an `Error::Message` as a read through a null is -- **for the
    presentation work** (d249c41, not in this branch's base when it was written), which owns how
-   a throw is answered.
+   a throw is answered. **Since 2026-10-26** it is that work's typed throw
+   (`System.Runtime.CompilerServices.SwitchExpressionException`, section 8 question 4),
+   answered as a throw whether the switch is the whole expression or an operand.
 
    *Not built, refused by name:* positional patterns (`(1, 2)`, `Point(1, 2)` -- `Deconstruct` or
    `ITuple`), list and slice patterns, a parenthesised designation (`var (a, b)`). *Also
@@ -3297,6 +3659,617 @@ netcoredbg#239.
    `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-generic`, `nc-variables` green live,
    untriaged 0 in every pairing: no scenario asks a pattern or a `switch` expression, and the
    lexer, `as` and fold changes moved no recorded row. No scenario was added, as for the staples.
+
+   **Built 2026-10-25 (linux-x64): the binder's four defects** (NEXT.md, "Found 2026-10-25";
+   `eval/binder.rs` `boxing_targets`/`boxing_for`/`to_stack_boxed`, `candidates_on_type`,
+   `continue_chain_typed`/`interface_declaring`/`through_interface`, `cast_to`/
+   `conversion_exists`/`primitive_cast_of_object`; `eval/getter.rs` `read_instance`;
+   `eval/memory.rs` `is_instance_of`; `cil` `Interpreter::build_box`; one hook in `eval/mod.rs`
+   `evaluate_chain_reporting`). Measured on corpus `Basics` (`probe`) and `Enumerators`
+   (`current`); four refusals where C# answers, none of them a decision.
+
+   *1. Boxing in argument conversion* (§10.2.9). A value type -- a C# primitive computed or
+   held by the program, a struct, a struct copy -- now reaches `object`, `System.ValueType` and
+   every interface its type implements (a primitive asked as its framework struct, `Int32`'s
+   rows), where `base_type_names` had deliberately listed nothing ("a value type reaches
+   `object` only by boxing, which is an allocation"). The allocation is the **interpretation's**:
+   `to_stack_boxed` boxes the argument in the call's own heap (`Interpreter::build_box`, what
+   `box` makes), so nothing is made in the program and a call made in the program that is handed
+   the box refuses it as an object the evaluation built (question 8's rule, unchanged).
+   `Basics.Probes.Id<object>(7)` was a false CS1503; it answers 7. **Question 3 is not widened:**
+   a struct reaching an *interface* parameter was already applicable and keeps its path (handed
+   on as the struct; boxed at a `callvirt` by the interpreter, by step 5 in a made call); only the
+   newly admitted `object`/`System.ValueType` targets box a struct, and they box it in the
+   interpretation. Betterness learnt the boxing case of §12.6.4.7: `F(long)` beats `F(object)` for
+   an `int` (the primitive converts to the boxing target, nothing converts back), against an
+   interface the primitive does not implement neither is better (CS0121), and of two reference
+   targets `object` is the worse. A box a method *returns* is now read at the type it holds,
+   not at the `object` the signature declares (`returned`, `carry_value`, `getter::interpret_on`):
+   it was "it returns a 'object', which is not rendered yet" for every boxed result.
+
+   *2. Casts to reference types* (§12.9.7). `(object)5`, `(IEnumerable)numbers`,
+   `((string)o).Length` were the Phase 1 catch-all: `walk` read no cast, and the fold takes only
+   C# primitive targets. A cast whose target is not a C# primitive (or is `string` with links after
+   it) is now a chain root, `Root::Cast`; a top-level `(string)x` the fold hands back is
+   `evaluate_operator`'s. The answer, reading types and running nothing: a reference whose
+   runtime type converts to `T` is the same live value, and the rest of the chain is **bound on
+   `T`**; a null is a null of `T`; a primitive boxed to `object`, `System.ValueType` or one of its
+   interfaces is carried as the value at the static type `T` (`Carried::Typed` with a type that
+   is not `T?`), shown as the value at its own type -- as a box a call returns is shown -- and
+   boxed again (in the interpretation) where it is passed; a reference whose runtime type does
+   not convert is `the cast threw System.InvalidCastException`, the program's answer in the
+   shape every throw has today; and where **no conversion exists between the static types** it
+   is the compiler's CS0030 in its words (`conversion_exists`: implicit either way, or an
+   interface against a class that could implement it -- a sealed class, an array, a string or a
+   struct only to what it implements; a walk that cannot finish says "exists", so CS0030 is
+   claimed only where proved). The operand's static type is `declared_type`'s; with none, the
+   runtime type stands in for the check. *Refused by name, not built:* a cast to a value type
+   (an unboxing, `(int)o`, or an explicit conversion to an enum or struct), and boxing a struct
+   by a cast (a box of a copy). *Found and fixed on the way:* `is_instance_of` knew
+   `System.Array`'s interfaces but not a vector's `IList<T>` family, so `numbers is IList<int>`
+   answered **false** -- a wrong answer -- and the cast said CS0030.
+
+   *3. `System.Array`'s members on an array* (§17.2.2). `candidates_on_type` started its walk at
+   the array type, which has no class, and found nothing: `numbers.GetEnumerator()` was "'int[]'
+   does not contain a definition". The walk now starts at `System.Array` (`this` is still the
+   array), and `getter::read_instance` reads an array's properties on `System.Array`'s class:
+   `Rank`, `LongLength`, `GetLength(0)`, `GetUpperBound(0)`, `IsFixedSize`, `SyncRoot`,
+   `Clone()`, `Equals` answer under `onRequest`/`always`; under `never` those whose IL reaches
+   `RuntimeHelpers.GetMethodTable` or `NativeLength` are refused at that placeholder, by name.
+   `numbers.GetEnumerator()` itself builds an `ArrayEnumerator` and is refused as every object
+   the interpretation built is (stage 2, not decided); `numbers.GetEnumerator().MoveNext()` is
+   `true`.
+
+   *4. Member lookup by the static type* (§12.8.7). `iterator.Current` on an `IEnumerator` local
+   holding a compiler-generated iterator was refused "does not contain a field named
+   'Current'": the iterator implements it explicitly, as `System.Collections.IEnumerator.Current`,
+   and every lookup was by name on the runtime type. The chain walk now carries the **static
+   type** of what it holds where it is known -- a local's or parameter's declared type
+   (`name_declared_type`, the patterns work's `declared_slot_type`), a cast's target -- and
+   follows it link by link from declarations (`static_step`). Where it is an interface that (or
+   whose base interfaces, `interface_levels`) declares the member, the member is bound on the
+   interface and the call dispatches through the interface map (`interface_target`, which
+   already followed `MethodImpl`s): `get_Current` for a property, the method for a call.
+   Elsewhere the lookup is on the runtime type, as before -- including the leniency that answers
+   `((object)text).Length` where C# says CS1061 (recorded, unchanged). A Phase 1 member chain
+   that needs this (`iterator.Current` has no call in it) is handed to the binder by
+   `through_interface`, the one hook in `eval/mod.rs`; any other chain takes the Phase 1 walk
+   exactly as before. `boxed.Current` (a `List<int>.Enumerator` the program boxed) answered 4
+   through the struct's public `Current`; it is `IEnumerator.Current` now, still 4, and the box
+   that getter makes is read as the `int` it holds.
+
+   *Checked against the compiler.* Every expression in the two tests (76 rows, with the
+   refusals) was compiled and run with the .NET 10 SDK on a copy of the corpus types, the
+   CS0030/CS1503 sentences read off the build: every value, type and refusal agrees, the
+   InvalidCastException rows included (the runtime's own message, "Unable to cast object of
+   type 'Basics.Node' to type 'System.String'.", is not reproduced: the refusal names the
+   exception, as a call's throw is named).
+
+   *Found, not fixed* (all three fixed 2026-10-26, "the binder's follow-ups" below).
+   `numbers.GetValue(2)` under `onRequest`/`always` is still "it returns a
+   'object', which is not rendered yet" -- its `InternalGetValue` is made in the program, and a
+   made call's `object` return holding a box is read unboxed; `numbers.LongLength` and
+   `ArrayEnumerator.MoveNext` under `never` refuse with a bare `QueryInterface failed:
+   E_NOINTERFACE` (an `Unsafe.As<RawArrayData>` read of an array object), an interpreter
+   message that names no cause; `((object)5) + 1` is still the Phase 1 sentence where C# says
+   CS0019.
+
+   *5. A nullable type argument* (§12.6.3; found 2026-10-26 by the `Object.GetType()` work on
+   corpus `Linq`'s `maybes`, an `int?[]`). `bind`'s inference unified `TSource` with `int?` from
+   the array's `IEnumerable<int?>` and then asked `named_type_of` for a live type of that name,
+   which it has none for, so `maybes.Take(3)` -- and every LINQ operator over `int?` -- was
+   CS0411. `inferred_type_of` builds `System.Nullable<T>` over `T`'s type; any other constructed
+   name is still not inferred. Under `always` `maybes.Take(3).Sum()`/`.Max()` compute the
+   program's 12 and 8 but render as the `Nullable<int>` copy they are, `{12}` -- a presentation
+   gap of struct copies, triaged `gap` (fixed the same day: follow-ups, item 1);
+   `maybes.Where(m => m > 100).Max()` now stops at the lambda's `int?` parameter (a lifted
+   comparison over a Nullable parameter is not built; built the same day: follow-ups, item 2),
+   `gap`; under `onRequest` all three are offered at `CurrentManagedThreadId` like every
+   neighbouring chain, `expected`. `tests/nullable_inference.rs` +1, all three modes, failing
+   with `inferred_type_of` switched off (CS0411 under `never`, the first mode run).
+
+   *Tests.* `tests/binder_basics.rs` +3 (boxing, 18 rows; `System.Array`'s members, 15; casts,
+   34) and `tests/enumerators.rs` +1 (9 rows, the file the corpus's header already named), all
+   three `funcEval` modes; each fails at its own measured row with its change switched off
+   (checked: `Basics.Probes.Id<object>(7)`, `numbers.GetLength(0)`, `(object)5`,
+   `iterator.Current`, each under `never`, the first mode run).
+
+   **Built 2026-10-26 (linux-x64): the binder's follow-ups.** What the four defects' work left
+   ("Found, not fixed" above, and the fifth item's two gaps), in its order.
+
+   *1. A `Nullable<T>` result renders as its value.* A call the interpretation runs that
+   returns a `Nullable<T>` (`maybes.Take(3).Sum()`, `Max` over an empty `int?` sequence) hands
+   back a struct the interpretation holds, and a struct copy renders by the 2026-10-24 rule:
+   `{12}` (its `ToString()` in braces, under `onRequest`/`always`) or `{int?}` (under
+   `never`), expandable to `hasValue` and `value`. A `Nullable<T>` the program holds was
+   already right (`values::nullable`: the value, at `T?`, or `null`), and that is what sharpdbg
+   and Visual Studio show for a func-eval's result. Now `memory::struct_copy` marks a
+   `System.Nullable`1` copy (`StructCopy::nullable`, by the type's name, not by a field named
+   `hasValue`) and gives it the text a live one has: `null`, or its `value` field's text (a
+   number, an enum's name, a decimal, a struct's own text). `values::copy_variable` shows it
+   unexpandable at `T?`; a `Nullable<S>` with a value expands as the `S` it holds (the copy's
+   `value` field, re-read by path), as a live one does. A member of it is still read from the
+   copy, so `maybes.Take(3).Sum().Value` is 12 and `.HasValue` true; a nullable *field* of a
+   copy was already flattened (`copy_field`). Checked on the .NET 10 runtime: `Take(3).Sum()`
+   12, `Take(3).Max()` 8, `Skip(3).Max()` null, `Take(0).Sum()` 0. `tests/nullable_inference.rs`
+   +1 (7 rows, `onRequest` and `always`), failing with the mark off at its first row (`{12}`).
+   `linq`'s eight `gap on hexdbg` rows are re-triaged: the two `.result`s now agree with
+   sharpdbg, and the pairing with netcoredbg is its own recorded HRESULT, `gap on netcoredbg`.
+
+   *2. Lifted operators* (§12.4.8). `maybes.Where(m => m > 100).Max()` stopped at the lambda's
+   `int?` parameter, but the cause was not the lambda: **no operator over a `T?` was built
+   anywhere.** `someInt > 3` on a `Nullable<int>` local was the Phase 1 catch-all too, because
+   `primitive_of` reads no `int?` and the fold's `PrimError::Lifted` is a hand-back. Now the
+   fold's `Operand` carries `lifted` (its type is `T?`; no value is `Null` with `null_of` the
+   `T`), and `fold::lifted_unary`/`lifted_binary`/`lifted_conditional`/`lifted_coalesce` give
+   C#'s rules: the operator is the one `T` has, so its result type and every CS0019/CS0023 are
+   `T`'s with a `?` (the compiler's sentences); arithmetic, bitwise, shift and unary
+   operators answer no value when an operand has none, else a `T?`; `bool?` `&`/`|` are
+   three-valued (§12.13.5); `==`/`!=` are a `bool` (two nones equal); `< > <= >=` are false
+   with a none; `&&`/`||` are CS0019. `??` (§12.15) answers `A0` where the right converts to
+   it (`someInt ?? 0` is an `int`), else `A`, else `B`; `?:` (§12.18) takes the branch the
+   other converts to, else CS0173; `(int)noneInt` is the runtime's InvalidOperationException
+   ("Nullable object must have a value.", `PrimError::NoValue`, answered as a throw since the
+   throw presentation merged, `thrown_type`; inside a lambda -- `maybes.Where(m => m.Value >
+   4).Count()` -- the body's throw is raised by the interpreter where the delegate was
+   invoked, `cil::Memory::delegate_threw`, so the whole expression threw, as in the program); `default(int?)` and `x == default` against a `T?` are no value. A
+   `Nullable<T>` local becomes such an operand in `DebuggeeLeaves` (`lifted_of`), and a lambda
+   parameter in `LambdaLeaves` (`lifted_parameter`) once `DebuggeeMemory::lambda_arg` binds a
+   `Nullable<T>` copy as its value or `Null` under `T?` (in the arm the decimal-parameter work
+   gave other structs; built on that branch, merged first). `m.HasValue` and `m.Value` of such
+   a parameter answer from the value in hand. A rendered `T?` is its value or `null`, typed
+   `T?` (`folded`). *Not built, refused by name or handed back as before:* a `T?` result of
+   a lambda (`maybes.Where(m => m)`, `Select(m => m + 1)`: it would go back to the program's
+   code as a `Nullable<T>`, which is not built, and `Select`'s output type is not inferred
+   over one); a `T?` passed on as an argument (overload resolution would see its `T`); any
+   member of a parameter beyond `HasValue`/`Value` (`GetValueOrDefault()`); a cast to `T?`
+   (`(long?)someInt`), which the binder's cast root takes first and refuses as a cast to a
+   value type -- **these three built the same day, item 2a below**; `3 + null` with no `T?` operand, whose hand-back is recorded in `nc-evaluate`
+   and is left as it was. `maybes.Count(pred)` on the array reaches
+   `MemoryMarshal.GetArrayDataReference`, the JIT placeholder recorded elsewhere, so the
+   tests use `Where(...).Count()`. Every row was compiled and run with the .NET 10 SDK on a
+   copy of the corpus locals, the refusals read off the build. `tests/lifted.rs` +2 (30 rows
+   on corpus `Generics` under `never` and `always`; 12 on `Linq`'s `maybes` under `onRequest`
+   and `always`), failing with the two leaves switched off (`someInt > 3`, `m * 2 == 16`);
+   `fold::tests` +2 (`bool?`'s three-valued `&`/`|`, the untyped null, the explicit
+   conversion), with a table of `T?` leaves. `linq`'s `maybes.Where(m => m > 100).Max()` under
+   `always` now answers `null`, `int?`: sharpdbg's answer, `gap on netcoredbg`.
+
+   *2a. The nullable follow-ups* (built 2026-10-26, linux-x64, an agent worktree): the three
+   refusals item 2 named, in its order. Every value and sentence below was compiled and run
+   with the .NET 10 SDK (10.0.402, runtime 10.0.13) on a scratch copy of the corpus locals.
+   - **A cast to a primitive's `T?`** (§10.6, the explicit and implicit nullable conversions).
+     The cause was only the order: the fold has had a nullable-cast arm since item 2, but
+     `binder::walk` took every cast to a non-primitive type as `Root::Cast` first, and
+     `cast_to` refused a value type. A cast to a primitive's `T?` with nothing after it is now
+     the fold's (with a member after it, `((long?)someInt).HasValue`, it is still the walk's,
+     refused by name as before). The arm now asks the compiler's question of the types before
+     any value -- `(bool?)noneInt` is CS0030 though there is nothing to convert -- and names
+     both sides as written: `Cannot convert type 'int?' to 'bool?'`, `'string' to 'int?'`,
+     `'bool' to 'int?'`. `(long?)someInt` 7 `long?`, `(int?)5` 5, `(int?)null` and
+     `(long?)noneInt` null, `(int?)2.9` 2, `(decimal?)someInt` 7. Not modelled, as for the
+     non-nullable cast: CS0221 for a constant that does not fit (`(byte?)300`; the fold wraps).
+   - **`GetValueOrDefault()` and `GetValueOrDefault(x)`.** On a local it already answered (the
+     binder's call on the program's `Nullable<int>`, interpreted; now pinned by tests). On a
+     lambda's `T?` parameter, `eval::get_value_or_default` answers from the value in hand: the
+     value, else `T`'s zero, else `x` converted to `T` by an implicit numeric or constant
+     conversion; the argument is evaluated either way, as a call's is. Otherwise the compiler's
+     CS1503 (`Argument 1: cannot convert from 'long' to 'int'`, `'<null>' to 'int'`) and
+     CS1501 (`No overload for method 'GetValueOrDefault' takes 2 arguments`). Any other member
+     of the parameter is refused by name as before (`m.GetValueOrDefault().ToString()`,
+     `m.Equals(4)`). `maybes.Where(m => m.GetValueOrDefault() > 3).Count()` 2,
+     `GetValueOrDefault(9) > 5` 2, `GetValueOrDefault() == 0` 1.
+   - **A `T?` passed on to a call taking `T?`.** Three causes. (i) Inference: `unify` had no
+     rule for a parameter rendered `!!0?` (`Nullable<T>`), so `Nullable.Compare(someInt,
+     noneInt)` was CS0411; §12.6.3.9/.10 infer from a `U?` argument by its `U`, and a `U` that
+     is not nullable binds nothing (`Nullable.Compare(3, 4)` stays CS0411, as in C#). (ii)
+     Applicability: `conversion` knew no implicit nullable conversion (§10.6.1), so
+     `Nullable.Compare(someInt, 3)` was CS1503 `'int' to 'int?'`; a `T` or `T?` now reaches a
+     `U?` where `T` reaches `U` (identity, implicit numeric, a constant that fits), primitive
+     `T` only, and a `T?` still reaches no non-nullable. (iii) The value: a lifted operand
+     (`someInt + 1`, `(long?)someInt`) and a lambda's `T?` parameter (`m`, `m + 1`) were
+     refused as arguments; each is now typed `T?` (`Carried::Typed`, never its `T`), and
+     `to_stack` puts it on the interpreter's stack as the `Nullable<U>` the callee reads,
+     made by `DebuggeeMemory::nullable_value` (`hasValue`, `value`, interned under the field
+     tokens a `ldfld` resolves; the value converted to `U`, or `U`'s zero with `hasValue`
+     false). A `Nullable<T>` the program holds already went on as itself. A typed `T?` that
+     would reach a reference type (`object`, an interface: a boxing of a nullable) is refused
+     by name, never answered with a CS1503 C# would not give. `Nullable.Compare(someInt,
+     noneInt)` 1, `(noneInt, someInt)` -1, `(noneInt, null)` 0, `(someInt, 3)` 1,
+     `(someInt + 1, someInt)` 1, `((long?)someInt, 9L)` -1, `Nullable.Equals(someInt + 0, 7)`
+     true, `(someInt, 3L)` CS1503 `'long' to 'int?'`; `maybes.Where(m => Nullable.Equals(m,
+     8)).Count()` 1, `Compare(m, 5) > 0` 1, `Compare(m, null) == 0` 1, `Compare(m + 1, 5) ==
+     0` 1, `Compare(m * 2, 16L) == 0` CS1503. A comparison of two values reaches
+     `Comparer<int>.Default`, whose type initializer `never` does not run (refused by name) and
+     `onRequest` offers.
+   Not taken here: a lambda that *returns* a `T?` (`Select(m => m + 1)`), another agent's
+   (`invoke_delegate`/`lambda_arg`). `tests/lifted.rs` +2 tests and +12 rows on `Linq` (now
+   five: 19 rows of casts and `GetValueOrDefault` on `Generics` under `never` and `always`,
+   11 of passing on, 24 on `Linq` under `onRequest` and `always`), each failing with its
+   change switched off (the walk's exclusion: `(long?)someInt`; the parameter's
+   `GetValueOrDefault`; the `!!0?` rule: `Nullable.Compare(someInt, noneInt)` CS0411; the
+   nullable conversion: `Nullable.Compare(someInt, 3)` CS1503). difftest: nine rows on
+   `generics` and four on `linq` (difftest/README.md, "The nullable follow-ups"); sharpdbg
+   agrees with every value, netcoredbg parses no nullable cast and evaluates no lambda.
+
+   *3. Oracle evidence for the four defects' rows.* `difftest/scenarios/enumerators.json` (new,
+   corpus `Enumerators`) and five rows appended to `basics` (difftest/README.md, "The binder's
+   follow-ups"). sharpdbg agrees with every answer the binder gives -- `iterator.Current` 7,
+   `(object)5` 5, `Id<object>(7)` 7, `numbers.GetLength(0)` 5, both failing casts an
+   InvalidCastException -- and is ahead on one: `numbers.GetEnumerator()`, which it makes in
+   the program and shows as `{System.ArrayEnumerator}`, where this refuses the object its
+   interpretation built (question 8, stage 2). The new scenario also raised one presentation
+   question, not decided: an iterator's expansion lists the lowering's `<>1__state`-style
+   fields, which netcoredbg hides by design (`gap` on hexdbg, recorded and raised).
+
+   *4. The three "found, not fixed".* **`((object)5) + 1`** is the compiler's CS0019
+   (`user_operator`): an operand whose static type is `object` -- a cast's target, carried as
+   `Carried::Typed` -- has no operator but reference equality between references and
+   concatenation beside a `string`, so anything else is `none_applies`'s CS0019/CS0023, word
+   for word against a .NET 10 SDK build (`+`, `==` against an `int`, `>`, unary `-`, either
+   side); the two that could apply keep the sentence they had. Only a cast's `object` is
+   seen: a live reference cast to `object` is carried at its runtime type (the recorded
+   leniency of item 4 above), so `(object)text + 1` is still the old sentence where C# says
+   CS0019. **`numbers.GetValue(2)`** is 4, `int`, under `onRequest`/`always`: a made call's
+   `object` return that is a reference to a box (`memory::reference_to_box`) now stays the
+   reference on the interpreter's stack (`answered`), where `to_stack` had peeled it to the
+   bare `int` and the caller's `object` signature had nothing left to read it by; the box is
+   the program's own (the call made it there), so it renders at the type it holds. Only a
+   call *declared* to return `object` (`returns_object`): a value type's result comes back
+   as a handle to a box of it too, and that is the value, read as before -- the first cut
+   kept every box a reference and `Exception.StackTrace` failed on an `and` over a made
+   enum (`funceval_escalation.rs` caught it). **`numbers.LongLength`** under `never` (and
+   `ArrayEnumerator.MoveNext`, and every `NativeLength` read) is refused in words:
+   `read_field` on an object that is no `ICorDebugObjectValue` -- an array read through
+   `Unsafe.As<RawArrayData>` (CoreLib `Array.CoreCLR.cs`, `NativeLength`) -- names the field,
+   the receiver and the reinterpretation, where the `?` on the cast surfaced a bare
+   "QueryInterface failed: E_NOINTERFACE". Not answered: the length is a fact of the runtime's
+   layout, and reading it there is a decision, not this fix. `tests/binder_basics.rs` +9 rows
+   (five operators, `GetValue(2)` and its `ToString()`, and the two `never` refusals), each
+   failing with its change switched off; `basics` asks `numbers.GetValue(2)` and
+   `((object)5) + 1` (sharpdbg: 4, and the same CS0019 sentence).
+
+   **Built 2026-10-26 (linux-x64): inference with a lambda, and a struct lambda parameter.**
+   The two binder defects and the struct case the decimal-parameter entry above left, each
+   refused before by name (CS0411, or the parameter's type).
+
+   *1. `T` from an array argument* (§12.6.3.9/.10; `binder.rs` `unify`, `split_array`).
+   `Array.FindIndex(prices, p => p > 2)` was CS0411 where C# infers `T = decimal` from the
+   `decimal[]` in the first phase and then checks the lambda against `Predicate<decimal>`.
+   The cause: `unify` matches a parameter's rendered type against the argument's by
+   descending constructed names (`IEnumerable<!!0>` against `IEnumerable<int>`), and an array
+   name is not one -- `!!0[]` against `decimal[]` compared as two plain names, unequal, and
+   bound nothing, so `T` was unfixed and the lambda was never typed. `Array.Exists`,
+   `FindLastIndex`, `TrueForAll` and every `T[]` parameter shared it. Now an array parameter
+   infers from an argument that is an array of the *same rank* by its element type (the
+   outermost rank first, so `!!0[]` against `int[][]` is `int[]`); another rank, or no array,
+   infers nothing. Inference over the element is exact, which is the spec's rule for a value
+   type and the same answer as its lower-bound rule for the reference elements a watch meets.
+
+   *2. `TResult` from a call in a lambda body* (§12.6.3.7; `binder.rs` `lambda_call_type`,
+   `lambda_expression_type`, reached from `declared_chain_type`). `prices.Select(p =>
+   p.ToString())` and `nums.Select(n => n.ToString())` were CS0411: output type inference typed
+   a body's literals, operators, casts and member chains, never a call, so `TResult` stayed
+   unfixed. Now an instance call in the body is typed by the declaration it binds to, **never
+   by running it**: the receiver is any typed piece of the body (a parameter of either kind,
+   a member chain, another call -- `n.ToString().Length`), each argument typed the same way,
+   and the candidates are the receiver type's own non-generic instance methods of the name (a
+   primitive's are its framework struct's: `int.ToString()` is `System.Int32`'s) whose
+   parameters take the arguments by identity or an implicit numeric conversion; they must
+   agree on one return type. An extension or generic method, a named argument, overloads that
+   would need §12.6.4's betterness to choose between, and `void` leave `TResult` unfixed and
+   the call CS0411, as before -- not bound to a guess. Typing only; what the body then does at
+   run time is the lambda's business as before: `nums.Select(n => n.CompareTo(5)).Sum()` now
+   binds (`TResult = int`) and stops at the recorded wall for a method other than
+   `ToString()` on a computed int.
+
+   *3. A struct lambda parameter* (`memory.rs` `lambda_arg`; `mod.rs` `LambdaArg::copy`,
+   `LambdaLeaves`, `evaluate_lambda_body`, `not_folded`; `binder.rs`
+   `evaluate_as_value_from_copy`, `operator_as_value`, `scoped_argument`). A `DateTime` or a
+   user's struct reaches the lambda as a `Value::Struct` the interpretation holds, with neither
+   of a parameter's two readings (a C# primitive, a live value), and `dates.FindIndex(d =>
+   d.Year == 2025)` was refused by the type's name. `LambdaArg` gains the **third reading**,
+   the struct copy (`values::StructCopy`, built by `struct_copy` as a computed struct's is):
+   a chain from it is the copy's own walk -- a field from the copy, a property's getter and a
+   call interpreted against it (`getter::copy_member`, `Error::Copy`), so `d.Year`, `s.X` (an
+   auto-property's backing field), `s.Total` (computed) and `s.Dot(s)` answer; passed on as an
+   argument it is the copy (`copy_arg`); and **an operator over it is the one its type
+   declares** (§12.4.4): the fold hands a copy back (`NotPrimitive`), and
+   `evaluate_lambda_body` binds the operator through `user_operator` exactly as for two locals,
+   the copy one operand and a struct the program holds the other (`d > dates[0]`, `s >
+   spots[0]`). **A copy is read-only, as the user decided for every copy**; nothing is made or
+   run in the program for it. `Nullable<T>` keeps the lifted reading the int? work gave it
+   (merged first; this change leaves that arm as it was). *Not built, refused by name:* a body
+   that answers the copy itself (`spots.Select(s => s)`: handing a struct back to the
+   program's code), and a chain from it that ends at a struct (`'s.Pos' is a ...`) -- both
+   **built 2026-10-26** ("Built 2026-10-26 ... the struct-copy follow-ups", below).
+
+   *Checked against the compiler and runtime.* Every expression was compiled with the .NET 10
+   SDK and run, on the corpus program's own locals (new: `pricesIndexOver2`, `wordsIndexOver3`,
+   `pricesFirstText`, `numsLastText`, `dates` a `List<DateTime>`, `spots` a `List<Spot>` of a
+   readonly struct with an auto-property, a field, a computed property, a method and two
+   operators, and eight answers over them) and a scratch program over the same values. In
+   every mode: `Array.FindIndex(prices, p => p > 2)` 1, `Array.FindIndex(words, w => w.Length >
+   3)` 0, `Array.Exists(prices, p => p == 10)` true, `Array.FindLastIndex(words, w => w.Length
+   == 2)` 3, `Array.TrueForAll(prices, p => p > 1)` true; `dates.FindIndex(d => d.Year ==
+   2025)` 0, `(d => d.Month == 1)` 2, `(d => d > dates[0])` 2, `dates.FindLastIndex(d => d <
+   dates[2])` 1; `spots.FindIndex(s => s.X > 3)` 1, `(s => s.Y == 7)` 2, `(s => s.Total ==
+   11)` 2, `(s => s.Dot(s) > 50)` 2, `(s => s > spots[0])` 1; `spots.Exists(s => s.X * s.Y ==
+   28)` true; `spots.TrueForAll(s => s.Total > 2)` true. Under `onRequest` (REPL) and `always`
+   (an iterator's `CurrentManagedThreadId`): `prices.Select(p => p.ToString()).First()` "1.5",
+   `.Last()` "10"; `nums.Select(n => n.ToString()).First()` "5", `.Last()` "7", `.Count()` 5;
+   `nums.Select(n => n.ToString().Length).Sum()` 5; `people.Select(p =>
+   p.IsOlderThan(30)).First()` true; `people.Select(p => p.Name.ToString()).First()` "Ann";
+   `spots.Where(s => s.X > 3).Sum(s => s.Y)` 8; `dates.Select(d => d.Month).Sum()` 9;
+   `spots.Select(s => s.Total).Max()` 11. (`spots.Where(...).Count()` stops at the recorded
+   `GetArrayDataReference` placeholder of a `Where` over a `List`, so the corpus row is a
+   selector `Sum`.)
+
+   *Measured, difftest* (live, linux-x64, after merging the throw presentation): `linq` gains
+   12 rows (the inference and struct rows above that the corpus computes); six classes, all
+   fingerprinted: netcoredbg's lambda parse, `gap` on netcoredbg -- against sharpdbg (which
+   answers all twelve, each the runtime's), against the always arm (the same twelve answers),
+   and against the onRequest arm's eight eager rows; the onRequest arm's four iterator rows
+   offered at `CurrentManagedThreadId`, `expected` (the mode's contract), with their
+   `presentationHint` `{"lazy": true}` under the recorded presentationHint note, `expected`; the
+   breakpoint line re-opened by the longer statement (205/176), `expected`, once per hexdbg
+   arm; the new locals' collection views (`dates`, `spots`) and the five locals they moved two
+   places (`toSort`, `bigs`, `ratios`, `prices`, `maybes`), `gap` as recorded, per pairing. The
+   entries for the five locals' old paths are left (stale, reported by `--stale`), as earlier
+   reorders left theirs.
+   `basics`, `generics`, `members`, `nc-evaluate`, `nc-generic`, `nc-extensionmethods`: green
+   live, nothing moved; `tests/test_diffing.py` 208 controls pass.
+
+   *Tests.* `tests/lambda_inference.rs` +2 (the array rows in all three modes; the call rows
+   under `onRequest`/`always` and bound-not-CS0411 under `never`), `tests/struct_lambda.rs` +1
+   (the struct table in all three modes, the iterator rows under `onRequest`/`always`, the
+   two refusals), and a binder unit test (`unify` over arrays and ranks). Each fails with its
+   change switched off (checked: the array descent off -- CS0411 at the first row; the call
+   typing off -- the first `Select` row; the copy reading off -- `d.Year` refused "has only as
+   a value"; the operator fallback off -- `d > dates[0]` refused "not an expression this
+   evaluator folds"). `tests/built_chains.rs`' decimal test asserted the `int?` refusal the
+   merged lifted operators now answer (2, the runtime's); updated. `cargo test` **537** green
+   (`--no-fail-fast`, warning-free) on the merge of this branch with the lifted operators and
+   the throw presentation.
+
+   **Built 2026-10-26 (linux-x64): the struct-copy follow-ups.** What the struct-lambda and
+   decimal-parameter entries above left refused, in the order asked, and one wrong answer found
+   on the way.
+
+   *1. A decimal member of a copy.* `s.Price` (a decimal computed property of `Spot`) and
+   `s.Fee` (a stored decimal field), new on the corpus's `Spot`, **already answered**: a stored
+   decimal field of a copy is spelt by `copy_field` (`decimal_of`), a getter's decimal by
+   `getter::interpret` (`decimal_of` again), both as the computed decimal the fold reads, so
+   `spots.FindIndex(s => s.Price > 10)` is 1 and `spots.Sum(s => s.Price)` 27.5 in every mode
+   with no change. **A wrong answer next to it, fixed** (`patterns.rs` `lambda_static`;
+   `binder.rs` `declared_type_from`): a pattern whose operand is rooted at a lambda parameter
+   had no static type -- `declared_type` declines a lambda's parameter -- so it stood in as the
+   value's own type with the *open* reading an `object` operand gets, the constant kept its own
+   type, and an `int` constant never matched a `decimal`: `spots.FindIndex(s => s.Price is > 10)`
+   and `Array.FindIndex(prices, p => p is > 2)` answered **-1** (the runtime: 1), and
+   `bigs`/`ratios` the same way with `long`/`double`. Now a parameter the delegate passed
+   *unboxed* -- a struct copy, or a C# primitive the interpreter holds -- is of exactly that
+   type (an `object` parameter would have been handed a box, which arrives as a live value),
+   and a member chain from a copy or a live value is typed by its members' declarations, so the
+   constant converts to the operand's type (§11.2.2) as the compiler converts it, CS0029
+   included (`p is "x"`). A live parameter on its own, a `T?` and anything else stay unknown,
+   as before.
+
+   *2. An operator over a copy nested in another operator* (`fold.rs` `Leaves::operator`,
+   `operand`; `mod.rs` `DebuggeeLeaves::operator`, `LambdaLeaves::operator`). `s > spots[0] &&
+   s.X > 3` was "not an expression this evaluator folds", and `spots[1] > spots[0] &&
+   spots[1].X > 3` on locals the Phase 1 catch-all: **the same cause** -- the fold hands an
+   operator over a program type back, the whole expression goes back with it, and the binder's
+   `user_operator`, which binds `s > spots[0]` at the root, does not bind `&&`, `||` or `?:`.
+   Now the fold offers an operand that is itself an operator it handed back to its resolver,
+   which binds it by `user_operator` exactly as at the root (§12.4.4) and hands the fold the
+   primitive it answered; a throw is the whole expression's, a struct answer or a shape the
+   binder does not take hands back as before, and the root of an expression is never offered
+   (its caller binds it after the fold, as it always has). So `&&`, `||`, `!`, `?:` and `==`
+   over a user operator's `bool` keep C#'s rules, short-circuit and CS0019 included (`spots[1] >
+   spots[0] && 5`), in a lambda body (through the lambda scope) and over locals alike.
+
+   *3. A lambda that answers a struct* (`mod.rs` `lambda_body_struct`; `memory.rs`
+   `invoke_delegate`; `binder.rs` `struct_from_copy`). `spots.Select(s => s).First()` and
+   `dates.Select(d => d).Last()` were refused by name. A body that is a parameter held as a
+   copy now hands back the very `Value::Struct` the delegate was passed; a chain from one that
+   comes to a struct (`d => d.Date`, `d => d.AddDays(1)`) hands back the copy the walk ends at,
+   taken into the interpretation by `import`. Either is the value the delegate returns to the
+   iterator the evaluation built -- nothing is written into the program -- and what the chain
+   ends at is shown as a struct copy, read-only as the user decided for every copy (`{Linq.Spot}`,
+   expandable; `{01/02/2026 00:00:00}`; a member of it is read from the copy, so
+   `spots.Select(s => s).Last().Price` is 10.0). A `T?` (the lifted work's) and a decimal (the
+   fold's) are not taken here. *Not built then:* a body that comes to a struct the program holds
+   through a live parameter (`p => p.SomeStruct`), which `lambda_body_object` declined --
+   **built 2026-10-26** ("Built 2026-10-26 ... a lambda through a null, and a struct through
+   a live parameter", below).
+
+   *4. A method of a computed primitive* (`binder.rs` `Receiver::Computed`, `CallThis::Computed`,
+   `computed_receiver_type`, `run_call`). "only ToString() is answered on an int the evaluation
+   computed" was the wall. The rules it was checked against: it is **not** a new intrinsic
+   family (`eval::intrinsic`'s three, "and nothing else", are untouched), and **nothing is made
+   or run in the program**. A method other than a parameterless `ToString()` (which keeps its
+   intrinsic) of a number, `bool`, `char` or `decimal` the evaluation holds is now bound on its
+   framework struct (`System.Int32`) by the binder's ordinary overload resolution, and its
+   CoreLib body interpreted with the value as `this` -- the `&` a value type's own method takes,
+   pinned, as a struct copy's receiver is; the value itself for a method `object` declares. So
+   `n.CompareTo(5)`, `n.Equals(9)`, `n.GetHashCode()`, `7.Equals(7L)` (`Equals(object)`, false),
+   `'a'.CompareTo('b')` are CoreLib's own answers. Where a body reaches a JIT placeholder it is
+   refused by the placeholder's name, as anywhere: a decimal's `CompareTo`/`Equals` *inside a
+   lambda body* reaches `Type.get_TypeHandle` (a top-level `2.5m.CompareTo(2.5m)` does not; not
+   chased), `1.5.GetHashCode()` stops at "the size of 'double' is not known to the interpreter",
+   and `n.ToString("D3")` at a string's field address; under `onRequest`/`always` those make the
+   call in the program instead, as for any refused call.
+
+   *Checked against the runtime.* Every answer was compiled with the .NET 10 SDK and run, on the
+   corpus program's own locals (new: `Spot.Fee`, `Spot.Price`, and `spotIndexPriceOver10`,
+   `spotsPriceSum`, `spotIndexPricePattern`, `spotIndexBeyondWide`, `spotsFirstCopy`,
+   `datesLastCopy`, `numsComparedSum`) and a scratch program over the same values. In every
+   mode: `spots.FindIndex(s => s.Price > 10)` 1, `(s => s.Fee > 1)` 2, `(s => s.Price + s.Fee >
+   11)` 1, `spots.Exists(s => s.Price * 2 == 30)` true, `spots.Sum(s => s.Price)` 27.5,
+   `spots.Max(s => s.Price)` 15.0; `spots.FindIndex(s => s.Price is > 10)` 1, `(s => s.Price is
+   15)` 1, `(s => s.Fee is 1.75m)` 2, `(s => s.Price switch { > 10 => true, _ => false })` 1,
+   `Array.FindIndex(prices, p => p is > 2)` 1, `(p => p is 10)` 2, `Array.FindIndex(bigs, b =>
+   b is > 4 and < 6)` 1, `ratios.FindIndex(r => r is > 2)` 1; `spots.FindIndex(s => s > spots[0]
+   && s.X > 3)` 1, `(s => s.X > 5 && s > spots[0])` 1, `(s => s > spots[1] || s.X > 5)` 1, `(s =>
+   !(s > spots[0]))` 0, `(s => s > spots[0] ? s.Y == 7 : false)` 2, `dates.FindIndex(d => d >
+   dates[0] && d.Month == 1)` 2, `dates.FindLastIndex(d => d < dates[0] || d.Year == 2026)` 2,
+   `spots[1] > spots[0] && spots[1].X > 3` true, `spots[0] > spots[1] || spots[2] > spots[1]`
+   true; `nums.FindIndex(n => n.CompareTo(5) > 0)` 2, `(n => n.Equals(9))` 2, `nums.Exists(n =>
+   n.GetHashCode() == 7)` true, `7.CompareTo(5)` 1, `7.Equals(7L)` false, `true.CompareTo(false)`
+   1, `'a'.CompareTo('b')` -1, `2.5m.GetHashCode()` 65561, `Array.FindIndex(bigs, b =>
+   b.CompareTo(6L) > 0)` 0, `ratios.FindIndex(r => r.CompareTo(1.0) > 0)` 1. Under `onRequest`
+   (REPL) and `always`: `spots.Select(s => s.Price).Sum()` 27.5, `spots.Select(s => s.Fee).Max()`
+   1.75, `spots.Where(s => s.Fee > 0.25m).Sum(s => s.Price)` 12.5, `spots.Where(s => s >
+   spots[0] && s.X < 5).Sum(s => s.Y)` 7, `spots.Select(s => s).First()` the Spot (1, 2),
+   `.Last().Price` 10.0, `spots.Select(s => s).Count()` 3, `dates.Select(d => d).Last()`
+   01/02/2026, `.Max()` the same, `dates.Select(d => d.AddDays(1)).First()` 03/10/2025,
+   `nums.Select(n => n.CompareTo(5)).Sum()` 0, `nums.Select(n => n.Equals(5)).First()` true,
+   `nums.Select(n => n.GetHashCode()).Sum()` 25.
+
+   *Measured, difftest* (live, linux-x64, on the merge with the lifted/Nullable follow-ups and
+   the throwing-getter work): `linq` gains 8 rows; 89 divergences in seven classes, all
+   fingerprinted: netcoredbg's lambda parse (`Parameter not implemented!`), `gap` on netcoredbg,
+   against sharpdbg (which answers all six, each the runtime's), against the always arm (the
+   same six) and against the onRequest arm's three eager rows; netcoredbg's CS1525 at a C# 9
+   relational pattern, `gap` on netcoredbg, once per pairing; the onRequest arm's three iterator
+   rows offered at `CurrentManagedThreadId`, `expected` (the mode's contract), their
+   `presentationHint` under the recorded note (entry `01188d841099c633`), `expected`; the
+   breakpoint line re-opened by the longer statement (221/188), `expected`, once per hexdbg arm.
+   `spots[1] > spots[0] && spots[1].X > 3` (locals) agrees across every arm. The previous
+   breakpoint-line entries (205/176) are left stale, as earlier reorders left theirs.
+   `basics`, `generics`, `nc-evaluate`, `nc-generic`, `nc-extensionmethods`,
+   `nc-evalarraysindexers`: green live, nothing moved (the fold's operator offer and the
+   computed receiver change no recorded row). `members`: one divergence untriaged, netcoredbg
+   against sharpdbg on `raised.Getters.Loaded` -- not this change's: the recorded entry
+   fingerprints sharpdbg's `DllNotFoundException` message, which spells the corpus's checkout
+   path (the worktree that recorded it), so it re-opens in every other checkout; reported, not
+   re-recorded here. `tests/test_diffing.py`: 208 controls pass.
+
+   *Tests.* `tests/struct_lambda.rs` +4 (`a_decimal_member_of_a_copy_is_a_decimal_and_a_pattern_converts_to_it`,
+   `an_operator_over_a_copy_nests_inside_logical_operators`, `a_lambda_answers_a_struct_as_the_copy_it_holds`,
+   `a_method_of_a_computed_primitive_runs_its_corelib_body`; the tables above, all three modes
+   where no iterator is built), one row of `a_struct_lambda_parameter_is_read_through_its_copy`
+   (`spots.Select(s => s).Count()` now 3) and one of `tests/lambda_inference.rs`
+   (`nums.Select(n => n.CompareTo(5)).Sum()` now 0) updated. Each fails with its change
+   switched off (checked: the pattern typing off -- `s.Price is > 10` answers -1; the fold's
+   operator offer off -- `s > spots[0] && s.X > 3` "not an expression this evaluator folds";
+   the struct answer off -- `spots.Select(s => s).First()` refused by name; the computed
+   receiver off -- `n.CompareTo(5)` "only ToString() is answered"). `cargo test --release --no-fail-fast` **545**
+   (544 passed in the full run and `walked_views`' `positional_indexers_...` timed out waiting
+   for its stop under two other agents' load and passed alone), warning-free, on the merge of
+   this branch with the lifted/Nullable follow-ups and the throwing-getter work.
+
+   **Built 2026-10-26 (linux-x64): a lambda through a null, and a struct through a live
+   parameter** (`mod.rs` `lambda_body_object`, `LambdaLive`; `memory.rs` `invoke_delegate`;
+   `binder.rs` `struct_from_live`). The two lambda-the-expression-wrote cases the entries
+   above left refused, each now answered as the program answers it. Nothing is made, run or
+   written in the program for either beyond what the mode already makes (a `Select`'s
+   iterator still needs `CurrentManagedThreadId`, so those rows are `onRequest`/`always`).
+
+   *1. A body that is a member chain through a null* (`t => t.Next.Next` where `t.Next` is
+   null; `p => p.Home.City` where `p.Home` is). C# throws `NullReferenceException` where the
+   delegate is invoked. **The cause was not the throw**: a chain that reads through a null
+   already raised the program's throw on the fold's walk (`leaf_failed`, `delegate_threw`),
+   so `roamers.FindIndex(p => p.Home.City == "Lima")` and `roamers.Select(p =>
+   p.Home.City).Last()` were typed throws before this change. What kept the object-chain case
+   a refusal was the **null answer beside it**: `lambda_body_object` declined a chain that came
+   to a null, the fold then refused it ("'t.Next.Next' is a 'Linq.Trip', and a lambda's body
+   is evaluated only when it comes to a C# primitive"), and an operator that meets that element
+   before the one that throws -- `ConvertAll` from the first element, `Select(...).First()`,
+   and `Select(...).Last()`, which met it first here -- stopped at the refusal and never reached
+   the throw. Now a chain from a live parameter that comes to a null of a class type other than
+   `string` (a `string` stays the fold's) answers that null, `Value::Obj(NULL)`, as the
+   program's delegate returns it; and a throw on the walk is returned as the throw it is, so
+   `invoke_delegate` raises it through `delegate_threw` without walking the chain a second
+   time (the fold's walk would raise the same throw; this is the shortcut, not the fix). So
+   `trips.ConvertAll(t => t.Next.Next).Count` is the program's `NullReferenceException` in
+   every mode, `trips.Select(t => t.Next.Next).First()` is `null`. **A null answer's `type`**
+   reads `object`, as a call's null result already does (`people.Find(p => p.Age > 100)`
+   reads the same): a null the interpreter returns carries no type, where C#'s static type is
+   `Linq.Trip`. Recorded, not changed here (Visual Studio would show the declared type).
+
+   *2. A struct the program holds, reached through a live parameter* (`t => t.Start`, a
+   `DateTime` field of a class element). `lambda_body_object` declined any value type, and the
+   fold refused it ("'t.Start' is a 'System.DateTime', and a lambda's body is evaluated only
+   when it comes to a C# primitive"). Now a chain of members and literal indexes from a live
+   parameter that ends at a struct the program holds -- not a `T?` (the lifted reading's), a
+   decimal or an enum (the fold's) -- answers a copy of it, `DebuggeeMemory::to_stack`: the
+   struct's fields read once into the interpretation (§8 question 1's copy), which is the value
+   the delegate returns to the iterator the evaluation built. **Read-only, as the user decided
+   for every copy**: nothing is written back, the answer is shown as a struct copy
+   (`{06/01/2025 00:00:00}`, expandable, a write into it refused), and the program's
+   `trips[0].Start` reads what it did. A getter on the way that computes a struct (`t =>
+   t.Start.Date`) hands back the copy the walk came to (`Error::Copy`), taken back by `import`
+   as `d => d.Date` on a copy parameter is; a **call** on the way (`t => t.Start.AddDays(1)`)
+   is the binder's walk from the live root (`struct_from_live`), **typed first by the
+   declarations it binds to, never by running it** (`declared_chain_type`), so only a body
+   whose declared type is a non-primitive struct is walked there and anything else
+   (`p.IsOlderThan(30)`, `t.Start.AddDays(1).Year`) is walked once, by the fold, as before.
+   A throw on that walk (`t => t.Next.Start.AddDays(1)` where `t.Next` is null) is the throw.
+   *Not done:* a delegate whose declared return is `object` (`trips.Select<Linq.Trip,
+   object>(t => t.Start).First()`, written with explicit type arguments) would box the struct;
+   the copy goes back unboxed, so the value is right (`{06/01/2025 00:00:00}`) and the row's
+   type reads `System.DateTime` where Visual Studio's would read `object {System.DateTime}` --
+   the same as the copy-parameter path (`spots.Select<Linq.Spot, object>(s => s)`) already
+   reads. Probed, not changed.
+
+   *Checked against the runtime.* The corpus program (`difftest/corpus/Linq`, appended:
+   `roamers`, a `List<Person>` whose second element has no `Home`; `trips`, a `List<Trip>` of a
+   new class with a `DateTime` field and a `Next` link, the second's `Next` null; and the
+   answers `roamersIndexLima`, `roamersFirstCity`, `roamersLastCity`, `tripsNextNextLast`,
+   `tripsFirstStart`, `tripsLastStart`, `tripsConvertedNext`, `tripsFirstNextDay`) and a scratch
+   program over the same values, .NET 10.0.13. `NullReferenceException` from
+   `roamers.FindIndex(p => p.Home.City == "Lima")`, `roamers.Exists(...)` (the same body),
+   `roamers.Select(p => p.Home.City).Last()`, `trips.Select(t => t.Next.Next).Last()`, `(t =>
+   t.Next.Name).Last()`, `(t => t.Next.Start).Last()`, `(t => t.Next.Start.AddDays(1)).Last()`,
+   `trips.ConvertAll(t => t.Next.Next).Count`, `roamers.ConvertAll(p => p.Home.City).Count`,
+   `trips.FindIndex(t => t.Next.Next.Name == "x")`; `roamers.Select(p => p.Home.City).First()`
+   "Rome"; `roamers.Select(p => p.Home).Last()` and `trips.Select(t => t.Next.Next).First()`
+   null. `trips.Select(t => t.Start).First()` 06/01/2025, `.Last()` 02/14/2026, `.First().Year`
+   2025, `.Last().Month` 2, `.Count()` 2, `.Max()` 02/14/2026; `(t => (t.Start)).First()`
+   06/01/2025; `(t => t.Next.Start).First()` 02/14/2026; `(t => t.Start.Date).Last()`
+   02/14/2026; `(t => t.Start.AddDays(1)).First()` 06/02/2025 and its `.Day` 2; `trips.Max(t =>
+   t.Start)` 02/14/2026; `trips.ConvertAll(t => t.Start)[1]` 02/14/2026 (in every mode; under
+   `never` shown `{System.DateTime}`, no `ToString()` made, its `.Year` 2026). `trips.Max(t =>
+   t.Start)` under `never` stops at `Comparer<DateTime>.Default`'s unloaded static, as any
+   `Comparer<T>` read does there.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains 7 rows; 97 divergences in six classes,
+   all fingerprinted, the live run green: netcoredbg's lambda parse, `gap` on netcoredbg --
+   against sharpdbg (which answers all seven, each the runtime's: `error: Evaluation threw
+   System.NullReferenceException` and the three dates), against the always arm (the same seven)
+   and against the onRequest arm's two eager throw rows (`FindIndex`, `ConvertAll`); the
+   onRequest arm's five iterator rows offered at `CurrentManagedThreadId`, `expected`, with their
+   `presentationHint` `{"lazy": true}` under the recorded note (entry `01188d841099c633`),
+   `expected`; the breakpoint line re-opened by the longer statement (242/205), `expected`, once
+   per hexdbg arm. The corpus's throwing answers take their source as an argument (a
+   `Thrown<T>` overload) rather than capturing it: a captured local is hoisted into the closure
+   ahead of the recorded locals and moved those after it two places in the first capture; as
+   ordinary locals the two new lists come after the 50 the capture keeps, and no recorded path
+   moved. The previous breakpoint-line entries (221/188) are left stale, as earlier reorders
+   left theirs. `basics`: green live, nothing moved. `members`: one divergence untriaged,
+   netcoredbg against sharpdbg on `raised.Getters.Loaded` -- not this change's: sharpdbg's
+   `DllNotFoundException` message lists the probed directories, one of them the corpus's own
+   `bin` under the checkout, and the recorded entry spells the main checkout's path
+   (`/home/user/hexdbg/difftest/...`), so it re-opens in a worktree; the `.so`/`.dylib` path
+   fold (`9003145`) covers the file names, not that directory. Reported, not re-recorded here.
+   `tests/test_diffing.py`: 209 controls pass.
+
+   *Tests.* `built_chains::a_lambda_body_through_a_null_is_answered_as_a_throw` (every mode
+   for `FindIndex`/`Exists`/`ConvertAll`, the `Select` rows under `onRequest`/`always`, and the
+   two `null` answers) and `struct_lambda::a_lambda_answers_a_struct_the_program_holds_through_a_live_parameter`
+   (the table above under `onRequest`/`always`, `ConvertAll` under `never`, the write into the
+   copy refused and `trips[0].Start` unchanged). Each fails with its change switched off
+   (checked: the null answer off -- `trips.ConvertAll(t => t.Next.Next).Count` refused "is a
+   'Linq.Trip'" under `never`; the live-struct answer off -- `trips.ConvertAll(t =>
+   t.Start)[1]` no longer answers, and the null test's `trips.Select(t =>
+   t.Next.Start).Last()` is refused "'t.Next.Start' is a 'System.DateTime'" before its throw is
+   reached; the computed-copy
+   answer off -- `trips.Select(t => t.Start.Date).Last()` refused). The throw shortcut off
+   changes no answer (the fold raises the same throw), as said above. `cargo test --release
+   --no-fail-fast` **547** green in the full run (none failed, warning-free), on this branch
+   (`196f68b` and these commits).
 
 ## 9. Kick-off checklist, 2026-09-11
 

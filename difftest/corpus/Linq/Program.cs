@@ -110,6 +110,98 @@ public static class Program
         var applyPerZero = youngest.Apply(p => p.Age / (p.Age - 27));
         var toSort = new List<string> { "ccc", "a", "bb" };
 
+        // Sum/Max/Min/Average over an ITERATOR (2026-10-26): each asks the iterator the
+        // previous operator built `source.GetType() == typeof(T[])` (and `List<T>`) before it
+        // enumerates -- `Object.GetType()` on an object only the evaluation has, answered in
+        // the interpreter (EVALUATOR.md section 8, the LINQ intermediates entry). One source per
+        // element type whose operator CoreLib writes separately: int, long, double (Max/Min
+        // with NaN handling), decimal, and int? (whose operators the evaluator does not bind
+        // yet: type inference over an `int?[]`), over a List and an array (`ListWhereIterator`
+        // and `ArrayWhereIterator`), an OrderBy (which stops at a delegate comparison first),
+        // and an empty sequence, where Max/Min/Average throw and Sum is zero.
+        var bigs = new[] { 3_000_000_000L, 5L, 7L };
+        var ratios = new List<double> { 0.5, 2.25, 1.5 };
+        var prices = new[] { 1.5m, 2.25m, 10m };
+        var maybes = new int?[] { 4, null, 8 };
+        var whereSumAge = people.Where(p => p.Age > 30).Sum(p => p.Age);
+        var selectMax = nums.Select(x => x * 2).Max();
+        var selectMin = nums.Select(n => n * 2).Min();
+        var whereSum = nums.Where(n => n > 2).Sum();
+        var whereAverage = nums.Where(n => n > 2).Average();
+        var orderedMax = nums.OrderBy(n => n).Max();
+        var agesAverage = people.Select(p => p.Age).Average();
+        var bigsSum = bigs.Where(b => b > 4).Sum();
+        var bigsMax = bigs.Where(b => b > 4).Max();
+        var bigsAverage = bigs.Where(b => b > 4).Average();
+        var ratiosSum = ratios.Where(r => r > 1).Sum();
+        var ratiosMax = ratios.Where(r => r > 1).Max();
+        var ratiosMin = ratios.Where(r => r > 1).Min();
+        var pricesSum = prices.Skip(1).Sum();
+        var pricesMax = prices.Skip(1).Max();
+        var pricesAverage = prices.Skip(1).Average();
+        // A decimal LAMBDA PARAMETER (2026-10-26): `p > 2` is decimal's own operator over the
+        // literal converted to decimal, and `p * 2` keeps decimal's scale (4.50, not 4.5).
+        var pricesWhereSum = prices.Where(p => p > 2).Sum();
+        var pricesWhereMax = prices.Where(p => p > 2).Max();
+        var pricesWhereAverage = prices.Where(p => p > 2).Average();
+        var pricesDoubledSum = prices.Select(p => p * 2).Sum();
+        var maybesSum = maybes.Take(3).Sum();
+        var maybesMax = maybes.Take(3).Max();
+        var maybesNoneMax = maybes.Where(m => m > 100).Max();
+        var emptySum = nums.Where(n => n > 100).Sum();
+        var emptyMax = Thrown(() => nums.Where(n => n > 100).Max());
+        var emptyAverage = Thrown(() => nums.Where(n => n > 100).Average());
+        // Generic method type INFERENCE with a lambda (2026-10-26, C# 12.6.3): T from a T[]
+        // argument, then the lambda checked against Predicate<T>; and TResult from the return
+        // type of a call in the lambda's body (output type inference).
+        var pricesIndexOver2 = Array.FindIndex(prices, p => p > 2);
+        var wordsIndexOver3 = Array.FindIndex(words, w => w.Length > 3);
+        var pricesFirstText = prices.Select(p => p.ToString()).First();
+        var numsLastText = nums.Select(n => n.ToString()).Last();
+        // STRUCT lambda parameters (2026-10-26): a DateTime and a user's struct reach the
+        // lambda as a copy only the evaluation holds. A member is read through the copy (a
+        // field, a computed property's getter run against it), a call binds on the copy, and an
+        // operator between two of them is the one the type declares.
+        var dates = new List<DateTime> { new(2025, 3, 9), new(2024, 5, 1), new(2026, 1, 2) };
+        var spots = new List<Spot> { new(1, 2), new(6, 1), new(4, 7) };
+        var dateIndex2025 = dates.FindIndex(d => d.Year == 2025);
+        var dateIndexAfterFirst = dates.FindIndex(d => d > dates[0]);
+        var spotIndexXOver3 = spots.FindIndex(s => s.X > 3);
+        var spotIndexTotal11 = spots.FindIndex(s => s.Total == 11);
+        var spotIndexDot = spots.FindIndex(s => s.Dot(s) > 50);
+        var spotIndexBeyond = spots.FindIndex(s => s > spots[0]);
+        var spotsWideYSum = spots.Where(s => s.X > 3).Sum(s => s.Y);
+        var datesMonthSum = dates.Select(d => d.Month).Sum();
+        // A copy's DECIMAL member, an operator over a copy NESTED in &&, a lambda that ANSWERS
+        // a struct, and a method of a COMPUTED int (2026-10-26): `s.Price` is a decimal as a
+        // decimal local is, and a pattern's constant converts to it; `s > spots[0]` is Spot's
+        // operator inside the `&&`; `s => s` hands the struct to the iterator, shown as a copy;
+        // `n.CompareTo(5)` runs Int32's own body with the computed int as `this`.
+        var spotIndexPriceOver10 = spots.FindIndex(s => s.Price > 10);
+        var spotsPriceSum = spots.Sum(s => s.Price);
+        var spotIndexPricePattern = spots.FindIndex(s => s.Price is > 10);
+        var spotIndexBeyondWide = spots.FindIndex(s => s > spots[0] && s.X > 3);
+        var spotsFirstCopy = spots.Select(s => s).First();
+        var datesLastCopy = dates.Select(d => d).Last();
+        var numsComparedSum = nums.Select(n => n.CompareTo(5)).Sum();
+        // A lambda body that is a member chain THROUGH A NULL, and one that answers a STRUCT the
+        // program holds through a live parameter (2026-10-26). `roamers`' second element has no
+        // Home, so `p.Home.City` throws NullReferenceException where the delegate is invoked --
+        // in FindIndex at that element, in Select's Last() (which runs the selector on the last
+        // element alone); First() never reaches it. `t.Start` is a DateTime field of a class
+        // element: the lambda answers that struct, a read-only copy of the program's.
+        var roamers = new List<Person> { new("Dee", 52, new Address("Rome")), new("Eli", 19, null!) };
+        var trips = new List<Trip> { new("north", new DateTime(2025, 6, 1), null), new("south", new DateTime(2026, 2, 14), null) };
+        trips[0].Next = trips[1];
+        var roamersIndexLima = Thrown(roamers, r => r.FindIndex(p => p.Home.City == "Lima"));
+        var roamersFirstCity = roamers.Select(p => p.Home.City).First();
+        var roamersLastCity = Thrown(roamers, r => r.Select(p => p.Home.City).Last());
+        var tripsNextNextLast = Thrown(trips, r => r.Select(t => t.Next.Next).Last());
+        var tripsFirstStart = trips.Select(t => t.Start).First();
+        var tripsLastStart = trips.Select(t => t.Start).Last();
+        var tripsConvertedNext = Thrown(trips, r => r.ConvertAll(t => t.Next.Next).Count);
+        var tripsFirstNextDay = trips.Select(t => t.Start.AddDays(1)).First();
+
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
                           $"min={minAll} has9={contains9} at2={elementAt2} n={countNoPredicate} " +
@@ -124,13 +216,80 @@ public static class Program
                           $"oldestAt={indexOfOldest} tenOlder={someoneTenOlder} " +
                           $"startsCity={nameStartsWithCity} per9={agePerNine} per0={agePerZero} " +
                           $"apply9={applyPerNine} apply0={applyPerZero} " +
-                          $"toSort={toSort.Count}"); // BREAK: linq
+                          $"toSort={toSort.Count} whereSumAge={whereSumAge} selectMax={selectMax} " +
+                          $"selectMin={selectMin} whereSum={whereSum} whereAverage={whereAverage} " +
+                          $"orderedMax={orderedMax} agesAverage={agesAverage} bigsSum={bigsSum} " +
+                          $"bigsMax={bigsMax} bigsAverage={bigsAverage} ratiosSum={ratiosSum} " +
+                          $"ratiosMax={ratiosMax} ratiosMin={ratiosMin} pricesSum={pricesSum} " +
+                          $"pricesMax={pricesMax} pricesAverage={pricesAverage} pricesWhereSum={pricesWhereSum} " +
+                          $"pricesWhereMax={pricesWhereMax} pricesWhereAverage={pricesWhereAverage} " +
+                          $"pricesDoubledSum={pricesDoubledSum} maybesSum={maybesSum} " +
+                          $"maybesMax={maybesMax} maybesNoneMax={maybesNoneMax} emptySum={emptySum} " +
+                          $"emptyMax={emptyMax} emptyAverage={emptyAverage} " +
+                          $"pricesIndexOver2={pricesIndexOver2} wordsIndexOver3={wordsIndexOver3} " +
+                          $"pricesFirstText={pricesFirstText} numsLastText={numsLastText} " +
+                          $"dateIndex2025={dateIndex2025} dateIndexAfterFirst={dateIndexAfterFirst} " +
+                          $"spotIndexXOver3={spotIndexXOver3} spotIndexTotal11={spotIndexTotal11} " +
+                          $"spotIndexDot={spotIndexDot} spotIndexBeyond={spotIndexBeyond} " +
+                          $"spotsWideYSum={spotsWideYSum} datesMonthSum={datesMonthSum} " +
+                          $"spotIndexPriceOver10={spotIndexPriceOver10} spotsPriceSum={spotsPriceSum} " +
+                          $"spotIndexPricePattern={spotIndexPricePattern} spotIndexBeyondWide={spotIndexBeyondWide} " +
+                          $"spotsFirstCopy={spotsFirstCopy.X},{spotsFirstCopy.Y} datesLastCopy={datesLastCopy:yyyy-MM-dd} " +
+                          $"numsComparedSum={numsComparedSum} roamersIndexLima={roamersIndexLima} " +
+                          $"roamersFirstCity={roamersFirstCity} roamersLastCity={roamersLastCity} " +
+                          $"tripsNextNextLast={tripsNextNextLast} tripsFirstStart={tripsFirstStart:yyyy-MM-dd} " +
+                          $"tripsLastStart={tripsLastStart:yyyy-MM-dd} tripsConvertedNext={tripsConvertedNext} " +
+                          $"tripsFirstNextDay={tripsFirstNextDay:yyyy-MM-dd}"); // BREAK: linq
     }
+
+    /// <summary>What a call threw, as the expected value for an expression that throws.</summary>
+    static string Thrown(Func<object> f)
+    {
+        try
+        {
+            return $"returned {f()}";
+        }
+        catch (Exception e)
+        {
+            return $"{e.GetType().FullName}: {e.Message}";
+        }
+    }
+
+    /// <summary>The same, handed its source rather than capturing it: a captured local is
+    /// hoisted into the closure and moves every local after it in the Locals scope, which
+    /// re-opens recorded rows that have nothing to do with it (2026-10-26).</summary>
+    static string Thrown<T>(T source, Func<T, object> f) => Thrown(() => f(source));
 }
 
 public sealed class Address(string city)
 {
     public string City = city;
+}
+
+/// <summary>A user's struct for a lambda parameter held as a copy: an auto-property (a
+/// backing field), a plain field, a computed property, a method taking another of itself, and
+/// an operator.</summary>
+public readonly struct Spot(int x, int y)
+{
+    public int X { get; } = x;
+    public readonly int Y = y;
+    public int Total => X + Y;
+    /// <summary>A decimal member, stored and computed (2026-10-26): read on a copy as the
+    /// decimal it is, as a decimal local or parameter is.</summary>
+    public readonly decimal Fee = y * 0.25m;
+    public decimal Price => X * 2.5m;
+    public int Dot(Spot other) => X * other.X + Y * other.Y;
+    public static bool operator >(Spot a, Spot b) => a.Total > b.Total;
+    public static bool operator <(Spot a, Spot b) => a.Total < b.Total;
+}
+
+/// <summary>A class element holding a struct (2026-10-26): `t => t.Start` answers the
+/// program's DateTime through a live parameter, and `t => t.Next.Next` reads through a null.</summary>
+public sealed class Trip(string name, DateTime start, Trip? next)
+{
+    public string Name = name;
+    public DateTime Start = start;
+    public Trip? Next = next;
 }
 
 public sealed class Person(string name, int age, Address home)

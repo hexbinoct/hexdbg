@@ -37,7 +37,7 @@ use csharp_expr::parse;
 use icordebug::*;
 
 use fold::{FoldError, FoldResult, Leaves};
-use primitive::{CsValue, Operand};
+use primitive::{CsType, CsValue, Operand};
 
 use crate::frames::{self, FrameInfo};
 use crate::module::Modules;
@@ -123,6 +123,28 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
 /// It names the type, which is the one thing the reader can use: that the expression would
 /// have produced a `List<int>` is true and useful, and showing that `List<int>`'s fields
 /// would be showing state the program never wrote.
+/// An interpretation that threw (`cil::ExecError::Thrown`), as the engine carries a throw:
+/// typed, so the surface chooses the shape (`EVALUATOR.md` section 8 question 4), with
+/// `sentence` as its text wherever an error is rendered inline. The exception object is the
+/// program's where the program raised it -- a call made in the program threw, and the
+/// interpreter threw it on at the call -- and absent where the interpreter raised it itself.
+/// A throw whose type cannot be named at all stays a refusal: "threw an exception of type
+/// ''" would answer nothing.
+pub(super) fn interpreter_threw(
+    memory: &memory::DebuggeeMemory<'_>,
+    exception: cil::Ref,
+    type_name: Option<String>,
+    sentence: String,
+    modules: &Modules,
+) -> Error {
+    let live = memory.value_of(exception).cloned();
+    let type_name = type_name.or_else(|| live.as_ref().and_then(|v| values::describe(v, modules, None).ok()).map(|d| d.type_name));
+    match type_name {
+        Some(type_name) => Error::thrown(type_name, sentence, live),
+        None => Error::Message(sentence),
+    }
+}
+
 pub(super) fn built_result(memory: &mut memory::DebuggeeMemory<'_>, ty: cil::memory::TypeId) -> String {
     use cil::Memory;
     built_sentence(&memory.describe_type(ty))
@@ -360,8 +382,9 @@ fn evaluate_in(
     let mut leaves = DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(tree, &mut leaves) {
         Ok(operand) => Err(folded(&operand)),
-        Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
+        Err(FoldError::Prim(error)) => Err(error.into()),
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
+        Err(FoldError::Thrown(thrown)) => Err(Error::Thrown(thrown)),
         // `(a, b) == (c, d)`: tuple equality (C# §12.12.11) compares element by element, which
         // is not built; refused by name rather than as a missing operator (2026-10-24).
         Err(FoldError::NotPrimitive) if is_tuple_equality(tree) => Err(Error::Unsupported(format!(
@@ -372,7 +395,7 @@ fn evaluate_in(
         Err(FoldError::NotPrimitive) if default_rooted(tree).is_some() => {
             let (ty, steps) = default_rooted(tree).expect("checked just above");
             match names::default_of_type(ty, quoted, frame, modules) {
-                Error::Synthetic { value, .. } if value == "null" => Err(Error::Message(values::NULL_REFERENCE.to_string())),
+                Error::Synthetic { value, .. } if value == "null" => Err(Error::null_reference()),
                 computed => after_computed(computed, steps, quoted, frame, modules),
             }
         }
@@ -475,6 +498,11 @@ fn evaluate_chain_reporting(
     modules: &Modules,
 ) -> Result<(ComPtr<ICorDebugValue>, Option<UninitialisedStatic>)> {
     let (name, mut steps) = phase1_chain(tree, expr)?;
+    // A member of a value whose static type is an interface declaring it is the interface's
+    // (`iterator.Current` on an `IEnumerator`), which the binder binds (2026-10-25).
+    if let Some(answer) = binder::through_interface(tree, expr, frame, modules) {
+        return answer.map(|value| (value, None));
+    }
     // A display's scope: `Count` is `this.Count`, walked as that is.
     if let Some(this) = implicit_this(&name, frame, modules) {
         steps.insert(0, Step::Member(name));
@@ -687,6 +715,17 @@ pub(super) fn explained<T>(r: Result<T>, note: &Option<UninitialisedStatic>) -> 
 /// The same, for a caller that is already holding the error.
 pub(super) fn grown(e: Error, note: &Option<UninitialisedStatic>) -> Error {
     match (&e, note) {
+        // The null read through is a static that may be showing an unrun initializer. Under
+        // `never` that doubt is the answer, and a doubt is a refusal: hexdbg will not run the
+        // initializer to find out. In a mode that runs it, the sentence says the default is
+        // the program's own, so the dereference is the program's `NullReferenceException`.
+        (Error::Thrown(t), Some(u)) if t.sentence == values::NULL_REFERENCE => {
+            if crate::funceval::mode() == crate::settings::FuncEvalMode::Never {
+                Error::Message(u.sentence())
+            } else {
+                Error::thrown(t.type_name.clone(), u.sentence(), None)
+            }
+        }
         (Error::Message(m), Some(u)) if m == values::NULL_REFERENCE => Error::Message(u.sentence()),
         _ => e,
     }
@@ -707,6 +746,10 @@ pub(super) struct LambdaArg {
     pub(super) live: Option<ComPtr<ICorDebugValue>>,
     /// What a refusal calls the value's type: `'Linq.Person'`.
     pub(super) type_name: String,
+    /// The third reading (2026-10-26): a struct the program passed by value -- a
+    /// `DateTime`, a user's struct -- as the copy the interpretation holds, read through
+    /// its members as any struct copy is (`getter::copy_member`) and passed on as one.
+    pub(super) copy: Option<values::StructCopy>,
 }
 
 /// M5: the body of a lambda the user wrote, with its parameters bound to the values the
@@ -750,6 +793,16 @@ impl Leaves for LambdaLeaves<'_> {
         if let ExprKind::Ident { name, type_args } = &expr.kind {
             if type_args.is_empty() {
                 if let Some(arg) = self.bindings.iter().find(|a| &a.name == name) {
+                    // A `T?` parameter (`m` over an `int?[]`) is a lifted operand, and the
+                    // fold's lifted rules take it (2026-10-26).
+                    if let Some(operand) = lifted_parameter(arg) {
+                        return Ok(operand);
+                    }
+                    // A struct copy is no C# primitive: handed back, so an operator over it is
+                    // the one its type declares (`evaluate_lambda_body`, 2026-10-26).
+                    if arg.value.is_none() && arg.copy.is_some() {
+                        return Err(FoldError::NotPrimitive);
+                    }
                     // Never a constant, for `DebuggeeLeaves`' own reason: it came out of a
                     // running program, so no implicit constant conversion applies to it.
                     return match &arg.value {
@@ -762,11 +815,48 @@ impl Leaves for LambdaLeaves<'_> {
                 }
             }
         }
+        let bindings = self.bindings;
         let Some(root) = chain_root(expr) else { return self.inner.leaf(expr) };
-        let Some(arg) = self.bindings.iter().find(|a| a.name == root) else { return self.inner.leaf(expr) };
+        let Some(arg) = bindings.iter().find(|a| a.name == root) else { return self.inner.leaf(expr) };
         let text = expr.span.slice(self.inner.text).unwrap_or_default();
+        // `m.HasValue` and `m.Value` on a `T?` parameter: what `Nullable<T>`'s two
+        // properties answer, from the value in hand; `m.GetValueOrDefault()` and
+        // `m.GetValueOrDefault(x)` likewise (2026-10-26). Anything else of one is refused by name.
+        if let Some(operand) = lifted_parameter(arg) {
+            if let Some(answer) = get_value_or_default(&operand, root, expr, self) {
+                return answer;
+            }
+            return match &expr.kind {
+                ExprKind::Member { name, type_args, null_conditional: false, .. } if type_args.is_empty() && name == "HasValue" => {
+                    Ok(Operand::live(CsValue::Bool(!operand.is_null())))
+                }
+                ExprKind::Member { name, type_args, null_conditional: false, .. } if type_args.is_empty() && name == "Value" => {
+                    if operand.is_null() {
+                        Err(FoldError::Prim(primitive::PrimError::NoValue))
+                    } else {
+                        Ok(operand.unlifted())
+                    }
+                }
+                _ => Err(FoldError::Leaf(format!(
+                    "'{text}' is not evaluated: '{root}' is this lambda's parameter and holds a '{}', of which only the value, HasValue, Value and GetValueOrDefault are read",
+                    arg.type_name
+                ))),
+            };
+        }
         let frame = self.inner.frame;
         let modules = self.inner.modules;
+        // A struct copy (2026-10-26): every chain from it is the copy's own walk -- a field
+        // from the copy, a property's getter and a call interpreted against it.
+        if let (None, None, Some(copy)) = (&arg.live, &arg.value, &arg.copy) {
+            return match binder::evaluate_as_value_from_copy(copy, root, expr, self.inner.text, frame, modules) {
+                Some(Ok(value)) => Ok(Operand::live(value)),
+                Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
+                Some(Err(e)) => Err(leaf_failed(e)),
+                None => Err(FoldError::Leaf(format!(
+                    "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
+                ))),
+            };
+        }
         // Not a plain chain of members and literal indexes: a call somewhere in it, an
         // index by an expression, a `?.`. The binder's shape, walked from the bound value;
         // an argument that names a parameter is the scope's (`LambdaScope`), which the
@@ -783,7 +873,7 @@ impl Leaves for LambdaLeaves<'_> {
             let (live, computed) = (arg.live.as_ref(), arg.value.as_ref());
             return match binder::evaluate_as_value_from(live, computed, root, expr, self.inner.text, frame, modules) {
                 Some(Ok(value)) => Ok(Operand::live(value)),
-                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                Some(Err(e)) => Err(leaf_failed(e)),
                 None => Err(FoldError::Leaf(format!(
                     "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
                 ))),
@@ -804,8 +894,16 @@ impl Leaves for LambdaLeaves<'_> {
             Err(Error::Synthetic { value, type_name }) => {
                 parse_primitive(&value, &type_name).map(Operand::live).ok_or(FoldError::NotPrimitive)
             }
-            Err(other) => Err(FoldError::Leaf(other.to_string())),
+            Err(other) => Err(leaf_failed(other)),
         }
+    }
+
+    /// An operator over a parameter held as a struct copy, nested in another operator --
+    /// `s > spots[0] && s.X > 3` (2026-10-26): the frame's resolver binds it, and the binder
+    /// reads `s` through the lambda scope, as `evaluate_lambda_body` does for a body that is
+    /// the operator alone.
+    fn operator(&mut self, expr: &Expr) -> FoldResult {
+        self.inner.operator(expr)
     }
 }
 
@@ -978,9 +1076,12 @@ impl LambdaScope {
 pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Result<Operand> {
     let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: visible };
     match fold::fold(expr, &mut leaves) {
+        // A `T?` is handed on as one (`Operand::lifted`), and the caller types it `T?`
+        // (2026-10-26).
         Ok(operand) => Ok(operand),
-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
+        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
     }
 }
@@ -997,26 +1098,106 @@ pub(super) fn evaluate_lambda_body(
     let visible = LambdaScope::visible(text);
     let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &visible };
     match fold::fold(body, &mut leaves) {
+        // A `T?` answer would go back to the program's code as a `Nullable<T>`, which is not
+        // built: refused by name rather than handed back as the bare `T` (2026-10-26).
+        Ok(operand) if operand.lifted => Err(Error::Unsupported(format!(
+            "this lambda answers a '{}', and handing a nullable back to the program's code is not built yet",
+            operand.type_name()
+        ))),
         Ok(operand) => Ok(operand.value),
-        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
-        Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(
-            "the body of this lambda is not an expression this evaluator folds".into(),
-        )),
+        Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
+        // An operator over a parameter held as a struct copy -- `d > dates[0]` -- is the one
+        // its type declares, bound and run as for two locals (2026-10-26).
+        Err(fold::FoldError::NotPrimitive) => match binder::operator_as_value(body, text, frame, modules) {
+            Some(Ok(value)) => Ok(value),
+            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(not_folded(body, &visible)),
+            Some(Err(e)) => Err(e),
+            None => Err(not_folded(body, &visible)),
+        },
     }
 }
 
-/// The object a lambda body comes to, when it is a chain of members and literal indexes
-/// rooted at one of its parameters and ends at a reference the program holds that is not a
-/// string (`p => p.Home`, `p => p`); `None` for any other body, which the fold evaluates.
-/// A string stays the fold's, which hands it on as the text it is, as before.
+/// Why a lambda body the fold handed back is not evaluated: a body that *is* a parameter held
+/// as a struct copy names it (handing a struct back to the program's code is not built);
+/// anything else keeps the sentence it had.
+fn not_folded(body: &Expr, bindings: &[LambdaArg]) -> Error {
+    if let ExprKind::Ident { name, type_args } = &unparenthesised(body).kind {
+        if let Some(arg) = bindings.iter().find(|a| &a.name == name && a.copy.is_some()).filter(|_| type_args.is_empty()) {
+            return Error::Unsupported(format!(
+                "this lambda answers its parameter '{name}', a '{}' held as a copy, and handing a struct back to the program's code is not built yet",
+                arg.type_name
+            ));
+        }
+    }
+    Error::Unsupported("the body of this lambda is not an expression this evaluator folds".into())
+}
+
+/// The struct a lambda body answers when the body is **a parameter held as a struct copy**,
+/// or a chain of members from one that comes to a struct (2026-10-26): `spots.Select(s =>
+/// s)`, `dates.Select(d => d.Date)`. `Some(i)` with `None` is the parameter itself, `args[i]`
+/// as the delegate was passed it; `Some(copy)` is a struct the walk came to, which the caller
+/// takes back into its interpretation (`DebuggeeMemory::import`). It goes back to the
+/// program's code as the value its delegate returns, a value of the iterator the evaluation
+/// built and never a write into the program; what comes out of the chain is shown as a copy,
+/// read-only as the user decided for every copy. A `T?` and a decimal are not these (their
+/// readings are the fold's), and any other body is `None`.
+pub(super) enum LambdaStruct {
+    Parameter(usize),
+    Copy(values::StructCopy),
+}
+
+pub(super) fn lambda_body_struct(body: &Expr, text: &str, bindings: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Option<LambdaStruct> {
+    let inner = unparenthesised(body);
+    if let ExprKind::Ident { name, type_args } = &inner.kind {
+        if !type_args.is_empty() {
+            return None;
+        }
+        return bindings.iter().position(|a| &a.name == name && a.copy.is_some()).map(LambdaStruct::Parameter);
+    }
+    let root = chain_root(inner)?;
+    let copy = bindings.iter().find(|a| a.name == root)?.copy.as_ref()?;
+    let _scope = LambdaScope::enter(text, bindings);
+    binder::struct_from_copy(copy, root, inner, text, frame, modules).map(LambdaStruct::Copy)
+}
+
+/// What a lambda body that is a chain from a live parameter comes to, for
+/// [`lambda_body_object`]'s caller to hand back as the value its delegate returns.
+pub(super) enum LambdaLive {
+    /// A reference the program holds that is not a string (`p => p.Home`, `p => p`).
+    Object(ComPtr<ICorDebugValue>),
+    /// A null of a class type that is not `string` (`p => p.Home` where it has none,
+    /// 2026-10-26): the delegate returns null, as the program's would.
+    Null,
+    /// A struct the program holds (`t => t.Start`, a `DateTime` field, 2026-10-26): taken
+    /// into the interpretation as a copy (`DebuggeeMemory::to_stack`), read-only as every copy
+    /// is. Never a `T?` (the lifted reading's), a decimal or an enum (the fold's).
+    Struct(ComPtr<ICorDebugValue>),
+    /// A struct a getter on the chain computed (`t => t.Start.Date`), as the copy the walk
+    /// ended at, taken back by `DebuggeeMemory::import` as `lambda_body_struct`'s is.
+    Copy(values::StructCopy),
+}
+
+/// The value a lambda body comes to, when it is a chain of members and literal indexes
+/// rooted at one of its live parameters and ends at a reference the program holds that is
+/// not a string (`p => p.Home`, `p => p`), a null of a class type, or a struct the program
+/// holds (`t => t.Start`); `None` for any other body, which the fold evaluates. A string, a
+/// number, a decimal and a `T?` stay the fold's, which hands them on as before.
+///
+/// **A chain that reads through a null** (`t => t.Next.Next` where `t.Next` is null,
+/// 2026-10-26) is the program's `NullReferenceException`, returned as the throw it is, for the
+/// caller to raise where the delegate was invoked (`cil::Memory::delegate_threw`). What kept
+/// it a refusal until then was the null *answer* beside it: a chain that came to a null object
+/// was refused as not a C# primitive, so an operator that met that element first (`ConvertAll`,
+/// `First()`) never reached the element that throws.
 pub(super) fn lambda_body_object(
     body: &Expr,
     text: &str,
     bindings: &[LambdaArg],
     frame: &FrameInfo,
     modules: &Modules,
-) -> Result<Option<ComPtr<ICorDebugValue>>> {
+) -> Result<Option<LambdaLive>> {
     let mut inner = body;
     while let ExprKind::Paren(e) = &inner.kind {
         inner = e;
@@ -1025,25 +1206,44 @@ pub(super) fn lambda_body_object(
     let Some(arg) = bindings.iter().find(|a| a.name == root) else { return Ok(None) };
     let Some(live) = &arg.live else { return Ok(None) };
     if phase1_chain(inner, text).is_err() {
-        return Ok(None);
+        // A call on the way that comes to a struct (`t => t.Start.AddDays(1)`): the copy
+        // the binder's walk ends at. Anything else is the fold's, as before.
+        let _scope = LambdaScope::enter(text, bindings);
+        return match binder::struct_from_live(live, root, inner, text, frame, modules) {
+            Some(Ok(copy)) => Ok(Some(LambdaLive::Copy(copy))),
+            Some(Err(e)) => Err(e),
+            None => Ok(None),
+        };
     }
     let value = match evaluate_chain_from(live, inner, text, frame, modules) {
         Ok(value) => value,
-        // A computed member, or a failure: the fold's to say, as before.
+        // A read through a null: the program's own throw, raised where the delegate was
+        // invoked, whatever the chain would have come to. (The fold's walk of the same chain
+        // raises the same throw; taken here, the chain is walked once.)
+        Err(e @ Error::Thrown(_)) => return Err(e),
+        // A struct a getter on the way computed (`t => t.Start.Date`): the copy the walk
+        // came to, as a chain from a copy hands one back (`lambda_body_struct`). A `T?` is
+        // the lifted reading's.
+        Err(Error::Copy(copy)) if !copy.nullable =>return Ok(Some(LambdaLive::Copy(copy))),
+        // A computed member, or another failure: the fold's to say, as before.
         Err(_) => return Ok(None),
     };
-    if values::is_null_reference(&value) || primitive_of(&value, modules, frame).is_some() {
+    if primitive_of(&value, modules, frame).is_some() || lifted_of(&value, modules, frame).is_some() {
         return Ok(None);
     }
-    // A struct the program holds is a value, which the interpreter's stack is not handed
-    // through a reference: the fold refuses it as it did.
     let peeled = values::peel(&value)?;
     let mut et = 0u32;
     com_call!(peeled.ty, GetType, &mut et)?;
-    if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
-        return Ok(None);
+    if matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+        // `primitive_of` took a null string, so a null here is of another class type.
+        return Ok(Some(if peeled.is_null { LambdaLive::Null } else { LambdaLive::Object(value) }));
     }
-    Ok(Some(value))
+    // A struct the program holds (2026-10-26): what the delegate returns is a copy of it.
+    // An enum reads as its underlying number on the stack and stays the fold's.
+    if et == ELEMENT_TYPE_VALUETYPE && values::stack_element_type(&peeled, modules)? == ELEMENT_TYPE_VALUETYPE {
+        return Ok(Some(LambdaLive::Struct(value)));
+    }
+    Ok(None)
 }
 
 /// The fold's leaves, resolved against the debuggee: an identifier, a field, an element —
@@ -1069,7 +1269,7 @@ impl Leaves for DebuggeeLeaves<'_> {
                 .map(|name| Operand::constant(CsValue::String(name)))
                 .map_err(|e| match e {
                     Error::Message(m) => FoldError::Leaf(m),
-                    other => FoldError::Leaf(other.to_string()),
+                    other => leaf_failed(other),
                 });
         }
         // `$"x{local}"`: each hole's text, as the hole's own `ToString()` gives it (2026-10-24).
@@ -1078,7 +1278,7 @@ impl Leaves for DebuggeeLeaves<'_> {
                 .map(|text| Operand::live(CsValue::String(text)))
                 .map_err(|e| match e {
                     Error::Message(m) | Error::Unsupported(m) => FoldError::Leaf(m),
-                    other => FoldError::Leaf(other.to_string()),
+                    other => leaf_failed(other),
                 });
         }
         // `x is T` (2026-10-24), `x is <pattern>`, a `switch`, and a variable a pattern
@@ -1102,20 +1302,48 @@ impl Leaves for DebuggeeLeaves<'_> {
             return match binder::evaluate_as_value(expr, self.text, self.frame, self.modules) {
                 Some(Ok(value)) => Ok(Operand::live(value)),
                 Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
-                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                Some(Err(e)) => Err(leaf_failed(e)),
                 None => Err(FoldError::NotPrimitive),
             };
         }
         let described = match evaluate_chain(expr, text, self.frame, self.modules) {
-            Ok(value) => primitive_of(&value, self.modules, self.frame),
+            // A `Nullable<T>` the program holds is a lifted operand (2026-10-26).
+            Ok(value) => match primitive_of(&value, self.modules, self.frame) {
+                None => return lifted_of(&value, self.modules, self.frame).ok_or(FoldError::NotPrimitive),
+                read => read,
+            },
             // `array.Length` is already a computed integer rather than a live value.
             Err(Error::Synthetic { value, type_name }) => parse_primitive(&value, &type_name),
             // The leaf is a chain and failed on its own terms. That message names the
             // actual blocker — "it is a property or method, and those are Phase 3" — and
             // is more use than a sentence about operators, so it is carried out.
-            Err(other) => return Err(FoldError::Leaf(other.to_string())),
+            Err(other) => return Err(leaf_failed(other)),
         };
         described.map(read_operand).ok_or(FoldError::NotPrimitive)
+    }
+
+    /// An operator over a program type nested in another operator (`spots[1] > spots[0] &&
+    /// spots[1].X > 3`, 2026-10-26): bound and run by the binder as at the root
+    /// ([`binder::operator_as_value`]), and its answer an operand when it is a C# primitive.
+    /// A throw is the whole expression's; an answer that is no primitive (a struct the
+    /// operator built) hands back, as does a shape the binder does not take.
+    fn operator(&mut self, expr: &Expr) -> FoldResult {
+        match binder::operator_as_value(expr, self.text, self.frame, self.modules) {
+            Some(Ok(value)) => Ok(read_operand(value)),
+            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
+            Some(Err(e)) => Err(leaf_failed(e)),
+            None => Err(FoldError::NotPrimitive),
+        }
+    }
+}
+
+/// A leaf that failed, as the fold carries it: a throw stays a throw (`EVALUATOR.md` section 8
+/// question 4) -- `Probes.FiveAsLong + 1` threw what its operand threw -- and anything else is
+/// the leaf's own sentence.
+fn leaf_failed(e: Error) -> FoldError {
+    match e {
+        Error::Thrown(thrown) => FoldError::Thrown(thrown),
+        other => FoldError::Leaf(other.to_string()),
     }
 }
 
@@ -1128,8 +1356,85 @@ fn read_operand(value: CsValue) -> Operand {
     }
 }
 
-/// A folded answer as the session renders it: a null `string` keeps its type.
-fn folded(operand: &Operand) -> Error {
+/// A `Nullable<T>` the program holds, of a C# primitive `T`, as the lifted operand it is to
+/// the operators: `someInt` is the `int?` 7, `noneInt` an `int?` with no value. `None` for
+/// any other value.
+fn lifted_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInfo) -> Option<Operand> {
+    let described = values::describe(value, modules, Some(&frame.frame)).ok()?;
+    let underlying = binder::cs_type(described.type_name.strip_suffix('?')?)?;
+    if underlying == CsType::String {
+        return None;
+    }
+    if described.value == "null" {
+        return Some(Operand::nullable(None, underlying));
+    }
+    Some(Operand::nullable(Some(parse_primitive(&described.value, underlying.name())?), underlying))
+}
+
+/// `x.GetValueOrDefault()` and `x.GetValueOrDefault(y)` where `x` is the identifier `root` and
+/// holds the `T?` `nullable`: `Nullable<T>`'s two methods, answered from the value in hand --
+/// the value, else `T`'s zero, else `y` converted to `T` (C# §10.2.3/§10.2.11: an implicit
+/// numeric or constant conversion; anything else is the compiler's CS1503, and a count other
+/// than none or one CS1501, in its words). The argument is evaluated whether or not it is
+/// used, as a call's argument is. `None` for any other shape. Checked on the .NET 10 runtime
+/// and compiler (2026-10-26).
+fn get_value_or_default(nullable: &Operand, root: &str, expr: &Expr, leaves: &mut dyn Leaves) -> Option<FoldResult> {
+    let ExprKind::Invoke { callee, args } = &expr.kind else { return None };
+    let ExprKind::Member { receiver, name, type_args, null_conditional: false } = &callee.kind else { return None };
+    if name != "GetValueOrDefault" || !type_args.is_empty() || !matches!(&receiver.kind, ExprKind::Ident { name, type_args } if name == root && type_args.is_empty()) {
+        return None;
+    }
+    if args.iter().any(|a| a.name.is_some() || a.modifier.is_some()) {
+        return None;
+    }
+    let ty = nullable.ty();
+    Some((|| match args.as_slice() {
+        [] => match &nullable.value {
+            CsValue::Null => names::zero_of(ty).map(Operand::live).ok_or(FoldError::NotPrimitive),
+            value => Ok(Operand::live(value.clone())),
+        },
+        [given] => {
+            let given = fold::fold(&given.value, leaves)?;
+            let reaches = !given.lifted
+                && given.null_of.is_none()
+                && !given.is_null()
+                && (primitive::implicit_numeric_conversion(given.ty(), ty) || (given.constant && primitive::constant_converts(&given.value, ty)));
+            if !reaches {
+                return Err(FoldError::Leaf(format!("Argument 1: cannot convert from '{}' to '{}'", given.type_name(), ty.name())));
+            }
+            match &nullable.value {
+                CsValue::Null => Ok(Operand::live(primitive::convert(&given.value, ty)?)),
+                value => Ok(Operand::live(value.clone())),
+            }
+        }
+        more => Err(FoldError::Leaf(format!("No overload for method 'GetValueOrDefault' takes {} arguments", more.len()))),
+    })())
+}
+
+/// A lambda's parameter that is a `T?` of a C# primitive (`DebuggeeMemory::lambda_arg` binds
+/// one with its value, or `Null`, and the type `T?`), as a lifted operand.
+fn lifted_parameter(arg: &LambdaArg) -> Option<Operand> {
+    let underlying = binder::cs_type(arg.type_name.strip_suffix('?')?)?;
+    match arg.value.as_ref()? {
+        CsValue::Null => Some(Operand::nullable(None, underlying)),
+        value if value.ty() == underlying => Some(Operand::nullable(Some(value.clone()), underlying)),
+        _ => None,
+    }
+}
+
+/// A folded answer as the session renders it: a null `string` keeps its type, and a `T?`
+/// is its value, or `null`, typed `T?` -- as a `Nullable<T>` the program holds renders.
+pub(super) fn folded(operand: &Operand) -> Error {
+    if operand.lifted {
+        let type_name = operand.type_name();
+        if operand.is_null() {
+            return Error::Synthetic { value: "null".into(), type_name };
+        }
+        return match synthetic(&operand.value) {
+            Error::Synthetic { value, .. } => Error::Synthetic { value, type_name },
+            other => other,
+        };
+    }
     match (&operand.value, operand.null_of) {
         (CsValue::Null, Some(ty)) => Error::Synthetic { value: "null".into(), type_name: ty.name().to_string() },
         (value, _) => synthetic(value),
@@ -1743,6 +2048,7 @@ mod tests {
             value: Some(CsValue::Int(n)),
             live: None,
             type_name: "int".into(),
+            copy: None,
         };
         let seen = |text: &str| -> Vec<(String, Option<CsValue>)> {
             LambdaScope::visible(text).into_iter().map(|a| (a.name, a.value)).collect()

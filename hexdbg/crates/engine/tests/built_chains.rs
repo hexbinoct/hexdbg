@@ -121,7 +121,15 @@ fn a_list_the_interpretation_built_is_read_by_the_next_link() {
         let err = stop.answer("list.FindAll(v => v > 995)._size").unwrap_err();
         assert!(err.contains("'_size' is not a property of the 'System.Collections.Generic.List<int>' this evaluation built"), "{mode}: {err}");
         // Past the end is the program's ArgumentOutOfRangeException, never an element.
-        assert!(stop.answer("list.FindAll(v => v > 995)[9]").is_err(), "{mode}");
+        // Answered as that throw (section 8 question 4), not as a refusal -- where the mode
+        // lets the throw be reached: under `never` building its message stops at `System.SR`'s
+        // static, which is not loaded, and that is a refusal.
+        let past = stop.answer("list.FindAll(v => v > 995)[9]");
+        if mode == "never" {
+            assert!(past.is_err(), "{mode}: {past:?}");
+        } else {
+            assert!(matches!(&past, Ok((_, t)) if t == "System.ArgumentOutOfRangeException"), "{mode}: {past:?}");
+        }
         if mode != "never" {
             // `GetRange` copies with `Array.Copy`, which is made in the program where a mode
             // allows it; its list is then read in the interpretation that built it.
@@ -166,17 +174,217 @@ fn a_linq_operator_runs_on_the_iterator_the_previous_operator_built() {
         stop.check(mode, table);
         assert_eq!(stop.answer("nums.Where(n => n > 3)"), Err(built_sentence("nums.Where(n => n > 3)", "System.Linq.Enumerable.ListWhereIterator<int>")), "{mode}");
         assert_eq!(stop.answer("nums.Take(2)"), Err(built_sentence("nums.Take(2)", "System.Linq.Enumerable.IListSkipTakeIterator<int>")), "{mode}");
-        // The walls a terminal operator reaches are the recorded ones, named, never answered
-        // past: `Sum`'s `source.GetType()` on an object only this evaluation has, and a span
-        // over a list's array (the held `GetArrayDataReference` decision).
-        let err = stop.answer("nums.Select(n => n * 2).Sum()").unwrap_err();
-        assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{mode}: {err}");
+        // The wall a terminal operator reaches is the recorded one, named, never answered
+        // past: a span over a list's array (the held `GetArrayDataReference` decision).
+        // (`Sum`'s `source.GetType()` on the iterator answers since 2026-10-26: the test below.)
         let err = stop.answer("nums.Where(n => n > 3).Count()").unwrap_err();
         assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
     }
     let stop = Stop::at("Linq", "linq", "never");
     let err = stop.answer("people.OrderBy(p => p.Age).First().Name").unwrap_err();
     assert!(err.starts_with("'people.OrderBy(p => p.Age)' is not evaluated: Environment.CurrentManagedThreadId"), "{err}");
+}
+
+/// `Sum`/`Max`/`Min`/`Average` over an iterator the previous operator built (decided by the user
+/// 2026-10-25, `EVALUATOR.md` section 8, the LINQ intermediates entry). Each first asks
+/// `source.GetType() == typeof(T[])` -- `Object.GetType()` on an object only this evaluation
+/// has, answered in the interpreter from the type it built -- and then enumerates the iterator
+/// and runs the operator's real IL; `Max`/`Min` reach `IMinMaxCalc<T>.Compare`, `Double.IsNaN`
+/// and `Decimal.op_Addition` through static interface members, implemented by static methods.
+/// One source per element type CoreLib writes separately (int, long, double, decimal), over a
+/// `List` and an array. Every expected value is the .NET 10 runtime's, from the corpus's own
+/// locals and a scratch program run 2026-10-26. Nothing is made in the program but what each
+/// mode already makes for the chain's first link (`CurrentManagedThreadId`), so the answers
+/// are `onRequest`'s and `always`'s; under `never` the first link refuses, as recorded.
+#[test]
+fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
+    let table: &[(&str, &str, &str)] = &[
+        ("nums.Select(x => x * 2).Max()", "18", "int"),
+        ("nums.Select(n => n * 2).Sum()", "50", "int"),
+        ("nums.Select(n => n * 2).Min()", "2", "int"),
+        ("nums.Where(n => n > 2).Sum()", "24", "int"),
+        ("nums.Where(n => n > 2).Average()", "6", "double"),
+        ("nums.Where(n => n > 3).Max()", "9", "int"),
+        ("nums.Take(2).Sum()", "8", "int"),
+        ("nums.Take(2).Max()", "5", "int"),
+        ("nums.Skip(1).Average()", "5", "double"),
+        ("people.Select(p => p.Age).Max()", "41", "int"),
+        ("people.Select(p => p.Age).Average()", "34", "double"),
+        ("words.Select(w => w.Length).Max()", "7", "int"),
+        // With a selector there is no span question at all: these answered before, and still do.
+        ("people.Where(p => p.Age > 30).Sum(p => p.Age)", "75", "int"),
+        ("people.Where(p => p.Age > 30).Average(p => p.Age)", "37.5", "double"),
+        ("bigs.Where(b => b > 4).Sum()", "3000000012", "long"),
+        ("bigs.Where(b => b > 4).Max()", "3000000000", "long"),
+        ("bigs.Where(b => b > 4).Min()", "5", "long"),
+        ("bigs.Where(b => b > 4).Average()", "1000000004", "double"),
+        ("ratios.Where(r => r > 1).Sum()", "3.75", "double"),
+        ("ratios.Where(r => r > 1).Max()", "2.25", "double"),
+        ("ratios.Where(r => r > 1).Min()", "1.5", "double"),
+        ("ratios.Where(r => r > 1).Average()", "1.875", "double"),
+        ("prices.Skip(1).Sum()", "12.25", "decimal"),
+        ("prices.Skip(1).Max()", "10", "decimal"),
+        ("prices.Skip(1).Min()", "2.25", "decimal"),
+        ("prices.Skip(1).Average()", "6.125", "decimal"),
+        // An empty sequence: `Sum` is zero.
+        ("nums.Where(n => n > 100).Sum()", "0", "int"),
+    ];
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(mode, table);
+        // ... and `Max`/`Min`/`Average` throw, as the program's own code does (the corpus's
+        // `emptyMax`), answered as a throw (section 8 question 4), not refused.
+        for expression in ["nums.Where(n => n > 100).Max()", "nums.Where(n => n > 100).Min()", "nums.Where(n => n > 100).Average()", "ratios.Where(r => r > 100).Max()", "prices.Skip(3).Max()"] {
+            let threw = "System.InvalidOperationException";
+            assert_eq!(
+                stop.answer(expression),
+                Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())),
+                "{expression} under {mode}"
+            );
+        }
+        // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path and stops
+        // at the held `GetArrayDataReference` placeholder (question 1), not at `GetType()`.
+        let err = stop.answer("new int[] { 4, 6 }.Sum()").unwrap_err();
+        assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
+        // The type value itself is not shown: nothing wider than the identity comparison.
+        let err = stop.answer("nums.Select(n => n * 2).GetType()").unwrap_err();
+        assert!(err.contains("'System.Type', which is not rendered yet"), "{mode}: {err}");
+    }
+    // A program object's `GetType()` is the program's answer, not the interpreter's: under
+    // `never` it is not made, and `nums.Sum()` on the program's list still stops at the wall.
+    let stop = Stop::at("Linq", "linq", "never");
+    let err = stop.answer("nums.Sum()").unwrap_err();
+    assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
+}
+
+/// A lambda the expression wrote whose body throws is answered as a throw (2026-10-26,
+/// `EVALUATOR.md` section 8 question 4): the body's `DivideByZeroException` is raised where
+/// the delegate was invoked (`cil::Memory::delegate_threw`, the lifted branch's mechanism),
+/// where until then it crossed the delegate boundary as an untyped error and the answer was a
+/// refusal. The exception is one the evaluation raised itself, so there is no object
+/// (reference 0), as for a built array's `IndexOutOfRangeException`. What the program says, on
+/// .NET 10: `DivideByZeroException` from `First()`, `FindIndex` and `Exists` (a scratch
+/// program, 2026-10-26). A `catch` around the `Invoke` is still the catch rule's refusal.
+#[test]
+fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
+    let threw = "System.DivideByZeroException";
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        let mut expressions = vec!["people.FindIndex(p => 1 / (p.Age - p.Age) == 0)", "people.Exists(p => p.Age % (p.Age - p.Age) == 0)"];
+        // `Select` builds an iterator, whose constructor reads `CurrentManagedThreadId`: a call
+        // in the program, so not under `never`.
+        if mode != "never" {
+            expressions.push("nums.Select(n => 10 / (n - n)).First()");
+        }
+        for expression in expressions {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+            assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+        }
+        // The catch rule holds for a lambda's throw: `Person.Apply` catches it.
+        let err = stop.answer("youngest.Apply(p => p.Age / (p.Age - 27))").unwrap_err();
+        assert!(err.contains("the lambda failed inside a try block in 'Linq.Person.Apply'"), "{mode}: {err}");
+    }
+}
+
+/// A lambda body that is a member chain **through a null** (2026-10-26, corpus `roamers` and
+/// `trips`, whose second element has no `Home` / `Next`): the program's
+/// `NullReferenceException`, raised where the delegate was invoked (`delegate_threw`), and a
+/// chain that *ends* at a null of a class type answers that null, as the program's delegate
+/// returns it. Until then a body that came to an object refused a null outright ("'t.Next.Next'
+/// is a 'Linq.Trip', and a lambda's body is evaluated only when it comes to a C# primitive"),
+/// so an operator that met the null before the throw (`ConvertAll` from the first element,
+/// `First()`) never reached it. What the program says, on .NET 10 (the corpus's own
+/// `roamersIndexLima` ... `tripsNextNextLast`, and a scratch program, 10.0.13): a throw for
+/// every row of `threw`, `null` for the two `First()`/`Last()` rows, "Rome" for the other.
+#[test]
+fn a_lambda_body_through_a_null_is_answered_as_a_throw() {
+    let threw = "System.NullReferenceException";
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        let mut throws = vec![
+            "roamers.FindIndex(p => p.Home.City == \"Lima\")",
+            "roamers.Exists(p => p.Home.City == \"Lima\")",
+            "trips.FindIndex(t => t.Next.Next.Name == \"x\")",
+            // `ConvertAll` runs the body on every element: null from the first, then the throw.
+            "trips.ConvertAll(t => t.Next.Next).Count",
+            "roamers.ConvertAll(p => p.Home.City).Count",
+        ];
+        // `Select` builds an iterator, whose constructor reads `CurrentManagedThreadId`: a call
+        // in the program, so not under `never`.
+        if mode != "never" {
+            throws.extend([
+                "roamers.Select(p => p.Home.City).Last()",
+                "trips.Select(t => t.Next.Next).Last()",
+                "trips.Select(t => t.Next.Name).Last()",
+                "trips.Select(t => t.Next.Start).Last()",
+                "trips.Select(t => t.Next.Start.AddDays(1)).Last()",
+            ]);
+            stop.check(mode, &[("roamers.Select(p => p.Home.City).First()", "\"Rome\"", "string")]);
+            // A null of a class type is the delegate's answer. Its type is the one a call's
+            // null result has (`people.Find(p => p.Age > 100)` reads the same), not the
+            // declared `Linq.Address`: a null the interpreter returns carries no type.
+            for expression in ["roamers.Select(p => p.Home).Last()", "trips.Select(t => t.Next.Next).First()"] {
+                let (value, _) = stop.answer(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+                assert_eq!(value, "null", "{expression} under {mode}");
+            }
+        }
+        for expression in throws {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+            assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+        }
+    }
+}
+
+/// A lambda whose parameter is a `decimal` reads it as the decimal it is (2026-10-26): the
+/// interpreter holds a decimal element as a struct copy of `System.Decimal`, and the lambda's
+/// binding now reads that copy as the C# primitive a decimal local already is, so `p > 2`
+/// is decimal's comparison over the literal converted to decimal and `p * 2` keeps decimal's
+/// scale (`3.0`, `27.50`); a decimal the body answers goes back as the struct the delegate
+/// returns. Until then every row below was refused "read through its members ... and on its
+/// own only as a C# primitive". Every expected value is the .NET 10 runtime's, from the corpus's
+/// own locals (`pricesWhereSum` ...) and a scratch program run 2026-10-26. The `Where`/`Select`
+/// rows need the iterator's `CurrentManagedThreadId` (`onRequest` and `always`); `Array`'s
+/// loops and a selector `Sum` build no iterator and answer in every mode.
+#[test]
+fn a_decimal_lambda_parameter_is_read_as_the_decimal_it_is() {
+    let table: &[(&str, &str, &str)] = &[
+        ("prices.Where(p => p > 2).Sum()", "12.25", "decimal"),
+        ("prices.Where(p => p > 2).Max()", "10", "decimal"),
+        ("prices.Where(p => p > 2).Min()", "2.25", "decimal"),
+        ("prices.Where(p => p > 2).Average()", "6.125", "decimal"),
+        ("prices.Where(p => p > 2).First()", "2.25", "decimal"),
+        ("prices.Where(p => p > 2.25m).Sum()", "10", "decimal"),
+        ("prices.Where(p => p >= 2.25m).Count()", "2", "int"),
+        ("prices.Select(p => p * 2).Sum()", "27.50", "decimal"),
+        ("prices.Select(p => p * 2).Max()", "20", "decimal"),
+        ("prices.Select(p => p * 2).Min()", "3.0", "decimal"),
+        ("prices.Select(p => p * 2).First()", "3.0", "decimal"),
+        ("prices.Select(p => p / 3).First()", "0.5", "decimal"),
+        ("prices.Select(p => p + 0.10m).Sum()", "14.05", "decimal"),
+        ("prices.Select(p => p > 2).First()", "false", "bool"),
+        ("prices.Select(p => (double)p).Sum()", "13.75", "double"),
+        ("prices.Max(p => p * 2)", "20", "decimal"),
+    ];
+    let every_mode: &[(&str, &str, &str)] = &[
+        ("Array.FindIndex<decimal>(prices, p => p > 2)", "1", "int"),
+        ("Array.Exists<decimal>(prices, p => p == 10)", "true", "bool"),
+        // 2.25m * 4 is 9.00m, equal to 9 whatever the scale.
+        ("Array.FindLastIndex<decimal>(prices, p => p * 4 == 9)", "1", "int"),
+        ("prices.Sum(p => p)", "13.75", "decimal"),
+    ];
+    for mode in ["never", "onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(mode, every_mode);
+        if mode != "never" {
+            stop.check(mode, table);
+        }
+        // An `int?` parameter, refused by its type's name here until the lifted operators
+        // (2026-10-26, `lifted.rs`): `m > 5` is the lifted comparison, and 8 is at index 2.
+        // Another struct is still refused by its type's name; the corpus has none to ask.
+        assert_eq!(stop.answer("Array.FindIndex<int?>(maybes, m => m > 5)"), Ok(("2".into(), "int".into())), "{mode}");
+    }
 }
 
 /// C# §12.6.3's output type inference through a lambda whose parameter is a class: `p.Age` is
@@ -189,8 +397,14 @@ fn a_lambda_over_a_class_is_typed_by_its_members_declarations() {
         let stop = Stop::at("Linq", "linq", mode);
         assert_eq!(stop.answer("people.Max(p => p.Age)"), Ok(("41".to_string(), "int".to_string())), "{mode}");
         assert_eq!(stop.answer("people.Min(p => p.Name.Length)"), Ok(("2".to_string(), "int".to_string())), "{mode}");
-        let err = stop.answer("people.Select(p => p.Age).Max()").unwrap_err();
-        assert!(!err.contains("cannot be inferred"), "{mode}: {err}");
+        // Binds in every mode; answers where its iterator can be built (2026-10-26, above).
+        match stop.answer("people.Select(p => p.Age).Max()") {
+            Ok(answer) => assert_eq!(answer, ("41".to_string(), "int".to_string()), "{mode}"),
+            Err(err) => {
+                assert_eq!(mode, "never", "{err}");
+                assert!(!err.contains("cannot be inferred"), "{mode}: {err}");
+            }
+        }
     }
 }
 
@@ -236,10 +450,17 @@ fn an_array_the_expression_creates_is_consumed_and_never_shown() {
             ("new byte[] { 300 }", "Constant value '300' cannot be converted to a 'byte'"),
             // A rank specifier to C#, not an index into `new int[3]` (CS0178).
             ("new int[3][2]", "Invalid rank specifier: expected ',' or ']'"),
-            ("new int[] { 1, 2 }[5]", "Index was outside the bounds of the array."),
         ] {
             assert_eq!(stop.answer(expression), Err(sentence.to_string()), "{expression} under {mode}");
         }
+        // Past the end of an array this evaluation built: what the program's `ldelem` raises,
+        // answered as a throw (section 8 question 4), not refused.
+        let past = "new int[] { 1, 2 }[5]";
+        assert_eq!(
+            stop.answer(past),
+            Ok((format!("'{past}' threw an exception of type 'System.IndexOutOfRangeException'"), "System.IndexOutOfRangeException".to_string())),
+            "{mode}"
+        );
         if mode != "never" {
             stop.check(
                 mode,

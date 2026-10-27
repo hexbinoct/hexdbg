@@ -18,7 +18,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use common::{built, marker_line, repo_root, var, variables, wait_stopped};
+use common::{built, built_smoke, marker_line, repo_root, var, variables, wait_stopped};
 use engine::{ChildProcess, DebugEvent, Engine, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
 
 const WAIT: Duration = Duration::from_secs(60);
@@ -219,17 +219,44 @@ fn runtime_loaded(pid: u32) -> bool {
     String::from_utf8_lossy(&out.stdout).contains("libcoreclr.dylib")
 }
 
+/// The pid Smoke (`attach`) prints from its `Main`, read off the parent's stdout, which the
+/// child inherits; the rest of the output is drained on a thread to the parent's exit.
+fn smoke_running(stdout: std::process::ChildStdout) -> u32 {
+    use std::io::BufRead;
+    let (tx, lines) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in std::io::BufReader::new(stdout).lines().map_while(Result::ok) {
+            let _ = tx.send(line);
+        }
+    });
+    let deadline = Instant::now() + WAIT;
+    let mut seen = Vec::new();
+    loop {
+        let left = deadline.checked_duration_since(Instant::now()).unwrap_or_else(|| panic!("Smoke's Main never ran; output: {seen:?}"));
+        let line = lines.recv_timeout(left).unwrap_or_else(|e| panic!("Smoke's Main never ran ({e}); output: {seen:?}"));
+        if let Some(pid) = line.strip_prefix("[smoke] pid ") {
+            return pid.trim().parse().unwrap_or_else(|_| panic!("{line:?}"));
+        }
+        seen.push(line);
+    }
+}
+
 #[test]
 fn a_child_already_running_is_announced_as_found_late() {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let parent_dll = parent_config().program;
     // vscode-smoke's debuggee, which with `attach` waits for a debugger and then exits 0.
-    let smoke = repo_root().join("vscode-smoke/debuggee/bin/Debug/net10.0/Smoke.dll");
-    assert!(smoke.exists(), "build vscode-smoke/debuggee first: {}", smoke.display());
+    let smoke = built_smoke();
     let dotnet = std::env::var_os("DOTNET_ROOT").map(|r| std::path::PathBuf::from(r).join("dotnet")).filter(|p| p.exists()).unwrap_or_else(|| "dotnet".into());
-    let mut parent = Command::new(dotnet).arg(&parent_dll).arg(&smoke).arg("attach").stdout(Stdio::null()).stderr(Stdio::null()).spawn().expect("start the parent");
+    let mut parent = Command::new(dotnet).arg(&parent_dll).arg(&smoke).arg("attach").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("start the parent");
+    // "Already running" is the child's `Main` running: it prints its pid first thing, so its
+    // runtime is past its startup announcement. Its runtime merely mapped (and half a second
+    // given) was the precondition until 2026-10-26, and under a loaded box the runtime could
+    // still be short of its debugger transport then, so the watcher rightly held it at
+    // startup and the test failed.
     let running = running_child(parent.id());
-    std::thread::sleep(Duration::from_millis(500));
+    let main_ran = smoke_running(parent.stdout.take().unwrap());
+    assert_eq!(main_ran, running, "the child whose runtime loaded is the one that printed its pid");
 
     let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
     engine.request(Request::AutoAttachChildren(true)).unwrap();
