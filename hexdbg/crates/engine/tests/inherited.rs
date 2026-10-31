@@ -115,3 +115,75 @@ fn a_debuggee_inherits_no_earlier_sessions_transport_pipes() {
     assert!(inherited.is_empty(), "the debuggee inherited earlier sessions' transport pipes: {inherited:?}");
     assert!(shared.is_empty(), "the debuggee inherited this process's pipes or sockets beyond its streams: {shared:?}");
 }
+
+/// What one of several launches at once saw: the argument it gave, the output relayed to its
+/// session, its exit code.
+struct Ran {
+    who: String,
+    output: String,
+    code: Option<i32>,
+}
+
+/// `Children/Child` launched `n` times at once from as many threads of this process, the way
+/// a test binary's tests start, each with its own argument, each run to its end.
+fn launch_at_once(n: usize) -> Vec<Result<Ran, String>> {
+    let dll = built("Children/Child");
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(n));
+    let threads: Vec<_> = (0..n)
+        .map(|i| {
+            let dll = dll.clone();
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                let who = format!("s{i}{}", "x".repeat(i));
+                let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
+                barrier.wait();
+                let launched = engine.request(Request::Launch(LaunchConfig {
+                    program: dll.clone(),
+                    args: vec![who.clone()],
+                    cwd: Some(dll.parent().unwrap().to_path_buf()),
+                    env: vec![],
+                    stop_at_entry: false,
+                    just_my_code: true,
+                    step_filtering: true,
+                    func_eval: Default::default(),
+                }));
+                if let Err(e) = launched {
+                    return Err(format!("{who}: launch failed: {e}"));
+                }
+                engine.request(Request::ConfigurationDone).unwrap();
+                let deadline = Instant::now() + WAIT;
+                let mut output = String::new();
+                let mut code = None;
+                loop {
+                    let Some(left) = deadline.checked_duration_since(Instant::now()) else { return Err(format!("{who}: no exit; output {output:?}")) };
+                    match events.recv_timeout(left) {
+                        Ok(DebugEvent::Output(chunk)) => output.push_str(&chunk.text),
+                        Ok(DebugEvent::Exited { code: c }) => code = Some(c),
+                        Ok(DebugEvent::Terminated) => break,
+                        Ok(DebugEvent::Stopped { reason, .. }) => return Err(format!("{who}: stopped {reason:?}")),
+                        Ok(_) => {}
+                        Err(e) => return Err(format!("{who}: {e}; output {output:?}")),
+                    }
+                }
+                Ok(Ran { who, output, code })
+            })
+        })
+        .collect();
+    threads.into_iter().map(|t| t.join().unwrap()).collect()
+}
+
+/// Sessions starting at once in one process each attach, run, and end with their own
+/// program's exit code (`Child` returns its argument's length plus one). Before the start
+/// gate (`launch.rs`, `StartGate`) 3 of 4 failed in `DebugActiveProcess`, `0x80131C08`.
+#[test]
+fn launches_at_once_all_start() {
+    let failures: Vec<String> = launch_at_once(4)
+        .into_iter()
+        .filter_map(|ran| match ran {
+            Err(e) => Some(e),
+            Ok(ran) if ran.code != Some(ran.who.len() as i32 + 1) => Some(format!("{}: exit {:?}, output {:?}", ran.who, ran.code, ran.output)),
+            Ok(_) => None,
+        })
+        .collect();
+    assert!(failures.is_empty(), "{failures:#?}");
+}

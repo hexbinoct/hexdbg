@@ -15,9 +15,10 @@
 use std::ffi::c_void;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use icordebug::callback::{Callback, CallbackHandle, EventSink};
 use icordebug::proc::{pipe_for_child_input, pipe_for_child_output, StdioSwap};
@@ -102,6 +103,100 @@ unsafe extern "system" fn startup_callback(cordb: *mut c_void, parameter: *mut c
     })();
     *state.result.lock().unwrap() = Some(result);
     state.ready.notify_all();
+}
+
+/// One session starting at a time in this process: from before dbgshim makes the session's
+/// ICorDebug until its first managed callback. Measured 2026-10-31 (linux-x64, .NET 10.0.13,
+/// dbgshim 9.0.661903): sessions starting at once in one process collided -- the "two ICorDebug
+/// sessions in one process" of `tests/gates.rs` and the `DebugActiveProcess` failure
+/// `0x80131C08` (`CORDBG_E_TIMEOUT`) of `tests/step_returns.rs` -- in 3 of 4 launches at once,
+/// nearly every run, on an idle box (`tests/inherited.rs`). The cause, read in the source and
+/// seen under strace and gdb:
+///
+/// - dbgshim makes each session's ICorDebug by `LoadLibrary`ing mscordbi (`CreateCoreDbg`),
+///   and its PAL calls a module's `DllMain(DLL_PROCESS_ATTACH)` on *every* `LoadLibrary`, not
+///   the first (`LOADRegisterLibraryDirect`, diagnostics `src/shared/pal/src/loader/module.cpp`):
+///   gdb counts four attaches of `libmscordbi.so` for four sessions.
+/// - mscordbi's `DllMain` attach is not idempotent: it replaces the process-wide
+///   `g_pDbgTransportTarget`, whose list holds the one transport session per debuggee pid
+///   (`di/cordb.cpp`, `di/dbgtransportmanager.cpp`, runtime v10.0.13).
+/// - An attach reads that global three times: in `DbgTransportPipeline::DebugActiveProcess`,
+///   in `BuildPlatformSpecificDataTarget` right after, and in `NewEventChannelForThisPlatform`,
+///   which runs at the first event's dispatch (`ShimProcess::PreDispatchEvent`), after
+///   `DebugActiveProcess` has returned. If another session's `CreateCoreDbg` lands between
+///   two of them, the second finds no transport for the pid and makes another: a second
+///   connection to the debuggee's FIFOs (strace: two transport threads opening one
+///   debuggee's pipes, 5 ms apart, both started by the attaching thread), whose
+///   `SessionRequest` the debuggee's open session takes as a protocol error, shutting its
+///   transport down for good. The attach then waits out `WaitForSessionToOpen(10000)` and
+///   fails `CORDBG_E_TIMEOUT`; at the third read, the first event would never come.
+///
+/// So a session holds this from before its ICorDebug is made until its first callback is
+/// dispatched (by then all three reads are done), and a failed start releases it. A start
+/// whose first callback never comes holds it for [`START_LIMIT`] at most; the next start then
+/// goes ahead. Not covered: the children watcher's registrations (`children.rs`), whose
+/// dbgshim callback also makes an ICorDebug, at a time the child chooses.
+struct StartGate {
+    /// The holder's ticket number and since when, if any; the next number to hand out.
+    held: Mutex<(Option<(u64, Instant)>, u64)>,
+    free: Condvar,
+}
+
+static STARTING: StartGate = StartGate { held: Mutex::new((None, 0)), free: Condvar::new() };
+
+/// How long one start may hold [`STARTING`] before the next goes ahead anyway: a launch's
+/// start is well under a second on an idle box and seconds under load.
+const START_LIMIT: Duration = Duration::from_secs(30);
+
+/// A start's hold on [`STARTING`], given up once: at the first callback, on a failure, or
+/// when the last clone is dropped.
+struct StartTicket {
+    number: u64,
+    done: AtomicBool,
+}
+
+impl StartTicket {
+    fn take() -> Arc<StartTicket> {
+        let mut held = STARTING.held.lock().unwrap_or_else(|p| p.into_inner());
+        while let Some((_, since)) = held.0 {
+            let Some(left) = START_LIMIT.checked_sub(since.elapsed()) else {
+                eprintln!("hexdbg: another session has been starting for {}s; starting this one beside it", START_LIMIT.as_secs());
+                break;
+            };
+            held = STARTING.free.wait_timeout(held, left).unwrap_or_else(|p| p.into_inner()).0;
+        }
+        let number = held.1;
+        held.1 += 1;
+        held.0 = Some((number, Instant::now()));
+        Arc::new(StartTicket { number, done: AtomicBool::new(false) })
+    }
+
+    fn release(&self) {
+        if self.done.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let mut held = STARTING.held.lock().unwrap_or_else(|p| p.into_inner());
+        // A start that outlived the limit was passed by: the gate is the later one's now.
+        if matches!(held.0, Some((n, _)) if n == self.number) {
+            held.0 = None;
+            STARTING.free.notify_all();
+        }
+    }
+}
+
+impl Drop for StartTicket {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+/// `sink`, giving up `ticket` at the session's first callback.
+fn released_at_first_event(sink: EventSink, ticket: &Arc<StartTicket>) -> EventSink {
+    let ticket = ticket.clone();
+    Box::new(move |e| {
+        ticket.release();
+        sink(e)
+    })
 }
 
 /// Quote one argument the way `CommandLineToArgvW` (and dbgshim's PAL on Unix) unquotes it.
@@ -235,6 +330,16 @@ pub fn launch_held(shim: &DbgShim, held: &HeldLaunch, sink: EventSink) -> Result
 /// Register for the runtime's startup in `pid`, let the process go, and wait for the
 /// startup callback's attach.
 fn wait_for_startup(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce() -> Result<()>) -> Result<Attached> {
+    // dbgshim makes the ICorDebug on its own thread once the runtime starts, after `go`.
+    let ticket = StartTicket::take();
+    let attached = wait_for_startup_holding(shim, pid, released_at_first_event(sink, &ticket), go);
+    if attached.is_err() {
+        ticket.release();
+    }
+    attached
+}
+
+fn wait_for_startup_holding(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce() -> Result<()>) -> Result<Attached> {
     let state = Arc::new(StartupState {
         sink: Mutex::new(Some(sink)),
         pid,
@@ -290,12 +395,20 @@ pub fn attach(shim: &DbgShim, pid: u32, sink: EventSink) -> Result<Attached> {
     let coreclr = icordebug::proc::wait_for_coreclr(pid, Duration::from_secs(20))
         .ok_or_else(|| Error::Message(format!("no .NET runtime found in process {pid} (is it a managed process that is still running?)")))?;
     let version = shim.create_version_string_from_module(pid, &coreclr)?;
-    let cordebug = shim.create_debugging_interface(&version)?;
-    com_call!(cordebug, Initialize)?;
-    let callback = Callback::new(sink);
-    com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
-    let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, pid, 0)?;
-    Ok(Attached { cordebug, process, callback })
+    // `CreateDebuggingInterfaceFromVersion` is dbgshim's `CreateCoreDbg` too ([`StartGate`]).
+    let ticket = StartTicket::take();
+    let attached = (|| -> Result<Attached> {
+        let cordebug = shim.create_debugging_interface(&version)?;
+        com_call!(cordebug, Initialize)?;
+        let callback = Callback::new(released_at_first_event(sink, &ticket));
+        com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
+        let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, pid, 0)?;
+        Ok(Attached { cordebug, process, callback })
+    })();
+    if attached.is_err() {
+        ticket.release();
+    }
+    attached
 }
 
 /// The diagnostics socket of a process paused at startup for a diagnostics client: its
