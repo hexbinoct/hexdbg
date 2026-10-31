@@ -74,6 +74,12 @@ pub struct Arena {
     pub read_only: bool,
     /// The type each program `Type` object names, for `type_object`.
     pub type_objects: HashMap<Ref, TypeId>,
+    /// The delegate type each delegate constructor a test declares makes, for
+    /// `delegate_type`.
+    pub delegate_ctors: HashMap<MethodId, TypeId>,
+    /// `(declared method, receiver type) -> override`, for `virtual_target_of_type`: a test
+    /// that watches dispatch on an object the interpretation built stages the override here.
+    pub overrides: HashMap<(MethodId, TypeId), MethodId>,
 }
 
 #[derive(Debug, Default)]
@@ -315,6 +321,14 @@ impl Memory for Arena {
 
     fn object_layout(&mut self, ctor: MethodId, _inst: &Instantiation) -> Result<Option<(TypeId, Vec<(FieldId, Value)>)>, ArenaError> {
         Ok(self.class_ctors.get(&ctor).cloned())
+    }
+
+    fn delegate_type(&mut self, ctor: MethodId, _inst: &Instantiation) -> Result<Option<TypeId>, ArenaError> {
+        Ok(self.delegate_ctors.get(&ctor).copied())
+    }
+
+    fn virtual_target_of_type(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> Result<(MethodId, Instantiation), ArenaError> {
+        Ok((self.overrides.get(&(method, ty)).copied().unwrap_or(method), inst.clone()))
     }
 
     fn array_type(&mut self, element: TypeId) -> Result<Option<TypeId>, ArenaError> {

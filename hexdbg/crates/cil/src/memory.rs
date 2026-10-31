@@ -415,6 +415,16 @@ pub trait Memory {
         Ok(None)
     }
 
+    /// The delegate type a `newobj` on `ctor` makes, when `ctor` is a delegate's constructor
+    /// (`Func<T, bool>::.ctor(object, native int)`): the runtime provides its body, and C#
+    /// calls it only with an object and an `ldftn` (or `ldvirtftn`). The interpreter then makes
+    /// the delegate **in its own heap** over the method that function pointer names, and
+    /// invokes it by interpreting that method (2026-10-31). `None` for any other constructor;
+    /// only the implementation can see the base chain.
+    fn delegate_type(&mut self, _ctor: MethodId, _inst: &Instantiation) -> Result<Option<TypeId>, Self::Error> {
+        Ok(None)
+    }
+
     /// The type of a single-dimensional, zero-based array of `element`, for `newarr` --
     /// what `isinst`, `castclass` and a dispatch on the new array ask about. `None` is the
     /// implementation declining, and the `newarr` stays refused.

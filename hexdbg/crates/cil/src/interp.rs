@@ -18,7 +18,7 @@
 
 use crate::memory::{ArrayOp, Body, Delegate, Entered, FieldId, HandlerKind, JitIntrinsic, Made, Memory, MethodId, Resolved, Shape, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
-use crate::value::{Instantiation, ManagedPtr, Ref, Value};
+use crate::value::{FunctionPointer, Instantiation, ManagedPtr, Ref, Value};
 
 /// What the interpreter is allowed to spend before it gives up.
 ///
@@ -74,12 +74,18 @@ enum Built {
     /// A value type boxed by this evaluation: `ty` is the value's type, and the box has
     /// reference identity, so `unbox` and a call on the box reach this one cell.
     Box { ty: TypeId, value: Value },
+    /// A delegate interpreted code made (`ldftn`/`ldvirtftn`, then `newobj` of a delegate
+    /// type, 2026-10-31): `ty` is the delegate type, `target` the object it was closed over
+    /// (null for a static method), `function` the method `Invoke` interprets. It has identity
+    /// like every allocation -- two `newobj`s are two delegates, as in the CLR -- no fields a
+    /// body can read, and it is never handed to the program.
+    Delegate { ty: TypeId, target: Value, function: FunctionPointer },
 }
 
 impl Built {
     fn ty(&self) -> TypeId {
         match self {
-            Built::Object { ty, .. } | Built::Array { ty, .. } | Built::Box { ty, .. } => *ty,
+            Built::Object { ty, .. } | Built::Array { ty, .. } | Built::Box { ty, .. } | Built::Delegate { ty, .. } => *ty,
         }
     }
 }
@@ -249,6 +255,16 @@ const ARITHMETIC: &str = "System.ArithmeticException";
 /// `Unsafe.Add` past the end do, and in the program a read through either is undefined --
 /// whatever lies past the array's data -- so it is refused, never answered and never
 /// reported as an `IndexOutOfRangeException` the program would not have thrown.
+/// A field of a delegate the interpretation made: its target and method are bound by the
+/// runtime's constructor, which this interpreter stood in for, so there is no `_target` or
+/// `_methodPtr` to read -- and reading one would be reading the runtime's layout, not a value.
+fn delegate_fields<E>() -> ExecError<E> {
+    ExecError::Refused(
+        "reading a field of a delegate this evaluation made: its target and method are the interpreter's own, not fields the runtime laid out"
+            .to_string(),
+    )
+}
+
 fn past_the_end<E>() -> ExecError<E> {
     ExecError::Refused(
         "reading or writing through a pointer past the end of an array (what 'GetArrayDataReference' gives for an empty array, or 'Unsafe.Add' moved beyond its last element), which the program never does either: what lies there is not an element"
@@ -423,7 +439,7 @@ impl Interpreter {
         match value {
             Value::Built(h) => match self.heap.get(*h as usize)? {
                 Built::Object { fields, .. } => fields.iter().find(|(f, _)| *f == field).map(|(_, v)| v),
-                Built::Array { .. } | Built::Box { .. } => None,
+                Built::Array { .. } | Built::Box { .. } | Built::Delegate { .. } => None,
             },
             _ => None,
         }
@@ -435,7 +451,7 @@ impl Interpreter {
         match value {
             Value::Built(h) => match self.heap.get(*h as usize)? {
                 Built::Object { fields, .. } => Some(fields),
-                Built::Array { .. } | Built::Box { .. } => None,
+                Built::Array { .. } | Built::Box { .. } | Built::Delegate { .. } => None,
             },
             _ => None,
         }
@@ -457,7 +473,7 @@ impl Interpreter {
         match value {
             Value::Built(h) => match self.heap.get(*h as usize)? {
                 Built::Array { items, .. } => Some(items),
-                Built::Object { .. } | Built::Box { .. } => None,
+                Built::Object { .. } | Built::Box { .. } | Built::Delegate { .. } => None,
             },
             _ => None,
         }
@@ -471,7 +487,7 @@ impl Interpreter {
         let size = match &built {
             Built::Object { fields, .. } => fields.len(),
             Built::Array { items, .. } => items.len(),
-            Built::Box { .. } => 1,
+            Built::Box { .. } | Built::Delegate { .. } => 1,
         } as u64;
         if self.heap_values + size > self.budget.heap_values {
             return Err(ExecError::Budget("heap"));
@@ -502,6 +518,7 @@ impl Interpreter {
                     .ok_or_else(|| ExecError::Invalid("reading a field the boxed value does not have".to_string())),
                 other => Ok(other.clone()),
             },
+            Some(Built::Delegate { .. }) => Err(delegate_fields()),
             None => Err(ExecError::Invalid(format!("built object {h} does not exist"))),
         }
     }
@@ -522,6 +539,7 @@ impl Interpreter {
                 }
                 Ok(())
             }
+            Some(Built::Delegate { .. }) => Err(delegate_fields()),
             None => Err(ExecError::Invalid(format!("built object {h} does not exist"))),
         }
     }
@@ -529,7 +547,7 @@ impl Interpreter {
     fn built_items<E>(&self, h: u32) -> Exec<&Vec<Value>, E> {
         match self.built(h)? {
             Built::Array { items, .. } => Ok(items),
-            Built::Object { .. } | Built::Box { .. } => Err(ExecError::Invalid("an element access on an object that is not an array".to_string())),
+            Built::Object { .. } | Built::Box { .. } | Built::Delegate { .. } => Err(ExecError::Invalid("an element access on an object that is not an array".to_string())),
         }
     }
 
@@ -1231,6 +1249,33 @@ impl Interpreter {
                     }
                 }
                 Instr::NewObj(token) => self.new_object(memory, token)?,
+                // A method's entry point, for the delegate constructor that follows. The
+                // interpreter has no entry point to give, so it keeps the method itself.
+                Instr::LdFtn(token) => {
+                    let (method, instantiation) = self.method(memory, token)?;
+                    self.push(Value::Function(Box::new(FunctionPointer { method, instantiation })));
+                }
+                // The same, dispatched on the object first (III.4.18): the override the
+                // object's runtime type provides, as `callvirt` would reach.
+                Instr::LdVirtFtn(token) => {
+                    let (method, instantiation) = self.method(memory, token)?;
+                    let receiver = self.pop()?;
+                    let (method, instantiation) = match receiver {
+                        Value::Obj(r) if r.is_null() => return Err(self.null_reference("ldvirtftn on")),
+                        Value::Obj(r) => memory.virtual_target(method, r, &instantiation).map_err(ExecError::Memory)?,
+                        Value::Built(h) => {
+                            let ty = self.built(h)?.ty();
+                            memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?
+                        }
+                        other => {
+                            return Err(ExecError::Unsupported(format!(
+                                "ldvirtftn on {} is not implemented",
+                                other.kind().describe()
+                            )))
+                        }
+                    };
+                    self.push(Value::Function(Box::new(FunctionPointer { method, instantiation })));
+                }
                 // The same rule, named for what it is: `new char[] { ' ', '.' }` in an
                 // extension method's body is an allocation as much as `new Foo()` is, and
                 // "an opcode this interpreter does not implement" would say it was
@@ -1897,6 +1942,14 @@ impl Interpreter {
             ));
         }
         let receiver = popped.remove(0);
+        // A delegate interpreted code made: its method is interpreted here, with the
+        // arguments exactly as they are -- a box stays the box its method may mutate.
+        if let Value::Built(h) = receiver {
+            if let Some(Built::Delegate { target, function, .. }) = self.heap.get(h as usize) {
+                let (target, function) = (target.clone(), function.clone());
+                return self.invoke_built_delegate(memory, target, function, popped, returns_value);
+            }
+        }
         let delegate = match receiver {
             Value::Lambda(index) => Delegate::Expression(index),
             Value::Obj(r) if r.is_null() => return Err(self.null_reference("invoking")),
@@ -2488,6 +2541,9 @@ impl Interpreter {
         // answer. See `Body::placeholder`. The implementation may run the placeholder itself
         // in the debuggee instead (`Memory::placeholder_call`), where the JIT compiled what
         // this IL only stands in for; otherwise it is refused as it always was.
+        if body.placeholder.is_some() || body.il.is_empty() {
+            self.escaping_delegate(memory, method, &arguments)?;
+        }
         if let Some(refusal) = &body.placeholder {
             if let Some(made) = memory.placeholder_call(method, &instantiation, &outward(&arguments), refusal).map_err(ExecError::Memory)? {
                 return self.made(memory, made);
@@ -2564,6 +2620,9 @@ impl Interpreter {
     /// stands.
     fn new_object<M: Memory>(&mut self, memory: &mut M, token: Token) -> Exec<(), M::Error> {
         let (ctor, instantiation) = self.method(memory, token)?;
+        if let Some(ty) = memory.delegate_type(ctor, &instantiation).map_err(ExecError::Memory)? {
+            return self.new_delegate(memory, ty);
+        }
         let Some(ty) = memory.constructed_value_type(ctor, &instantiation).map_err(ExecError::Memory)? else {
             return self.new_class_object(memory, ctor, instantiation);
         };
@@ -2591,6 +2650,110 @@ impl Interpreter {
         self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true)?;
         let built = self.deref(memory, &this)?;
         self.push(built);
+        Ok(())
+    }
+
+    /// `newobj` of a delegate type over `ldftn`/`ldvirtftn` (2026-10-31): the delegate is made
+    /// in this interpreter's heap, as every object interpreted code builds is, over the method
+    /// the function pointer names and the object under it. What C# compiles a lambda that
+    /// captures, a method group and LINQ's own predicate combining to. A native int the
+    /// interpreter did not push with `ldftn` names no method it can run, and is refused.
+    fn new_delegate<M: Memory>(&mut self, memory: &mut M, ty: TypeId) -> Exec<(), M::Error> {
+        let function = self.pop()?;
+        let target = self.pop()?;
+        let Value::Function(function) = function else {
+            let name = memory.describe_type(ty);
+            return Err(ExecError::Unsupported(format!(
+                "constructing a '{name}' from {}, not from a method this evaluation's ldftn named, is not implemented",
+                function.kind().describe()
+            )));
+        };
+        match target {
+            Value::Obj(_) | Value::Built(_) | Value::Str(_) => {}
+            other => {
+                return Err(ExecError::Invalid(format!(
+                    "a delegate's target must be an object reference, not {}",
+                    other.kind().describe()
+                )))
+            }
+        }
+        let delegate = self.allocate(Built::Delegate { ty, target, function: *function })?;
+        self.push(delegate);
+        Ok(())
+    }
+
+    /// `Invoke` on a delegate this interpretation made: its method, interpreted, with the
+    /// target first where the method takes one more argument than `Invoke` (an instance
+    /// method, or a static closed over its first argument), and without it where it takes
+    /// exactly `Invoke`'s (a static method over a null target) -- the CLR's two shapes of a
+    /// delegate a `newobj` makes. A value type's method closed over a box takes a pointer into
+    /// the box as `this`, as a call on the box does.
+    fn invoke_built_delegate<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        target: Value,
+        function: FunctionPointer,
+        popped: Vec<Value>,
+        returns_value: bool,
+    ) -> Exec<Option<Value>, M::Error> {
+        let FunctionPointer { method, instantiation } = function;
+        let takes = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?.arguments.len();
+        let mut arguments = Vec::with_capacity(takes);
+        if takes == popped.len() + 1 {
+            let this = match target {
+                Value::Built(h) if matches!(self.heap.get(h as usize), Some(Built::Box { .. })) && memory.takes_this_by_reference(method).map_err(ExecError::Memory)? => {
+                    Value::ByRef(ManagedPtr::BuiltBox { obj: h })
+                }
+                Value::Obj(r) if !r.is_null() => {
+                    let ty = memory.type_of(r).map_err(ExecError::Memory)?;
+                    if memory.is_value_type(ty).map_err(ExecError::Memory)? && memory.takes_this_by_reference(method).map_err(ExecError::Memory)? {
+                        Value::ByRef(ManagedPtr::Unboxed { obj: r })
+                    } else {
+                        Value::Obj(r)
+                    }
+                }
+                other => other,
+            };
+            arguments.push(this);
+        } else if takes == popped.len() {
+            if !matches!(target, Value::Obj(r) if r.is_null()) {
+                let name = memory.describe(method);
+                return Err(ExecError::Unsupported(format!(
+                    "invoking a delegate over '{name}' that does not pass its target to the method (an open instance delegate) is not implemented"
+                )));
+            }
+        } else {
+            let name = memory.describe(method);
+            return Err(ExecError::Invalid(format!(
+                "a delegate over '{name}', which takes {takes} argument(s), invoked with {}",
+                popped.len()
+            )));
+        }
+        arguments.extend(popped);
+        let asked = self.dereferenced(memory, &arguments)?;
+        let value = self.invoke_with(memory, method, instantiation, arguments, false, asked, None, true)?;
+        Ok(if returns_value { value } else { None })
+    }
+
+    /// A delegate this interpretation made, or a function pointer, among the arguments of a
+    /// call about to be made **in the program** (a method with no IL, a placeholder run
+    /// itself): refused by name. Neither exists anywhere in the program, and the delegate's
+    /// method may be interpreted code the program never compiled.
+    fn escaping_delegate<M: Memory>(&self, memory: &mut M, method: MethodId, arguments: &[Value]) -> Exec<(), M::Error> {
+        for a in arguments {
+            let what = match a {
+                Value::Built(h) => match self.heap.get(*h as usize) {
+                    Some(Built::Delegate { ty, .. }) => format!("a '{}' this evaluation made", memory.describe_type(*ty)),
+                    _ => continue,
+                },
+                Value::Function(_) => "a function pointer from this evaluation's ldftn".to_string(),
+                _ => continue,
+            };
+            let name = memory.describe(method);
+            return Err(ExecError::Refused(format!(
+                "'{name}' would be run in the program and handed {what}, a delegate that exists only in this evaluation and is never handed to the program"
+            )));
+        }
         Ok(())
     }
 
@@ -2925,8 +3088,11 @@ impl Interpreter {
                     ))
                 }
             },
-            (Value::Built(_), Value::Obj(_) | Value::Str(_))
-            | (Value::Obj(_) | Value::Str(_), Value::Built(_)) => match (how, unsigned) {
+            // A lambda the expression wrote is an object made before this interpretation began
+            // (or never made anywhere), so an allocation of ours -- a delegate interpreted code
+            // made, most often -- is never it: the (d) rule's other half.
+            (Value::Built(_), Value::Obj(_) | Value::Str(_) | Value::Lambda(_))
+            | (Value::Obj(_) | Value::Str(_) | Value::Lambda(_), Value::Built(_)) => match (how, unsigned) {
                 (Comparison::Equal, _) => false,
                 (Comparison::Greater, true) => true,
                 _ => {

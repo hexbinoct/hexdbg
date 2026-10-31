@@ -1716,6 +1716,166 @@ fn is_address_less_than_orders_two_elements_of_one_array_by_index() {
     assert!(arena.call_outs.is_empty());
 }
 
+// ---------------------------------------------------- delegates interpreted code makes
+//
+// `ldftn`/`ldvirtftn` and `newobj` of a delegate type (2026-10-31): the delegate is made in the
+// interpreter's own heap over the method the function pointer names, `Invoke` on it interprets
+// that method, and it never reaches the program. What a capturing lambda, a method group and
+// LINQ's own `CombinePredicates` and `EnumerableSorter.QuickSort` compile to.
+
+const DELEGATE: TypeId = TypeId(20);
+
+/// `class_arena()` plus: an instance method `10` of the class (`f1 + x`), a static `12` (`x *
+/// 3`), a delegate type whose runtime-provided constructor is `11` (token `0x0A000011`), its
+/// `Invoke(int)` (token `0x0A000012`), and `ldftn` tokens `0x0600000A`/`0x0600000C`.
+fn delegate_arena() -> Arena {
+    let mut arena = class_arena();
+    // closure method: ldarg.0; ldfld f1; ldarg.1; add; ret
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.extend_from_slice(&[0x03, 0x58, 0x2A]);
+    arena.define(MethodId(10), Body { arguments: vec![TypeId(0); 2], ..body(il, 0) });
+    arena.map_token(Token(0x0600_000A), Resolved::Method(MethodId(10)));
+    // static: ldarg.0; ldc.i4.3; mul; ret
+    arena.define(MethodId(12), Body { arguments: vec![TypeId(0)], ..body(vec![0x02, 0x19, 0x5A, 0x2A], 0) });
+    arena.map_token(Token(0x0600_000C), Resolved::Method(MethodId(12)));
+    // The delegate's constructor: (this, object, native int), no IL -- the runtime's.
+    arena.define(MethodId(11), Body { arguments: vec![TypeId(0); 3], ..body(vec![], 0) });
+    arena.delegate_ctors.insert(MethodId(11), DELEGATE);
+    arena.map_token(Token(0x0A00_0011), Resolved::Method(MethodId(11)));
+    arena.map_token(Token(0x0A00_0012), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
+    arena
+}
+
+/// `ldftn <method>; newobj <delegate ctor>`, after whatever pushed the target.
+fn make_delegate(il: &mut Vec<u8>, method: u32) {
+    tok(il, &[0xFE, 0x06], method);
+    tok(il, &[0x73], 0x0A00_0011);
+}
+
+/// A delegate closed over an object the evaluation built (the closure a capturing lambda
+/// compiles to), and one over a static method with a null target: `Invoke` interprets the
+/// method -- the target as `this` for the first, nothing for the second -- and nothing is
+/// asked of the program or of the expression's own lambdas.
+#[test]
+fn a_delegate_interpreted_code_makes_is_invoked_by_interpreting_its_method() {
+    let mut arena = delegate_arena();
+    // ldc.i4.s 40; newobj Class(int); ldftn closure; newobj D; ldc.i4.2; callvirt Invoke; ret
+    let mut il = vec![0x1F, 40];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    make_delegate(&mut il, 0x0600_000A);
+    il.push(0x18);
+    tok(&mut il, &[0x6F], 0x0A00_0012);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(42))));
+    // ldnull; ldftn static; newobj D; ldc.i4.5; callvirt Invoke; ret
+    let mut il = vec![0x14];
+    make_delegate(&mut il, 0x0600_000C);
+    il.push(0x1B);
+    tok(&mut il, &[0x6F], 0x0A00_0012);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(15))));
+    assert!(arena.call_outs.is_empty() && arena.delegate_invocations.is_empty() && arena.placeholder_calls.is_empty());
+}
+
+/// `ldvirtftn` dispatches on the object's runtime type before the delegate is made, as
+/// III.4.18 says: the override, not the declaration the token names.
+#[test]
+fn ldvirtftn_takes_the_override_the_built_object_provides() {
+    let mut arena = delegate_arena();
+    // base: ldc.i4.1; ret -- override: ldc.i4.2; ret
+    arena.define(MethodId(13), Body { arguments: vec![TypeId(0)], ..body(vec![0x17, 0x2A], 0) });
+    arena.define(MethodId(14), Body { arguments: vec![TypeId(0)], ..body(vec![0x18, 0x2A], 0) });
+    arena.map_token(Token(0x0A00_000D), Resolved::Method(MethodId(13)));
+    arena.overrides.insert((MethodId(13), CLASS), MethodId(14));
+    arena.map_token(Token(0x0A00_0013), Resolved::DelegateInvoke { arguments: 1, returns_value: true });
+    // ldc.i4.0; newobj Class(int); dup; ldvirtftn base; newobj D; callvirt Invoke(); ret
+    let mut il = vec![0x16];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.push(0x25);
+    tok(&mut il, &[0xFE, 0x07], 0x0A00_000D);
+    tok(&mut il, &[0x73], 0x0A00_0011);
+    tok(&mut il, &[0x6F], 0x0A00_0013);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(2))));
+    // ldnull; ldvirtftn base -- the program's NullReferenceException
+    let mut il = vec![0x14];
+    tok(&mut il, &[0xFE, 0x07], 0x0A00_000D);
+    il.extend_from_slice(&[0x26, 0x16, 0x2A]);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("NullReferenceException"), "{err}");
+}
+
+/// A delegate interpreted code made is an object of this evaluation's heap: two `newobj`s are
+/// two delegates and one is itself (the CLR's `ceq` on two references, exactly), and none is a
+/// lambda the expression wrote -- that lambda was never made by this interpretation.
+#[test]
+fn a_delegate_interpreted_code_makes_is_compared_by_identity() {
+    let mut arena = delegate_arena();
+    // ldnull; ldftn; newobj D; stloc.0; ldloc.0; ldloc.0; ceq; ret
+    let mut il = vec![0x14];
+    make_delegate(&mut il, 0x0600_000C);
+    il.extend_from_slice(&[0x0A, 0x06, 0x06, 0xFE, 0x01, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(1))));
+    // two of them: ldnull; ldftn; newobj; ldnull; ldftn; newobj; ceq; ret
+    let mut il = vec![0x14];
+    make_delegate(&mut il, 0x0600_000C);
+    il.push(0x14);
+    make_delegate(&mut il, 0x0600_000C);
+    il.extend_from_slice(&[0xFE, 0x01, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(0))));
+    // against the expression's lambda, in both orders: ceq 0, cgt.un 1
+    for (lambda_first, compare) in [(false, [0xFE, 0x01]), (true, [0xFE, 0x01]), (false, [0xFE, 0x03])] {
+        let mut il = Vec::new();
+        if lambda_first {
+            il.push(0x02);
+        }
+        il.push(0x14);
+        make_delegate(&mut il, 0x0600_000C);
+        if !lambda_first {
+            il.push(0x02);
+        }
+        il.extend_from_slice(&compare);
+        il.push(0x2A);
+        let expected = if compare[1] == 0x01 { 0 } else { 1 };
+        assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Lambda(0)]), Ok(Some(Value::I32(expected))), "lambda first: {lambda_first}");
+    }
+}
+
+/// It is never handed to the program: a method with no IL body (a func-eval) or a placeholder
+/// run itself would be given an object only this evaluation has, so the call is refused by
+/// name before anything is asked of the program; and it has no fields a body could read.
+#[test]
+fn a_delegate_interpreted_code_makes_is_never_handed_to_the_program() {
+    let mut arena = delegate_arena();
+    arena.call_out_results.push(Value::I32(1));
+    arena.define(MethodId(15), Body { arguments: vec![TypeId(0)], ..body(vec![], 0) });
+    arena.map_token(Token(0x0A00_000F), Resolved::Method(MethodId(15)));
+    let mut placeholder = body(vec![0x14, 0x7A], 0);
+    placeholder.arguments = vec![TypeId(0)];
+    placeholder.placeholder = Some("the IL body of 'P' is a placeholder".to_string());
+    arena.define(MethodId(16), placeholder);
+    arena.map_token(Token(0x0A00_0010), Resolved::Method(MethodId(16)));
+    arena.placeholder_results.push(Made::Returned(Some(Value::I32(1))));
+    for callee in [0x0A00_000F, 0x0A00_0010] {
+        // ldnull; ldftn; newobj D; call <callee>; ret
+        let mut il = vec![0x14];
+        make_delegate(&mut il, 0x0600_000C);
+        tok(&mut il, &[0x28], callee);
+        il.push(0x2A);
+        let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+        assert!(err.contains("a delegate that exists only in this evaluation and is never handed to the program"), "{err}");
+    }
+    assert!(arena.call_outs.is_empty() && arena.placeholder_calls.is_empty());
+    // ldnull; ldftn; newobj D; ldfld f1; ret
+    let mut il = vec![0x14];
+    make_delegate(&mut il, 0x0600_000C);
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("reading a field of a delegate this evaluation made"), "{err}");
+}
+
 // ------------------------------------------------------------------ exception clauses
 
 fn region(kind: HandlerKind, try_offset: u32, try_length: u32, handler_offset: u32, handler_length: u32) -> ExceptionRegion {

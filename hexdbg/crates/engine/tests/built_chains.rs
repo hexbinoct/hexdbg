@@ -310,10 +310,58 @@ fn an_order_by_s_key_selector_is_never_the_program_s_identity_delegate() {
                 ("people.OrderBy(p => p.Age).ElementAt(1).Name", "\"Ann\"", "string"),
             ],
         );
-        for expression in ["nums.OrderBy(n => n).Max()", "nums.OrderBy(n => n).Sum()", "people.OrderBy(p => p.Age).Sum(p => p.Age)"] {
+    }
+}
+
+/// A delegate interpreted code makes (`ldftn`, then `newobj` of a delegate type; 2026-10-31):
+/// built in the interpreter's heap and invoked by interpreting its method. `OrderBy(..)`'s full
+/// sort makes a `Comparison<int>` over the sorter's own `CompareAnyKeys` in
+/// `EnumerableSorter.QuickSort` for `Span<int>.Sort`; a second `Where` (or `Select`) combines
+/// the two lambdas into a closure LINQ's `Utilities.CombinePredicates` makes. Every value is the
+/// .NET 10.0.13 runtime's, from a scratch program over the corpus values. What still refuses,
+/// refuses at its own wall, by name.
+#[test]
+fn a_delegate_interpreted_code_makes_is_invoked_in_the_interpreter() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(
+            mode,
+            &[
+                ("nums.OrderBy(n => n).Max()", "9", "int"),
+                ("nums.OrderBy(n => n).Min()", "1", "int"),
+                ("nums.OrderBy(n => n).Sum()", "25", "int"),
+                ("nums.OrderBy(n => n).Average()", "5", "double"),
+                ("nums.OrderBy(n => n).Count(n => n > 3)", "3", "int"),
+                ("nums.OrderBy(n => n).Sum(n => n * 2)", "50", "int"),
+                ("nums.OrderBy(n => n).ToList()[1]", "3", "int"),
+                ("nums.OrderBy(n => n).ToArray().Length", "5", "int"),
+                ("nums.OrderBy(n => n).Aggregate((a, b) => a * 10 + b)", "13579", "int"),
+                ("nums.OrderByDescending(n => n).Sum()", "25", "int"),
+                ("nums.OrderBy(n => n % 3).ThenBy(n => n).Last()", "5", "int"),
+                ("people.OrderBy(p => p.Age).Sum(p => p.Age)", "102", "int"),
+                ("prices.OrderBy(p => p).Sum()", "13.75", "decimal"),
+                ("ratios.OrderBy(r => r).Max()", "2.25", "double"),
+                ("bigs.OrderBy(b => b).Min()", "5", "long"),
+                ("nums.Where(n => n > 2).Where(n => n < 9).Count()", "3", "int"),
+                ("nums.Where(n => n > 2).Where(n => n < 9).Sum()", "15", "int"),
+                ("people.Where(p => p.Age > 30).Where(p => p.Home.City == \"Oslo\").Count()", "2", "int"),
+                ("Spans.Some.Where(n => n > 4).Where(n => n < 15).Sum()", "8", "int"),
+                ("nums.Select(n => n * 2).Select(n => n + 1).Sum()", "55", "int"),
+            ],
+        );
+        // A lambda that throws inside the combined predicate is the program's throw.
+        let expression = "nums.Where(n => n > 2).Where(n => 10 / (n - 5) > 0).Count()";
+        let threw = "System.DivideByZeroException";
+        assert_eq!(stop.answer(expression), Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())), "{mode}");
+        // Not these walls: each stops at its own, by name.
+        for (expression, wall) in [
+            ("nums.Where(n => n > 3).ToList()", "'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"),
+            ("nums.OrderBy(n => n).Distinct().Count()", "RuntimeHelpers.GetMethodTable"),
+            ("nums.OrderBy(n => n).ToList()", "this evaluation built and the program does not have"),
+        ] {
             let err = stop.answer(expression).unwrap_err();
-            assert!(!err.contains("comparing a lambda"), "{expression} under {mode}: {err}");
-            assert!(!err.contains("IsAddressLessThan"), "{expression} under {mode}: {err}");
+            assert!(err.contains(wall), "{expression} under {mode}: {err}");
+            assert!(!err.contains("ldftn"), "{expression} under {mode}: {err}");
         }
     }
 }
