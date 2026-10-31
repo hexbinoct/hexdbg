@@ -5120,6 +5120,47 @@ value. Triaged from a `--dump` of the live run, one class per cause, fingerprint
   `CurrentManagedThreadId`), the mode's contract, `expected`, and its hint under the same
   recorded note.
 
+### The `T?` family (2026-10-31, linux-x64)
+
+EVALUATOR.md section 8, "Built 2026-10-31 ... the `T?` family": a lambda returning a `T?`,
+members of a `T?` parameter, a member after a cast to `T?` or a lifted operator, boxing a `T?`,
+a null answer's type, and two wrong answers fixed on the way (`noneInt.Value` answered 0;
+`object.Equals(noneInt, null)` answered false). Twelve rows appended to `generics`' `evaluate`
+list and eleven to `linq`'s -- no corpus change, no breakpoint moved -- every value checked on
+the .NET 10 runtime. Triaged from a `--dump` of the live run, one class per cause, fingerprinted
+entries only:
+
+- `generics`, **a member after a cast to `T?`** (`((int?)5).HasValue`, `((long?)someInt).Value`):
+  netcoredbg's `NullableType not implemented!`; `gap on netcoredbg`, every pairing.
+- `generics`, **a cast to `object`/an interface of a `T?` the program holds, and `(string)null`**:
+  netcoredbg's `CastExpression not implemented!`; `gap on netcoredbg`. sharpdbg's values agree
+  (7, null) but it types `(object)someInt`, `(object)noneInt` and `(IComparable)someInt` `int?`
+  where hexdbg reads the box's `int` (as for `(object)5`) or the static `object`, and
+  `(string)null` `object` where C#'s static type is `string`; not diffed (no pairing between
+  the two), recorded here.
+- `generics`, **a member of a lifted operator's `T?`** (`(someInt + 1).Value`, `(noneInt +
+  1).HasValue`, `(noneInt + 1).ToString()`): netcoredbg's CS0019 over `int?` and `int`;
+  `gap on netcoredbg`.
+- `generics`, **`noneInt.Value`**: hexdbg and sharpdbg answer the runtime's
+  InvalidOperationException; netcoredbg "does not exist in the current context" (the ROADMAP 4B
+  finding); `gap on netcoredbg`.
+- `generics`, **a `T?` passed to `object`** (`object.Equals(noneInt, null)`,
+  `object.Equals(someInt + 1, 8)`): netcoredbg's bare `error: 0xADDR`; `gap on netcoredbg`. Under
+  the sharpdbg pairing `object.Equals(noneInt, null)` has its own entry: **sharpdbg answers
+  `false`** (it boxes the `Nullable<int>` struct, the defect hexdbg had), the runtime `true`,
+  `gap` on both -- a sharpdbg defect to report upstream.
+- `linq`, **the lambda parse**: netcoredbg refuses every expression with a lambda (`Parameter not
+  implemented!`); `gap on netcoredbg` against sharpdbg (which agrees with every hexdbg value;
+  `people.Find(p => p.Age > 100)`'s null it types `System.__Canon`, the shared generic's
+  canonical type, where hexdbg reads the declared `Linq.Person`), against the always arm, and
+  against the onRequest arm's five rows that build no iterator.
+- `linq`, **the onRequest arm's five iterator rows**, offered at `CurrentManagedThreadId`:
+  `expected` (the mode's contract), the result under one note and the offer's other fields
+  (success, type, message, `presentationHint` `{"lazy": true}`) under another.
+- `linq`, **`maybes.Where(m => m).Count()`**: the compiler's CS0029 on hexdbg (success false),
+  Roslyn's CS0029 and CS1662 on sharpdbg (success true, `error: ...`); netcoredbg's parse;
+  `gap on netcoredbg`.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

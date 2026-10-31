@@ -1,5 +1,21 @@
 {
   "entries": {
+    "000a83f783a79b09": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "0242cc4e875d1cba": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -24,6 +40,30 @@
       "right": "''",
       "verdict": "expected"
     },
+    "06082caf0f812815": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
+    "062ad6b07b315910": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
+    "0786b100b5cfd635": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.type",
+      "right": "'long'",
+      "verdict": "gap"
+    },
     "0800565ec22ae61b": {
       "left": "4 members; only here: System.Runtime.CompilerServices.ITuple.Item",
       "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
@@ -38,6 +78,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].namedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "0d538963a26d0136": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)null.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "0eada69997c8de0b": {
@@ -88,6 +136,22 @@
       "right": "True",
       "verdict": "gap"
     },
+    "14f6194efcc59b7b": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "1668a2b27e39fb9e": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "16a60c7d9322267b": {
       "left": "<absent>",
       "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
@@ -120,12 +184,116 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "18366290499d3673": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "191dad2d27404597": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1a31378314ea138c": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "1a8a6482166f95a5": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "1a8fa32d14bc07ab": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "1afc60db5c81b821": {
       "left": "False",
       "note": "generics, Nullable.Compare(someInt, noneInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): C# infers T = int from the int? arguments by their int (12.6.3) and the runtime answers 1 (checked on .NET 10). hexdbg and sharpdbg both answer 1, int. netcoredbg fails the call with a bare 'error: 0xADDR' on net10.0 and net9.0: it does not call a generic method over Nullable<T> arguments. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "1bf053b79e40581b": {
+      "left": "False",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1c08456c6039ccf7": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1c248442246d3e2a": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
+    "1c2f7a3fde0924f1": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1eda2db5b608c701": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.result",
+      "right": "'8'",
+      "verdict": "gap"
+    },
+    "1f60eda119057035": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.type",
+      "right": "'System.InvalidOperationException'",
+      "verdict": "gap"
+    },
+    "20096ca90871849e": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2118cb9d510f7884": {
+      "left": "'error: 0xADDR'",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "21775401cc4eb6f7": {
@@ -144,6 +312,14 @@
       "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
       "verdict": "gap"
     },
+    "22fab4b2b4e02136": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "23cbac20734182db": {
       "left": "13",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
@@ -160,12 +336,52 @@
       "right": "True",
       "verdict": "gap"
     },
+    "29a1c1529051cf59": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)null.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2a2c57551a25865a": {
+      "left": "False",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2e1135e339823431": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "2f01da4a2a77771e": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "2f9dc8812cdc5a13": {
       "left": "'{Generics.Point}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[7:point].value",
       "right": "'(2,3)'",
+      "verdict": "gap"
+    },
+    "2fd5dae06c39b01f": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "302a7493dc3b47bc": {
@@ -192,6 +408,22 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "31e93f7c408cde94": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "31fb6240b0cb0bfb": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.type",
+      "right": "'object'",
+      "verdict": "gap"
+    },
     "32110a3b0eba95f8": {
       "left": "<absent>",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
@@ -216,6 +448,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "363ab633db9753bd": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "366e6839abb15f11": {
       "left": "'{System.ValueTuple<int, string>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -224,12 +464,28 @@
       "right": "'(10, ten)'",
       "verdict": "gap"
     },
+    "36aa3f63377cc8a1": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "370e43f1e799ce2d": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.(long?)noneInt.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "37395ed1f59d4a0f": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.success",
+      "right": "True",
       "verdict": "gap"
     },
     "375a48b259d06380": {
@@ -246,6 +502,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.(int?)5.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3b3bf3bbc090c643": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
     "3b3dd2e25568f84a": {
@@ -280,6 +544,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3e671d096c379214": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "3e78851a40c46fc3": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -296,6 +568,22 @@
       "right": "'string'",
       "verdict": "gap"
     },
+    "3f0dbb685924e35e": {
+      "left": "<absent>",
+      "note": "object.Equals(noneInt, null), added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): a Nullable<int> with no value passed to object boxes to null (C# 10.2.9, ECMA-335 box of a Nullable<T>), so the .NET 10 runtime answers true. Both arms here are worse: netcoredbg's bare 'error: 0xADDR', and sharpdbg answers false -- it boxes the Nullable<int> struct, the defect hexdbg had until this change (hexdbg answers true). Gap on both; a sharpdbg defect to report upstream.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "3f205c34d95f6169": {
+      "left": "False",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "3f605a0433b66c40": {
       "left": "5",
       "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
@@ -303,6 +591,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[8:named].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "4205cd081e83a137": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "42a8a353868d71ff": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "433cff59e4d800e9": {
       "left": "'{Generics.Point}'",
@@ -328,6 +632,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "47e562173cc97913": {
+      "left": "'error: 0xADDR'",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "48378fc98a1db217": {
       "left": "4 members; only here: Item1, Item2, System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
       "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
@@ -342,6 +654,46 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.(long?)noneInt.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "48aa26f0d5dc2656": {
+      "left": "'error: 0xADDR'",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4a3e3a62ebaf21fe": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "4a52c8be1cf36c0f": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "4a7f9ce68c5e89bb": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.result",
+      "right": "'error: Evaluation threw System.InvalidOperationException'",
+      "verdict": "gap"
+    },
+    "4c32b45b6185a81b": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.type",
+      "right": "'int?'",
       "verdict": "gap"
     },
     "4d0659b98943c975": {
@@ -376,11 +728,35 @@
       "right": "4 members; Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
     },
+    "52595fd97c4cc324": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "5278b75fa468422c": {
       "left": "False",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.(long?)noneInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "52a6a6e86cd50354": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "53cb7e7d6f4af8c0": {
+      "left": "False",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.success",
       "right": "True",
       "verdict": "gap"
     },
@@ -390,6 +766,46 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5464eeb5e261be91": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.result",
+      "right": "'8'",
+      "verdict": "gap"
+    },
+    "54ba039a5a219100": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "55096633582270d5": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "55e5b3cadb911ace": {
+      "left": "'error: 0xADDR'",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5684b1bf76959ed5": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().result",
+      "right": "'\"\"'",
       "verdict": "gap"
     },
     "57471831a68bf61b": {
@@ -408,12 +824,52 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5bf62a1cf6d32122": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "5ee582edde3e1b11": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
+    "5f26ecd50109fc6f": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "5f3bb7657e8ba1e3": {
       "left": "<absent>",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.(long?)noneInt.result",
       "right": "'null'",
+      "verdict": "gap"
+    },
+    "607969ffa3c4ad07": {
+      "left": "False",
+      "note": "object.Equals(noneInt, null), added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): a Nullable<int> with no value passed to object boxes to null (C# 10.2.9, ECMA-335 box of a Nullable<T>), so the .NET 10 runtime answers true. Both arms here are worse: netcoredbg's bare 'error: 0xADDR', and sharpdbg answers false -- it boxes the Nullable<int> struct, the defect hexdbg had until this change (hexdbg answers true). Gap on both; a sharpdbg defect to report upstream.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6167ade7d8af213e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "620189075fc17500": {
@@ -432,6 +888,14 @@
       "right": "\"'point.ToString()' is not evaluated: local 0 has not been written\"",
       "verdict": "gap"
     },
+    "628c38bf4e4d35ca": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "6325b02bc80a95c9": {
       "left": "4",
       "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",
@@ -448,6 +912,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "661acce04a0f9a02": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
     "67fffcfffb40aea5": {
       "left": "<absent>",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
@@ -462,6 +934,38 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).result",
       "right": "\"<not evaluated: this may need the type initializer of 'System.Collections.Generic.Comparer<int>' to run first; expand to run it>\"",
+      "verdict": "gap"
+    },
+    "68caa0985ab6cfc4": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "6918847906fe9a2f": {
+      "left": "False",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6a84ab00ede46eed": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "6ab820f1c1799a48": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().result",
+      "right": "'\"\"'",
       "verdict": "gap"
     },
     "6b6c54507be444ba": {
@@ -488,12 +992,60 @@
       "right": "True",
       "verdict": "gap"
     },
+    "6c834c7189882e16": {
+      "left": "False",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6f177bb1ddecb14f": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
+    "70ea95bd7de61dca": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
+    "711e8c17096c47d5": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "726d2b8a4107492d": {
       "left": "\"error: The name 'named.Name' does not exist in the current context\"",
       "note": "Both arms fail to resolve a named tuple element: the names live in the TupleElementNames custom debug information, which neither reads (sharpdbg does). netcoredbg says the name does not exist; hexdbg names the ValueTuple type and says properties are not evaluated, which is the wrong reason. Gap on both; re-opens when hexdbg resolves tuple names.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.named.Name.message",
       "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Name' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
+    },
+    "7583aa363aca9b39": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
+    "762f277fe77ba606": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().success",
+      "right": "True",
       "verdict": "gap"
     },
     "777aedfac16872fc": {
@@ -512,6 +1064,38 @@
       "right": "'3'",
       "verdict": "gap"
     },
+    "7824db68bc8de5fa": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "7852b0b3f0706db3": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.type",
+      "right": "'System.InvalidOperationException'",
+      "verdict": "gap"
+    },
+    "78847a8d66f8b067": {
+      "left": "False",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "78d433260059fddc": {
+      "left": "False",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "791bafedc2511dff": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
@@ -527,6 +1111,30 @@
       "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
       "right": "1 members; only here: named",
       "verdict": "expected"
+    },
+    "7b28201c927fdcdc": {
+      "left": "<absent>",
+      "note": "object.Equals(noneInt, null), added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): a Nullable<int> with no value passed to object boxes to null (C# 10.2.9, ECMA-335 box of a Nullable<T>), so the .NET 10 runtime answers true. Both arms here are worse: netcoredbg's bare 'error: 0xADDR', and sharpdbg answers false -- it boxes the Nullable<int> struct, the defect hexdbg had until this change (hexdbg answers true). Gap on both; a sharpdbg defect to report upstream.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
+    "7b3eadc7adcc8270": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7c172d8d8244759f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "7cb23185eabce985": {
       "left": "False",
@@ -584,11 +1192,51 @@
       "right": "\"error: Cannot convert type 'int?' to 'bool?'\"",
       "verdict": "gap"
     },
+    "8204a76defa8b13a": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "8205894ed8a61128": {
       "left": "False",
       "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "82b2ab82b755a0be": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "84f9d8251fd271dd": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "851f82eb0d086ea2": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "85b712892c7a4acc": {
+      "left": "False",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).success",
       "right": "True",
       "verdict": "gap"
     },
@@ -598,6 +1246,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
       "right": "4 members; Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Length",
+      "verdict": "gap"
+    },
+    "87484b905ad90ccd": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "87e641b432a206aa": {
@@ -616,12 +1272,36 @@
       "right": "''",
       "verdict": "gap"
     },
+    "88e28620de540e4a": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "89e01890a5f3b044": {
       "left": "\"error: The name 'noneInt.HasValue' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8a61019e2a9f82fc": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.type",
+      "right": "'object'",
+      "verdict": "gap"
+    },
+    "8a6e12fb15a65043": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "8a74e6740001babb": {
@@ -656,12 +1336,36 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8dee2d09f21e0bae": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "8e1725c754c6475f": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "8f610322c1d6b542": {
       "left": "<absent>",
       "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "9157b22311743e1b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "9199229ea7a875c4": {
@@ -688,6 +1392,14 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "94136e762bafcef8": {
+      "left": "\"error: The name 'noneInt.Value' does not exist in the current context\"",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "956d6709a6e39950": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
@@ -702,6 +1414,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Nullable.Compare(someInt, noneInt).result",
       "right": "'1'",
+      "verdict": "gap"
+    },
+    "988a602e0775e870": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.result",
+      "right": "'true'",
       "verdict": "gap"
     },
     "98fea90620fcd3cf": {
@@ -720,6 +1440,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9c6410b5352012b0": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
+    "9d43b1fa4ab26e9d": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -728,12 +1464,36 @@
       "right": "True",
       "verdict": "expected"
     },
+    "9eee74c07bd956d8": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
+    "9f8fea6532071290": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "a2745cbda663fb0b": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].children[4:System.Runtime.CompilerServices.ITuple.Item].children[18:Data].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "a33227f4bc555fd5": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "a4beaa3baf495bd1": {
@@ -760,12 +1520,36 @@
       "right": "True",
       "verdict": "gap"
     },
+    "a664abf314abfe5b": {
+      "left": "False",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "a67f767136447e9b": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.(bool?)someInt.message",
       "right": "\"Cannot convert type 'int?' to 'bool?'\"",
+      "verdict": "gap"
+    },
+    "a7317b9e9bb3aabd": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "a77b79e8c45d56d4": {
+      "left": "False",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.success",
+      "right": "True",
       "verdict": "gap"
     },
     "a7d7b702ae5f787c": {
@@ -776,12 +1560,44 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a8a9b2cf3b0cdfbf": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
     "a92e59bcffde9a28": {
       "left": "<absent>",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.point.ToString().message",
       "right": "\"'point.ToString()' is not evaluated: local 0 has not been written; and 'Generics.Point.ToString', the call it was reached from, cannot be made in the program in its place: its receiver is a struct the program holds in place, which no handle holds across the call\"",
+      "verdict": "gap"
+    },
+    "ac4f6ad40c13da89": {
+      "left": "False",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ac7a88685fba4c01": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "ad54818f16a67181": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.type",
+      "right": "'string'",
       "verdict": "gap"
     },
     "ad68b0e7c9cd05aa": {
@@ -792,12 +1608,36 @@
       "right": "'(2,3)'",
       "verdict": "gap"
     },
+    "af983fbc4f06a319": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "afd06e0e0088f384": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "b032571b686cc390": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.someInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "b06c159973809041": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.result",
+      "right": "'null'",
       "verdict": "gap"
     },
     "b1381216e7f915ef": {
@@ -808,12 +1648,52 @@
       "right": "True",
       "verdict": "gap"
     },
+    "b2c40588083bee19": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b388b676a371661d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b4729bf290778fc8": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.type",
+      "right": "'object'",
+      "verdict": "gap"
+    },
     "b475e1f913b75acb": {
       "left": "False",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.(long?)noneInt.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "b47e2ddd393b6c45": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)null.type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
+    "b47ea89d49f23b90": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "b48bd5ce03e55b5c": {
@@ -848,6 +1728,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "b849a53149f4cf9d": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "b87b9e997c58d088": {
       "left": "\"error: The name 'named.Where.Y' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -870,6 +1758,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.message",
       "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Where' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
+    },
+    "bb3221f6dafd39c8": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().success",
+      "right": "True",
       "verdict": "gap"
     },
     "bc31dd9402af7b54": {
@@ -896,12 +1792,52 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "be6cf49cc7c10a95": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.result",
+      "right": "\"'noneInt.Value' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
+    },
+    "be93425fda1c9099": {
+      "left": "'error: 0xADDR'",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "bf620784e9a1bc9b": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "bfaed14b0c9858a6": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.result",
+      "right": "'8'",
+      "verdict": "gap"
+    },
+    "c1774fbf6f6f235c": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.type",
+      "right": "'long'",
+      "verdict": "gap"
+    },
+    "c1b55542c26b29c3": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.result",
+      "right": "'7'",
       "verdict": "gap"
     },
     "c23e115e3dd022bf": {
@@ -984,12 +1920,28 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "c67ed4669d6954e2": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "c70b3b8209608be1": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "c9432b152e98be5f": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.type",
+      "right": "'long'",
       "verdict": "gap"
     },
     "c9edd5a9bf315c13": {
@@ -1000,12 +1952,44 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
+    "ca0aebba4f788f1d": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)null.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
+    "ca8cb438fe9a9f6a": {
+      "left": "'error: 0xADDR'",
+      "note": "object.Equals(noneInt, null), added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): a Nullable<int> with no value passed to object boxes to null (C# 10.2.9, ECMA-335 box of a Nullable<T>), so the .NET 10 runtime answers true. Both arms here are worse: netcoredbg's bare 'error: 0xADDR', and sharpdbg answers false -- it boxes the Nullable<int> struct, the defect hexdbg had until this change (hexdbg answers true). Gap on both; a sharpdbg defect to report upstream.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "cb54400d775c8716": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.result",
       "right": "'false'",
+      "verdict": "gap"
+    },
+    "cba4ebd14eacb41c": {
+      "left": "<absent>",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
+    "cc2c4d7f93ceedc8": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.success",
+      "right": "True",
       "verdict": "gap"
     },
     "cd1a252f9382a846": {
@@ -1021,6 +2005,14 @@
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.(long?)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ce0eb52d04cd4c00": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.success",
       "right": "True",
       "verdict": "gap"
     },
@@ -1040,6 +2032,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "cefe3855194e6cc3": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "cf49e1e82e3353f5": {
       "left": "'{System.ValueTuple<int, string>}'",
       "note": "A struct's presentation that needs a call, offered (onRequest), newly reached by func-eval's step 5: Generics.Point's ToString override and ValueTuple's need calls the interpreter cannot make alone (an interpolation, a StringBuilder), and since step 5 a struct held in place is passed to the call as its live value, so the row is offered by name like a class's (step 4's class) -- value <not evaluated: this needs a call to 'X.ToString' ...>, the row's one child the value with its presentation made, no namedVariables. Step 4 left these {Ns.Type}, netcoredbg's rendering, because nothing could be made for a struct. The mode's contract: a listing is never a request.",
@@ -1056,12 +2056,28 @@
       "right": "'{(1, one, (2,3))}'",
       "verdict": "gap"
     },
+    "cfc2bd0e3886a951": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.result",
+      "right": "\"'noneInt.Value' threw an exception of type 'System.InvalidOperationException'\"",
+      "verdict": "gap"
+    },
     "d1a13684491f1758": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children[3:System.Runtime.CompilerServices.ITuple.Item].children[18:Data].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "d4379efc8ccfa942": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "d4379fe2292dec0f": {
@@ -1080,6 +2096,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "d70a4b5f6de7b235": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).ToString().result",
+      "right": "'\"\"'",
+      "verdict": "gap"
+    },
     "d73bbd947d2aedf7": {
       "left": "13",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -1096,12 +2120,36 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "d8de7520d72c97ee": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
+    "d90d7b4dec63e6a7": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.((int?)5).HasValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "d97bdad88d7d7e09": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].value",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "d9f7c6ffd9e287cf": {
+      "left": "\"error: The name 'noneInt.Value' does not exist in the current context\"",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "dadbc6a3bad1b9ad": {
@@ -1120,12 +2168,36 @@
       "right": "'false'",
       "verdict": "gap"
     },
+    "db14458fd822fc26": {
+      "left": "<absent>",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(someInt + 1).Value.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "dba761f3cfaca577": {
       "left": "'{System.ValueTuple<int, string, Generics.Point>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].value",
       "right": "'(1, one, (2,3))'",
+      "verdict": "gap"
+    },
+    "dc3f6fa23c5f717e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: NullableType not implemented!'",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "dce8fd453f5c0879": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "df7d351b62a77e36": {
@@ -1184,6 +2256,14 @@
       "right": "'int?'",
       "verdict": "gap"
     },
+    "e25e1b68bb2b3898": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "e295c3498709e84a": {
       "left": "<absent>",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
@@ -1192,11 +2272,43 @@
       "right": "'5'",
       "verdict": "gap"
     },
+    "e2f42f874f80d828": {
+      "left": "False",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "e4ad8cd984a04e82": {
+      "left": "<absent>",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "e4ebedfb8fd0f5dc": {
       "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
       "note": "generics, Nullable.Compare(someInt + 1, someInt) (hexdbg built 2026-10-26, EVALUATOR.md 'passing a T? on to a call'): someInt + 1 is the lifted int? 8 (C# 12.4.8), passed on to Compare<int>(int?, int?); the runtime answers 1 (checked on .NET 10), and so do sharpdbg and hexdbg under funcEval always. netcoredbg refuses with 'error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'', which C# does not say: it has no lifted operators. hexdbg under onRequest offers the row lazily (the comparison reaches Comparer<int>.Default, whose type initializer this mode does not run implicitly; the offer and its hint are the mode's, judged in their own entries). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.Nullable.Compare(someInt + 1, someInt).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e566e01087354308": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "e82fc3b349a6c760": {
+      "left": "\"error: The name 'noneInt.Value' does not exist in the current context\"",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -1216,6 +2328,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "e967f9e203f7fa0b": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
     "e99bb7286be5cbe4": {
       "left": "<absent>",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",
@@ -1224,12 +2344,28 @@
       "right": "'int?'",
       "verdict": "gap"
     },
+    "e9a03cbf6bda54cc": {
+      "left": "False",
+      "note": "A member after a cast to a primitive's T? (((int?)5).HasValue true, ((long?)someInt).Value 7 long), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no nullable type in a cast (SyntaxKindNotImplementedException: NullableType not implemented!); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values (hexdbg walks the member from the Nullable<T> copy the cast computes). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.((long?)someInt).Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "ea717530a1b2005a": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.result",
       "right": "'false'",
+      "verdict": "gap"
+    },
+    "ea9b370ec83c9946": {
+      "left": "False",
+      "note": "A T? passed to object (object.Equals(noneInt, null) true, object.Equals(someInt + 1, 8) true), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): the boxing conversion boxes a null or the T; hexdbg answers the .NET 10 runtime's values in both modes (until this change it boxed noneInt as the Nullable<int> struct and answered false, and refused a computed int? by name). netcoredbg's bare 'error: 0xADDR'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).success",
+      "right": "True",
       "verdict": "gap"
     },
     "ebc0f98a06672b07": {
@@ -1270,6 +2406,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
       "right": "3 members; Item1, Item2, System.Runtime.CompilerServices.ITuple.Length",
+      "verdict": "gap"
+    },
+    "ef87a2fabe2ff8c1": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "f04a6561b408823f": {
+      "left": "False",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.success",
+      "right": "True",
       "verdict": "gap"
     },
     "f04b1de6a91c1548": {
@@ -1328,12 +2480,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "fcdc80609a6bfcd3": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)null.result",
+      "right": "'null'",
+      "verdict": "gap"
+    },
     "fe74584b7dc0f818": {
       "left": "<absent>",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.someInt.HasValue.result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "ffc4990370e1ff5a": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
+      "note": "A member of a lifted operator's T? ((someInt + 1).Value 8, (noneInt + 1).HasValue false, (noneInt + 1).ToString() empty), added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg's CS0019 over int? and int, which C# does not say (it has no lifted operators); sharpdbg and both hexdbg arms answer the .NET 10 runtime's values. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(noneInt + 1).HasValue.message",
+      "right": "<absent>",
       "verdict": "gap"
     }
   },
