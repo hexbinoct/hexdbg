@@ -161,12 +161,19 @@ impl Drop for Dap {
 }
 
 /// What a throw looks like: answered, naming the expression and the type, marked failed.
+/// `declared` is the expression's static type: the `type` reads as Visual Studio's,
+/// `declared {exception}` (the user's decision of 2026-10-31; vsdbg's `int {System.Exception}`
+/// for `Bcd(5,6)`, netcoredbg#239), and the exception's alone where it is `None`.
 #[track_caller]
-fn assert_throw(response: &Value, expression: &str, exception: &str) {
+fn assert_throw(response: &Value, expression: &str, exception: &str, declared: Option<&str>) {
     assert_eq!(response["success"], true, "a throw is an answer, not a refusal: {response}");
     let body = &response["body"];
     assert_eq!(body["result"], format!("'{expression}' threw an exception of type '{exception}'"), "{response}");
-    assert_eq!(body["type"], exception, "{response}");
+    let ty = match declared {
+        Some(declared) => format!("{declared} {{{exception}}}"),
+        None => exception.to_string(),
+    };
+    assert_eq!(body["type"], ty, "{response}");
     assert_eq!(body["presentationHint"]["attributes"], json!(["failedEvaluation"]), "{response}");
     assert!(body["presentationHint"].get("lazy").is_none(), "a throw is not an offer: {response}");
 }
@@ -219,16 +226,16 @@ fn an_expression_that_throws_is_answered_as_a_throw_and_a_refusal_as_a_refusal()
 
     // Interpreted: a getter's body raised.
     let r = dap.evaluate(frame, "Probes.FiveAsLong", "watch");
-    assert_throw(&r, "Probes.FiveAsLong", "System.InvalidCastException");
+    assert_throw(&r, "Probes.FiveAsLong", "System.InvalidCastException", Some("long"));
     // Raised by the interpreter itself, so the program holds no exception object.
     assert_eq!(r["body"]["variablesReference"], 0, "{r}");
-    assert_throw(&dap.evaluate(frame, "Raises.NullLength", "hover"), "Raises.NullLength", "System.NullReferenceException");
-    assert_throw(&dap.evaluate(frame, "Raises.Quotient", "repl"), "Raises.Quotient", "System.DivideByZeroException");
+    assert_throw(&dap.evaluate(frame, "Raises.NullLength", "hover"), "Raises.NullLength", "System.NullReferenceException", Some("int"));
+    assert_throw(&dap.evaluate(frame, "Raises.Quotient", "repl"), "Raises.Quotient", "System.DivideByZeroException", Some("int"));
     // The engine's own reads: what the program's `ldfld`, `ldelem` and `div` would raise.
-    assert_throw(&dap.evaluate(frame, "chain.Next.Next.Name", "watch"), "chain.Next.Next.Name", "System.NullReferenceException");
-    assert_throw(&dap.evaluate(frame, "numbers[9]", "watch"), "numbers[9]", "System.IndexOutOfRangeException");
-    assert_throw(&dap.evaluate(frame, "names[9]", "watch"), "names[9]", "System.ArgumentOutOfRangeException");
-    assert_throw(&dap.evaluate(frame, "numbers[0] / total", "watch"), "numbers[0] / total", "System.DivideByZeroException");
+    assert_throw(&dap.evaluate(frame, "chain.Next.Next.Name", "watch"), "chain.Next.Next.Name", "System.NullReferenceException", Some("string"));
+    assert_throw(&dap.evaluate(frame, "numbers[9]", "watch"), "numbers[9]", "System.IndexOutOfRangeException", Some("int"));
+    assert_throw(&dap.evaluate(frame, "names[9]", "watch"), "names[9]", "System.ArgumentOutOfRangeException", Some("string"));
+    assert_throw(&dap.evaluate(frame, "numbers[0] / total", "watch"), "numbers[0] / total", "System.DivideByZeroException", Some("int"));
 
     // Refusals: a name the frame does not have, a compile error.
     assert_refusal(&dap.evaluate(frame, "nope", "watch"), "does not exist");
@@ -253,7 +260,7 @@ fn a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open() {
     let source = repo_root().join("difftest/corpus/FuncEval/Program.cs");
     let (mut dap, frame) = Dap::launch("FuncEval", "always", vec![json!({ "line": marker_line(&source, "funceval") })]);
     let r = dap.evaluate(frame, "Calls.Throws()", "watch");
-    assert_throw(&r, "Calls.Throws()", "System.DllNotFoundException");
+    assert_throw(&r, "Calls.Throws()", "System.DllNotFoundException", Some("int"));
     let reference = r["body"]["variablesReference"].as_u64().unwrap();
     assert!(reference > 0, "the program's exception object is offered: {r}");
     let children = dap.request("variables", json!({ "variablesReference": reference }));
@@ -261,10 +268,13 @@ fn a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open() {
     let rows = children["body"]["variables"].as_array().unwrap();
     let message = rows.iter().find(|v| v["name"] == "_message").unwrap_or_else(|| panic!("no _message in {children}"));
     assert!(message["value"].as_str().unwrap().contains("Unable to load shared library"), "{message}");
+    // `namedVariables` on the throw's reference, as on any object's (the user's decision of
+    // 2026-10-31): the count of what its expansion lists.
+    assert_eq!(r["body"]["namedVariables"], json!(rows.len()), "{r}");
     // A type initializer that throws (2026-10-26): the program's read raises its
     // `TypeInitializationException`, and so does the answer, opening to it.
     let r = dap.evaluate(frame, "Throws.Value", "watch");
-    assert_throw(&r, "Throws.Value", "System.TypeInitializationException");
+    assert_throw(&r, "Throws.Value", "System.TypeInitializationException", Some("int"));
     let opened = dap.request("variables", json!({ "variablesReference": r["body"]["variablesReference"] }));
     let rows = opened["body"]["variables"].as_array().unwrap_or_else(|| panic!("{opened}"));
     assert!(rows.iter().any(|v| v["name"] == "_innerException" && v["value"].as_str().unwrap_or("").contains("InvalidOperationException")), "{opened}");
@@ -298,9 +308,9 @@ fn an_offer_stays_an_offer_and_taking_it_answers_the_throw() {
     let taken = dap.request("variables", json!({ "variablesReference": offered["body"]["variablesReference"] }));
     let row = &taken["body"]["variables"][0];
     assert_eq!(row["value"], "'Calls.Throws()' threw an exception of type 'System.DllNotFoundException'", "{taken}");
-    assert_eq!(row["type"], "System.DllNotFoundException", "{taken}");
+    assert_eq!(row["type"], "int {System.DllNotFoundException}", "{taken}");
     assert_eq!(row["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{taken}");
-    assert_throw(&dap.evaluate(frame, "Calls.Throws()", "repl"), "Calls.Throws()", "System.DllNotFoundException");
+    assert_throw(&dap.evaluate(frame, "Calls.Throws()", "repl"), "Calls.Throws()", "System.DllNotFoundException", Some("int"));
 }
 
 /// A lambda the expression wrote, whose body throws (2026-10-26): a throw like any other on
@@ -312,7 +322,7 @@ fn a_lambda_whose_body_throws_is_a_throw_on_the_wire() {
     let (mut dap, frame) = Dap::launch("Linq", "onRequest", vec![json!({ "line": marker_line(&source, "linq") })]);
     let expression = "people.FindIndex(p => 1 / (p.Age - p.Age) == 0)";
     let r = dap.evaluate(frame, expression, "watch");
-    assert_throw(&r, expression, "System.DivideByZeroException");
+    assert_throw(&r, expression, "System.DivideByZeroException", Some("int"));
     assert_eq!(r["body"]["variablesReference"], 0, "raised by the evaluation, so no object: {r}");
     assert_refusal(&dap.evaluate(frame, "youngest.Apply(p => p.Age / (p.Age - 27))", "watch"), "the lambda failed inside a try block");
 }
@@ -346,7 +356,7 @@ fn a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire() {
         let rows = rows_of(&mut dap, &getters);
         let refused = named(&rows, "Refused");
         assert_eq!(refused["value"], "'raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException'", "{mode}: {refused}");
-        assert_eq!(refused["type"], "System.InvalidOperationException", "{mode}: {refused}");
+        assert_eq!(refused["type"], "int {System.InvalidOperationException}", "{mode}: {refused}");
         assert_eq!(refused["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{mode}: {refused}");
         let loaded = named(&rows, "Loaded");
         if mode == "onRequest" {

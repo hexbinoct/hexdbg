@@ -128,7 +128,7 @@ fn a_list_the_interpretation_built_is_read_by_the_next_link() {
         if mode == "never" {
             assert!(past.is_err(), "{mode}: {past:?}");
         } else {
-            assert!(matches!(&past, Ok((_, t)) if t == "System.ArgumentOutOfRangeException"), "{mode}: {past:?}");
+            assert!(matches!(&past, Ok((_, t)) if t == "int {System.ArgumentOutOfRangeException}"), "{mode}: {past:?}");
         }
         if mode != "never" {
             // `GetRange` copies with `Array.Copy`, which is made in the program where a mode
@@ -257,6 +257,25 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
 }
 
+/// A throw's `type` (the user's decision of 2026-10-31): Visual Studio's `declared {thrown}`
+/// where the declared type is worked out from declarations -- an instance method of `List<T>`
+/// (`FindIndex` returns `int`, `Exists` `bool`) -- and the exception's alone for a LINQ
+/// extension method or a generic method whose type arguments are inferred (`ConvertAll`),
+/// whose result type is not worked out without binding.
+fn thrown_type(expression: &str, threw: &str) -> String {
+    let declared = if expression.contains(".FindIndex(") {
+        Some("int")
+    } else if expression.contains(".Exists(") {
+        Some("bool")
+    } else {
+        None
+    };
+    match declared {
+        Some(d) => format!("{d} {{{threw}}}"),
+        None => threw.to_string(),
+    }
+}
+
 /// A lambda the expression wrote whose body throws is answered as a throw (2026-10-26,
 /// `EVALUATOR.md` section 8 question 4): the body's `DivideByZeroException` is raised where
 /// the delegate was invoked (`cil::Memory::delegate_threw`, the lifted branch's mechanism),
@@ -279,7 +298,8 @@ fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
         for expression in expressions {
             let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
             assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
-            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+            let ty = thrown_type(expression, threw);
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (ty.as_str(), Some(threw), false, 0), "{expression} under {mode}");
         }
         // The catch rule holds for a lambda's throw: `Person.Apply` catches it.
         let err = stop.answer("youngest.Apply(p => p.Age / (p.Age - 27))").unwrap_err();
@@ -332,7 +352,8 @@ fn a_lambda_body_through_a_null_is_answered_as_a_throw() {
         for expression in throws {
             let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
             assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
-            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+            let ty = thrown_type(expression, threw);
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (ty.as_str(), Some(threw), false, 0), "{expression} under {mode}");
         }
     }
 }

@@ -261,7 +261,10 @@ fn a_property_row_whose_getter_throws_is_answered_as_a_throw() {
         for (name, exception) in [("Refused", "System.InvalidOperationException"), ("Quotient", "System.DivideByZeroException")] {
             let r = row(rows, name);
             assert_eq!(r.value, format!("'raised.Getters.{name}' threw an exception of type '{exception}'"), "{mode}: {r:?}");
-            assert_eq!((r.type_name.as_str(), r.thrown.as_deref(), r.lazy, r.reference), (exception, Some(exception), false, 0), "{mode}: {r:?}");
+            // Visual Studio's `declared {thrown}` (the user's decision of 2026-10-31): the
+            // property's `int`, then the exception.
+            let ty = format!("int {{{exception}}}");
+            assert_eq!((r.type_name.as_str(), r.thrown.as_deref(), r.lazy, r.reference), (ty.as_str(), Some(exception), false, 0), "{mode}: {r:?}");
         }
         // The field rows beside them are untouched.
         assert_eq!(row(rows, "Kept").value, "60", "{mode}");
@@ -302,7 +305,7 @@ fn a_property_row_whose_getter_throws_is_answered_as_a_throw() {
     interpreted(&rows, "always");
     let loaded = row(&rows, "Loaded");
     assert_eq!(loaded.value, "'raised.Getters.Loaded' threw an exception of type 'System.DllNotFoundException'", "{loaded:?}");
-    assert_eq!((loaded.type_name.as_str(), loaded.thrown.as_deref(), loaded.lazy), ("System.DllNotFoundException", Some("System.DllNotFoundException"), false), "{loaded:?}");
+    assert_eq!((loaded.type_name.as_str(), loaded.thrown.as_deref(), loaded.lazy), ("int {System.DllNotFoundException}", Some("System.DllNotFoundException"), false), "{loaded:?}");
     opens_to_the_exception(&s, loaded);
 }
 

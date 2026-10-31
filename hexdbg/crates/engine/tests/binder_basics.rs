@@ -96,6 +96,12 @@ fn threw(expression: &str, exception: &str) -> std::result::Result<(String, Stri
     Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
 }
 
+/// [`threw`] where the expression's declared type is known: the type reads as Visual
+/// Studio's, `declared {exception}` (the user's decision of 2026-10-31).
+fn threw_as(expression: &str, exception: &str, declared: &str) -> std::result::Result<(String, String), String> {
+    Ok((format!("'{expression}' threw an exception of type '{exception}'"), format!("{declared} {{{exception}}}")))
+}
+
 /// Boxing in argument conversion: the same answer in every mode, since nothing is made in the
 /// program -- the box is the interpretation's own.
 fn boxing() -> Vec<Row> {
@@ -242,8 +248,8 @@ fn casts() -> Vec<Row> {
         // A cast that fails at run time is the program's InvalidCastException.
         // A failed cast is the program's InvalidCastException, answered as a throw (EVALUATOR.md
         // section 8 question 4).
-        ("(string)(object)chain", threw("(string)(object)chain", "System.InvalidCastException")),
-        ("(Basics.ILabelled)(object)chain", threw("(Basics.ILabelled)(object)chain", "System.InvalidCastException")),
+        ("(string)(object)chain", threw_as("(string)(object)chain", "System.InvalidCastException", "string")),
+        ("(Basics.ILabelled)(object)chain", threw_as("(Basics.ILabelled)(object)chain", "System.InvalidCastException", "Basics.ILabelled")),
         // One the compiler rejects is its CS0030, in its words: `Node` is sealed and does not
         // implement `ILabelled`; an array implements neither `IDisposable` nor
         // `IEnumerable<long>`; an `int` does not box to `IDisposable`.

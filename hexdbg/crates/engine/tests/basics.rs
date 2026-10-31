@@ -198,7 +198,9 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     let Reply::Evaluate(v) = eval("Basics.Probes.FiveAsLong").unwrap() else { panic!() };
     assert_eq!(v.thrown.as_deref(), Some("System.InvalidCastException"), "unboxing to the wrong type raises: {v:?}");
     assert_eq!(v.value, "'Basics.Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'");
-    assert_eq!((v.type_name.as_str(), v.reference, v.lazy), ("System.InvalidCastException", 0, false));
+    // Typed as Visual Studio types a throw (the user's decision of 2026-10-31): the declared
+    // `long`, then the exception.
+    assert_eq!((v.type_name.as_str(), v.reference, v.lazy), ("long {System.InvalidCastException}", 0, false));
 
     // 4. run to the end.
     engine.request(Request::Continue).unwrap();

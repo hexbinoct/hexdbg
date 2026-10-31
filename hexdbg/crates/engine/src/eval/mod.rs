@@ -234,6 +234,16 @@ pub fn evaluate_target(expr: &str, frame: &FrameInfo, modules: &Modules) -> Resu
     evaluate(expr, frame, modules)
 }
 
+/// The static type of `expr` in C#'s spelling, worked out from declarations without
+/// evaluating it (`binder::static_type_name`), for a throw's `type`: Visual Studio reads one
+/// as `declared {thrown}` (`EVALUATOR.md` section 8 question 4, decided 2026-10-31). `None`
+/// where the declarations do not say it.
+pub fn static_type_name(expr: &str, frame: &FrameInfo, modules: &Modules) -> Option<String> {
+    let parsed = parse(expr);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else { return None };
+    binder::static_type_name(tree, expr, frame, modules)
+}
+
 /// The property a `setExpression` assigns through its setter (section 8 question 10, step
 /// 5): `obj.Name`, `Type.Name`, or a bare `Name` of `this` or of the frame's own type --
 /// where no local or field of that name answers first. `None` for anything else, which is

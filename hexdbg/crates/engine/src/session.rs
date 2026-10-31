@@ -949,16 +949,25 @@ impl Stopped {
     /// threw ...`, as Visual Studio names a row that threw (Roslyn's `ResultProvider`:
     /// `Resources.ExceptionThrown` formatted with the row's full name). For an `evaluate`
     /// the source is the expression itself, so nothing changes there.
+    ///
+    /// The `type` is Visual Studio's, `declared {thrown}` (the user's decision of 2026-10-31,
+    /// `Thrown::type_text`), the declared type worked out from the path's text by declarations
+    /// alone (`eval::static_type_name`), and the exception's type alone where they do not say
+    /// it. The reference carries `namedVariables` as any object's does (the same decision).
     fn thrown_answer(&mut self, name: String, source: Source, thrown: crate::Thrown) -> Variable {
-        let value = thrown.result_text(&source.text());
-        let reference = match &thrown.exception {
-            Some(_) => {
+        let text = source.text();
+        let value = thrown.result_text(&text);
+        let declared = self.frames.get(source.frame()).and_then(|(_, info)| eval::static_type_name(&text, info, &self.process.modules));
+        let type_name = thrown.type_text(declared.as_deref());
+        let (reference, named) = match &thrown.exception {
+            Some(exception) => {
+                let named = values::thrown_named_count(exception, &self.process.modules);
                 let frame = self.frames.get(source.frame()).map(|(_, info)| info.frame.clone());
-                self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame })
+                (self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame }), named)
             }
-            None => 0,
+            None => (0, None),
         };
-        Variable { name, value, type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
+        Variable { name, value, type_name, reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
     }
 
     /// A source as the *target of a write*. The same as `resolve` for everything but a
