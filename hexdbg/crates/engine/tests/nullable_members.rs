@@ -80,8 +80,12 @@ impl Drop for Stop {
     }
 }
 
-fn threw(expression: &str, exception: &'static str) -> (String, &'static str) {
-    (format!("'{expression}' threw an exception of type '{exception}'"), exception)
+/// A throw's value and type: the type is Visual Studio's `declared {thrown}` where the
+/// expression's declared type is known (EVALUATOR.md section 8 question 4, "Built 2026-10-31"),
+/// the exception's alone where it is not (`declared` empty).
+fn threw(expression: &str, declared: &str, exception: &str) -> (String, String) {
+    let type_name = if declared.is_empty() { exception.to_string() } else { format!("{declared} {{{exception}}}") };
+    (format!("'{expression}' threw an exception of type '{exception}'"), type_name)
 }
 
 /// Corpus `Generics`: `int? someInt = 7`, `int? noneInt = null`. A member of a `T?` the
@@ -93,22 +97,25 @@ fn threw(expression: &str, exception: &'static str) -> (String, &'static str) {
 #[test]
 fn a_member_of_a_computed_nullable_is_nullables_own() {
     let throws = [
-        threw("noneInt.Value", "System.InvalidOperationException"),
-        threw("noneInt.Value.ToString()", "System.InvalidOperationException"),
-        threw("((int?)null).Value", "System.InvalidOperationException"),
-        threw("(noneInt + 1).Value", "System.InvalidOperationException"),
+        threw("noneInt.Value", "int", "System.InvalidOperationException"),
+        threw("noneInt.Value.ToString()", "string", "System.InvalidOperationException"),
+        // `int` in C#; the throw-type walk (`binder::static_type_name`) does not yet follow a cast
+        // to `T?` and then a member, so the exception names itself (a follow-up, NEXT.md).
+        threw("((int?)null).Value", "", "System.InvalidOperationException"),
+        // `int` in C#; nor a lifted operator and then a member (the same follow-up).
+        threw("(noneInt + 1).Value", "", "System.InvalidOperationException"),
     ];
     let rows: &[(&str, Result<(&str, &str), &str>)] = &[
         // The wrong answer: the `value` field's zero, where `get_Value` throws.
-        ("noneInt.Value", Ok((&throws[0].0, throws[0].1))),
-        ("noneInt.Value.ToString()", Ok((&throws[1].0, throws[1].1))),
+        ("noneInt.Value", Ok((&throws[0].0, &throws[0].1))),
+        ("noneInt.Value.ToString()", Ok((&throws[1].0, &throws[1].1))),
         ("someInt.Value", Ok(("7", "int"))),
         ("((int?)5).HasValue", Ok(("true", "bool"))),
         ("((int?)5).Value", Ok(("5", "int"))),
         ("((long?)someInt).HasValue", Ok(("true", "bool"))),
         ("((long?)someInt).Value", Ok(("7", "long"))),
         ("((int?)null).HasValue", Ok(("false", "bool"))),
-        ("((int?)null).Value", Ok((&throws[2].0, throws[2].1))),
+        ("((int?)null).Value", Ok((&throws[2].0, &throws[2].1))),
         ("((long?)noneInt).GetValueOrDefault()", Ok(("0", "long"))),
         ("((int?)5).ToString()", Ok(("\"5\"", "string"))),
         ("((int?)null).ToString()", Ok(("\"\"", "string"))),
@@ -121,7 +128,7 @@ fn a_member_of_a_computed_nullable_is_nullables_own() {
         ("(someInt + 1).HasValue", Ok(("true", "bool"))),
         ("(someInt + 1).Value", Ok(("8", "int"))),
         ("(noneInt + 1).HasValue", Ok(("false", "bool"))),
-        ("(noneInt + 1).Value", Ok((&throws[3].0, throws[3].1))),
+        ("(noneInt + 1).Value", Ok((&throws[3].0, &throws[3].1))),
         ("(someInt + 1).ToString()", Ok(("\"8\"", "string"))),
         ("(noneInt + 1).ToString()", Ok(("\"\"", "string"))),
         ("(someInt + 1).Value.CompareTo(5)", Ok(("1", "int"))),
@@ -138,13 +145,15 @@ fn a_member_of_a_computed_nullable_is_nullables_own() {
         Stop::at("Generics", "generics", mode).check(rows, mode);
     }
     // A `T?` a null-conditional answered, walked into the same way: its member was "not read".
-    let none = threw("(child_null?.i_child).Value", "System.InvalidOperationException");
+    // `int` in C#; a parenthesised `?.` group is not typed by the throw-type walk (recorded in
+    // EVALUATOR.md with the throw shape), so the exception names itself.
+    let none = threw("(child_null?.i_child).Value", "", "System.InvalidOperationException");
     let conditional: &[(&str, Result<(&str, &str), &str>)] = &[
         ("(child?.i_child).HasValue", Ok(("true", "bool"))),
         ("(child?.i_child).Value", Ok(("402", "int"))),
         ("(child?.i_child).ToString()", Ok(("\"402\"", "string"))),
         ("(child_null?.i_child).HasValue", Ok(("false", "bool"))),
-        ("(child_null?.i_child).Value", Ok((&none.0, none.1))),
+        ("(child_null?.i_child).Value", Ok((&none.0, &none.1))),
     ];
     Stop::at("ported/VSCodeTestEvaluate", "BREAK6", "never").check(conditional, "never");
 }
@@ -187,7 +196,9 @@ fn a_nullable_boxes_to_its_value_or_to_null() {
 /// iterator, so `never` answers; `Where`/`Select` are asked under `onRequest` and `always`.
 #[test]
 fn a_nullable_lambda_parameter_has_nullables_members() {
-    let throws = threw("Array.FindIndex(maybes, m => m.Value.CompareTo(5) > 0)", "System.InvalidOperationException");
+    // `int` in C#; a generic method is not typed by the throw-type walk even where its return
+    // type names no type parameter, so the exception names itself (a follow-up, NEXT.md).
+    let throws = threw("Array.FindIndex(maybes, m => m.Value.CompareTo(5) > 0)", "", "System.InvalidOperationException");
     let direct: &[(&str, Result<(&str, &str), &str>)] = &[
         ("Array.FindIndex(maybes, m => m.ToString() == \"\")", Ok(("1", "int"))),
         ("Array.FindIndex(maybes, m => m.ToString() == \"8\")", Ok(("2", "int"))),
@@ -196,7 +207,7 @@ fn a_nullable_lambda_parameter_has_nullables_members() {
         ("Array.FindIndex(maybes, m => m.GetHashCode() == 0)", Ok(("1", "int"))),
         ("Array.FindIndex(maybes, m => m.HasValue && m.Value.CompareTo(5) > 0)", Ok(("2", "int"))),
         ("Array.FindIndex(maybes, m => !m.HasValue || m.Value.CompareTo(5) > 0)", Ok(("1", "int"))),
-        ("Array.FindIndex(maybes, m => m.Value.CompareTo(5) > 0)", Ok((&throws.0, throws.1))),
+        ("Array.FindIndex(maybes, m => m.Value.CompareTo(5) > 0)", Ok((&throws.0, &throws.1))),
         ("Array.FindIndex(maybes, m => (m + 1).HasValue)", Ok(("0", "int"))),
         ("Array.FindIndex(maybes, m => (m * 2).GetValueOrDefault() == 16)", Ok(("2", "int"))),
     ];
@@ -268,12 +279,12 @@ fn a_lambda_returns_a_nullable_as_one() {
 /// `NullReferenceException`). `(string)null` is a null `string`.
 #[test]
 fn a_null_answer_reads_the_type_it_was_declared_with() {
-    let member = threw("people.Find(p => p.Age > 100).Name", "System.NullReferenceException");
+    let member = threw("people.Find(p => p.Age > 100).Name", "string", "System.NullReferenceException");
     let rows: &[(&str, Result<(&str, &str), &str>)] = &[
         ("people.Find(p => p.Age > 100)", Ok(("null", "Linq.Person"))),
         ("people.Find(p => p.Age > 100) == null", Ok(("true", "bool"))),
         ("people.Find(p => p.Age > 100) != null", Ok(("false", "bool"))),
-        ("people.Find(p => p.Age > 100).Name", Ok((&member.0, member.1))),
+        ("people.Find(p => p.Age > 100).Name", Ok((&member.0, &member.1))),
         ("(string)null", Ok(("null", "string"))),
         ("(string)null + (string)null", Ok(("\"\"", "string"))),
     ];
