@@ -72,6 +72,26 @@ pub enum JitIntrinsic {
     /// a value the interpretation holds*, and nothing wider -- `GetType()` on a program object
     /// is the program's own answer and is not answered here.
     BuiltType,
+    /// `MemoryMarshal.GetArrayDataReference<T>(T[])` (built 2026-10-24, admitted by the user
+    /// 2026-10-31 under the 2026-09-24 line, `EVALUATOR.md` section 8): the JIT expands it
+    /// to a null check and the address of element 0 with no range check (`importercalls.cpp`, `NI_System_Runtime_InteropService_MemoryMarshal_
+    /// GetArrayDataReference`: `gtNewArrayIndexAddr(array, 0)` without `GTF_INX_RNGCHK`) --
+    /// `ldelema` at index 0, which the interpreter already represents as
+    /// [`crate::value::ManagedPtr::Element`]. A null array throws `NullReferenceException`,
+    /// as the expansion's null check does. On an empty array the pointer is "where element
+    /// 0 would have been", which CoreLib's own contract says is never dereferenced; reading
+    /// or writing through it is refused, not thrown. Not the non-generic
+    /// `GetArrayDataReference(Array)`, which has a body (`RawData`, `GetMethodTable`).
+    ArrayDataReference,
+    /// `Unsafe.Add<T>(ref T, int | nint | nuint)`: the JIT's `source + offset * sizeof(T)`
+    /// (`NI_SRCS_UNSAFE_Add`). Answered only where the result is again a pointer the
+    /// interpreter represents: an element pointer moved by whole elements (a `ref T` into a
+    /// `T[]` -- or, by array covariance, into an array whose elements are `T`'s size, a
+    /// `string[]` as `object[]`, an `int[]` as `uint[]` -- so `sizeof(T)` is the element
+    /// size and the sum is an index), and any pointer moved by zero, which is itself. A
+    /// byte offset, a pointer into anything but an array, and `Add<T>(void*, int)` stay
+    /// refused: those need an address, and our heap has none.
+    AddElements,
 }
 
 /// What a call the implementation made for the interpreter ([`Memory::call_out`],

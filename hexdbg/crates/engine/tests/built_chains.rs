@@ -168,17 +168,21 @@ fn a_linq_operator_runs_on_the_iterator_the_previous_operator_built() {
         // the generic interfaces its bases name.
         ("words.Where(w => w.Length > 2).Count()", "2", "int"),
         ("words.Where(w => w.Length > 2).First()", "\"delta\"", "string"),
+        // `Count()` over a `Where` spans the list's array (`MemoryMarshal.GetArrayDataReference`,
+        // `Unsafe.Add`), answered by the interpreter since the user took them, 2026-10-31.
+        ("nums.Where(n => n > 3).Count()", "3", "int"),
     ];
     for mode in ["onRequest", "always"] {
         let stop = Stop::at("Linq", "linq", mode);
         stop.check(mode, table);
         assert_eq!(stop.answer("nums.Where(n => n > 3)"), Err(built_sentence("nums.Where(n => n > 3)", "System.Linq.Enumerable.ListWhereIterator<int>")), "{mode}");
         assert_eq!(stop.answer("nums.Take(2)"), Err(built_sentence("nums.Take(2)", "System.Linq.Enumerable.IListSkipTakeIterator<int>")), "{mode}");
-        // The wall a terminal operator reaches is the recorded one, named, never answered
-        // past: a span over a list's array (the held `GetArrayDataReference` decision).
-        // (`Sum`'s `source.GetType()` on the iterator answers since 2026-10-26: the test below.)
-        let err = stop.answer("nums.Where(n => n > 3).Count()").unwrap_err();
-        assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
+        // The wall a terminal operator reaches is named, never answered past: `ToList()` over a
+        // `Where` copies through `Unsafe.As<TFrom, TTo>(ref ..)`, which reinterprets storage and
+        // stays refused (the 2026-09-24 line). It stopped at `GetArrayDataReference` until the
+        // user took that placeholder, 2026-10-31.
+        let err = stop.answer("nums.Where(n => n > 3).ToList()").unwrap_err();
+        assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"), "{mode}: {err}");
     }
     let stop = Stop::at("Linq", "linq", "never");
     let err = stop.answer("people.OrderBy(p => p.Age).First().Name").unwrap_err();
@@ -242,10 +246,9 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
                 "{expression} under {mode}"
             );
         }
-        // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path and stops
-        // at the held `GetArrayDataReference` placeholder (question 1), not at `GetType()`.
-        let err = stop.answer("new int[] { 4, 6 }.Sum()").unwrap_err();
-        assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
+        // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path, over
+        // `GetArrayDataReference` and `Unsafe.Add` on the built array (taken 2026-10-31).
+        stop.check(mode, &[("new int[] { 4, 6 }.Sum()", "10", "int"), ("new int[] { 4, 6 }.Max()", "6", "int")]);
         // The type value itself is not shown: nothing wider than the identity comparison.
         let err = stop.answer("nums.Select(n => n * 2).GetType()").unwrap_err();
         assert!(err.contains("'System.Type', which is not rendered yet"), "{mode}: {err}");
