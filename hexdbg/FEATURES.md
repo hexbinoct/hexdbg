@@ -64,6 +64,12 @@ Framework, no Mono.
 - Locals, arguments, `this`, statics (a "Static members" node), `$exception`.
 - `[DebuggerDisplay]`, `[DebuggerBrowsable]` and `[DebuggerTypeProxy]` (the proxy under the
   `funcEval` rules), `ToString()` overrides.
+- The compiler's own fields are hidden, as netcoredbg hides them: an expanded iterator or async
+  state machine shows its parameters and `Current`, not `<>1__state`, `<>4__this` or a hoisted
+  `<i>5__1`; a closure's display class its own scope's captures, not `CS$<>8__locals1`.
+  Auto-properties (and records' positional members) show as properties, anonymous types'
+  members and fixed buffers as written. Inside such a method's own frame, `this`, hoisted
+  locals and captured variables are still the frame's locals.
 - Collection views without running program code: arrays, `List`, `Dictionary`, `HashSet`,
   `Queue`, `Stack`, `SortedList`, `LinkedList`, `SortedSet`, `SortedDictionary`, the concurrent
   and immutable collections, `ArraySegment`, `Keys`/`Values` -- paged, with a "Raw View".
