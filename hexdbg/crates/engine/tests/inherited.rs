@@ -1,6 +1,7 @@
-//! What a debuggee inherits from the debugger: nothing of an earlier session's. Several
-//! sessions run one after another in one process, as the test binaries and a DAP client's
-//! restarts do, and the last debuggee's open files are read from `/proc/<pid>/fd`.
+//! Sessions sharing one process, as the test binaries' tests and a DAP client's restarts do:
+//! what a debuggee inherits from the debugger (nothing of an earlier session's; the last
+//! debuggee's open files are read from `/proc/<pid>/fd`), launches at once (each starts, each
+//! keeps its own streams), and a debuggee whose engine is dropped (it does not outlive it).
 //!
 //! Needs `dotnet` and dbgshim (NuGet `Microsoft.Diagnostics.DbgShim.<rid>`); fails rather
 //! than skips without them. Linux only: it reads `/proc`.
@@ -206,4 +207,22 @@ fn launches_at_once_each_get_their_own_streams() {
     let streams_after: Vec<_> = (0..3).map(|fd| std::fs::read_link(format!("/proc/self/fd/{fd}")).ok()).collect();
     assert!(failures.is_empty(), "{failures:#?}");
     assert_eq!(streams_after, streams_before, "this process's standard streams are still its own");
+}
+
+/// An engine dropped while its program is stopped takes the program with it: the program
+/// does not wait, frozen, for a debugger that has gone (`Engine`'s `Drop`). Before, every
+/// such test left its debuggee running after the test binary had exited.
+#[test]
+fn a_program_does_not_outlive_its_engine() {
+    let dll = built("Basics");
+    let (engine, events) = launch(&dll);
+    let pid = debuggee_of(&dll);
+    drop(engine);
+    drop(events);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let alive = |pid: u32| std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| s.rsplit_once(')').is_some_and(|(_, rest)| !rest.trim_start().starts_with('Z')));
+    while alive(pid) {
+        assert!(Instant::now() < deadline, "the debuggee {pid} is still running after its engine was dropped");
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }

@@ -481,6 +481,26 @@ pub struct Engine {
     cancel: std::sync::Arc<Cancel>,
 }
 
+/// An engine dropped with its session still on ends that session as a `disconnect` would:
+/// a launched program is terminated, an attached one detached. Without it the program
+/// outlived the engine -- the controller thread holds a sender of its own, so it never sees
+/// the engine go -- and one stopped at a breakpoint stayed frozen after this process had
+/// gone, the debugger it waits for dead (measured 2026-10-31: `tests/agent.rs` left an
+/// `Agent.dll` per run, its snapshot test's, which ends stopped). A session already over
+/// answers at once; one that does not answer in [`DROP_WAIT`] is left as it was.
+impl Drop for Engine {
+    fn drop(&mut self) {
+        let (rtx, rrx) = channel();
+        if self.tx.send(Msg::Request(Request::Disconnect { terminate: false }, rtx, 0)).is_ok() {
+            let _ = rrx.recv_timeout(DROP_WAIT);
+        }
+    }
+}
+
+/// How long dropping an [`Engine`] waits for its session to end: `disconnect` pumps for up
+/// to five seconds for the program's exit.
+const DROP_WAIT: Duration = Duration::from_secs(10);
+
 impl Engine {
     /// Load dbgshim and start the controller thread.
     pub fn start() -> Result<(Self, Receiver<DebugEvent>)> {
