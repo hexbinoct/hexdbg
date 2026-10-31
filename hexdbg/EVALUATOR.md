@@ -3050,7 +3050,8 @@ netcoredbg#239.
    offered as a call to `get_Chars`; `youngest.Name[1]` is still the placeholder under `never`
    (a call under the other two). The next walls, by name: `ToList()`/`ToArray()` over a `Where`
    at `Unsafe.As` (reinterpretation, refused by the 2026-09-24 line); `OrderBy(..)` then an
-   aggregate at `Unsafe.IsAddressLessThan` (question (d), the LINQ intermediates entry); under
+   aggregate at `Unsafe.IsAddressLessThan` (question (d), the LINQ intermediates entry; it
+   answers since 2026-10-31's second round); under
    `never`, `new int[] { 4, 6 }.Sum()` at `Vector.get_IsHardwareAccelerated`.
 
    *Found, not fixed (recorded by the 2026-10-24 agent, not re-measured).* With these two
@@ -3452,7 +3453,8 @@ netcoredbg#239.
    program and call it there, for a user who wants its side effects or the app's own execution
    as the ground truth. The default stays interpreted. `nums.Where(...).Where(...)` stops at
    `ldftn` (predicate combining), `OrderBy(...).Select(...)` at a delegate comparison; both
-   refused by name.
+   refused by name. (Both answer since 2026-10-31's second round: "Built 2026-10-31, second
+   round", after question (d) below.)
 
    *Measured, difftest* (live): `linq` -- 7 always-arm rows moved, two classes triaged
    (`OrderBy(...).First()` answered 1, `gap` on netcoredbg; three refusals whose wall moved to
@@ -3563,7 +3565,8 @@ netcoredbg#239.
    are compared as before (by reference), and nothing new is said about two lambdas or a lambda
    against null (both still refused, "comparing a lambda from this expression ...": neither was
    asked, and two lambdas are not simply their indices -- a capturing lambda evaluated twice is
-   two delegates in C#, one index here).
+   two delegates in C#, one index here). **A lambda against null was decided 2026-10-31, second round:
+   `false`, it is never null; two lambdas stay refused.**
 
    **Built 2026-10-31 (linux-x64): question (d)** (`cil/src/interp.rs` `compare_branch`, one
    arm). *Where it is asked* (measured with `HEXDBG_EVAL_TRACE`): `OrderBy(..)`'s iterator, once
@@ -3609,7 +3612,8 @@ netcoredbg#239.
    `Span<int>.Sort`), an opcode the interpreter does not implement (the same `ldftn` as
    `Where(..).Where(..)`'s predicate combining). So `OrderBy(..)` then an aggregate needs two
    more decisions or builds: the `IsAddressLessThan` placeholder, and a delegate made by
-   interpreted code over a built object.
+   interpreted code over a built object. **Both decided and built 2026-10-31, second round**
+   (below).
 
    *Measured, difftest* (live, linux-x64): `linq` gains `nums.OrderBy(n => n).Sum()`,
    `.ElementAt(2)` and `.Count()`, appended; the always arm's `OrderBy(..).Max()`/`.Sum()`/
@@ -3623,6 +3627,122 @@ netcoredbg#239.
    `an_order_by_s_key_selector_is_never_the_program_s_identity_delegate` (seven aggregates under
    `onRequest` and `always` refused at `IsAddressLessThan`, not at the comparison; the five that
    never sort answer). Both fail with the arm off.
+
+   **Built 2026-10-31, second round (linux-x64): `OrderBy(..)` then an aggregate, and combined
+   LINQ operators.** Three decisions of the user's, made on the measurement above.
+   *(1) `Unsafe.IsAddressLessThan`*, admitted for two element pointers into the same array (the
+   decision and its argument are next to the other admissions, "Decided 2026-10-31, second
+   round", under the 2026-09-24 decision): `JitIntrinsic::AddressLessThan`, named by
+   `jit_intrinsic` and answered in `invoke_with` as `i < j` for two `ManagedPtr::Element` (or
+   two `BuiltElement`) of one array; anything else falls to the placeholder's sentence.
+   *(2) A delegate made by interpreted code* -- interpreter capability, not a JIT placeholder.
+   `ldftn`/`ldvirtftn` decode (`Instr::LdFtn`/`LdVirtFtn`) and push `Value::Function`, the method
+   and instantiation the token names (`ldvirtftn` dispatches on the object first:
+   `virtual_target` for a program object, `virtual_target_of_type` for a built one; a null
+   receiver is the program's `NullReferenceException`). `newobj` on a constructor
+   `Memory::delegate_type` names (the engine: `.ctor` of a type whose base chain reaches
+   `System.MulticastDelegate`, the test `Invoke` already uses) pops the function pointer and the
+   target and allocates `Built::Delegate { ty, target, function }` **in the interpreter's own
+   heap**, as every object interpreted code builds; a native int it did not push with `ldftn` is
+   refused. `Invoke` on it (`delegate_invoke`) interprets the method: with the target first where
+   the method takes one more argument than `Invoke` (an instance method, or a static closed over
+   its first argument), without it where it takes exactly `Invoke`'s (a static over a null
+   target; an open-instance delegate over a non-null target is refused as not built); a value
+   type's method over a box gets a pointer into the box. Its arguments are passed as they are,
+   not opened as a lambda's are. It is compared **by identity only, which is exactly the CLR's
+   `ceq` on two references**: two `newobj`s are two delegates, one is itself, and none is the
+   expression's lambda (an allocation of this interpretation is never an object that existed
+   before it -- the (d) rule's other half). It has no fields (`_target`, `_methodPtr` are the
+   runtime's layout; a read is refused), `GetType()` answers its delegate type (`BuiltType`),
+   and it **never reaches the program**: a call the interpreter would make there -- a method
+   with no IL, a placeholder run itself -- that would be handed one, or a function pointer, is
+   refused by name before anything is asked ("... a delegate that exists only in this
+   evaluation and is never handed to the program"); an escalated frame already refuses any
+   built object as an argument, and a built result is refused as every built result is.
+   *(3) A lambda against null* answers `false` (`ceq`) / `true` (`cgt.un`): it is never null.
+   Two lambdas stay refused (a capturing lambda evaluated twice is two delegates in C#, one
+   index here). No corpus expression was found that asks it: 30 LINQ and `List<T>` operators
+   with lambdas were probed with a trace on the arm, and none reached it -- the null checks
+   CoreLib makes on a delegate argument are `brtrue`/`brfalse`, which already read a lambda as
+   non-null.
+
+   *What it unlocks, measured* (under `always`, and under `onRequest` in the REPL; every value
+   the .NET 10.0.13 runtime's, from a scratch program over the corpus values, and sharpdbg's on
+   the rows `linq` carries). Past `IsAddressLessThan`, the quick-select operators:
+   `nums.OrderBy(n => n).ElementAt(2)` 5, `nums.OrderBy(n => -n).ElementAt(1)` 7,
+   `nums.OrderByDescending(n => n).ElementAt(1)` 7, `.Skip(1).First()` 3, `.Take(2).Sum()` 4,
+   `nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)` 9, `people.OrderBy(p =>
+   p.Age).ElementAt(1).Name` "Ann". Past `ldftn` (`EnumerableSorter.QuickSort`'s
+   `Comparison<int>` over the sorter's `CompareAnyKeys`, then `Span<int>.Sort` ->
+   `ArraySortHelper<int>.Sort`'s `try`, which no comparison throws in), the full sort:
+   `nums.OrderBy(n => n).Max()` 9, `.Min()` 1, `.Sum()` 25, `.Average()` 5, `.Count(n => n > 3)`
+   3, `.First(n => n > 3)` 5, `.Sum(n => n * 2)` 50, `.Select(n => n * 10).Sum()` 250, `.Where(n
+   => n > 3).Sum()` 21, `.SequenceEqual(nums)` false, `.ToList().Count` 5, `.ToList()[1]` 3,
+   `.ToArray().Length` 5, `.ToArray()[4]` 9, `.Reverse().Sum()` 25, `.Skip(2).Sum()` 21,
+   `.Take(3).Max()` 5, `.TakeLast(2).Sum()` 16, `.Aggregate((a, b) => a * 10 + b)` 13579,
+   `.All(n => n > 0)` true, `.Last(n => n < 9)` 7; `nums.OrderBy(n => -n).Max()` 9,
+   `nums.OrderByDescending(n => n).Sum()` 25, `nums.OrderBy(n => n % 3).ThenBy(n => n).Last()` 5,
+   `.ThenByDescending(n => n).ElementAt(0)` 9, `words.OrderBy(w => w.Length).Max(w => w.Length)`
+   7, `.ElementAt(1)` "bo", `.Last()` "charlie", `words.OrderBy(w => w).First()` "al",
+   `people.OrderBy(p => p.Age).Sum(p => p.Age)` 102, `.Max(p => p.Age)` 41,
+   `people.OrderByDescending(p => p.Age).ElementAt(1).Name` "Ann", `people.OrderBy(p =>
+   p.Name).Last().Age` 41, `people.OrderBy(p => p.Home.City).ThenBy(p => p.Age).First().Name`
+   "Bo", `prices.OrderBy(p => p).Sum()` 13.75, `prices.OrderByDescending(p => p).ElementAt(1)`
+   2.25, `ratios.OrderBy(r => r).Max()` 2.25, `bigs.OrderBy(b => b).Min()` 5,
+   `Spans.Some.OrderBy(n => n).Max()` 15, `dates.OrderBy(d => d).Max()` 2026-01-02,
+   `dates.OrderBy(d => d.Month).ElementAt(1)` 2025-03-09, `spots.OrderBy(s => s.X).Last().Y` 1,
+   `.Sum(s => s.Y)` 10; a key selector that throws, `nums.OrderBy(n => 10 / (n - 5)).Max()`, the
+   program's `DivideByZeroException`. Past `ldftn` in LINQ's `Utilities.CombinePredicates` and
+   `CombineSelectors` (a closure object the evaluation builds over the two lambdas, and a
+   `Func<,>` over its method): `nums.Where(n => n > 2).Where(n => n < 9).Count()` 3, `.Sum()` 15,
+   `.First()` 5, `.Last()` 7, `.Max()` 7, `.Any()` true, `.ElementAt(1)` 3, a third `.Where(n =>
+   n != 5).Sum()` 10, `words.Where(w => w.Length > 2).Where(w => w.Length < 7).Count()` 1,
+   `people.Where(p => p.Age > 30).Where(p => p.Home.City == "Oslo").Count()` 2,
+   `Spans.Some.Where(n => n > 4).Where(n => n < 15).Sum()` 8, `nums.Select(n => n * 2).Select(n
+   => n + 1).Sum()` 55, `.First()` 11, `.Max()` 19, `nums.Where(n => n > 2).Select(n => n *
+   2).Where(n => n > 10).Sum()` 32; and `nums.Where(n => n > 2).Where(n => 10 / (n - 5) >
+   0).Count()` the program's `DivideByZeroException`, raised where the closure delegate is
+   invoked. Under `never` every chain still stops at its first link (`CurrentManagedThreadId`).
+
+   *What stays refused, by name.* `ToList()`/`ToArray()` over a `Where` (`nums.Where(n => n >
+   3).ToList().Count`, `nums.Where(..).Where(..).ToList()`) at `Unsafe.As<TFrom, TTo>(ref
+   TFrom)`, reinterpretation, which the 2026-09-24 line keeps refused and no decision has
+   admitted; `ToList()`/`ToArray()` *as the answer* (`nums.OrderBy(n => n).ToList()`), the built
+   result's refusal as ever; `nums.OrderBy(n => n).Distinct().Count()` at
+   `RuntimeHelpers.GetMethodTable` (the self-calling placeholder, reached with a built object;
+   not traced further); `nums.Order()` (the catch rule in
+   `GenericArraySortHelper.Sort`: an `InvalidCastException` raised inside its `try` -- found,
+   not diagnosed: the runtime sorts the same list without one, so it is likely an interpreter
+   cast the runtime would not fail, and it is refused, not answered); `nums.OrderDescending()`
+   (`Unsafe.AsRef`); `maybes.OrderBy(m => m).Max()` (`Comparer<T>.Compare` with no IL, its
+   argument a struct copy); `words.OrderBy(w => w).ElementAt(2)` ("comparing a string this
+   evaluation built ... with a string this evaluation built": two keys reach a reference
+   comparison as text the evaluation holds rather than as the program's strings -- found, not
+   traced; `First()` "al" never compares two keys by reference);
+   `toSort.Sort((a, b) => ...)` (an element store into the program's list). No delegate the
+   interpreter made has been seen on the road to a program call in the corpus; the refusal is
+   pinned by a `cil` test.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains thirteen rows, appended; five classes,
+   179 fingerprinted entries (`difftest/README.md`, "`OrderBy(..)` then an aggregate, and
+   combined LINQ operators"); four entries pruned whose refusal text this tree cannot produce on
+   any platform (three at `IsAddressLessThan`, one at the older lambda-comparison wall).
+   `collections`, `views` green live; `generics` has one untriaged class not of this change
+   (`noneInt.Value.type`, decision (b)'s declared type).
+
+   *Tests.* `cil`: `is_address_less_than_orders_two_elements_of_one_array_by_index` (one past the
+   last included; two arrays and a local refused), `a_delegate_interpreted_code_makes_is_invoked_by_interpreting_its_method`
+   (closed over a built object; a static over null), `ldvirtftn_takes_the_override_the_built_object_provides`
+   (and a null receiver's throw), `a_delegate_interpreted_code_makes_is_compared_by_identity`
+   (itself, two `newobj`s, against a lambda), `a_delegate_interpreted_code_makes_is_never_handed_to_the_program`
+   (a no-IL method and a placeholder, nothing asked of the program; a field read refused),
+   `a_lambda_is_never_the_same_object_as_a_program_delegate` now with null in both orders and
+   two lambdas (the same index) still refused, and `opcode`'s decode of the two opcodes;
+   `tests/built_chains.rs`: `an_order_by_s_key_selector_is_never_the_program_s_identity_delegate`
+   (the seven quick-select rows) and `a_delegate_interpreted_code_makes_is_invoked_in_the_interpreter`
+   (twenty aggregates and combined operators, the throw, and three walls by name). Each fails
+   with its change off (checked: the engine's `IsAddressLessThan` name off, the engine's
+   `delegate_type` off, the escape check off, the built-against-lambda arm off).
 
    **Built 2026-10-26 (linux-x64): a decimal lambda parameter** (`eval/memory.rs`
    `DebuggeeMemory::lambda_arg`, `invoke_delegate`). *The defect.* The interpreter holds every
