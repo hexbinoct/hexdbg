@@ -91,13 +91,8 @@ fn refused(sentence: &str) -> std::result::Result<(String, String), String> {
 }
 
 /// A throw is an answer (`EVALUATOR.md` section 8 question 4): the expression and the
-/// exception named, the exception's type as the type.
-fn threw(expression: &str, exception: &str) -> std::result::Result<(String, String), String> {
-    Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
-}
-
-/// [`threw`] where the expression's declared type is known: the type reads as Visual
-/// Studio's, `declared {exception}` (the user's decision of 2026-10-31).
+/// exception named, and the type read as Visual Studio's, the expression's declared type then
+/// the exception's, `declared {exception}` (the user's decision of 2026-10-31).
 fn threw_as(expression: &str, exception: &str, declared: &str) -> std::result::Result<(String, String), String> {
     Ok((format!("'{expression}' threw an exception of type '{exception}'"), format!("{declared} {{{exception}}}")))
 }
