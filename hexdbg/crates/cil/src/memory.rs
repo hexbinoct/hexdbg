@@ -92,6 +92,17 @@ pub enum JitIntrinsic {
     /// byte offset, a pointer into anything but an array, and `Add<T>(void*, int)` stay
     /// refused: those need an address, and our heap has none.
     AddElements,
+    /// `Unsafe.IsAddressLessThan<T>(ref T, ref T)` (admitted by the user 2026-10-31, the
+    /// second round, under the 2026-09-24 line, as `Add` was): answered **only for two element
+    /// pointers into the same array** -- [`crate::value::ManagedPtr::Element`] or
+    /// `BuiltElement`, the interpreter's own representation of a `ref` into an array element
+    /// -- as the comparison of their indices, which is what the addresses' order is for
+    /// elements of one array (one past the last included: `Add` makes that pointer and LINQ's
+    /// loops end on it). Two arrays, a field, a local, a string's characters: refused with the
+    /// placeholder's sentence, since their order is an address question and our heap has none.
+    /// `Enumerable.FillIncrementing`'s `while (Unsafe.IsAddressLessThan(ref pos, ref end))`
+    /// is the first one met, by every sort after `OrderBy(..)`.
+    AddressLessThan,
 }
 
 /// What a call the implementation made for the interpreter ([`Memory::call_out`],

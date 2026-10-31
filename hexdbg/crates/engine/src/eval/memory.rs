@@ -1389,6 +1389,12 @@ impl Memory for DebuggeeMemory<'_> {
     /// tells the generic `GetArrayDataReference` from the `(Array)` overload, which has a
     /// body. `Add<T>(void*, int)` shares `Add`'s arity, and reaches the interpreter with a
     /// native int, not a managed pointer, so it is never answered.
+    ///
+    /// **And `Unsafe.IsAddressLessThan<T>(ref T, ref T)`, admitted by the user 2026-10-31 (the
+    /// second round), only for two element pointers into the same array**: an index
+    /// comparison, inside the 2026-09-24 line as `Add` is. Every sort after `OrderBy(..)` asks
+    /// it first, in `Enumerable.FillIncrementing`. Anything else the interpreter refuses with
+    /// the placeholder's sentence.
     fn jit_intrinsic(&mut self, method: MethodId) -> R<Option<JitIntrinsic>> {
         let (module, token) = self.method_module(method)?;
         let props = module.metadata.method_props(token)?;
@@ -1405,6 +1411,7 @@ impl Memory for DebuggeeMemory<'_> {
             (Some("System.Runtime.CompilerServices.Unsafe"), "IsNullRef", 1, _) => Some(JitIntrinsic::IsNullRef),
             (Some("System.Runtime.CompilerServices.Unsafe"), "As", 1, _) => Some(JitIntrinsic::AsObject),
             (Some("System.Runtime.CompilerServices.Unsafe"), "Add", 1, Some(2)) => Some(JitIntrinsic::AddElements),
+            (Some("System.Runtime.CompilerServices.Unsafe"), "IsAddressLessThan", 1, Some(2)) => Some(JitIntrinsic::AddressLessThan),
             (Some("System.Runtime.InteropServices.MemoryMarshal"), "GetArrayDataReference", 1, Some(1)) => Some(JitIntrinsic::ArrayDataReference),
             _ => None,
         })

@@ -1664,6 +1664,58 @@ fn add_outside_an_array_is_the_placeholders_refusal() {
     assert!(err.contains("placeholder"), "{err}");
 }
 
+/// `Unsafe.IsAddressLessThan<T>(ref T, ref T)` (admitted by the user 2026-10-31, second
+/// round): two element pointers into the same array are ordered by their indices -- one past
+/// the last included, the pointer `Enumerable.FillIncrementing`'s loop ends on -- and nothing
+/// else is answered: two arrays, or a pointer to a local, are the placeholder's refusal.
+#[test]
+fn is_address_less_than_orders_two_elements_of_one_array_by_index() {
+    let mut arena = Arena::new();
+    let (data, add) = span_placeholders(&mut arena);
+    arena.map_token(Token(0x0A00_00F4), Resolved::Method(MethodId(5)));
+    let mut less = body(vec![0x14, 0x7A], 0);
+    less.arguments = vec![TypeId(0); 2];
+    less.placeholder = Some("the IL body of 'Unsafe.IsAddressLessThan' is a placeholder".to_string());
+    arena.define(MethodId(5), less);
+    arena.jit_intrinsics.insert(MethodId(5), JitIntrinsic::AddressLessThan);
+    let three = arena.array(vec![Value::I32(10), Value::I32(20), Value::I32(30)]);
+    let other = arena.array(vec![Value::I32(10), Value::I32(20), Value::I32(30)]);
+    // ldarg.0; call GetArrayDataReference; ldc.i4.<i>; call Add;
+    // ldarg.1; call GetArrayDataReference; ldc.i4.<j>; call Add; call IsAddressLessThan; ret
+    let compare = |i: u8, j: u8| {
+        let mut il = vec![0x02];
+        tok(&mut il, &[0x28], data.0);
+        il.push(0x16 + i);
+        tok(&mut il, &[0x28], add.0);
+        il.push(0x03);
+        tok(&mut il, &[0x28], data.0);
+        il.push(0x16 + j);
+        tok(&mut il, &[0x28], add.0);
+        tok(&mut il, &[0x28], 0x0A00_00F4);
+        il.push(0x2A);
+        Body { arguments: vec![TypeId(0); 2], ..body(il, 0) }
+    };
+    for (i, j, answer) in [(0, 1, 1), (1, 0, 0), (2, 2, 0), (2, 3, 1), (3, 3, 0)] {
+        assert_eq!(
+            run(&mut arena, compare(i, j), vec![Value::Obj(three), Value::Obj(three)]),
+            Ok(Some(Value::I32(answer))),
+            "element {i} < element {j}"
+        );
+    }
+    // Two arrays: an address question, refused.
+    let err = run(&mut arena, compare(0, 1), vec![Value::Obj(three), Value::Obj(other)]).unwrap_err();
+    assert!(err.contains("IsAddressLessThan' is a placeholder"), "{err}");
+    // A pointer to a local against an element: refused.
+    // ldc.i4.7; stloc.0; ldloca.s 0; ldarg.0; call GetArrayDataReference; call IsAddressLessThan; ret
+    let mut il = vec![0x1D, 0x0A, 0x12, 0x00, 0x02];
+    tok(&mut il, &[0x28], data.0);
+    tok(&mut il, &[0x28], 0x0A00_00F4);
+    il.push(0x2A);
+    let err = run(&mut arena, Body { arguments: vec![TypeId(0)], ..body(il, 1) }, vec![Value::Obj(three)]).unwrap_err();
+    assert!(err.contains("IsAddressLessThan' is a placeholder"), "{err}");
+    assert!(arena.call_outs.is_empty());
+}
+
 // ------------------------------------------------------------------ exception clauses
 
 fn region(kind: HandlerKind, try_offset: u32, try_length: u32, handler_offset: u32, handler_length: u32) -> ExceptionRegion {

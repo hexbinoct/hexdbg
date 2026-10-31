@@ -1730,16 +1730,31 @@ netcoredbg#239.
    answered only where the sum is again a pointer the interpreter represents -- an element
    pointer moved by whole elements, any pointer moved by zero -- never as an address, which our
    heap does not have; and a read through a pointer past the end is refused, not thrown. So the
-   list is four, and it is **still a list**: every other placeholder stays refused, and each new
+   list is four (five since the second round, below), and it is **still a list**: every other placeholder stays refused, and each new
    one is admitted by its own decision with its own argument. Not admitted, by name:
    `Type.get_TypeHandle` (a decimal's `CompareTo` inside a lambda under `never` -- the user's
    2026-10-31 decision keeps it refused, no argument having been made for it);
-   `Unsafe.IsAddressLessThan` (measured: where `OrderBy(..)` then an aggregate now stops,
-   question (d) in the LINQ intermediates entry; `GenericArraySortHelper`'s `AreSame` and
-   `ByteOffset` are on the same road for longer arrays, read in the source, not measured);
+   `GenericArraySortHelper`'s `Unsafe.AreSame` and `ByteOffset` (on the road of a longer
+   array's sort, read in the source, not measured);
    `As<TFrom, TTo>(ref TFrom)` (where `ToList()`/`ToArray()` over a `Where` now stop) and
    `AsPointer`, as before. What it bought: "Built 2026-10-24 (linux-x64): a span over the program's array",
    section 8 question 10.
+
+   **Decided 2026-10-31, second round (by the user): a fifth, `Unsafe.IsAddressLessThan<T>(ref
+   T, ref T)`, admitted only for two element pointers into the same array.** The argument:
+   it is an index comparison, inside the 2026-09-24 line exactly as `Add` is. The interpreter
+   represents a `ref` into an array element as the array and an index (`ManagedPtr::Element`,
+   or `BuiltElement` for an array the evaluation built), and for two elements of one array the
+   order of their addresses *is* the order of their indices -- one past the last included,
+   which `Add` makes and LINQ's loops end on -- so the answer is a question about two values
+   the interpreter already holds, not an address. Anything else is refused by the
+   placeholder's sentence: two different arrays, a field ref, a local, a string's characters
+   (`_firstChar` is a field pointer; `Add` never moves it by more than zero, so no two of them
+   are ever "provably the same object's element representation"). `IsAddressGreaterThan`,
+   `AreSame` and `ByteOffset` were not decided and stay refused. Where it is asked:
+   `Enumerable.FillIncrementing`'s `while (Unsafe.IsAddressLessThan(ref pos, ref end))`, which
+   every sort after `OrderBy(..)` reaches in `EnumerableSorter.ComputeMap`. What it bought:
+   "Built 2026-10-31, second round", after question (d) in the LINQ intermediates entry.
 
    **And `Environment.CurrentManagedThreadId` (same day, same decision-maker): admitted as a
    named read of debuggee state, not as an intrinsic.** It is program state, so

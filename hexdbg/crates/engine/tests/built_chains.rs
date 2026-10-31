@@ -283,27 +283,15 @@ fn thrown_type(expression: &str, threw: &str) -> String {
 /// question (d)). Sorting first asks `EnumerableSorter.ComputeKeys`'s `keySelector ==
 /// IdentityFunction<T>.Instance`: the expression's lambda against the program's cached
 /// identity delegate, which is answered `false` (never the same object). The sort then fills
-/// its index map (`Enumerable.FillIncrementing`) with `Unsafe.IsAddressLessThan`, a JIT
-/// placeholder nobody has admitted, so every aggregate that sorts is refused **there**, by
-/// name -- not at the comparison, and not answered past it. The operators that never sort
-/// (`First`, `Last`, `Count()`, `Any()`, `Contains`) answered before and still do.
+/// its index map (`Enumerable.FillIncrementing`) with `Unsafe.IsAddressLessThan`, admitted for
+/// two element pointers into one array (the user's decision of 2026-10-31, second round), so
+/// the operators whose sort is a quick-select answer -- each value the .NET 10.0.13 runtime's,
+/// from a scratch program over the corpus values. The operators that never sort (`First`,
+/// `Last`, `Count()`, `Any()`, `Contains`) answered before and still do.
 #[test]
 fn an_order_by_s_key_selector_is_never_the_program_s_identity_delegate() {
     for mode in ["onRequest", "always"] {
         let stop = Stop::at("Linq", "linq", mode);
-        for expression in [
-            "nums.OrderBy(n => n).Max()",
-            "nums.OrderBy(n => n).Min()",
-            "nums.OrderBy(n => n).Sum()",
-            "nums.OrderBy(n => n).Average()",
-            "nums.OrderBy(n => n).ElementAt(2)",
-            "nums.OrderByDescending(n => n).Sum()",
-            "people.OrderBy(p => p.Age).Sum(p => p.Age)",
-        ] {
-            let err = stop.answer(expression).unwrap_err();
-            assert!(!err.contains("comparing a lambda"), "{expression} under {mode}: {err}");
-            assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.IsAddressLessThan' is a placeholder"), "{expression} under {mode}: {err}");
-        }
         stop.check(
             mode,
             &[
@@ -312,8 +300,21 @@ fn an_order_by_s_key_selector_is_never_the_program_s_identity_delegate() {
                 ("nums.OrderBy(n => n).Count()", "5", "int"),
                 ("nums.OrderBy(n => n).Any()", "true", "bool"),
                 ("nums.OrderBy(n => n).Contains(7)", "true", "bool"),
+                // Past `IsAddressLessThan`: a quick-select over the sorter's index map.
+                ("nums.OrderBy(n => n).ElementAt(2)", "5", "int"),
+                ("nums.OrderBy(n => -n).ElementAt(1)", "7", "int"),
+                ("nums.OrderByDescending(n => n).ElementAt(1)", "7", "int"),
+                ("nums.OrderBy(n => n).Skip(1).First()", "3", "int"),
+                ("nums.OrderBy(n => n).Take(2).Sum()", "4", "int"),
+                ("nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)", "9", "int"),
+                ("people.OrderBy(p => p.Age).ElementAt(1).Name", "\"Ann\"", "string"),
             ],
         );
+        for expression in ["nums.OrderBy(n => n).Max()", "nums.OrderBy(n => n).Sum()", "people.OrderBy(p => p.Age).Sum(p => p.Age)"] {
+            let err = stop.answer(expression).unwrap_err();
+            assert!(!err.contains("comparing a lambda"), "{expression} under {mode}: {err}");
+            assert!(!err.contains("IsAddressLessThan"), "{expression} under {mode}: {err}");
+        }
     }
 }
 

@@ -2431,7 +2431,8 @@ impl Interpreter {
         // `Memory::intrinsic` for the rule that keeps that list from becoming a second
         // CoreLib.
         // The admitted JIT placeholders (`IsNullRef` and `As<T>(object)`, 2026-09-24;
-        // `GetArrayDataReference` and `Unsafe.Add`, 2026-10-31) and a built object's
+        // `GetArrayDataReference` and `Unsafe.Add`, 2026-10-31; `IsAddressLessThan` for two
+        // element pointers into one array, 2026-10-31's second round) and a built object's
         // `GetType()`, answered on the arguments *as they are*: a
         // pointer, not what it points at, and a box, not what it holds. Anything that does
         // not fit the shape falls through to the placeholder refusal below.
@@ -2462,6 +2463,13 @@ impl Interpreter {
                         _ => None,
                     }
                 }
+                // Two element pointers into one array are ordered by their indices; nothing
+                // else is answered (the user's decision of 2026-10-31, second round).
+                (JitIntrinsic::AddressLessThan, [Value::ByRef(left), Value::ByRef(right)]) => match (left, right) {
+                    (ManagedPtr::Element { array: a, index: i }, ManagedPtr::Element { array: b, index: j }) if a == b => Some(Value::I32(i32::from(i < j))),
+                    (ManagedPtr::BuiltElement { array: a, index: i }, ManagedPtr::BuiltElement { array: b, index: j }) if a == b => Some(Value::I32(i32::from(i < j))),
+                    _ => None,
+                },
                 _ => None,
             };
             if answer.is_some() {
