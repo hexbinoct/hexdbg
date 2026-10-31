@@ -479,6 +479,17 @@ was the check. The `*.namedVariables` rule is unmatched in eleven one-stop porte
 scenarios, where no variable has children to page; it is left, since a scenario gaining
 an expansion would need it, and its presence blinds nothing that could occur there.
 
+The second, 2026-10-31 (linux-x64 archive only, on `c3edb16`): 46 entries, chosen by hand
+rather than by `--prune`, and only where the corpus itself rules the value out on every
+platform. `linq`: 10 `.breakpoints[0].line` entries for requested/bound lines 127/113,
+172/151, 178/155, 205/176 and 221/188 (the marker is at 242, bound 205, after the
+2026-10-26 corpus growth), and 34 Locals entries at the indexes `toSort`, `bigs`, `ratios`,
+`prices` and `maybes` held before `dates` and `spots` were hoisted ahead of them (42-46, now
+44-48; each had a matched twin with the same pairing and values at the new index).
+`nodeviews`: 2 `.breakpoints[0].line` entries for 137/130 (now 181/172). The other 4955
+entries this archive leaves unmatched are value-keyed and may be live on osx or win; they
+wait for those archives.
+
 ### Checking a triage class before recording it
 
 `CLAUDE.md` says a glob that matches too much **blinds the harness and comes back green**,
