@@ -4310,7 +4310,8 @@ fn convert_in(
         Err(cil::ExecError::Thrown { exception, type_name }) => {
             let what = type_name.clone().unwrap_or_else(|| "an exception".into());
             let sentence = format!("{lead}the conversion '{}' threw {what}", operator.call.name);
-            Err(super::interpreter_threw(memory, exception, type_name, sentence, memory.modules()))
+            let modules = memory.modules();
+            Err(super::interpreter_threw(memory, interpreter, exception, type_name, sentence, modules))
         }
         Err(cil::ExecError::Budget(what)) => Err(Error::Message(format!("{lead}the conversion '{}' ran out of {what}", operator.call.name))),
         Err(other) => Err(Error::Unsupported(format!("{lead}{other}"))),
@@ -5277,6 +5278,143 @@ pub(super) fn declared_type(expr: &Expr, source: &str, frame: &FrameInfo, module
     Some(ty)
 }
 
+/// The static type of `expr` as far as declarations say it, for the one surface that names
+/// a static type an evaluation never reached: a throw's DAP `type`, which Visual Studio reads
+/// `declared {thrown}` (`EVALUATOR.md` section 8 question 4, the user's decision of
+/// 2026-10-31). [`declared_type`], and the two roots it leaves out that a throw meets most:
+/// a bare call of the frame's class (`method_with_exc()`, vsdbg's own `Bcd(5,6)`) and a
+/// type-qualified static (`Probes.FiveAsLong`), each followed link by link as `declared_type`
+/// follows a local's; and an operator over primitives typed by C#'s rules
+/// ([`expression_type`]) where its operands are. `None` for anything else -- an extension
+/// method (LINQ), a lambda, a generic call whose type arguments are inferred -- where the
+/// throw is named by the exception's type alone rather than by a guess.
+pub(super) fn static_type_name(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<String> {
+    if let Some(ty) = static_type(expr, source, frame, modules) {
+        // `a?.Count` is an `int?` (C# §12.8.8: a value type a null-conditional chain answers
+        // is lifted), which the link-by-link walk does not lift: not guessed.
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et).ok()?;
+        let reference = matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_STRING | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY);
+        if null_conditional(expr) && !reference {
+            return None;
+        }
+        return types::type_name(&ty, modules).ok();
+    }
+    operator_type(expr, source, frame, modules).map(|(ty, _)| ty).filter(|ty| *ty != CsType::Null).map(|ty| ty.name().to_string())
+}
+
+/// C#'s type for an operator over primitives (§12.4.7's numeric promotion, by
+/// `primitive::unary_type`/`binary_type`), with a constant where the operand is one, an
+/// operand typed by its declaration ([`static_type`]) otherwise.
+fn operator_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<(CsType, Option<CsValue>)> {
+    let typed = |e: &Expr| operator_type(e, source, frame, modules);
+    match &expr.kind {
+        ExprKind::Paren(inner) | ExprKind::Checked(inner) | ExprKind::Unchecked(inner) => typed(inner),
+        ExprKind::Literal(lit) => primitive::literal(lit).ok().map(|v| (v.ty(), Some(v))),
+        ExprKind::Unary { op, operand } => {
+            let (ty, constant) = typed(operand)?;
+            Some((primitive::unary_type(*op, ty, constant.as_ref()).ok()?, None))
+        }
+        ExprKind::Binary { op, left, right } => {
+            let (lt, lc) = typed(left)?;
+            let (rt, rc) = typed(right)?;
+            Some((primitive::binary_type(*op, lt, lc.as_ref(), rt, rc.as_ref()).ok()?, None))
+        }
+        ExprKind::Cast { ty, .. } => {
+            let csharp_expr::ast::TypeRefKind::Predefined(keyword) = &ty.kind else { return None };
+            if ty.nullable || !ty.array_ranks.is_empty() || ty.pointer_depth != 0 {
+                return None;
+            }
+            Some((CsType::from_keyword(*keyword)?, None))
+        }
+        ExprKind::Conditional { when_true, when_false, .. } => {
+            let (a, _) = typed(when_true)?;
+            let (b, _) = typed(when_false)?;
+            (a == b).then_some((a, None))
+        }
+        _ => {
+            let ty = static_type(expr, source, frame, modules)?;
+            Some((cs_type(&types::type_name(&ty, modules).ok()?)?, None))
+        }
+    }
+}
+
+/// Whether a chain short-circuits anywhere along it (`?.`, `?[`).
+fn null_conditional(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Member { receiver, null_conditional, .. } => *null_conditional || self::null_conditional(receiver),
+        ExprKind::Index { receiver, null_conditional, .. } => *null_conditional || self::null_conditional(receiver),
+        ExprKind::Invoke { callee, .. } => self::null_conditional(callee),
+        ExprKind::Paren(inner) => self::null_conditional(inner),
+        _ => false,
+    }
+}
+
+/// [`static_type_name`]'s typed half: [`declared_type`], then a bare call's and a
+/// type-qualified static's declared types.
+fn static_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    if let Some(ty) = declared_type(expr, source, frame, modules) {
+        return Some(ty);
+    }
+    if let ExprKind::Paren(inner) = &expr.kind {
+        return static_type(inner, source, frame, modules);
+    }
+    let mut links = Vec::new();
+    let root = walk(expr, &mut links)?;
+    links.reverse();
+    // The one return type every overload of this arity agrees on, as `static_step` asks it.
+    let returned = |ty: &ComPtr<ICorDebugType>, name: &str, argc: usize, want_static: bool| -> Option<ComPtr<ICorDebugType>> {
+        let all = candidates_on_type(ty, name, modules);
+        let fitting: Vec<&Candidate> = all.iter().filter(|c| c.shape.len() == argc && c.method_arity == 0 && (!want_static || c.is_static)).collect();
+        if fitting.is_empty() {
+            return None;
+        }
+        one_return_type(&fitting, &[], "", name, argc, modules).ok().flatten()
+    };
+    let (mut ty, rest) = match &root {
+        // `Calc1()`: a method of the frame's class or of one enclosing it.
+        Root::BareCall { name, type_args, args, .. } if type_args.is_empty() => {
+            let ty = enclosing_types(frame, modules).iter().find_map(|t| returned(t, name, args.len(), false))?;
+            (ty, &links[..])
+        }
+        // `Type.Member...`, `Ns.Type.Member...`: a name no local, parameter or member of an
+        // enclosing type answers, read as a type and then its static member.
+        Root::Name { name, type_args } if type_args.is_empty() && name_declared_type(name, source, frame, modules).is_none() => {
+            let mut names = vec![name.clone()];
+            for link in &links {
+                match link {
+                    Link::Member { name, type_args, .. } if type_args.is_empty() => names.push(name.clone()),
+                    Link::Call { name, .. } => {
+                        names.push(name.clone());
+                        break;
+                    }
+                    _ => break,
+                }
+            }
+            let TypePrefix::Found { module, td, next } = super::type_prefix(&names, frame, modules).ok()? else { return None };
+            let m = modules.get(module)?;
+            // A generic type's statics need its arguments, written on the segments; not
+            // worked out here.
+            if !m.metadata.generic_param_names(td).unwrap_or_default().is_empty() || next == 0 || next > links.len() {
+                return None;
+            }
+            let class = com_get!(m.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
+            let owner = instantiate::instantiate(&class, &[], modules).ok()?;
+            let member = match &links[next - 1] {
+                Link::Member { name, .. } => declared_member_type(&owner, name, modules)?,
+                Link::Call { name, type_args, args, .. } if type_args.is_empty() => returned(&owner, name, args.len(), true)?,
+                _ => return None,
+            };
+            (member, &links[next..])
+        }
+        _ => return None,
+    };
+    for link in rest {
+        ty = static_step(&ty, link, source, frame, modules).ok()??;
+    }
+    Some(ty)
+}
+
 /// [`declared_type`] for a chain whose root is already typed: `s.Price` from a lambda
 /// parameter held as a `Spot` copy (2026-10-26) -- each member by its declaration, as
 /// `declared_type` walks a local's. `None` where `expr` is not a chain rooted at `root_name`.
@@ -5589,7 +5727,7 @@ fn returned(
         Ok(None) => return Ok(Carried::Void),
         Err(cil::ExecError::Thrown { exception, type_name }) => {
             let what = type_name.clone().unwrap_or_else(|| "an exception".into());
-            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the call threw {what}"), modules));
+            return Err(super::interpreter_threw(memory, interpreter, exception, type_name, format!("{lead}the call threw {what}"), modules));
         }
         Err(cil::ExecError::Budget(what)) => {
             return Err(Error::Message(format!("{lead}the call ran out of {what}")));

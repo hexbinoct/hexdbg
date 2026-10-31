@@ -135,9 +135,12 @@ whose body throws (`nums.Select(n => 10 / (n - n)).First()`) or reads through a 
 program's `TypeInitializationException`, opened to; `always`, or `onRequest` once the offer is
 taken) -- is answered as Visual Studio
 answers it, not refused: `'names[9]' threw an exception of type
-'System.ArgumentOutOfRangeException'`, the exception's type as the type, and DAP's
-`presentationHint.attributes: ["failedEvaluation"]`; where the program holds the exception (a call
-made in it threw), it expands to the exception object. A logpoint hole that throws prints the
+'System.ArgumentOutOfRangeException'`, typed as Visual Studio types it -- the expression's
+declared type, then the exception's, `string {System.ArgumentOutOfRangeException}` (decided
+2026-10-31; the exception's type alone where the declared type is not worked out, as for a LINQ
+extension method) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
+program holds the exception (a call made in it threw), it expands to the exception object, with
+`namedVariables` as any object has. A logpoint hole that throws prints the
 same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
 evaluated does, and the breakpoint says "The condition for a breakpoint failed to execute. The
 condition was '...'. The error returned was ''x' threw an exception of type '...''" (Visual
@@ -147,10 +150,17 @@ exception of type 'System.InvalidOperationException'`, marked a failed evaluatio
 `<unavailable: the getter threw ...>` until 2026-10-26) -- in every mode where the getter runs: a
 getter the interpreter runs alone is answered in every mode; one that needs a call made in the
 program is refused under `never`, offered under `onRequest` (expanding the offer answers the
-throw), and run under `always`. Limits: a throw the interpreter raised itself (a getter that
-builds and throws its exception, a division by zero) has no exception object to open, where
-Visual Studio, which runs the getter in the program, has one; the `type` is the exception's
-type alone, where Visual Studio's is `int {System.InvalidOperationException}`.
+throw), and run under `always`; its type is the property's then the exception's, `int
+{System.InvalidOperationException}`. A throw the interpreter raised itself (a getter that builds
+and throws its exception, a division by zero) opens to an exception **made in the program** where
+a call into it is allowed (`always`, or `onRequest` from the Debug Console or an expanded value;
+decided 2026-10-31): the exception the getter built, field for field, or for a null
+dereference, a division by zero, an index past an array's end or an overflow the type's own `new
+T()`, whose message is the runtime's. Limits: under `never`, a watch, a hover or a listing under
+`onRequest`, a breakpoint condition or a logpoint, nothing is made and there is no object to open;
+an invalid cast, `int.MinValue / -1`, a lambda body's throw and the engine's own reads (a member
+through a null, an element past a list's end) have none in any mode; a made exception has no stack
+trace (it was never thrown in the program), where Visual Studio's would show the getter's frames.
 
 ## Launching and attaching
 

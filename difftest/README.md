@@ -5172,6 +5172,39 @@ entries only:
   Roslyn's CS0029 and CS1662 on sharpdbg (success true, `error: ...`); netcoredbg's parse;
   `gap on netcoredbg`.
 
+### A throw's type reads as Visual Studio's, and an interpreted throw's object (2026-10-31, linux-x64)
+
+The user's decisions (b), (f) and (g) of 2026-10-31 (`hexdbg/EVALUATOR.md` section 8 question
+4, "Built 2026-10-31"): a throw's `type` is `declared {thrown}` where the declared type is
+worked out (vsdbg's `int {System.Exception}` for `Bcd(5,6)`, netcoredbg#239; Roslyn's
+`ResultProvider.GetTypeName`), its reference carries `namedVariables`, and an exception an
+interpretation threw is made in the program where a call is allowed. The whole suite live on
+the change (46 scenarios, 27 minutes, dumped): 37 green, nine with 83 untriaged rows, all under
+a netcoredbg-vs-hexdbg pairing, in four classes, each checked row by row before recording:
+
+- **The type shape** (69 rows: `nc-evalarraysindexers` 36, `nodeviews` 15, `members` 10,
+  `nc-evaluate` 4, `basics` 2, `comparer` 2; `expected`): both arms raised the same exception --
+  the one in hexdbg's braces is netcoredbg's whole type, checked for every row -- and differ only
+  in the shape the user chose (`'System.IndexOutOfRangeException'` against `'int
+  {System.IndexOutOfRangeException}'`, `'VSCodeTestEvalArraysIndexers.MyString
+  {System.ArgumentOutOfRangeException}'` for `listms[5]`). netcoredbg's type is consistent with
+  its own shape (the exception as the value, its `.result`/hint gap beside it).
+- **Rows netcoredbg cannot evaluate** (9: the casts `(string)(object)chain` and
+  `(System.Collections.IList)iterator`, the lambda `roamers.FindIndex(...)`, `sortedInt[25]`,
+  `uninitialized.uninitialized?.test3<string>(...)`; and **`defaultArray[0]`** (2), netcoredbg's
+  `InvalidOperationException` from an interface indexer C# cannot reach): each re-recorded under
+  its own old note and verdict (`gap` on netcoredbg) with a sentence saying the type re-opened
+  it, and the 11 superseded entries pruned.
+- **The made exception's row count** (3, `members`, always arm: 25 against 26, 31 against 32;
+  `gap` on hexdbg): the recorded const-`Static members` class (`graphs`), now visible on these
+  rows because they carry a count at all; the three superseded "no count" entries pruned.
+
+The always arm's `raised.Getters.Refused`/`Quotient` rows now open to an exception made in the
+program, so netcoredbg's reference on them is matched and no row moved for (g) beyond the counts.
+**Live re-run of the nine after recording: all green.** `tests/test_diffing.py`: all controls
+pass. The other stale entries `--stale` lists in these files are value-keyed and may be live on
+osx or win; they were left alone.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

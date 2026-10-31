@@ -130,8 +130,13 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
 /// interpreter threw it on at the call -- and absent where the interpreter raised it itself.
 /// A throw whose type cannot be named at all stays a refusal: "threw an exception of type
 /// ''" would answer nothing.
+///
+/// An exception the interpretation threw itself is made in the program where a call into it
+/// is allowed (the user's decision (g) of 2026-10-31,
+/// `DebuggeeMemory::exception_in_program`), so the answer opens to it as to the program's own.
 pub(super) fn interpreter_threw(
-    memory: &memory::DebuggeeMemory<'_>,
+    memory: &mut memory::DebuggeeMemory<'_>,
+    interpreter: &cil::Interpreter,
     exception: cil::Ref,
     type_name: Option<String>,
     sentence: String,
@@ -140,7 +145,10 @@ pub(super) fn interpreter_threw(
     let live = memory.value_of(exception).cloned();
     let type_name = type_name.or_else(|| live.as_ref().and_then(|v| values::describe(v, modules, None).ok()).map(|d| d.type_name));
     match type_name {
-        Some(type_name) => Error::thrown(type_name, sentence, live),
+        Some(type_name) => {
+            let live = live.or_else(|| memory.exception_in_program(interpreter, &type_name));
+            Error::thrown(type_name, sentence, live)
+        }
         None => Error::Message(sentence),
     }
 }
@@ -232,6 +240,16 @@ pub fn evaluate_target(expr: &str, frame: &FrameInfo, modules: &Modules) -> Resu
         }
     }
     evaluate(expr, frame, modules)
+}
+
+/// The static type of `expr` in C#'s spelling, worked out from declarations without
+/// evaluating it (`binder::static_type_name`), for a throw's `type`: Visual Studio reads one
+/// as `declared {thrown}` (`EVALUATOR.md` section 8 question 4, decided 2026-10-31). `None`
+/// where the declarations do not say it.
+pub fn static_type_name(expr: &str, frame: &FrameInfo, modules: &Modules) -> Option<String> {
+    let parsed = parse(expr);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else { return None };
+    binder::static_type_name(tree, expr, frame, modules)
 }
 
 /// The property a `setExpression` assigns through its setter (section 8 question 10, step

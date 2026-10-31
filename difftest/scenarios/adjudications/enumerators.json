@@ -120,6 +120,22 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
+    "49eb96201664b385": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'System.Collections.IList {System.InvalidCastException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.type",
+      "right": "'System.Collections.IList {System.InvalidCastException}'",
+      "verdict": "gap"
+    },
+    "52115f506e8f0154": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'System.Collections.IList {System.InvalidCastException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.type",
+      "right": "'System.Collections.IList {System.InvalidCastException}'",
+      "verdict": "gap"
+    },
     "57e40babb843d511": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: CastExpression not implemented!'",
       "note": "A cast to a reference type (C# section 12.9.7; EVALUATOR.md section 8, the binder's four defects, item 2; scenario added 2026-10-26): (object)5 is a boxing conversion. sharpdbg and hexdbg (both arms) answer 5 typed int, the value shown at the type the box holds (a box has no identity to observe; Visual Studio types it 'object {int}'); checked on the .NET 10 runtime, ((object)5).GetType() is System.Int32. netcoredbg's evaluator has no cast: 'SyntaxKindNotImplementedException: CastExpression not implemented!'. gap on netcoredbg.",
@@ -222,14 +238,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.(object)5.result",
       "right": "'5'",
-      "verdict": "gap"
-    },
-    "7e2bfdb009a721fa": {
-      "left": "<absent>",
-      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.type",
-      "right": "'System.InvalidCastException'",
       "verdict": "gap"
     },
     "827d6a9fbac99a53": {
@@ -343,14 +351,6 @@
       "path": ".stops[0].frames[0:Enumerators.Program.Main()].name",
       "right": "'Enumerators.dll!Enumerators.Program.Main()'",
       "verdict": "expected"
-    },
-    "c3980917eadf743b": {
-      "left": "<absent>",
-      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (System.Collections.IList)iterator is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type '<Counter>d__2' to type 'System.Collections.IList'., the scratch copy's name). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(System.Collections.IList)iterator' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.(System.Collections.IList)iterator.type",
-      "right": "'System.InvalidCastException'",
-      "verdict": "gap"
     },
     "ca9b606c78f53ae6": {
       "left": "<absent>",

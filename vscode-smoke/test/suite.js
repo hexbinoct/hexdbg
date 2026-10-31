@@ -714,6 +714,14 @@ async function funcEvalSession(check) {
       threw.variablesReference > 0,
     threw
   );
+  // The user's decisions (b) and (f) of 2026-10-31: typed as Visual Studio types a throw,
+  // the declared type then the exception's, and the reference counts its rows.
+  const opened = await session.customRequest("variables", { variablesReference: threw.variablesReference });
+  check(
+    "a throw is typed 'declared {exception}' and its reference counts the exception's rows",
+    threw.type === "int {System.DllNotFoundException}" && threw.namedVariables === opened.variables.length,
+    { type: threw.type, namedVariables: threw.namedVariables, rows: opened.variables.length }
+  );
 
   const scopes = await session.customRequest("scopes", { frameId: top.id });
   const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });

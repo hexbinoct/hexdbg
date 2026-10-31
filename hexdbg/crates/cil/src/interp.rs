@@ -284,6 +284,26 @@ pub struct Interpreter {
     /// The implementation replaced a refusal ([`Memory::escalate`] answered `Err`): no outer
     /// frame is offered after that.
     settled: bool,
+    /// What the last exception this interpretation threw itself was, where the program holds
+    /// no object for it ([`LastThrow`]): kept so the implementation can make the same
+    /// exception in the program where its rules allow a call (`EVALUATOR.md` section 8
+    /// question 4, the user's decision (g) of 2026-10-31). The interpreter runs no `catch`
+    /// handler (the catch rule), so the last throw is the one that left, unless a `finally`
+    /// raised another -- which is why the reader matches it against the type it was told.
+    last_throw: Option<LastThrow>,
+}
+
+/// An exception the interpretation threw with no object in the program behind it
+/// ([`Interpreter::last_throw`]).
+#[derive(Clone, Debug)]
+pub enum LastThrow {
+    /// `throw` of an exception object this interpretation built (`throw new X("...")` in an
+    /// interpreted body): the object, in this interpreter's heap, with the fields its
+    /// interpreted constructor wrote.
+    Built { type_name: String, exception: Value },
+    /// A throw known by its type alone: a lambda's body threw across the delegate boundary
+    /// (`Memory::delegate_threw`), and what it threw -- its message included -- is not known.
+    Carried { type_name: String },
 }
 
 impl Interpreter {
@@ -302,6 +322,7 @@ impl Interpreter {
             wrote: None,
             catch_floor: None,
             settled: false,
+            last_throw: None,
         }
     }
 
@@ -382,6 +403,7 @@ impl Interpreter {
         self.wrote = None;
         self.catch_floor = None;
         self.settled = false;
+        self.last_throw = None;
     }
 
     /// A field of an object this evaluation built, for a test to look at.
@@ -391,6 +413,29 @@ impl Interpreter {
                 Built::Object { fields, .. } => fields.iter().find(|(f, _)| *f == field).map(|(_, v)| v),
                 Built::Array { .. } | Built::Box { .. } => None,
             },
+            _ => None,
+        }
+    }
+
+    /// Every field of an object this evaluation built, as its constructor left them: what an
+    /// exception it threw is made from in the program (`last_throw`).
+    pub fn built_fields(&self, value: &Value) -> Option<&[(FieldId, Value)]> {
+        match value {
+            Value::Built(h) => match self.heap.get(*h as usize)? {
+                Built::Object { fields, .. } => Some(fields),
+                Built::Array { .. } | Built::Box { .. } => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The last exception this interpretation threw with no object in the program behind it,
+    /// where its type is `type_name` -- the exception an `ExecError::Thrown` naming that type
+    /// with `Ref::NULL` is. `None` for an exception the interpreter raised in the runtime's
+    /// place (a null dereference, a division by zero: `thrown`), which carries its type only.
+    pub fn last_throw(&self, type_name: &str) -> Option<&LastThrow> {
+        match &self.last_throw {
+            Some(t @ LastThrow::Built { type_name: n, .. }) | Some(t @ LastThrow::Carried { type_name: n }) if n == type_name => Some(t),
             _ => None,
         }
     }
@@ -1215,6 +1260,7 @@ impl Interpreter {
                         // type is known and is what the reader is told.
                         Some(v @ Value::Built(_)) => {
                             let name = self.built_type(&v).map(|ty| memory.describe_type(ty));
+                            self.last_throw = name.clone().map(|type_name| LastThrow::Built { type_name, exception: v });
                             ExecError::Thrown { exception: Ref::NULL, type_name: name }
                         }
                         _ => ExecError::Thrown { exception: Ref::NULL, type_name: None },
@@ -1871,7 +1917,10 @@ impl Interpreter {
                     // The body threw: the program's exception, raised here as the delegate's
                     // own throw would be (2026-10-26).
                     None => match memory.delegate_threw() {
-                        Some(type_name) => thrown(&type_name),
+                        Some(type_name) => {
+                            self.last_throw = Some(LastThrow::Carried { type_name: type_name.clone() });
+                            thrown(&type_name)
+                        }
                         None => ExecError::Memory(e),
                     },
                 })

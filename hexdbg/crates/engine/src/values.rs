@@ -809,8 +809,7 @@ pub(crate) fn describe_nested(
                 });
             }
 
-            let count = instance_child_count(Some(&object), &peeled.ty, modules, 0).unwrap_or(0)
-                + u32::from(static_field_count(&peeled.ty, modules) > 0);
+            let count = object_child_count(&object, &peeled.ty, modules);
             let (value, tname) = displayed(&peeled, tname, modules, frame, stack);
             // A `[DebuggerTypeProxy]` this setting presents (step 4): what the expansion
             // lists depends on whether the proxy is made, which is not known until it is
@@ -836,6 +835,28 @@ pub(crate) fn describe_nested(
         }
         _ => Ok(Described { value: format!("{{{tname}}}"), type_name: tname, expand: Expand::No, named: None, indexed: None }),
     }
+}
+
+/// How many rows an object's own expansion lists -- its fields and property rows
+/// ([`instance_child_count`]) and a `Static members` row where its type has statics -- which
+/// is its `namedVariables`.
+fn object_child_count(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
+    instance_child_count(Some(object), ty, modules, 0).unwrap_or(0) + u32::from(static_field_count(ty, modules) > 0)
+}
+
+/// The `namedVariables` of a throw's reference (the user's decision of 2026-10-31): the
+/// exception object's expansion counted as [`describe`] counts any object's, without
+/// rendering it -- a throw's row shows the throw, not the exception's `ToString()`, so nothing
+/// is run for its presentation. `None` where `describe` promises no count (a collection view
+/// or a `[DebuggerTypeProxy]`, whose expansion is not the object's own), or nothing is listed.
+pub fn thrown_named_count(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<u32> {
+    let peeled = peel(exception).ok()?;
+    if peeled.is_null || backing(&peeled, modules).is_some() || crate::render::has_proxy(&peeled, modules) {
+        return None;
+    }
+    let object = peeled.value.cast::<ICorDebugObjectValue>().ok()?;
+    let count = object_child_count(&object, &peeled.ty, modules);
+    (count > 0).then_some(count)
 }
 
 /// The value text and type name for an object, `[DebuggerDisplay]` applied if the type
@@ -2469,11 +2490,16 @@ fn property_row(
         // what it raised is the row's answer in every mode, as its value would have been.
         Err(crate::Error::Thrown(thrown)) => {
             let full = if listed.is_static { format!("{}.{}", listed.declaring, listed.name) } else { child.text() };
-            let reference = match &thrown.exception {
-                Some(_) if reread => table.add(Node::Object { source: Source::Exception { parent: Box::new(child) }, frame: frame.cloned() }),
-                _ => 0,
+            let (reference, named) = match &thrown.exception {
+                Some(exception) if reread => {
+                    (table.add(Node::Object { source: Source::Exception { parent: Box::new(child) }, frame: frame.cloned() }), thrown_named_count(exception, modules))
+                }
+                _ => (0, None),
             };
-            Variable { name, value: thrown.result_text(&full), type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
+            // Visual Studio's `declared {thrown}`: the property's type, then the exception's
+            // (the user's decision of 2026-10-31; `Thrown::type_text`).
+            let type_name = thrown.type_text(listed.declared_type_name(modules).as_deref());
+            Variable { name, value: thrown.result_text(&full), type_name, reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
         }
         Err(e) => Variable {
             name,

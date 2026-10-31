@@ -106,11 +106,11 @@ fn table() -> Vec<(&'static str, std::result::Result<(String, String), String>)>
         // program's InvalidCastException, answered as a throw (EVALUATOR.md section 8 q4).
         (
             "(System.Collections.Generic.IEnumerator<string>)iterator",
-            Ok(("'(System.Collections.Generic.IEnumerator<string>)iterator' threw an exception of type 'System.InvalidCastException'".into(), "System.InvalidCastException".into())),
+            Ok(("'(System.Collections.Generic.IEnumerator<string>)iterator' threw an exception of type 'System.InvalidCastException'".into(), "System.Collections.Generic.IEnumerator<string> {System.InvalidCastException}".into())),
         ),
         (
             "(System.Collections.IEnumerable)boxed",
-            Ok(("'(System.Collections.IEnumerable)boxed' threw an exception of type 'System.InvalidCastException'".into(), "System.InvalidCastException".into())),
+            Ok(("'(System.Collections.IEnumerable)boxed' threw an exception of type 'System.InvalidCastException'".into(), "System.Collections.IEnumerable {System.InvalidCastException}".into())),
         ),
         // `string` is sealed and implements no `IEnumerator`: the compiler's CS0030.
         ("(string)boxed", Err("Cannot convert type 'System.Collections.IEnumerator' to 'string'".into())),

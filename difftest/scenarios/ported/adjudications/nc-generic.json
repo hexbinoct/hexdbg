@@ -2224,6 +2224,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "87c6c858449ea79b": {
+      "left": "<absent>",
+      "note": "uninitialized.uninitialized?.test3<string>(...): the first '.' is not null-conditional, so reading a member of the null 'uninitialized' is the program's NullReferenceException -- hexdbg's answer, now in the throw shape (EVALUATOR.md section 8 question 4). netcoredbg says the name 'uninitialized.uninitialized' does not exist, which is false. As recorded before the shape changed. Gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'string {System.NullReferenceException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").type",
+      "right": "'string {System.NullReferenceException}'",
+      "verdict": "gap"
+    },
     "880aa3eb6c328cf8": {
       "left": "'5'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
@@ -3446,14 +3454,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.static_test44<bool,char,string>('a',true,\"string\", 41).result",
       "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'char'; Argument 4: cannot convert from 'int' to 'T'\"",
-      "verdict": "gap"
-    },
-    "ccc7f4a86cb8257d": {
-      "left": "<absent>",
-      "note": "uninitialized.uninitialized?.test3<string>(...): the first '.' is not null-conditional, so reading a member of the null 'uninitialized' is the program's NullReferenceException -- hexdbg's answer, now in the throw shape (EVALUATOR.md section 8 question 4). netcoredbg says the name 'uninitialized.uninitialized' does not exist, which is false. As recorded before the shape changed. Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").type",
-      "right": "'System.NullReferenceException'",
       "verdict": "gap"
     },
     "cd17e7e94e26662e": {

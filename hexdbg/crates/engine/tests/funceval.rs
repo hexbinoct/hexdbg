@@ -290,7 +290,10 @@ fn always_runs_the_initializer_and_reports_one_that_throws() {
     let tie = "System.TypeInitializationException";
     let threw = s.eval("Throws.Value", EvalContext::Watch).unwrap_or_else(|e| panic!("refused: {e}"));
     assert_eq!(threw.value, format!("'Throws.Value' threw an exception of type '{tie}'"), "{threw:?}");
-    assert_eq!((threw.type_name.as_str(), threw.thrown.as_deref(), threw.lazy), (tie, Some(tie), false), "{threw:?}");
+    // Typed as Visual Studio types a throw, `int {System.TypeInitializationException}` (the
+    // user's decision of 2026-10-31): `Throws.Value` is declared `int`.
+    assert_eq!((threw.type_name.as_str(), threw.thrown.as_deref(), threw.lazy), (format!("int {{{tie}}}").as_str(), Some(tie), false), "{threw:?}");
+    assert_eq!(threw.named, Some(s.variables(threw.reference).len() as u32), "namedVariables counts the exception's rows: {threw:?}");
     let opened = s.variables(threw.reference);
     let inner = opened.iter().find(|v| v.name == "_innerException").unwrap_or_else(|| panic!("{opened:?}"));
     assert!(inner.value.contains("InvalidOperationException"), "{inner:?}");

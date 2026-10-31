@@ -101,6 +101,12 @@ fn threw(expression: &str, exception: &str) -> std::result::Result<(String, Stri
     Ok((format!("'{expression}' threw an exception of type '{exception}'"), exception.to_string()))
 }
 
+/// [`threw`] where the expression's declared type is known: the type reads as Visual
+/// Studio's, `declared {exception}` (the user's decision of 2026-10-31).
+fn threw_as(expression: &str, exception: &str, declared: &str) -> std::result::Result<(String, String), String> {
+    Ok((format!("'{expression}' threw an exception of type '{exception}'"), format!("{declared} {{{exception}}}")))
+}
+
 /// `?.` and `?[`, as the compiler types and evaluates them: every expression `nc-evaluate`
 /// asks at `BREAK10` and `BREAK11` that has one, and a few more of the same shapes.
 fn null_conditional() -> Vec<(&'static str, std::result::Result<(String, String), String>)> {
@@ -268,7 +274,7 @@ fn a_short_circuit_is_typed_through_an_indexer_and_a_generic_method() {
     let s = Stop::in_project("ported/VSCodeTestGeneric", "BREAK1", "never");
     assert_eq!(s.answer("uninitialized?.uninitialized?.test3<string>('c',456,\"cde\")"), ok("null", "string"));
     assert_eq!(s.answer("testnested.uninitialized?.test3<string>('c',456,\"cde\")"), ok("null", "string"));
-    assert_eq!(s.answer("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")"), threw("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")", "System.NullReferenceException"));
+    assert_eq!(s.answer("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")"), threw_as("uninitialized.uninitialized?.test3<string>('c',456,\"cde\")", "System.NullReferenceException", "string"));
 }
 
 /// A call through a type's static that reads null where the type declares a static

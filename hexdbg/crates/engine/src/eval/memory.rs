@@ -2131,6 +2131,111 @@ impl DebuggeeMemory<'_> {
         Ok(())
     }
 
+    /// The exception an interpretation threw, made in the program (`EVALUATOR.md` section 8
+    /// question 4; the user's decision (g) of 2026-10-31: "build the object"), so the throw's
+    /// answer opens to a real exception as Visual Studio's does. **Only where a call into the
+    /// program is allowed** -- the request's rounds make what they record
+    /// (`funceval::makes_calls`: `always`, or `onRequest` on the user's request); under `never`,
+    /// under an offer, in a breakpoint condition or a logpoint, nothing is made and the throw
+    /// keeps no object, as before. Made through the request's replay like every other thing
+    /// it makes, one a round, so this answers `None` on the rounds before it is made:
+    ///
+    /// - **An exception the interpreted code constructed and threw** (`throw new
+    ///   InvalidOperationException("getter refused")`, `cil::LastThrow::Built`): allocated
+    ///   without a constructor and given exactly the fields the interpreted constructor wrote
+    ///   (the struct-box path, `funceval::BoxSpec`, whose allocation of a class is the object),
+    ///   strings made first. No constructor is run again in the program, so the object is the
+    ///   one the interpretation built, field for field -- the message, the `HResult`, a
+    ///   parameter name -- where calling `.ctor(string)` would have read a parameter name as
+    ///   a message for half the framework's argument exceptions. Refused (no object) where a
+    ///   field holds something only the interpretation has: an object it built, a lambda.
+    /// - **An exception the interpreter raised in the runtime's place** with the runtime's
+    ///   fixed text (a null dereference, a division by zero, an index past an array's end, a
+    ///   checked overflow): the type's parameterless constructor, made in the program, whose
+    ///   message is the runtime's own for that raise (CoreLib 10.0.13, `Strings.resx`:
+    ///   `Arg_NullReferenceException`, `Arg_DivideByZero`, `Arg_IndexOutOfRangeException`,
+    ///   `Arg_OverflowException`). Not for one whose runtime text depends on the values (an
+    ///   `InvalidCastException` names both types; the parameterless one says "Specified cast is
+    ///   not valid.") nor `ArithmeticException` (`MinValue / -1`, whose runtime raise is an
+    ///   `OverflowException`): a made object would say something the program would not.
+    /// - **A lambda body's throw**, carried across the delegate by its type alone
+    ///   (`cil::LastThrow::Carried`): its message is not known, so nothing is made.
+    ///
+    /// What the made object cannot have is the throw's stack trace: it was never thrown in the
+    /// program, so `StackTrace` reads null where Visual Studio's func-eval would show the frames
+    /// the getter ran.
+    pub(crate) fn exception_in_program(&mut self, interpreter: &cil::Interpreter, type_name: &str) -> Option<ComPtr<ICorDebugValue>> {
+        if !crate::funceval::makes_calls() || !crate::funceval::replaying() {
+            return None;
+        }
+        match interpreter.last_throw(type_name) {
+            Some(cil::LastThrow::Built { exception, .. }) => self.built_exception(interpreter, exception),
+            Some(cil::LastThrow::Carried { .. }) => None,
+            None if RUNTIME_TEXT.contains(&type_name) => self.default_exception(type_name),
+            None => None,
+        }
+    }
+
+    /// [`exception_in_program`](Self::exception_in_program) for an exception object the
+    /// interpretation built: its class allocated and its fields written, through the request's
+    /// box pool.
+    fn built_exception(&mut self, interpreter: &cil::Interpreter, exception: &Value) -> Option<ComPtr<ICorDebugValue>> {
+        let fields = interpreter.built_fields(exception)?.to_vec();
+        let ty = self.type_at(interpreter.built_type(exception)?).ok()?;
+        let name = types::type_name(&ty, self.modules).ok()?;
+        let mut missing = None;
+        let mut parts = Vec::with_capacity(fields.len());
+        for (field, value) in &fields {
+            let token = self.field_at(*field).ok()?.token;
+            match self.struct_key(value, &mut missing) {
+                Ok(Ok(part)) => parts.push(format!("{token:#x}={part}")),
+                _ => return None,
+            }
+        }
+        // Keyed apart from a struct's box: the same type and fields are the same exception.
+        let key = format!("thrown {name} {{ {} }}", parts.join(", "));
+        if let Some(text) = missing {
+            crate::funceval::want_string(&text);
+            return None;
+        }
+        if let Some(handle) = crate::funceval::made_box(&key) {
+            return handle.cast::<ICorDebugValue>().ok();
+        }
+        let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+        let type_args = types::type_parameters(&ty).ok()?;
+        let fields = self.field_writes(&fields).ok()?;
+        crate::funceval::want_box(crate::funceval::BoxSpec { key, class, type_args, fields });
+        None
+    }
+
+    /// [`exception_in_program`](Self::exception_in_program) for an exception the interpreter
+    /// raised in the runtime's place: `new T()` made in the program.
+    fn default_exception(&mut self, type_name: &str) -> Option<ComPtr<ICorDebugValue>> {
+        let (module_idx, module, td) = self.modules.find_type(type_name)?;
+        let ctor = module.metadata.enum_methods(td).ok()?.into_iter().find(|md| {
+            module.metadata.method_props(*md).is_ok_and(|p| p.name == ".ctor" && p.attrs & MD_STATIC == 0 && types::method_arg_count(&p.signature) == Some(1))
+        })?;
+        let function = module.function(ctor).ok()?;
+        let name = format!("{type_name}..ctor");
+        let key = (module_idx, ctor);
+        let call = || {
+            Ok(crate::funceval::Call {
+                key,
+                name: name.clone(),
+                function: function.clone(),
+                type_args: Vec::new(),
+                args: Vec::new(),
+                pins: Vec::new(),
+                escalation: None,
+                new_object: true,
+            })
+        };
+        match crate::funceval::engine_call(key, 0, &name, call) {
+            crate::funceval::EngineCall::Made(crate::funceval::Answer::Object(handle)) => handle.cast::<ICorDebugValue>().ok(),
+            _ => None,
+        }
+    }
+
     /// Whether a struct copy can be boxed in the program for a call, and how it stands: its
     /// fields must be numbers, nulls, objects the program holds, strings (made first) or
     /// struct copies of the same kind -- anything the interpretation alone made, or a
@@ -3898,6 +4003,11 @@ fn type_identity(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> R<String> {
 
 /// `mdVirtual` and `mdNewSlot` (corhdr.h `CorMethodAttr`; `mdFinal` is 0x0020).
 const MD_STATIC: u32 = 0x0010;
+
+/// The exceptions the interpreter raises in the runtime's place whose runtime text is the
+/// type's own default message, so `new T()` made in the program is the exception the program
+/// would have raised ([`DebuggeeMemory::exception_in_program`]).
+const RUNTIME_TEXT: [&str; 4] = ["System.NullReferenceException", "System.DivideByZeroException", "System.IndexOutOfRangeException", "System.OverflowException"];
 const MD_VIRTUAL: u32 = 0x0040;
 const MD_NEWSLOT: u32 = 0x0100;
 

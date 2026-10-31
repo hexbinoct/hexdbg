@@ -1174,6 +1174,7 @@ netcoredbg#239.
    | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, `variablesReference` set — and **no `presentationHint` field at all** |
    | hexdbg until 2026-10-25 | `success: false` with a message |
    | hexdbg since 2026-10-25 | `success: true`, result `'Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'`, type `System.InvalidCastException`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` where the program holds the exception (built; see below) |
+   | hexdbg since 2026-10-31 | the same, typed as vsdbg types it -- `long {System.InvalidCastException}` -- with `namedVariables` on the reference, and the exception made in the program where an interpretation threw it and a call is allowed (the user's decisions (b), (f), (g); "Built 2026-10-31", below) |
 
    The netcoredbg and sharpdbg rows are read off the raw DAP wire
    (`DIFFTEST_DAP_LOG`, `nc-evalarraysindexers`, 2026-09-12), not off a difftest capture,
@@ -1253,7 +1254,10 @@ netcoredbg#239.
      request's replay, as every other path is read again. An exception the interpreter or
      the engine raised itself was never allocated in the program, so it has no object and
      the reference is 0; making one would be an allocation and a constructor call nobody
-     asked for.
+     asked for. **Since 2026-10-31** (the user's decision (g)) an exception an
+     *interpretation* threw is made in the program where a call into it is allowed, so the
+     reference opens to it; under `never` and wherever no call is allowed, the reference is
+     still 0 ("Built 2026-10-31", below).
    - **An offer stays an offer.** Under `onRequest` an implicit read a call or an
      initializer away is still the lazy node, whatever the call would do: the throw arm
      comes after the offer arms. **Taking the offer** (its `variables` request) is the
@@ -1342,7 +1346,8 @@ netcoredbg#239.
    binder has no static type for an expression the throw interrupted (it binds by the values
    it reaches), so it names the one type it knows rather than guess the other. (A property
    row has its declared type in hand; it follows the same rule for one answer in both places,
-   and the question stays the user's.) (The difftest capture records an `evaluate` answer's
+   and the question stays the user's.) **Superseded 2026-10-31: the user chose Visual
+   Studio's `declared {thrown}`** ("Built 2026-10-31", below). (The difftest capture records an `evaluate` answer's
    `presentationHint` since 2026-10-26; the engine's tests, `hexdbg/tests/throws.rs`, see it
    over the wire.)
 
@@ -1374,7 +1379,8 @@ netcoredbg#239.
      program), so what it raised is the row's answer in every mode, exactly as its value would
      have been -- `Refused` and `Quotient` read the same under `never`, `onRequest` and
      `always`, with no object (the interpretation raised it; Visual Studio, which func-evals,
-     would have one); a getter that needs a call made in the program (`Loaded`, a P/Invoke
+     would have one -- **since 2026-10-31 made in the program under `always`**, the user's
+     decision (g), "Built 2026-10-31", below); a getter that needs a call made in the program (`Loaded`, a P/Invoke
      whose library is absent) is refused under `never`, **offered under `onRequest`** -- the
      throw arm comes after the offer arms, as in `evaluate` -- and taking the offer answers the
      throw (`'raising.Loaded' threw ...`, opening to the program's `DllNotFoundException`);
@@ -1432,6 +1438,105 @@ netcoredbg#239.
      `throws.rs::a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open`; each
      fails with the throw arm off. No scenario reaches a throwing initializer (`FuncEval` has
      none), so no recorded row moves for this one.
+
+   **Built 2026-10-31 (linux-x64): the user's decisions (b), (f) and (g) on how a throw is
+   presented** (NEXT.md, "Decided by the user 2026-10-31", the questions of 2026-10-26).
+
+   - **(b) The `type` reads as Visual Studio's: the declared type, then the exception's in
+     braces.** What Visual Studio shows, from public sources only (vsdbg is never
+     decompiled): vsdbg's own wire answer for an expression that throws, quoted by
+     netcoredbg's maintainer in netcoredbg#239 -- `"result": "'Bcd(5,6)' threw an exception of
+     type 'System.Exception'"`, `"type": "int {System.Exception}"` (`Bcd` returns `int`); and
+     the formatter behind it, Roslyn's `ResultProvider.GetTypeName` (MIT,
+     `src/ExpressionEvaluator/Core/Source/ResultProvider/ResultProvider.cs`, read at
+     `d53e65c`, 2026-10-31), which writes `string.Format("{0} {{{1}}}", declaredTypeName,
+     runtimeTypeName)` -- the runtime type of a value that threw being the exception's --
+     whenever the two names differ, the declared type alone when they are the same (a property
+     of type `Exception` whose getter throws `System.Exception` reads `System.Exception`) and
+     for a pointer, and includes a nullable declared type's runtime type when the evaluation
+     threw (`ExceptionThrown`). `Thrown::type_text` is that rule. **Where the declared type
+     comes from:** a property row's is its getter's return type under the receiver's type
+     arguments (`Listed::declared_type_name`, the type a value it returned is read at); an
+     `evaluate`'s, a taken offer's and a `setVariable` read-back's are worked out from the
+     path's text by declarations alone, nothing evaluated (`binder::static_type_name`):
+     `declared_type` (a local's or parameter's slot, a field or property of the frame's class,
+     members, indexers and calls by their declarations, a cast's target), and the two roots
+     it left out that throws meet most -- a bare call of the frame's class (`method_with_exc()`,
+     vsdbg's `Bcd(5,6)`) and a type-qualified static (`Probes.FiveAsLong`, `Calls.Throws()`,
+     `Ns.Type.Member`) -- and an operator over primitives by C#'s promotion rules
+     (`numbers[0] / total` is `int`). **Where it is not known, the exception's type alone**,
+     as before, rather than a guess: a LINQ extension method (`nums.Select(...).First()`), a
+     generic method whose type arguments are inferred (`ConvertAll`), a lambda, a `?? `, a
+     parenthesised `?.` group, and a null-conditional chain whose last link is a value type
+     (C# lifts `a?.Count` to `int?`; the link walk does not, so it is not said). On the wire:
+     `'Probes.FiveAsLong' threw ...` is `long {System.InvalidCastException}`,
+     `'raised.Getters.Refused' threw ...` is `int {System.InvalidOperationException}`,
+     `'(string)(object)chain' threw ...` is `string {System.InvalidCastException}`. Both
+     oracles answer a throw typed by the exception alone (netcoredbg `System.X`, sharpdbg the
+     same where it types one), so every throw row whose declared type is known diverges from
+     them by design; difftest records those per class as `expected` (the user's decision,
+     Visual Studio's shape), each note citing this paragraph.
+   - **(f) `namedVariables` on a throw's reference**, as on any other object's: the
+     exception's rows -- its fields and property rows, and `Static members` where its type has
+     statics -- counted as `describe` counts an object's (`values::thrown_named_count`),
+     without rendering the exception (a throw's row shows the throw, so no `ToString()` runs
+     for it). None where no object is behind the throw.
+   - **(g) An exception an interpretation threw is made in the program, where a call into it
+     is allowed.** The user's decision: "build the object". **Where it is allowed:** exactly
+     where the request's replay makes what it records (`funceval::makes_calls`, set by the
+     session's rounds under `Allow::Run`) -- `always`, and `onRequest` on the user's own
+     request (a `repl` evaluate, a taken offer, the parts of a value asked for). Under `never`
+     there is no replay; under `onRequest` an implicit read (a watch, a hover, a listing)
+     records and names calls but makes none, and the throw is *not* turned into an offer for
+     the object's sake -- the throw is already the answer and needed no call -- so it keeps
+     the shape it had, no object; a breakpoint condition and a logpoint have no replay. That
+     is "never made in the program" honoured: under `never` nothing new exists in the program
+     because of an evaluation. **What is made, by how the interpretation threw:**
+     - `throw` of an exception object the interpreted code built (`throw new
+       InvalidOperationException("getter refused")`; `cil::LastThrow::Built`, kept by the
+       interpreter at its `throw`): the class allocated without a constructor
+       (`NewParameterizedObjectNoConstructor`, the struct-box path, whose allocation of a
+       class is the object itself) and given **exactly the fields the interpreted constructor
+       wrote** -- `_message`, `_HResult`, a parameter name -- strings made first, each one a
+       round of the replay. No constructor runs again in the program, so the made object is
+       the interpretation's object field for field; calling `.ctor(string)` with the message
+       instead would have read a message as a parameter name for `ArgumentNullException`,
+       `ArgumentOutOfRangeException` and `ObjectDisposedException`. Not made (no object) where
+       a field holds what only the interpretation has (an object it built, a lambda).
+     - An exception the interpreter raised in the runtime's place whose runtime text is the
+       type's own default message -- `NullReferenceException`, `DivideByZeroException`,
+       `IndexOutOfRangeException`, `OverflowException` (CoreLib 10.0.13 `Strings.resx`:
+       `Arg_NullReferenceException`, `Arg_DivideByZero`, `Arg_IndexOutOfRangeException`,
+       `Arg_OverflowException`, which the runtime's own raises use): `new T()` made in the
+       program, so its `Message` is what the program's raise would have said.
+     - **Not made, in any mode (recorded gaps):** an `InvalidCastException` the interpreter
+       raised (the runtime's text names both types -- "Unable to cast object of type 'X' to
+       type 'Y'." -- where `new InvalidCastException()` says "Specified cast is not valid."),
+       an `ArithmeticException` (`int.MinValue / -1`; the runtime raises an
+       `OverflowException` there, a separate question), a lambda body's throw (carried across
+       the delegate by its type alone, `cil::LastThrow::Carried`: its message is not known),
+       and **the engine's own reads** -- a member, an element or a call's receiver through a
+       null, an element past an array's or a list's end, a division by zero in the fold, a
+       walked view's indexer, a failed reference cast, a `switch` with no arm (`Error::thrown`
+       outside an interpretation): no interpretation threw them, and building them would mean
+       a second mechanism; each still answers the throw with no object to open.
+     **The closest the runtime permits, and what it is not:** the made exception was never
+     thrown in the program, so it has no stack trace (`StackTrace` reads null, `_stackTrace`
+     is unset) where Visual Studio's -- thrown by a func-eval of the getter -- shows the
+     getter's frames; and like a `[DebuggerTypeProxy]` it is made again, through the replay,
+     each time the answer is read again (an expansion re-evaluates its path), so two
+     expansions are two objects with the same fields. Each is a strong handle the request
+     holds and lets go with the replay (`ReplayGuard`).
+   - Tests (each fails with its change off; checked by turning each off): DAP
+     `throws.rs::a_getter_the_interpreter_runs_alone_opens_to_an_exception_made_in_the_program`
+     ((g): the three modes, the listing, `repl` and `hover`; `_message` is `getter refused`
+     and `Attempted to divide by zero.`; (f) on each), the type in every `throws.rs` test (b),
+     `namedVariables` in `a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open`
+     and `a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire` (f); engine
+     `funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw` ((g)
+     under `always`, (b), (f)), `funceval::always_runs_the_initializer_and_reports_one_that_throws`
+     ((b), (f)), the types in `basics`, `binder_basics`, `built_chains`, `enumerators`,
+     `lifted` and `null_conditional`; unit `error::tests::a_throws_type_is_the_declared_type_then_the_exceptions`.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —

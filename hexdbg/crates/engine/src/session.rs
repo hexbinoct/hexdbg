@@ -969,16 +969,25 @@ impl Stopped {
     /// threw ...`, as Visual Studio names a row that threw (Roslyn's `ResultProvider`:
     /// `Resources.ExceptionThrown` formatted with the row's full name). For an `evaluate`
     /// the source is the expression itself, so nothing changes there.
+    ///
+    /// The `type` is Visual Studio's, `declared {thrown}` (the user's decision of 2026-10-31,
+    /// `Thrown::type_text`), the declared type worked out from the path's text by declarations
+    /// alone (`eval::static_type_name`), and the exception's type alone where they do not say
+    /// it. The reference carries `namedVariables` as any object's does (the same decision).
     fn thrown_answer(&mut self, name: String, source: Source, thrown: crate::Thrown) -> Variable {
-        let value = thrown.result_text(&source.text());
-        let reference = match &thrown.exception {
-            Some(_) => {
+        let text = source.text();
+        let value = thrown.result_text(&text);
+        let declared = self.frames.get(source.frame()).and_then(|(_, info)| eval::static_type_name(&text, info, &self.process.modules));
+        let type_name = thrown.type_text(declared.as_deref());
+        let (reference, named) = match &thrown.exception {
+            Some(exception) => {
+                let named = values::thrown_named_count(exception, &self.process.modules);
                 let frame = self.frames.get(source.frame()).map(|(_, info)| info.frame.clone());
-                self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame })
+                (self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame }), named)
             }
-            None => 0,
+            None => (0, None),
         };
-        Variable { name, value, type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
+        Variable { name, value, type_name, reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
     }
 
     /// A source as the *target of a write*. The same as `resolve` for everything but a
@@ -3652,6 +3661,9 @@ impl Controller {
         }
         let mut rounds = 0;
         let mut made = 0;
+        // What the rounds record is made only under `Run`; the engine's own allocation of an
+        // exception an interpretation threw asks (`funceval::makes_calls`).
+        let _makes = funceval::MakesCalls::set(allow == Allow::Run);
         loop {
             funceval::replay_round();
             let (result, noted, calls) = funceval::watch_all(|| f(s));
@@ -3714,6 +3726,7 @@ impl Controller {
                 trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; {named} is not made, and what still needs a call is offered"));
                 next.release();
                 s.values.offer_calls = true;
+                funceval::stop_making_calls();
                 funceval::replay_round();
                 let (result, noted, calls) = funceval::watch_all(|| f(s));
                 if let Some(call) = funceval::take_pending() {
@@ -3780,8 +3793,14 @@ impl Controller {
         let written = made.and_then(|handle| {
             let filled = (|| -> Result<()> {
                 let reference = handle.cast::<ICorDebugReferenceValue>()?;
-                let boxed = com_get!(reference, Dereference => ICorDebugValue)?.cast::<ICorDebugBoxValue>()?;
-                let object = com_get!(boxed, GetObject => ICorDebugObjectValue)?;
+                let made = com_get!(reference, Dereference => ICorDebugValue)?;
+                // A struct's box holds the struct; a class's allocation (an exception an
+                // interpretation threw, made in the program: section 8 question 4) is the
+                // object itself.
+                let object = match made.cast::<ICorDebugBoxValue>() {
+                    Ok(boxed) => com_get!(boxed, GetObject => ICorDebugObjectValue)?,
+                    Err(_) => made.cast::<ICorDebugObjectValue>()?,
+                };
                 write_fields(&object, &spec.fields)
             })();
             match filled {

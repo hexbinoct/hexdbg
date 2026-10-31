@@ -107,7 +107,7 @@ fn an_operator_over_a_nullable_local_is_lifted() {
         ("noneInt ?? null", Ok(("null", "int?"))),
         // The explicit nullable conversion unwraps, and throws with nothing to unwrap.
         ("(int)someInt", Ok(("7", "int"))),
-        ("(int)noneInt", Ok(("'(int)noneInt' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException"))),
+        ("(int)noneInt", Ok(("'(int)noneInt' threw an exception of type 'System.InvalidOperationException'", "int {System.InvalidOperationException}"))),
         ("default(int?)", Ok(("null", "int?"))),
         ("someInt == default", Ok(("false", "bool"))),
         ("noneInt == default", Ok(("true", "bool"))),

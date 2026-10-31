@@ -4616,6 +4616,14 @@
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
+    "57d44e452435bce7": {
+      "left": "<absent>",
+      "note": "roamers.FindIndex(p => p.Home.City == \"Lima\") and trips.ConvertAll(t => t.Next.Next).Count, added 2026-10-26 for a lambda body through a null (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'). hexdbg/net10.0 (funcEval onRequest; neither builds an iterator, so nothing waits on a call) answers the program's NullReferenceException as a throw -- success, \"'<expr>' threw an exception of type 'System.NullReferenceException'\", type the exception's, failedEvaluation -- raised where the delegate is invoked (cil::Memory::delegate_threw); ConvertAll's first element answers null and its second reads through the null. .NET 10 raises the same (the corpus's roamersIndexLima and tripsConvertedNext, and a scratch program, 10.0.13), and sharpdbg names the same exception. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: a refusal, so no body and no hint; the recorded lambda-parse gap). Gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'int {System.NullReferenceException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.roamers.FindIndex(p => p.Home.City == \"Lima\").type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "gap"
+    },
     "57e675a0f2919d52": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -4726,14 +4734,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[45:bigs].namedVariables",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "5a75bd99837d079c": {
-      "left": "<absent>",
-      "note": "roamers.FindIndex(p => p.Home.City == \"Lima\") and trips.ConvertAll(t => t.Next.Next).Count, added 2026-10-26 for a lambda body through a null (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'). hexdbg/net10.0 (funcEval onRequest; neither builds an iterator, so nothing waits on a call) answers the program's NullReferenceException as a throw -- success, \"'<expr>' threw an exception of type 'System.NullReferenceException'\", type the exception's, failedEvaluation -- raised where the delegate is invoked (cil::Memory::delegate_threw); ConvertAll's first element answers null and its second reads through the null. .NET 10 raises the same (the corpus's roamersIndexLima and tripsConvertedNext, and a scratch program, 10.0.13), and sharpdbg names the same exception. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: a refusal, so no body and no hint; the recorded lambda-parse gap). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.roamers.FindIndex(p => p.Home.City == \"Lima\").type",
-      "right": "'System.NullReferenceException'",
       "verdict": "gap"
     },
     "5aca1c5ac7d0a9f5": {
@@ -8432,6 +8432,14 @@
       "right": "'decimal'",
       "verdict": "gap"
     },
+    "a708e7321f78fbdd": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'int {System.NullReferenceException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.roamers.FindIndex(p => p.Home.City == \"Lima\").type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "gap"
+    },
     "a716f8d01fab9dbb": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -10374,14 +10382,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "cccf885da447a152": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.roamers.FindIndex(p => p.Home.City == \"Lima\").type",
-      "right": "'System.NullReferenceException'",
       "verdict": "gap"
     },
     "ccee5406de4d1a99": {
