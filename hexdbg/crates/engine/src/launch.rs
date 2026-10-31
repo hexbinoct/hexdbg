@@ -287,6 +287,9 @@ fn environment_block(cfg: &LaunchConfig) -> Option<Vec<u8>> {
     Some(block)
 }
 
+/// Held while a launch has this process's standard streams swapped for its child's.
+static LAUNCHING: Mutex<()> = Mutex::new(());
+
 /// Create the process, register for startup, resume, and wait for the attach.
 pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sender<OutputChunk>) -> Result<Attached> {
     if !cfg.program.is_file() {
@@ -302,6 +305,15 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
     let stderr = pipe_for_child_output()?;
 
     let suspended = {
+        // One swap at a time in this process: the standard streams are the process's, not the
+        // thread's. Two launches at once interleaved their swaps -- the second saved the
+        // first's pipes as the streams to restore, so a child got another session's pipes or
+        // none of ours, and the process kept a session's pipes as its own streams afterwards
+        // (measured 2026-10-31, linux-x64: four at once, three programs' output relayed by
+        // another session and one's lost, and the test binary's own verdict written into a
+        // debuggee's pipe; `tests/inherited.rs`). Windows' `SetStdHandle` is as process-wide.
+        // Held only across the create.
+        let _one = LAUNCHING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let _swap = StdioSwap::install(&stdin.read, &stdout.write, &stderr.write)?;
         // The child's three streams and nothing else of this process's: mscordbi leaves
         // every earlier session's transport FIFOs open here, inheritable (`inherit_only_stdio`).

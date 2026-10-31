@@ -187,3 +187,23 @@ fn launches_at_once_all_start() {
         .collect();
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+/// Sessions launching at once each relay their own program's output, and this process keeps
+/// its own standard streams: the swap that hands a child its pipes is process-wide. Before
+/// it was one at a time, three of four programs' lines reached another session, one was
+/// lost, and this binary's own verdict went into a debuggee's pipe.
+#[test]
+fn launches_at_once_each_get_their_own_streams() {
+    let streams_before: Vec<_> = (0..3).map(|fd| std::fs::read_link(format!("/proc/self/fd/{fd}")).ok()).collect();
+    let failures: Vec<String> = launch_at_once(4)
+        .into_iter()
+        .filter_map(|ran| match ran {
+            Err(e) => Some(e),
+            Ok(ran) if ran.output != format!("[child] started by {}\n", ran.who) => Some(format!("{}: output {:?}", ran.who, ran.output)),
+            Ok(_) => None,
+        })
+        .collect();
+    let streams_after: Vec<_> = (0..3).map(|fd| std::fs::read_link(format!("/proc/self/fd/{fd}")).ok()).collect();
+    assert!(failures.is_empty(), "{failures:#?}");
+    assert_eq!(streams_after, streams_before, "this process's standard streams are still its own");
+}
