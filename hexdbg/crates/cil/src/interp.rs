@@ -2901,6 +2901,23 @@ impl Interpreter {
                     ))
                 }
             },
+            // **A lambda the expression wrote against an object the program holds: never the
+            // same object** (decided by the user 2026-10-31, `EVALUATOR.md` section 8 question
+            // (d)). The lambda has no object anywhere -- it is not in the program's heap and
+            // nothing ever puts it there -- so no reference the program holds can be it.
+            // `EnumerableSorter.ComputeKeys` asks exactly this (`keySelector ==
+            // IdentityFunction<T>.Instance`) before every `OrderBy(..)` is enumerated. Only a
+            // non-null program reference: a lambda against null, and two lambdas, are not
+            // what was decided and stay refused below.
+            (Value::Lambda(_), Value::Obj(r)) | (Value::Obj(r), Value::Lambda(_)) if !r.is_null() => match (how, unsigned) {
+                (Comparison::Equal, _) => false,
+                (Comparison::Greater, true) => true,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "object references can only be compared for equality".to_string(),
+                    ))
+                }
+            },
             // A value this evaluation built -- a string, a box -- is never the same object
             // as anything the debuggee holds, and never null.
             (Value::Str(_), Value::Obj(_)) | (Value::Obj(_), Value::Str(_)) => {

@@ -260,6 +260,44 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
 }
 
+/// `OrderBy(..)` then an aggregate (decided by the user 2026-10-31, `EVALUATOR.md` section 8
+/// question (d)). Sorting first asks `EnumerableSorter.ComputeKeys`'s `keySelector ==
+/// IdentityFunction<T>.Instance`: the expression's lambda against the program's cached
+/// identity delegate, which is answered `false` (never the same object). The sort then fills
+/// its index map (`Enumerable.FillIncrementing`) with `Unsafe.IsAddressLessThan`, a JIT
+/// placeholder nobody has admitted, so every aggregate that sorts is refused **there**, by
+/// name -- not at the comparison, and not answered past it. The operators that never sort
+/// (`First`, `Last`, `Count()`, `Any()`, `Contains`) answered before and still do.
+#[test]
+fn an_order_by_s_key_selector_is_never_the_program_s_identity_delegate() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        for expression in [
+            "nums.OrderBy(n => n).Max()",
+            "nums.OrderBy(n => n).Min()",
+            "nums.OrderBy(n => n).Sum()",
+            "nums.OrderBy(n => n).Average()",
+            "nums.OrderBy(n => n).ElementAt(2)",
+            "nums.OrderByDescending(n => n).Sum()",
+            "people.OrderBy(p => p.Age).Sum(p => p.Age)",
+        ] {
+            let err = stop.answer(expression).unwrap_err();
+            assert!(!err.contains("comparing a lambda"), "{expression} under {mode}: {err}");
+            assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.IsAddressLessThan' is a placeholder"), "{expression} under {mode}: {err}");
+        }
+        stop.check(
+            mode,
+            &[
+                ("nums.OrderBy(n => n).First()", "1", "int"),
+                ("nums.OrderBy(n => n).Last()", "9", "int"),
+                ("nums.OrderBy(n => n).Count()", "5", "int"),
+                ("nums.OrderBy(n => n).Any()", "true", "bool"),
+                ("nums.OrderBy(n => n).Contains(7)", "true", "bool"),
+            ],
+        );
+    }
+}
+
 /// A lambda the expression wrote whose body throws is answered as a throw (2026-10-26,
 /// `EVALUATOR.md` section 8 question 4): the body's `DivideByZeroException` is raised where
 /// the delegate was invoked (`cil::Memory::delegate_threw`, the lifted branch's mechanism),
