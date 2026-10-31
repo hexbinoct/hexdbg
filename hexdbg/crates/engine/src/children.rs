@@ -228,7 +228,8 @@ unsafe extern "system" fn child_runtime_started(cordb: *mut c_void, parameter: *
 /// never announced (`ChildProcess::abandon`). Through a session of its own, on its own
 /// thread: the callback that calls this returns first, so the runtime can answer the attach.
 /// Its controller thread stays, idle, for the rest of the process: one per abandoned child.
-fn let_go(pid: u32) -> Option<std::thread::JoinHandle<()>> {
+/// Also how a failed attach to a process paused at startup lets it go (`launch.rs`, `Undo`).
+pub(crate) fn let_go(pid: u32) -> Option<std::thread::JoinHandle<()>> {
     std::thread::Builder::new().name("hexdbg-child-let-go".into()).spawn(move || {
         use crate::session::{Engine, Request};
         let Ok((engine, events)) = Engine::start() else { return };

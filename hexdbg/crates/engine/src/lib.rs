@@ -46,6 +46,8 @@ pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result, Thrown};
 pub use launch::{paused_at_startup, program_argv, HeldLaunch, LaunchConfig, OutputChunk};
+#[doc(hidden)]
+pub use launch::{fail_next_start, StartFailure};
 pub use procs::find_process_by_name;
 pub use locations::SourceLocation;
 pub use memory::MemoryRead;
