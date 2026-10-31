@@ -33,13 +33,15 @@ pub struct Pipe {
     pub write: File,
 }
 
-/// Create a pipe whose `write` end a child can inherit and whose `read` end it cannot.
+/// Create a pipe for a child's stdout or stderr: its `write` end is the child's, handed on
+/// by [`StdioSwap`]. On Windows that end is inheritable and the `read` end is not; on Unix
+/// neither is (close-on-exec), since the child gets a `dup2` copy on its standard stream.
 pub fn pipe_for_child_output() -> std::io::Result<Pipe> {
     imp::pipe(true)
 }
 
-/// Create a pipe whose `read` end a child can inherit (its stdin) and whose `write` end it
-/// cannot.
+/// Create a pipe for a child's stdin: its `read` end is the child's, as for
+/// [`pipe_for_child_output`].
 pub fn pipe_for_child_input() -> std::io::Result<Pipe> {
     imp::pipe(false)
 }
@@ -57,6 +59,32 @@ impl StdioSwap {
     pub fn install(stdin: &File, stdout: &File, stderr: &File) -> std::io::Result<Self> {
         Ok(Self { _guard: imp::StdioGuard::install(stdin, stdout, stderr)? })
     }
+}
+
+/// Unix: mark every descriptor of this process above stderr close-on-exec, so a child
+/// created next inherits its standard streams and nothing else. Call it after
+/// [`StdioSwap::install`], immediately before the create.
+///
+/// The descriptors are not ours to close, only ours not to hand on. The one that made this
+/// necessary is mscordbi's: its Unix transport opens the debuggee's
+/// `clr-debug-pipe-<pid>-<key>-{in,out}` FIFOs with a bare `open` (no `O_CLOEXEC`) and never
+/// closes them -- `TwoWayPipe::Disconnect` (`debug-pal/unix/twowaypipe.cpp`, v10.0.13) only
+/// unlinks the names, where the Windows one closes its handles -- so each session leaves two
+/// descriptors open in the debugger for good, and without this every later debuggee inherited
+/// every earlier session's pair (measured 2026-10-31, linux-x64: the fourth debuggee of one
+/// process held six, `tests/inherited.rs`). Closing them is not sound: mscordbi still owns
+/// the numbers, and a close of a number since reused would close someone else's file.
+/// Close-on-exec changes nothing for their owner. The flag is set without reading it first,
+/// because `FD_CLOEXEC` is the only descriptor flag; a number closed and reused by another
+/// thread meanwhile is marked too, which is the intent for that file as well. Anything a
+/// thread opens between this call and the fork is not covered; this process's own pipes are
+/// made close-on-exec from the start ([`pipe_for_child_output`]) and reach the child as
+/// `dup2` copies, which never carry the flag.
+///
+/// Windows has nothing to do: a child inherits only handles made inheritable, and the
+/// transport there is not this one.
+pub fn inherit_only_stdio() {
+    imp::inherit_only_stdio()
 }
 
 // ---------------------------------------------------------------------------- Windows
@@ -163,6 +191,8 @@ mod imp {
         }
     }
 
+    pub fn inherit_only_stdio() {}
+
     pub struct StdioGuard {
         saved: [*mut c_void; 3],
     }
@@ -218,7 +248,12 @@ mod imp {
         fn dup(fd: i32) -> i32;
         fn dup2(oldfd: i32, newfd: i32) -> i32;
         fn close(fd: i32) -> i32;
+        fn sysconf(name: i32) -> std::ffi::c_long;
     }
+    #[cfg(target_os = "linux")]
+    const SC_OPEN_MAX: i32 = 4;
+    #[cfg(not(target_os = "linux"))]
+    const SC_OPEN_MAX: i32 = 5;
     const F_GETFD: i32 = 1;
     const F_SETFD: i32 = 2;
     const FD_CLOEXEC: i32 = 1;
@@ -241,11 +276,40 @@ mod imp {
             if libc_pipe(fds.as_mut_ptr()) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
-            let ours = if child_gets_write_end { fds[0] } else { fds[1] };
-            let theirs = if child_gets_write_end { fds[1] } else { fds[0] };
-            set_cloexec(ours, true)?;
-            set_cloexec(theirs, false)?;
-            Ok(super::Pipe { read: File::from_raw_fd(fds[0]), write: File::from_raw_fd(fds[1]) })
+            // Both ends close-on-exec, the child's too: it receives its end as a `dup2` copy
+            // onto 0, 1 or 2 (`StdioGuard`), which never carries the flag. An inheritable
+            // original was a second copy in our child at its own number, and in any other
+            // child created meanwhile -- a concurrent launch's, which then held this pipe open.
+            let _ = child_gets_write_end;
+            let pipe = super::Pipe { read: File::from_raw_fd(fds[0]), write: File::from_raw_fd(fds[1]) };
+            set_cloexec(fds[0], true)?;
+            set_cloexec(fds[1], true)?;
+            Ok(pipe)
+        }
+    }
+
+    /// Every open descriptor number above 2. `/proc/self/fd` on Linux, `/dev/fd` on macOS;
+    /// listed whole before any is touched (the listing's own descriptor is among them, and
+    /// closed by then). Without a listing, every number below the descriptor limit.
+    fn open_descriptors() -> Vec<i32> {
+        let dir = if cfg!(target_os = "linux") { "/proc/self/fd" } else { "/dev/fd" };
+        match std::fs::read_dir(dir) {
+            Ok(entries) => entries.flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok()).filter(|&fd| fd > 2).collect(),
+            Err(_) => {
+                let max = unsafe { sysconf(SC_OPEN_MAX) };
+                let max = if max <= 0 { 1024 } else { max.min(65536) as i32 };
+                (3..max).collect()
+            }
+        }
+    }
+
+    pub fn inherit_only_stdio() {
+        for fd in open_descriptors() {
+            // EBADF for a number no longer open (the listing's own) is the only expected
+            // failure, and nothing to act on.
+            unsafe {
+                fcntl(fd, F_SETFD, FD_CLOEXEC);
+            }
         }
     }
 

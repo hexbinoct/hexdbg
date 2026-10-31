@@ -3,7 +3,8 @@
 //!
 //! Shared by the engine's live tests (`common`) and the adapter's (`crates/hexdbg/tests`,
 //! through `#[path]`), because the lock below only works if every builder takes it.
-//! (`difftest/run.py` builds the same corpus without it: do not run the two at once.)
+//! `difftest/run.py` takes the same lock around its builds (`run.corpus_build_lock`), so the
+//! harness can run beside `cargo test`.
 //!
 //! Every check-and-build holds one lock file across processes (`File::lock`: `flock` on Unix,
 //! `LockFileEx` on Windows), not a mutex: cargo runs each test file as its own process, the

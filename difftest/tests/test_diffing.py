@@ -318,6 +318,79 @@ def check(name, condition):
     return condition
 
 
+def _corpus_build_lock_controls() -> bool:
+    """A corpus build holds the lock the live tests' builds take (2026-10-31).
+
+    Unlocked, a difftest build beside `cargo test` writes a project's `obj/` and `bin/`
+    together with the tests' build of it. The failure is silent until it races: the
+    controls are that `build` holds the lock while `dotnet build` runs, that the lock
+    excludes a second holder (another open of the file, as another process's would be), and
+    that it is the tests' file (`hexdbg/crates/engine/tests/common/build.rs`).
+    """
+    import os
+    import subprocess
+    import tempfile
+    import types
+
+    from difftest import run
+
+    def held_elsewhere(path) -> bool:
+        """Whether a fresh open of `path` is refused the lock right now."""
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                except OSError:
+                    return True
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                return False
+            import fcntl
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return True
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return False
+        finally:
+            os.close(fd)
+
+    ok = check("the corpus build lock is the live tests' file",
+               run.CORPUS_BUILD_LOCK == Path(__file__).resolve().parent.parent / "corpus" / ".build.lock")
+    box = Path(tempfile.mkdtemp(prefix="difftest-lock-"))
+    real_lock, real_run = run.CORPUS_BUILD_LOCK, run.subprocess.run
+    run.CORPUS_BUILD_LOCK = box / ".build.lock"
+    try:
+        with run.corpus_build_lock():
+            ok &= check("while one holds the corpus build lock, another open of it is refused",
+                        held_elsewhere(run.CORPUS_BUILD_LOCK))
+        ok &= check("and once it is let go, it is free", not held_elsewhere(run.CORPUS_BUILD_LOCK))
+
+        project = box / "Fake"
+        (project / "bin" / "Debug" / "net10.0").mkdir(parents=True)
+        (project / "bin" / "Debug" / "net10.0" / "Fake.dll").write_bytes(b"")
+        seen = []
+
+        def fake_run(argv, **kwargs):
+            seen.append((argv[:2], held_elsewhere(run.CORPUS_BUILD_LOCK)))
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        run.subprocess = types.SimpleNamespace(run=fake_run)
+        run.build(project, "net10.0")
+        ok &= check("a corpus build runs `dotnet build` under the lock",
+                    seen == [(["dotnet", "build"], True)])
+        ok &= check("and lets it go after", not held_elsewhere(run.CORPUS_BUILD_LOCK))
+    finally:
+        run.CORPUS_BUILD_LOCK = real_lock
+        run.subprocess = subprocess
+        assert run.subprocess.run is real_run
+        import shutil
+        shutil.rmtree(box, ignore_errors=True)
+    return ok
+
+
 def _func_eval_arm_controls() -> bool:
     """hexdbg in `funcEval: always` as an arm of its own (2026-10-19).
 
@@ -1227,6 +1300,7 @@ def main() -> int:
     _shutil.rmtree(box, ignore_errors=True)
 
     ok &= _func_eval_arm_controls()
+    ok &= _corpus_build_lock_controls()
 
     # --- the DAP client hands an event out once. An adapter may write `stopped` before its
     # `next` response (hexdbg did, under load); the event is then already in `_seen` when
