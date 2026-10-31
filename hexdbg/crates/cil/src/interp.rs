@@ -244,6 +244,18 @@ const INVALID_CAST: &str = "System.InvalidCastException";
 const DIVIDE_BY_ZERO: &str = "System.DivideByZeroException";
 const ARITHMETIC: &str = "System.ArithmeticException";
 
+/// A read or write through an element pointer outside its array. `ldelema` never makes one
+/// (it throws first); `MemoryMarshal.GetArrayDataReference` on an empty array and
+/// `Unsafe.Add` past the end do, and in the program a read through either is undefined --
+/// whatever lies past the array's data -- so it is refused, never answered and never
+/// reported as an `IndexOutOfRangeException` the program would not have thrown.
+fn past_the_end<E>() -> ExecError<E> {
+    ExecError::Refused(
+        "reading or writing through a pointer past the end of an array (what 'GetArrayDataReference' gives for an empty array, or 'Unsafe.Add' moved beyond its last element), which the program never does either: what lies there is not an element"
+            .to_string(),
+    )
+}
+
 pub struct Interpreter {
     pub budget: Budget,
     spent: u64,
@@ -1562,9 +1574,13 @@ impl Interpreter {
             ManagedPtr::Field { obj, field } => {
                 memory.read_field(*obj, *field).map_err(ExecError::Memory)
             }
-            ManagedPtr::Element { array, index } => {
-                memory.read_element(*array, &[*index]).map_err(ExecError::Memory)
-            }
+            ManagedPtr::Element { array, index } => match memory.read_element(*array, &[*index]) {
+                Ok(value) => Ok(value),
+                // Only a pointer `ldelema` did not make can be outside its array: what
+                // `GetArrayDataReference` gives for an empty one, or `Unsafe.Add` past the end.
+                Err(_) if *index >= memory.array_length(*array).map_err(ExecError::Memory)? => Err(past_the_end()),
+                Err(e) => Err(ExecError::Memory(e)),
+            },
             ManagedPtr::Local { frame, slot } => {
                 let frame = self.frame_by_id(*frame).ok_or_else(returned_frame)?;
                 frame
@@ -1606,11 +1622,9 @@ impl Interpreter {
                 Built::Box { value, .. } => Ok(value.clone()),
                 _ => Err(ExecError::Invalid("a pointer into a box that is not one".to_string())),
             },
-            ManagedPtr::BuiltElement { array, index } => self
-                .built_items(*array)?
-                .get(*index as usize)
-                .cloned()
-                .ok_or_else(|| thrown(INDEX_OUT_OF_RANGE)),
+            // `element_at` checks the index before `ldelema` makes one of these, so one
+            // outside its array was made by `GetArrayDataReference` or `Unsafe.Add`.
+            ManagedPtr::BuiltElement { array, index } => self.built_items(*array)?.get(*index as usize).cloned().ok_or_else(past_the_end),
         }
     }
 
@@ -1715,7 +1729,7 @@ impl Interpreter {
                         *slot = value;
                         Ok(())
                     }
-                    None => Err(thrown(INDEX_OUT_OF_RANGE)),
+                    None => Err(past_the_end()),
                 },
                 _ => Err(ExecError::Invalid("an element store into something that is not a built array".to_string())),
             },
@@ -2416,7 +2430,9 @@ impl Interpreter {
         // at an allocation or an internal call -- which is to say at a func-eval. See
         // `Memory::intrinsic` for the rule that keeps that list from becoming a second
         // CoreLib.
-        // The two admitted JIT placeholders, answered on the arguments *as they are*: a
+        // The admitted JIT placeholders (`IsNullRef` and `As<T>(object)`, 2026-09-24;
+        // `GetArrayDataReference` and `Unsafe.Add`, 2026-10-31) and a built object's
+        // `GetType()`, answered on the arguments *as they are*: a
         // pointer, not what it points at, and a box, not what it holds. Anything that does
         // not fit the shape falls through to the placeholder refusal below.
         if let Some(question) = memory.jit_intrinsic(method).map_err(ExecError::Memory)? {
@@ -2430,6 +2446,22 @@ impl Interpreter {
                 // as the CLR's box is -- and only for one it built: a program object's
                 // `GetType()` goes on to the body, and to the program, as before.
                 (JitIntrinsic::BuiltType, [Value::Built(h)]) => Some(Value::TypeHandle(self.built(*h)?.ty())),
+                // `ldelema` at 0 without the range check; the expansion's null check throws.
+                (JitIntrinsic::ArrayDataReference, [Value::Obj(array)]) if array.is_null() => return Err(thrown(NULL_REFERENCE)),
+                (JitIntrinsic::ArrayDataReference, [Value::Obj(array)]) => Some(Value::ByRef(ManagedPtr::Element { array: *array, index: 0 })),
+                (JitIntrinsic::ArrayDataReference, [Value::Built(array)]) if matches!(self.heap.get(*array as usize), Some(Built::Array { .. })) => {
+                    Some(Value::ByRef(ManagedPtr::BuiltElement { array: *array, index: 0 }))
+                }
+                (JitIntrinsic::AddElements, [Value::ByRef(ptr), offset @ (Value::I32(_) | Value::NativeInt(_))]) => {
+                    let offset = offset.as_i64().unwrap_or_default();
+                    let moved = |index: u32| u32::try_from(i64::from(index) + offset).ok();
+                    match ptr {
+                        _ if offset == 0 => Some(Value::ByRef(ptr.clone())),
+                        ManagedPtr::Element { array, index } => moved(*index).map(|index| Value::ByRef(ManagedPtr::Element { array: *array, index })),
+                        ManagedPtr::BuiltElement { array, index } => moved(*index).map(|index| Value::ByRef(ManagedPtr::BuiltElement { array: *array, index })),
+                        _ => None,
+                    }
+                }
                 _ => None,
             };
             if answer.is_some() {
@@ -2910,6 +2942,23 @@ impl Interpreter {
                 }
             },
             (Value::TypeHandle(_), Value::Obj(r)) | (Value::Obj(r), Value::TypeHandle(_)) if r.is_null() => match (how, unsigned) {
+                (Comparison::Equal, _) => false,
+                (Comparison::Greater, true) => true,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "object references can only be compared for equality".to_string(),
+                    ))
+                }
+            },
+            // **A lambda the expression wrote against an object the program holds: never the
+            // same object** (decided by the user 2026-10-31, `EVALUATOR.md` section 8 question
+            // (d)). The lambda has no object anywhere -- it is not in the program's heap and
+            // nothing ever puts it there -- so no reference the program holds can be it.
+            // `EnumerableSorter.ComputeKeys` asks exactly this (`keySelector ==
+            // IdentityFunction<T>.Instance`) before every `OrderBy(..)` is enumerated. Only a
+            // non-null program reference: a lambda against null, and two lambdas, are not
+            // what was decided and stay refused below.
+            (Value::Lambda(_), Value::Obj(r)) | (Value::Obj(r), Value::Lambda(_)) if !r.is_null() => match (how, unsigned) {
                 (Comparison::Equal, _) => false,
                 (Comparison::Greater, true) => true,
                 _ => {

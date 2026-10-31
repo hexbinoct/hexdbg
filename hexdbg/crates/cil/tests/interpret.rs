@@ -1135,6 +1135,41 @@ fn a_lambda_is_truthy_so_core_lib_s_own_null_guard_lets_it_through() {
     assert_eq!(out, Some(Value::I32(1)));
 }
 
+/// A lambda the expression wrote against a delegate the program holds (decided by the user
+/// 2026-10-31, `EVALUATOR.md` section 8 question (d)): never the same object, so `ceq` is 0,
+/// `cgt.un` (C#'s `!=`) 1, and `beq`/`bne.un` branch on that -- in either order. What
+/// `EnumerableSorter.ComputeKeys` asks (`keySelector == IdentityFunction<T>.Instance`) before
+/// an `OrderBy(..)` is sorted. Only that: a lambda against null, and two lambdas, stay refused.
+#[test]
+fn a_lambda_is_never_the_same_object_as_a_program_delegate() {
+    let two = |il: Vec<u8>| Body { arguments: vec![TypeId(0); 2], ..body(il, 0) };
+    let program = Value::Obj(cil::Ref(42));
+    // ldarg.0; ldarg.1; ceq; ret
+    let ceq = vec![0x02, 0x03, 0xFE, 0x01, 0x2A];
+    // ldarg.0; ldarg.1; cgt.un; ret
+    let cgt_un = vec![0x02, 0x03, 0xFE, 0x03, 0x2A];
+    // ldarg.0; ldarg.1; beq.s +2; ldc.i4.0; ret; ldc.i4.1; ret
+    let beq = vec![0x02, 0x03, 0x2E, 0x02, 0x16, 0x2A, 0x17, 0x2A];
+    // ldarg.0; ldarg.1; bne.un.s +2; ldc.i4.0; ret; ldc.i4.1; ret
+    let bne = vec![0x02, 0x03, 0x33, 0x02, 0x16, 0x2A, 0x17, 0x2A];
+    for (lambda_first, args) in [(true, vec![Value::Lambda(0), program.clone()]), (false, vec![program.clone(), Value::Lambda(0)])] {
+        let mut arena = Arena::new();
+        assert_eq!(run(&mut arena, two(ceq.clone()), args.clone()), Ok(Some(Value::I32(0))), "ceq, lambda first: {lambda_first}");
+        assert_eq!(run(&mut arena, two(cgt_un.clone()), args.clone()), Ok(Some(Value::I32(1))), "cgt.un, lambda first: {lambda_first}");
+        assert_eq!(run(&mut arena, two(beq.clone()), args.clone()), Ok(Some(Value::I32(0))), "beq, lambda first: {lambda_first}");
+        assert_eq!(run(&mut arena, two(bne.clone()), args.clone()), Ok(Some(Value::I32(1))), "bne.un, lambda first: {lambda_first}");
+        assert!(arena.call_outs.is_empty() && arena.delegate_invocations.is_empty());
+    }
+    // Not decided, so not answered: a lambda against null, and two lambdas.
+    let mut arena = Arena::new();
+    let err = run(&mut arena, two(ceq.clone()), vec![Value::Lambda(0), Value::Obj(cil::Ref::NULL)]).unwrap_err();
+    assert!(err.contains("comparing a lambda"), "{err}");
+    let err = run(&mut arena, two(ceq.clone()), vec![Value::Lambda(0), Value::Lambda(1)]).unwrap_err();
+    assert!(err.contains("comparing a lambda"), "{err}");
+    // Two program objects are compared as before: by reference.
+    assert_eq!(run(&mut arena, two(ceq), vec![program.clone(), program]), Ok(Some(Value::I32(1))));
+}
+
 // ---------------------------------------------------------------- the evaluator-owned heap
 //
 // `EVALUATOR.md` §8 question 8, stage 1: an object or array the interpreted code allocates
@@ -1488,6 +1523,145 @@ fn get_type_on_an_object_we_built_is_its_type_and_on_a_program_object_is_not_ans
     il.push(0x2A);
     let err = run(&mut arena, body(il, 0), vec![Value::Obj(program)]).unwrap_err();
     assert!(err.contains("threw"), "{err}");
+}
+
+/// `MemoryMarshal.GetArrayDataReference<T>(T[])` and `Unsafe.Add<T>(ref T, ...)` as the
+/// placeholders CoreLib's IL makes them (2026-10-24): token `F2` is the first, `F3` the
+/// second, each with a body that must never run.
+fn span_placeholders(arena: &mut Arena) -> (Token, Token) {
+    let mut define = |token: u32, method: u64, arguments: usize, question: JitIntrinsic| {
+        arena.map_token(Token(token), Resolved::Method(MethodId(method)));
+        let mut callee = body(vec![0x14, 0x7A], 0);
+        callee.arguments = vec![TypeId(0); arguments];
+        callee.placeholder = Some("the IL body of 'MemoryMarshal' or 'Unsafe' is a placeholder".to_string());
+        arena.define(MethodId(method), callee);
+        arena.jit_intrinsics.insert(MethodId(method), question);
+        Token(token)
+    };
+    let data = define(0x0A00_00F2, 3, 1, JitIntrinsic::ArrayDataReference);
+    let add = define(0x0A00_00F3, 4, 2, JitIntrinsic::AddElements);
+    (data, add)
+}
+
+fn one_argument(il: Vec<u8>, locals: usize) -> Body {
+    let mut entry = body(il, locals);
+    entry.arguments = vec![TypeId(0)];
+    entry
+}
+
+/// `GetArrayDataReference` is `ldelema` at 0 (the JIT's expansion: a null check, then the
+/// element's address with no range check), and `Unsafe.Add` moves that pointer by whole
+/// elements -- `new Span<T>(array, start, length)` then `span[i]`. Read through, each is the
+/// element; nothing is made in the program and no placeholder is offered to be.
+#[test]
+fn array_data_reference_is_element_zero_and_add_moves_by_elements() {
+    let mut arena = Arena::new();
+    let (data, add) = span_placeholders(&mut arena);
+    let array = arena.array(vec![Value::I32(10), Value::I32(20), Value::I32(30)]);
+    // ldarg.0; call GetArrayDataReference; ldind.i4; ret
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], data.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(10))));
+    // ldarg.0; call GetArrayDataReference; ldc.i4.2; call Add; ldind.i4; ret -- an int offset
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], data.0);
+    il.push(0x18);
+    tok(&mut il, &[0x28], add.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(30))));
+    // ldarg.0; ldc.i4.2; ldelema T; ldc.i4.m1; conv.i; call Add; ldind.i4; ret -- a native
+    // int offset, backwards
+    arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(3)));
+    let mut il = vec![0x02, 0x18];
+    tok(&mut il, &[0x8F], 0x0100_0001);
+    il.extend_from_slice(&[0x15, 0xD3]);
+    tok(&mut il, &[0x28], add.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(20))));
+    // ldarg.0; call GetArrayDataReference; ldc.i4.1; call Add; ldarg.0; ldc.i4.1; ldelema T;
+    // ceq; ret -- the same pointer `ldelema` makes
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], data.0);
+    il.push(0x17);
+    tok(&mut il, &[0x28], add.0);
+    il.extend_from_slice(&[0x02, 0x17]);
+    tok(&mut il, &[0x8F], 0x0100_0001);
+    il.extend_from_slice(&[0xFE, 0x01, 0x2A]);
+    assert_eq!(run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]), Ok(Some(Value::I32(1))));
+    assert!(arena.call_outs.is_empty());
+    assert!(arena.placeholder_calls.is_empty());
+}
+
+/// A null array is the expansion's null check: the program's `NullReferenceException`.
+#[test]
+fn array_data_reference_of_null_throws_null_reference() {
+    let mut arena = Arena::new();
+    let (data, _) = span_placeholders(&mut arena);
+    // ldnull; call GetArrayDataReference; ldind.i4; ret
+    let mut il = vec![0x14];
+    tok(&mut il, &[0x28], data.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("NullReferenceException"), "{err}");
+}
+
+/// Past the end -- an empty array's "where element 0 would have been", or `Add` beyond the
+/// last element -- the pointer exists, as in the program, and comparing it is fine; reading
+/// through it is undefined in the program, so it is refused, never answered and never
+/// reported as an `IndexOutOfRangeException` the program would not have thrown.
+#[test]
+fn a_pointer_past_the_end_of_an_array_is_refused_when_read() {
+    let mut arena = Arena::new();
+    let (data, add) = span_placeholders(&mut arena);
+    let empty = arena.array(vec![]);
+    let three = arena.array(vec![Value::I32(10), Value::I32(20), Value::I32(30)]);
+    // ldarg.0; call GetArrayDataReference; ldind.i4; ret
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], data.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    let err = run(&mut arena, one_argument(il, 0), vec![Value::Obj(empty)]).unwrap_err();
+    assert!(err.contains("past the end of an array"), "{err}");
+    assert!(!err.contains("threw"), "{err}");
+    // ldarg.0; call GetArrayDataReference; ldc.i4.3; call Add; ldind.i4; ret
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], data.0);
+    il.push(0x19);
+    tok(&mut il, &[0x28], add.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    let err = run(&mut arena, one_argument(il, 0), vec![Value::Obj(three)]).unwrap_err();
+    assert!(err.contains("past the end of an array"), "{err}");
+    assert!(!err.contains("threw"), "{err}");
+}
+
+/// What `Add` is not answered for: a pointer to a local moved by anything but zero (our
+/// frames have no layout), and an element pointer moved before element 0. Both are the
+/// placeholder's refusal, before its body could run. Moved by zero, any pointer is itself.
+#[test]
+fn add_outside_an_array_is_the_placeholders_refusal() {
+    let mut arena = Arena::new();
+    let (data, add) = span_placeholders(&mut arena);
+    let array = arena.array(vec![Value::I32(10)]);
+    // ldc.i4.7; stloc.0; ldloca.s 0; ldc.i4.1; call Add; ldind.i4; ret
+    let mut il = vec![0x1D, 0x0A, 0x12, 0x00, 0x17];
+    tok(&mut il, &[0x28], add.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    let err = run(&mut arena, body(il, 1), vec![]).unwrap_err();
+    assert!(err.contains("placeholder"), "{err}");
+    assert!(!err.contains("threw"), "{err}");
+    // ldc.i4.7; stloc.0; ldloca.s 0; ldc.i4.0; call Add; ldind.i4; ret
+    let mut il = vec![0x1D, 0x0A, 0x12, 0x00, 0x16];
+    tok(&mut il, &[0x28], add.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(7))));
+    // ldarg.0; call GetArrayDataReference; ldc.i4.m1; call Add; ldind.i4; ret
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], data.0);
+    il.push(0x15);
+    tok(&mut il, &[0x28], add.0);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    let err = run(&mut arena, one_argument(il, 0), vec![Value::Obj(array)]).unwrap_err();
+    assert!(err.contains("placeholder"), "{err}");
 }
 
 // ------------------------------------------------------------------ exception clauses

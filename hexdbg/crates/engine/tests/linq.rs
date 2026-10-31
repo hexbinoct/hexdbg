@@ -113,8 +113,13 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
 
     // A computed property runs its getter, and `Name[0]` is `String.get_Chars`, whose body
     // is `Unsafe.Add` -- a JIT placeholder of the `typeof(T).ToString(); throw` shape that
-    // the exact `newobj; throw` match missed. It must be refused by name, never run.
-    let err = eval("people.FindIndex(p => p.Initial == 'C')").unwrap_err().to_string();
+    // the exact `newobj; throw` match missed. It must never run. Since the user took it
+    // (2026-10-31) the interpreter answers `Unsafe.Add` where the result is a pointer it
+    // represents (moved by zero: the pointer itself), so index 0 reads `_firstChar` and the
+    // row answers the program's `indexInitialC`; any other index into a string is still
+    // refused by name.
+    assert_eq!(answer("people.FindIndex(p => p.Initial == 'C')"), answer("indexInitialC"));
+    let err = eval("people.FindIndex(p => p.Name[1] == 'y')").unwrap_err().to_string();
     assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"), "{err}");
 
     // A CALL on the parameter (2026-09-25): the binder's chain walk with its root already

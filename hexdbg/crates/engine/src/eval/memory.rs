@@ -1379,6 +1379,16 @@ impl Memory for DebuggeeMemory<'_> {
     /// generic arity is what tells `As<T>(object)` from `As<TFrom, TTo>(ref TFrom)`, which
     /// reinterprets storage and stays refused. `AsPointer` is not here and never asked for:
     /// our heap has no addresses to give.
+    ///
+    /// **And two more, built 2026-10-24 and admitted by the user 2026-10-31, under the same line**: `MemoryMarshal.
+    /// GetArrayDataReference<T>(T[])` is `ldelema` at 0 (an element pointer the interpreter
+    /// already makes), and `Unsafe.Add<T>(ref T, ...)` moves an element pointer by whole
+    /// elements to another element pointer. Both are what `Span<T>` and LINQ's span fast path
+    /// are made of (`new Span<T>(array, start, length)`, `span[i]`), and both are answered
+    /// only where the result is a pointer the interpreter represents exactly; the arity
+    /// tells the generic `GetArrayDataReference` from the `(Array)` overload, which has a
+    /// body. `Add<T>(void*, int)` shares `Add`'s arity, and reaches the interpreter with a
+    /// native int, not a managed pointer, so it is never answered.
     fn jit_intrinsic(&mut self, method: MethodId) -> R<Option<JitIntrinsic>> {
         let (module, token) = self.method_module(method)?;
         let props = module.metadata.method_props(token)?;
@@ -1390,12 +1400,12 @@ impl Memory for DebuggeeMemory<'_> {
         if owner.as_deref() == Some("System.Object") && props.name == "GetType" && types::method_param_types(&module.metadata, &props.signature, &[], &[]).is_empty() {
             return Ok(Some(JitIntrinsic::BuiltType));
         }
-        if owner.as_deref() != Some("System.Runtime.CompilerServices.Unsafe") {
-            return Ok(None);
-        }
-        Ok(match (props.name.as_str(), types::method_generic_arity(&props.signature)) {
-            ("IsNullRef", 1) => Some(JitIntrinsic::IsNullRef),
-            ("As", 1) => Some(JitIntrinsic::AsObject),
+        let arity = types::method_generic_arity(&props.signature);
+        Ok(match (owner.as_deref(), props.name.as_str(), arity, types::method_arg_count(&props.signature)) {
+            (Some("System.Runtime.CompilerServices.Unsafe"), "IsNullRef", 1, _) => Some(JitIntrinsic::IsNullRef),
+            (Some("System.Runtime.CompilerServices.Unsafe"), "As", 1, _) => Some(JitIntrinsic::AsObject),
+            (Some("System.Runtime.CompilerServices.Unsafe"), "Add", 1, Some(2)) => Some(JitIntrinsic::AddElements),
+            (Some("System.Runtime.InteropServices.MemoryMarshal"), "GetArrayDataReference", 1, Some(1)) => Some(JitIntrinsic::ArrayDataReference),
             _ => None,
         })
     }

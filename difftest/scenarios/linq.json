@@ -131,7 +131,16 @@
     "maybes.Where(m => m.Equals(4)).Count()",
     "maybes.Where(m => object.Equals(m, 8)).Count()",
     "people.Find(p => p.Age > 100)",
-    "trips.Select(t => t.Next.Next).First()"
+    "trips.Select(t => t.Next.Next).First()",
+    "Spans.Empty.Any(n => n > 0)",
+    "Spans.Empty.All(n => n > 0)",
+    "Spans.NoInts.Count(n => n > 0)",
+    "Spans.Some.Count(n => n > 5)",
+    "Spans.Some.First(n => n > 5)",
+    "new int[] { 4, 6 }.Sum()",
+    "nums.OrderBy(n => n).Sum()",
+    "nums.OrderBy(n => n).ElementAt(2)",
+    "nums.OrderBy(n => n).Count()"
   ],
   "arms": [
     {
