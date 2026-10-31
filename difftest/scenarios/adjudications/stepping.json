@@ -16,6 +16,14 @@
       "right": "13 items",
       "verdict": "flaky"
     },
+    "02e8dfa517de8c2a": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
@@ -30,6 +38,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[4].steps[0].frames",
       "right": "13 items",
+      "verdict": "flaky"
+    },
+    "064234f7350c843e": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "7 items",
       "verdict": "flaky"
     },
     "065978829dd87e0f": {
@@ -88,6 +104,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "09687a20d2ae453c": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "4 items",
+      "verdict": "flaky"
+    },
+    "0a0f0a2ec349a358": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
+    },
     "0ce44d003836c434": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
       "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
@@ -143,6 +175,14 @@
       "path": ".stops[0].scopes[0:Locals].variables",
       "right": "5 members; only here: n",
       "verdict": "gap"
+    },
+    "0fd793d28f66aa07": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
     },
     "10b469944c296392": {
       "left": "<absent>",
@@ -312,6 +352,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "24ad632d483c4b27": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "25e0f6a4ef297100": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
@@ -343,6 +391,38 @@
       "path": ".stops[4].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "268abc42b06cc8ab": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
+    "26d0b9dd70b14362": {
+      "left": "6 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
+    "2733c897d22682a5": {
+      "left": "'Stepping.Program.Main()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames[2:Stepping.Program.Main()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<Stepping.Program.<Main>d__0>.MoveNext()'",
+      "verdict": "flaky"
+    },
+    "274d2de5cb9a8501": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
     },
     "27b21677b531ea2f": {
       "left": "13 items",
@@ -384,6 +464,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2d802a74bec2fff8": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "flaky"
+    },
     "2f51627f40a87cd1": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs); since 2026-10-19 those values are on the landing rows (landing_evaluate), not on this one. gap on netcoredbg.",
@@ -416,6 +504,14 @@
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "3270d2d64811c3ef": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "334e760b4873b41c": {
       "left": "12 items",
       "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
@@ -423,6 +519,14 @@
       "path": ".stops[5].frames",
       "right": "14 items",
       "verdict": "gap"
+    },
+    "33be186bd279b978": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
     },
     "33d874ef75a59795": {
       "left": "<absent>",
@@ -504,6 +608,14 @@
       "right": "13 items",
       "verdict": "flaky"
     },
+    "3bbb0701091d8fa8": {
+      "left": "'Stepping.Program.Main()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames[3:Stepping.Program.Main()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<Stepping.Program.<Main>d__0>.MoveNext()'",
+      "verdict": "flaky"
+    },
     "3c1f418b9086e939": {
       "left": "59",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -520,6 +632,14 @@
       "right": "15 items",
       "verdict": "gap"
     },
+    "3e7744fb6acf4bae": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "400953dcf973a3c8": {
       "left": "5",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -527,6 +647,22 @@
       "path": ".stops[5].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "40a337ebcacb86a5": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "flaky"
+    },
+    "417894afd5530a11": {
+      "left": "'Stepping.Program.Main()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames[2:Stepping.Program.Main()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<Stepping.Program.<Main>d__0>.MoveNext()'",
+      "verdict": "flaky"
     },
     "439d3e95187731f3": {
       "left": "<absent>",
@@ -567,6 +703,14 @@
       "path": ".stops[0].evaluate.$returnValue * 2.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "4641bfa0dad8c07f": {
+      "left": "'Stepping.Program.Main()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames[2:Stepping.Program.Main()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<Stepping.Program.<Main>d__0>.MoveNext()'",
+      "verdict": "flaky"
     },
     "47f99d5ef0c445c9": {
       "left": "13 items",
@@ -624,6 +768,14 @@
       "right": "14 items",
       "verdict": "flaky"
     },
+    "4c484f54505a7419": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "flaky"
+    },
     "4d1029a0d408594e": {
       "left": "<absent>",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -648,6 +800,22 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "50138bdf472276eb": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
+    "51951f12bc884415": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "flaky"
+    },
     "52b5179b487f88db": {
       "left": "13 items",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -655,6 +823,14 @@
       "path": ".stops[5].steps[0].frames",
       "right": "14 items",
       "verdict": "expected"
+    },
+    "52f94302436cf4a4": {
+      "left": "'Stepping.Program.Main()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames[2:Stepping.Program.Main()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<Stepping.Program.<Main>d__0>.MoveNext()'",
+      "verdict": "flaky"
     },
     "53398728438a09c2": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
@@ -664,6 +840,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5367ede9ea61a536": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
+    "55246e2d61371e0f": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "5532fc498e83b8ce": {
       "left": "False",
       "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
@@ -671,6 +863,14 @@
       "path": ".stops[5].evaluate.$returnValue.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "5706bf1e40e79ca6": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "14 items",
+      "verdict": "flaky"
     },
     "596ba7c34af38a67": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
@@ -720,6 +920,14 @@
       "right": "\"The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "5d83e530ac72aff0": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "5e01a23d1b50faa4": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -731,6 +939,14 @@
     "5f0a4e3f6038e4a2": {
       "left": "5 items",
       "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
+    "6088c39b94b9e1ab": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[4].steps[1].frames",
       "right": "13 items",
@@ -799,6 +1015,22 @@
       "path": ".stops[5].evaluate.$returnValue.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "642ba47f64861b69": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "8 items",
+      "verdict": "flaky"
+    },
+    "662a048a7ea25db7": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "flaky"
     },
     "6656d09bf67e948f": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
@@ -880,6 +1112,14 @@
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
     },
+    "6cc2be3f5cdda2ef": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "6d2ca6ebc0718877": {
       "left": "<absent>",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -928,6 +1168,14 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "745a852b7a540e57": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "746c821022ff3c57": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -935,6 +1183,14 @@
       "path": ".stops[0].steps[2].evaluate.$returnValue.presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "74aaaad790c614cf": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
     },
     "76a1b3e62b5f8793": {
       "left": "13 items",
@@ -967,6 +1223,14 @@
       "path": ".stops[0].evaluate.$returnValue.presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "7c0e0b717104949b": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames[4:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
     },
     "7cf3c7fc80ea679a": {
       "left": "13 items",
@@ -1008,6 +1272,14 @@
       "right": "13 items",
       "verdict": "flaky"
     },
+    "7fb9c50c6febb404": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "809119fb3b75cc38": {
       "left": "13 items",
       "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
@@ -1031,6 +1303,14 @@
       "path": ".stops[5].steps[0].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "81bd4d632574fe9d": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "6 items",
+      "verdict": "flaky"
     },
     "81f86fcf1bb7a20c": {
       "left": "13 items",
@@ -1104,6 +1384,14 @@
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
     },
+    "8bd5985ff03872ec": {
+      "left": "'Stepping.Program.Main()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames[2:Stepping.Program.Main()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<Stepping.Program.<Main>d__0>.MoveNext()'",
+      "verdict": "flaky"
+    },
     "8cb8e3d90b61610f": {
       "left": "<absent>",
       "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
@@ -1128,6 +1416,14 @@
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
     },
+    "8e85f6ece649fdab": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "8f10420d81f7f311": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -1135,6 +1431,22 @@
       "path": ".stops[0].steps[0].evaluate.$returnValue * 2.presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "8f397a00c0840c0d": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
+    "8f5b12de0ae9db9c": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "7 items",
+      "verdict": "flaky"
     },
     "8f7789e7ea0877bd": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
@@ -1184,6 +1496,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
     },
+    "97643d0ecc3091eb": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "97f110fe0e05bdb8": {
       "left": "13 items",
       "note": "PLATFORM linux-arm64 (container, 2026-09-25, CoreLib 10.0.12), and the race this file already records as flaky on the netcoredbg net10-vs-net9 pairing, caught on the hexdbg pairing for the first time: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (netcoredbg's 13 frames at before_loop, at foreach_header, at lambda_body and at call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (hexdbg's 6 frames, 7 while stepped into the lambda). Each arm's list is a complete and coherent stack for the scheduling it caught, the top frame is at the same line on both (31, then 32; 38, then 37 and 38), and on the same day's win-x64 and osx-arm64 archives both arms caught the inline shape (12 vs 13, the recorded frame-naming-convention entries). Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. Value-keyed on the two counts, so this entry matches only when the two arms catch opposite shapes again.",
@@ -1199,6 +1519,14 @@
       "path": ".breakpoints[4].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "9926cd019d060322": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "14 items",
+      "verdict": "flaky"
     },
     "99b558b165c21774": {
       "left": "12 items",
@@ -1280,6 +1608,14 @@
       "right": "5 members; only here: n",
       "verdict": "gap"
     },
+    "a27e77ab6b7f30ad": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "a465cdea573f0754": {
       "left": "4 members; box, total, seen, twice",
       "note": "sharpdbg lists `n`, the `foreach` iteration variable, as a local of `Main` at stops outside the loop; netcoredbg does not list it at all. C# scopes `n` to the loop body, and the IL hoists it to the method frame, so both arms are describing something real -- but a client shown `n` on the line before the loop is being told about a variable that is not in scope there, and its value is whatever the slot happens to hold. Recorded as an open question: our engine has the debug information to know the lexical scope and should use it.",
@@ -1302,6 +1638,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[4].steps[0].frames",
       "right": "5 items",
+      "verdict": "flaky"
+    },
+    "a71ec59268d529e7": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "14 items",
       "verdict": "flaky"
     },
     "a82378dbc93b476a": {
@@ -1480,6 +1824,14 @@
       "right": "8 items",
       "verdict": "flaky"
     },
+    "c13e064d897faa68": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "c13ebfc5714e2b87": {
       "left": "12 items",
       "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs.",
@@ -1504,6 +1856,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "c34c03fc6944479f": {
+      "left": "6 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "8 items",
+      "verdict": "flaky"
+    },
     "c3a05e1e151cd251": {
       "left": "6 items",
       "note": "PLATFORM linux-x64 (cloud container, 2026-10-20, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the shape where netcoredbg/net10.0 is the arm that caught the dispatched branch: after 'await DelayedAsync' its continuation of Main started fresh from RunFromThreadPoolDispatchLoop (5 frames at before_loop and foreach_header and their landings, 6 at the step into the lambda), while netcoredbg/net9.0 (13/14), sharpdbg (14/15) and hexdbg (13/14) took the inline continuation (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames). One cause, seen on the three pairings netcoredbg/net10.0 is in; the top frame and line agree everywhere. A re-run of the same build minutes later had every arm inline and was green. The debuggee's scheduling, not any debugger's.",
@@ -1527,6 +1887,22 @@
       "path": ".stops[5].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "c54bce2a5ca66184": {
+      "left": "6 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
+    "c6a9c10522791232": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "15 items",
+      "verdict": "flaky"
     },
     "c72c15e1b7dd8789": {
       "left": "<absent>",
@@ -1616,6 +1992,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d2e5bfa07801eb13": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "d381580c1d31b073": {
       "left": "False",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -1640,6 +2024,14 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "d64fbf3f56ffcd5a": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "d68d1233a714b416": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -1656,6 +2048,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "d7b5851271b788b9": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "d850085b7f252a08": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -1663,6 +2063,14 @@
       "path": ".stops[2].steps[2].evaluate.$returnValue.presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "d86bfc743d391dd4": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames",
+      "right": "5 items",
+      "verdict": "flaky"
     },
     "d90b9cc0c9fb0fe2": {
       "left": "5 items",
@@ -1696,6 +2104,22 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "db8b083a7e07560f": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "4 items",
+      "verdict": "flaky"
+    },
+    "db9f648e77a49caa": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames[4:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "flaky"
+    },
     "dd787e50b68184fe": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -1703,6 +2127,14 @@
       "path": ".stops[0].steps[1].evaluate.$returnValue.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "dde2854f937a91d6": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "4 items",
+      "verdict": "flaky"
     },
     "de478af610c00a5b": {
       "left": "<absent>",
@@ -1718,6 +2150,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].steps[0].frames",
       "right": "14 items",
+      "verdict": "flaky"
+    },
+    "df82fe8ce851bc1d": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "6 items",
       "verdict": "flaky"
     },
     "e16d62e92989a76d": {
@@ -1768,6 +2208,22 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "e4d10517596f150a": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
+    "e69c2e6d3ce566f7": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
     "e6a19da66bd089ca": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
       "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
@@ -1808,6 +2264,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "e9c8b1e4ca1b50e4": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
     "ea5f79744d7287e4": {
       "left": "4 members; box, total, seen, twice",
       "note": "sharpdbg lists `n`, the `foreach` iteration variable, as a local of `Main` at stops outside the loop; netcoredbg does not list it at all. C# scopes `n` to the loop body, and the IL hoists it to the method frame, so both arms are describing something real -- but a client shown `n` on the line before the loop is being told about a variable that is not in scope there, and its value is whatever the slot happens to hold. Recorded as an open question: our engine has the debug information to know the lexical scope and should use it.",
@@ -1839,6 +2303,14 @@
       "path": ".stops[5].steps[1].frames",
       "right": "13 items",
       "verdict": "expected"
+    },
+    "eb8c6768ef52218d": {
+      "left": "'Stepping.Program.<Main>()'",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames[3:Stepping.Program.<Main>()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "flaky"
     },
     "ec0cb1565e7cd379": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
@@ -1896,12 +2368,44 @@
       "right": "14 items",
       "verdict": "gap"
     },
+    "f27c07ec3af42d8d": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "4 items",
+      "verdict": "flaky"
+    },
     "f27ea18f29cad09f": {
       "left": "6 items",
       "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape (container, 2026-10-25): after 'await DelayedAsync' netcoredbg/net10.0 resumed Main's continuation dispatched from the pool (6 frames, 7 at the step into the loop: RunFromThreadPoolDispatchLoop(), ThreadPoolWorkQueue.Dispatch(), WorkerThreadStart() and, on this platform, Thread.StartCallback() at the bottom) while netcoredbg/net9.0, sharpdbg and hexdbg ran it inline under DelayedAsync's completion (13 or 14 frames: TrySetResult, RunContinuations, AwaitTaskContinuation and DelayedAsync's MoveNext below Main). Which way it goes is a race; the user's frame on top is the same. flaky.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[4].frames",
       "right": "13 items",
+      "verdict": "flaky"
+    },
+    "f3009b7a2a7ea019": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
+    "f358da03f30be68d": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "13 items",
+      "verdict": "flaky"
+    },
+    "f4ab47527cbd243d": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "14 items",
       "verdict": "flaky"
     },
     "f6933a491004041d": {
@@ -1927,6 +2431,30 @@
       "path": ".stops[0].steps[2].evaluate.$returnValue.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "f9c75860508795ef": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "14 items",
+      "verdict": "flaky"
+    },
+    "fcec3a095118650f": {
+      "left": "4 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
+    "feba3430b90b5e07": {
+      "left": "5 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-31, CoreLib 10.0.13), the await-continuation race this file records as flaky on every pairing, in the linux-x64 shapes where the two arms of a pairing are not split between the inline and the dispatched branch (the earlier linux-x64 entries) but share the dispatched one or meet a third. Where Main's continuation after 'await DelayedAsync' runs is the debuggee's scheduling; 16 runs of one build (8 green) showed three outcomes: inline under DelayedAsync's completion (TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction above DelayedAsync's own frames: 12 to 14 frames), dispatched from the pool (Main's MoveNext from RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, WorkerThreadStart), or synchronous -- DelayedAsync's task already complete at the await, so Main ran on inside its first call (Main's MoveNext, AsyncMethodBuilderCore.Start, Main, <Main>: 4 frames, 5 at the step into the lambda; seen for netcoredbg/net10.0 and for sharpdbg). With both arms dispatched the counts still differ, because each lists the same pool stack to a different depth: netcoredbg to WorkerThreadStart (5, 6 at the step), hexdbg one further to Thread.StartCallback (6/7), sharpdbg to StartCallback and [Native to Managed Transition] (7/8) -- a difference visible only on that branch. An arm on the synchronous branch differs from either other branch in its count and, against netcoredbg/net9.0, in the names of frames 2 and 3. The top frame and line agree in every shape. The debuggee's scheduling, not any debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "4 items",
+      "verdict": "flaky"
     },
     "ff5962da97de5f06": {
       "left": "<absent>",
