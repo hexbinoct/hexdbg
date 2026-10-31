@@ -1139,7 +1139,8 @@ fn a_lambda_is_truthy_so_core_lib_s_own_null_guard_lets_it_through() {
 /// 2026-10-31, `EVALUATOR.md` section 8 question (d)): never the same object, so `ceq` is 0,
 /// `cgt.un` (C#'s `!=`) 1, and `beq`/`bne.un` branch on that -- in either order. What
 /// `EnumerableSorter.ComputeKeys` asks (`keySelector == IdentityFunction<T>.Instance`) before
-/// an `OrderBy(..)` is sorted. Only that: a lambda against null, and two lambdas, stay refused.
+/// an `OrderBy(..)` is sorted. Against null the same (the user's decision of 2026-10-31, second
+/// round: a lambda the expression wrote is never null). Two lambdas stay refused.
 #[test]
 fn a_lambda_is_never_the_same_object_as_a_program_delegate() {
     let two = |il: Vec<u8>| Body { arguments: vec![TypeId(0); 2], ..body(il, 0) };
@@ -1152,7 +1153,13 @@ fn a_lambda_is_never_the_same_object_as_a_program_delegate() {
     let beq = vec![0x02, 0x03, 0x2E, 0x02, 0x16, 0x2A, 0x17, 0x2A];
     // ldarg.0; ldarg.1; bne.un.s +2; ldc.i4.0; ret; ldc.i4.1; ret
     let bne = vec![0x02, 0x03, 0x33, 0x02, 0x16, 0x2A, 0x17, 0x2A];
-    for (lambda_first, args) in [(true, vec![Value::Lambda(0), program.clone()]), (false, vec![program.clone(), Value::Lambda(0)])] {
+    let null = Value::Obj(cil::Ref::NULL);
+    for (lambda_first, args) in [
+        (true, vec![Value::Lambda(0), program.clone()]),
+        (false, vec![program.clone(), Value::Lambda(0)]),
+        (true, vec![Value::Lambda(0), null.clone()]),
+        (false, vec![null.clone(), Value::Lambda(0)]),
+    ] {
         let mut arena = Arena::new();
         assert_eq!(run(&mut arena, two(ceq.clone()), args.clone()), Ok(Some(Value::I32(0))), "ceq, lambda first: {lambda_first}");
         assert_eq!(run(&mut arena, two(cgt_un.clone()), args.clone()), Ok(Some(Value::I32(1))), "cgt.un, lambda first: {lambda_first}");
@@ -1160,9 +1167,10 @@ fn a_lambda_is_never_the_same_object_as_a_program_delegate() {
         assert_eq!(run(&mut arena, two(bne.clone()), args.clone()), Ok(Some(Value::I32(1))), "bne.un, lambda first: {lambda_first}");
         assert!(arena.call_outs.is_empty() && arena.delegate_invocations.is_empty());
     }
-    // Not decided, so not answered: a lambda against null, and two lambdas.
+    // Not decided, so not answered: two lambdas, the same one included (C# makes a capturing
+    // lambda evaluated twice into two delegates, and one index does not say which it is).
     let mut arena = Arena::new();
-    let err = run(&mut arena, two(ceq.clone()), vec![Value::Lambda(0), Value::Obj(cil::Ref::NULL)]).unwrap_err();
+    let err = run(&mut arena, two(ceq.clone()), vec![Value::Lambda(0), Value::Lambda(0)]).unwrap_err();
     assert!(err.contains("comparing a lambda"), "{err}");
     let err = run(&mut arena, two(ceq.clone()), vec![Value::Lambda(0), Value::Lambda(1)]).unwrap_err();
     assert!(err.contains("comparing a lambda"), "{err}");

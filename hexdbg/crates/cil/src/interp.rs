@@ -3129,10 +3129,12 @@ impl Interpreter {
             // (d)). The lambda has no object anywhere -- it is not in the program's heap and
             // nothing ever puts it there -- so no reference the program holds can be it.
             // `EnumerableSorter.ComputeKeys` asks exactly this (`keySelector ==
-            // IdentityFunction<T>.Instance`) before every `OrderBy(..)` is enumerated. Only a
-            // non-null program reference: a lambda against null, and two lambdas, are not
-            // what was decided and stay refused below.
-            (Value::Lambda(_), Value::Obj(r)) | (Value::Obj(r), Value::Lambda(_)) if !r.is_null() => match (how, unsigned) {
+            // IdentityFunction<T>.Instance`) before every `OrderBy(..)` is enumerated. **And
+            // against null, the same** (the user's decision of 2026-10-31, second round): a
+            // lambda the expression wrote is never null. Two lambdas are not decided and stay
+            // refused below -- C# makes a capturing lambda evaluated twice into two delegates,
+            // and one index here does not say which.
+            (Value::Lambda(_), Value::Obj(_)) | (Value::Obj(_), Value::Lambda(_)) => match (how, unsigned) {
                 (Comparison::Equal, _) => false,
                 (Comparison::Greater, true) => true,
                 _ => {
