@@ -14,13 +14,8 @@ use engine::{Engine, Error, LaunchConfig, LineBreakpoint, Reply, Request, StopRe
 
 const WAIT: Duration = Duration::from_secs(60);
 
-/// One debuggee at a time: two ICorDebug sessions starting at once in one test process
-/// collide (`gates.rs`, 2026-09-25).
-static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 #[test]
 fn the_top_frame_restarts_at_its_first_statement() {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let dll = built("Goto");
     let source = repo_root().join("difftest/corpus/Goto/Program.cs");
     let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
@@ -84,7 +79,6 @@ fn the_top_frame_restarts_at_its_first_statement() {
 /// `Terminated` is reported for the old process -- the client's session goes on.
 #[test]
 fn a_restart_runs_the_program_again_with_its_breakpoints() {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let dll = built("Goto");
     let source = repo_root().join("difftest/corpus/Goto/Program.cs");
     let (engine, events) = Engine::start().expect("engine (needs dbgshim)");

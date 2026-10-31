@@ -23,10 +23,6 @@ use engine::{ChildProcess, DebugEvent, Engine, FuncEvalOverrides, LaunchConfig, 
 
 const WAIT: Duration = Duration::from_secs(60);
 
-/// One parent at a time: two ICorDebug sessions starting at once in one test process collide
-/// (`terminal.rs`).
-static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 fn parent_config() -> LaunchConfig {
     let dll = built("Children/Parent");
     LaunchConfig {
@@ -88,7 +84,6 @@ fn parent_exit(events: &Receiver<DebugEvent>, output: &mut String) -> (i32, Vec<
 
 #[test]
 fn a_child_is_caught_at_its_runtime_startup_and_debugged_from_its_first_statement() {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let child_source = repo_root().join("difftest/corpus/Children/Child/Program.cs");
 
     // A child is caught when the watcher sees it inside the 10-18 ms from its fork to its
@@ -156,7 +151,6 @@ fn a_child_is_caught_at_its_runtime_startup_and_debugged_from_its_first_statemen
 
 #[test]
 fn a_child_no_debugger_attaches_to_is_let_go() {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let (_parent, events) = launch_parent();
     let mut output = String::new();
     // `parent_exit` abandons it: without the attach-and-detach the runtime, whose startup
@@ -169,7 +163,6 @@ fn a_child_no_debugger_attaches_to_is_let_go() {
 
 #[test]
 fn children_are_not_watched_unless_asked() {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let (parent, events) = Engine::start().expect("engine (needs dbgshim)");
     parent.request(Request::Launch(parent_config())).expect("launch the parent");
     parent.request(Request::ConfigurationDone).unwrap();
@@ -244,7 +237,6 @@ fn smoke_running(stdout: std::process::ChildStdout) -> u32 {
 
 #[test]
 fn a_child_already_running_is_announced_as_found_late() {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let parent_dll = parent_config().program;
     // vscode-smoke's debuggee, which with `attach` waits for a debugger and then exits 0.
     let smoke = built_smoke();
@@ -305,7 +297,6 @@ fn signal(pid: u32, signal: &str) {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_childs_announcement_inside_a_starting_session_does_not_break_it() {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     // The process the session attaches to: Smoke with `attach` waits for a debugger.
     let smoke = built_smoke();
     let dotnet = std::env::var_os("DOTNET_ROOT").map(|r| std::path::PathBuf::from(r).join("dotnet")).filter(|p| p.exists()).unwrap_or_else(|| "dotnet".into());

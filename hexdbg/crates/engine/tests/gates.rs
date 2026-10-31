@@ -7,22 +7,18 @@
 
 mod common;
 
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use common::{built, line_containing, repo_root, wait_exit, wait_stopped};
 use engine::{EvalContext, DebugEvent, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
 
-/// One debuggee at a time. Every other live test file holds one test, so three engines
-/// launched at once from one test process was new ground, and it crashed the process
-/// outright (no panic, no verdict; 2026-09-25, macOS arm64) and left a debuggee behind.
-/// Run one after another they pass; that is a fact about several ICorDebug instances in
-/// one process, not about the gates, and it is not re-derived here.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
+// Not serialised since 2026-10-31. This file's tests ran one at a time because three engines
+// launched at once from one test process crashed it (2026-09-25, macOS arm64), and other test
+// files cite this note for theirs. The cause was found on 2026-10-31: two ICorDebug sessions
+// starting at once in one process replace mscordbi's process-wide transport target
+// (`launch.rs`, `StartGate`, which now starts one at a time; `children.rs` registrations load
+// nothing). Unserialised, this file and ten others passed 20 of 20 runs each on linux-x64
+// with four busy loops beside (load to 6.7 on 4 cores). Not re-measured on macOS.
 
 struct Views {
     engine: Engine,
@@ -77,7 +73,6 @@ impl Views {
 
 #[test]
 fn a_hit_condition_counts_the_hits_a_condition_passed_and_a_replacement_starts_again() {
-    let _one = serial();
     let views = Views::launch();
     let source = repo_root().join("difftest/corpus/Views/Program.cs");
 
@@ -119,7 +114,6 @@ fn a_hit_condition_counts_the_hits_a_condition_passed_and_a_replacement_starts_a
 
 #[test]
 fn a_logpoint_writes_instead_of_stopping() {
-    let _one = serial();
     let views = Views::launch();
     let message = "enqueue {i} doubled {i * 2} {nope} {{braces}}";
     let statuses = views.set(vec![LineBreakpoint { line: views.enqueue, log_message: Some(message.into()), ..Default::default() }]);
@@ -151,7 +145,6 @@ fn a_logpoint_writes_instead_of_stopping() {
 
 #[test]
 fn a_hit_condition_that_cannot_be_read_is_said_on_the_breakpoint_and_stops() {
-    let _one = serial();
     let views = Views::launch();
     let statuses = views.set(vec![LineBreakpoint { line: views.enqueue, hit_condition: Some("i == 3".into()), ..Default::default() }]);
     // Bound, and the message says what was wrong with the hit condition.

@@ -10,18 +10,10 @@ mod common;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::mpsc::Receiver;
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use common::{built, marker_line, repo_root, wait_exit};
 use engine::{DebugEvent, Engine, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, SourceSummary, StackFrame};
-
-/// One debuggee at a time (`gates.rs` says why).
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
 
 fn launch(project: &str) -> (Engine, Receiver<DebugEvent>, std::path::PathBuf) {
     let dll = built(project);
@@ -99,7 +91,6 @@ fn same_file(a: &str, b: &Path) -> bool {
 
 #[test]
 fn the_module_list_says_what_each_module_has_and_pages() {
-    let _one = serial();
     let (engine, events, dll) = launch("Basics");
     // Asked before the program runs: nothing has loaded, and that is an answer.
     assert_eq!(modules(&engine, 0, 0), (vec![], 0));
@@ -161,7 +152,6 @@ fn the_module_list_says_what_each_module_has_and_pages() {
 
 #[test]
 fn a_source_embedded_in_the_pdb_is_served_by_its_reference() {
-    let _one = serial();
     let (engine, events, dll) = launch("Embedded");
     let dir = repo_root().join("difftest/corpus/Embedded");
     let helper = dir.join("Helper.cs");
