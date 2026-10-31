@@ -12,11 +12,14 @@ debugger exists — the machinery is identical when our engine becomes the secon
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import platform
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,13 +29,56 @@ from .capture import run_scenario
 HERE = Path(__file__).resolve().parent.parent
 
 
+CORPUS_BUILD_LOCK = HERE / "corpus" / ".build.lock"
+
+
+@contextlib.contextmanager
+def corpus_build_lock():
+    """Hold the lock every corpus build takes, across processes, for the block.
+
+    The same file and the same kind of lock as the engine's and the adapter's live tests
+    (`hexdbg/crates/engine/tests/common/build.rs`, Rust's `File::lock`): `flock` on Unix, a
+    byte-range lock on Windows, which conflicts with the whole-file `LockFileEx` Rust takes.
+    Two `dotnet build`s of one project write the same `obj/` and `bin/` together, and one
+    fails or launches a dll whose `.deps.json` is still being written; with the lock,
+    difftest can run beside `cargo test`.
+    """
+    fd = os.open(CORPUS_BUILD_LOCK, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        if os.name == "nt":
+            import msvcrt
+            # `LK_LOCK` gives up after ten tries a second apart; a build can take minutes.
+            while True:
+                os.lseek(fd, 0, os.SEEK_SET)
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.2)
+            try:
+                yield
+            finally:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
 def build(project: Path, framework: str) -> Path:
-    """dotnet build the corpus program, return the built dll."""
-    result = subprocess.run(
-        ["dotnet", "build", str(project), "-f", framework, "-c", "Debug", "-v", "q", "--nologo"],
-        capture_output=True,
-        text=True,
-    )
+    """dotnet build the corpus program, return the built dll. Under `corpus_build_lock`."""
+    with corpus_build_lock():
+        result = subprocess.run(
+            ["dotnet", "build", str(project), "-f", framework, "-c", "Debug", "-v", "q", "--nologo"],
+            capture_output=True,
+            text=True,
+        )
     if result.returncode != 0:
         raise RuntimeError(f"build failed for {project.name} {framework}:\n{result.stdout}\n{result.stderr}")
     dll = project / "bin" / "Debug" / framework / f"{project.name}.dll"
