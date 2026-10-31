@@ -367,5 +367,64 @@ fn a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire() {
         assert_eq!(loaded["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{loaded}");
         let exception = rows_of(&mut dap, &loaded["variablesReference"]);
         assert!(named(&exception, "_message")["value"].as_str().unwrap().contains("hexdbg-no-such-library"), "{exception:?}");
+        assert_eq!(loaded["namedVariables"], json!(exception.len()), "a row's throw counts its exception's rows: {loaded}");
+        assert_eq!(loaded["type"], "int {System.DllNotFoundException}", "{loaded}");
+    }
+}
+
+/// A getter the interpreter runs alone that throws (the user's decision (g) of 2026-10-31,
+/// "build the object"): where the eval policy allows a call into the program -- `always`, or
+/// `onRequest` on the user's request -- the exception is made in the program and the answer
+/// opens to it as to one the program raised. `Refused` constructs its exception, so the made
+/// object carries the interpreted constructor's fields (its message, `getter refused`);
+/// `Quotient` divides by zero, which the interpreter raises in the runtime's place, so the
+/// made object is the type's own `new DivideByZeroException()`, whose message is the runtime's
+/// text for the raise. An implicit read under `onRequest` makes nothing, and the throw keeps
+/// no object (the shape before); `never` makes nothing anywhere.
+#[test]
+fn a_getter_the_interpreter_runs_alone_opens_to_an_exception_made_in_the_program() {
+    let source = repo_root().join("difftest/corpus/Members/Program.cs");
+    let messages = [
+        ("Refused", "System.InvalidOperationException", "\"getter refused\""),
+        ("Quotient", "System.DivideByZeroException", "\"Attempted to divide by zero.\""),
+    ];
+    for mode in ["always", "onRequest", "never"] {
+        let (mut dap, frame) = Dap::launch("Members", mode, vec![json!({ "line": marker_line(&source, "members") })]);
+        let scopes = dap.request("scopes", json!({ "frameId": frame }));
+        let locals = rows_of(&mut dap, &scopes["body"]["scopes"][0]["variablesReference"]);
+        let raised = named(&locals, "raised")["variablesReference"].clone();
+        let getters = named(&rows_of(&mut dap, &raised), "Getters")["variablesReference"].clone();
+        let rows = rows_of(&mut dap, &getters);
+        for (name, exception, message) in messages {
+            let row = named(&rows, name).clone();
+            assert_eq!(row["value"], format!("'raised.Getters.{name}' threw an exception of type '{exception}'"), "{mode}: {row}");
+            assert_eq!(row["type"], format!("int {{{exception}}}"), "{mode}: {row}");
+            assert_eq!(row["presentationHint"], json!({ "attributes": ["failedEvaluation"] }), "{mode}: {row}");
+            if mode == "always" {
+                let opened = rows_of(&mut dap, &row["variablesReference"]);
+                assert_eq!(named(&opened, "_message")["value"], message, "{mode} {name}: {opened:?}");
+                assert_eq!(row["namedVariables"], json!(opened.len()), "{mode}: {row}");
+            } else {
+                // A listing is not a request under `onRequest`, and `never` makes no call.
+                assert_eq!(row["variablesReference"], 0, "{mode}: nothing is made for an implicit read: {row}");
+                assert!(row.get("namedVariables").is_none(), "{mode}: {row}");
+            }
+            // The Debug Console's own request: made under `onRequest` too, never under `never`.
+            let expression = format!("raised.Getters.{name}");
+            let r = dap.evaluate(frame, &expression, "repl");
+            assert_throw(&r, &expression, exception, Some("int"));
+            if mode == "never" {
+                assert_eq!(r["body"]["variablesReference"], 0, "never makes no call: {r}");
+                continue;
+            }
+            let opened = rows_of(&mut dap, &r["body"]["variablesReference"]);
+            assert_eq!(named(&opened, "_message")["value"], message, "{mode} {name}: {opened:?}");
+            assert_eq!(r["body"]["namedVariables"], json!(opened.len()), "{mode}: {r}");
+            // A hover is implicit: under `onRequest` it makes nothing.
+            if mode == "onRequest" {
+                let hover = dap.evaluate(frame, &expression, "hover");
+                assert_eq!(hover["body"]["variablesReference"], 0, "{mode}: {hover}");
+            }
+        }
     }
 }

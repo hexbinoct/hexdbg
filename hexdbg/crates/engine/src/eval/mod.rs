@@ -130,8 +130,13 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
 /// interpreter threw it on at the call -- and absent where the interpreter raised it itself.
 /// A throw whose type cannot be named at all stays a refusal: "threw an exception of type
 /// ''" would answer nothing.
+///
+/// An exception the interpretation threw itself is made in the program where a call into it
+/// is allowed (the user's decision (g) of 2026-10-31,
+/// `DebuggeeMemory::exception_in_program`), so the answer opens to it as to the program's own.
 pub(super) fn interpreter_threw(
-    memory: &memory::DebuggeeMemory<'_>,
+    memory: &mut memory::DebuggeeMemory<'_>,
+    interpreter: &cil::Interpreter,
     exception: cil::Ref,
     type_name: Option<String>,
     sentence: String,
@@ -140,7 +145,10 @@ pub(super) fn interpreter_threw(
     let live = memory.value_of(exception).cloned();
     let type_name = type_name.or_else(|| live.as_ref().and_then(|v| values::describe(v, modules, None).ok()).map(|d| d.type_name));
     match type_name {
-        Some(type_name) => Error::thrown(type_name, sentence, live),
+        Some(type_name) => {
+            let live = live.or_else(|| memory.exception_in_program(interpreter, &type_name));
+            Error::thrown(type_name, sentence, live)
+        }
         None => Error::Message(sentence),
     }
 }

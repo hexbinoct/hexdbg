@@ -4009,7 +4009,8 @@ fn convert_in(
         Err(cil::ExecError::Thrown { exception, type_name }) => {
             let what = type_name.clone().unwrap_or_else(|| "an exception".into());
             let sentence = format!("{lead}the conversion '{}' threw {what}", operator.call.name);
-            Err(super::interpreter_threw(memory, exception, type_name, sentence, memory.modules()))
+            let modules = memory.modules();
+            Err(super::interpreter_threw(memory, interpreter, exception, type_name, sentence, modules))
         }
         Err(cil::ExecError::Budget(what)) => Err(Error::Message(format!("{lead}the conversion '{}' ran out of {what}", operator.call.name))),
         Err(other) => Err(Error::Unsupported(format!("{lead}{other}"))),
@@ -5406,7 +5407,7 @@ fn returned(
         Ok(None) => return Ok(Carried::Void),
         Err(cil::ExecError::Thrown { exception, type_name }) => {
             let what = type_name.clone().unwrap_or_else(|| "an exception".into());
-            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the call threw {what}"), modules));
+            return Err(super::interpreter_threw(memory, interpreter, exception, type_name, format!("{lead}the call threw {what}"), modules));
         }
         Err(cil::ExecError::Budget(what)) => {
             return Err(Error::Message(format!("{lead}the call ran out of {what}")));

@@ -3641,6 +3641,9 @@ impl Controller {
         }
         let mut rounds = 0;
         let mut made = 0;
+        // What the rounds record is made only under `Run`; the engine's own allocation of an
+        // exception an interpretation threw asks (`funceval::makes_calls`).
+        let _makes = funceval::MakesCalls::set(allow == Allow::Run);
         loop {
             funceval::replay_round();
             let (result, noted, calls) = funceval::watch_all(|| f(s));
@@ -3703,6 +3706,7 @@ impl Controller {
                 trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; {named} is not made, and what still needs a call is offered"));
                 next.release();
                 s.values.offer_calls = true;
+                funceval::stop_making_calls();
                 funceval::replay_round();
                 let (result, noted, calls) = funceval::watch_all(|| f(s));
                 if let Some(call) = funceval::take_pending() {
@@ -3769,8 +3773,14 @@ impl Controller {
         let written = made.and_then(|handle| {
             let filled = (|| -> Result<()> {
                 let reference = handle.cast::<ICorDebugReferenceValue>()?;
-                let boxed = com_get!(reference, Dereference => ICorDebugValue)?.cast::<ICorDebugBoxValue>()?;
-                let object = com_get!(boxed, GetObject => ICorDebugObjectValue)?;
+                let made = com_get!(reference, Dereference => ICorDebugValue)?;
+                // A struct's box holds the struct; a class's allocation (an exception an
+                // interpretation threw, made in the program: section 8 question 4) is the
+                // object itself.
+                let object = match made.cast::<ICorDebugBoxValue>() {
+                    Ok(boxed) => com_get!(boxed, GetObject => ICorDebugObjectValue)?,
+                    Err(_) => made.cast::<ICorDebugObjectValue>()?,
+                };
                 write_fields(&object, &spec.fields)
             })();
             match filled {

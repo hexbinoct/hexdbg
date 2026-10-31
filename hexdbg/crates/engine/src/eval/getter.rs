@@ -375,7 +375,7 @@ pub(crate) fn interpret_on(
         // it is presented; the sentence is what it reads as inline.
         Err(ExecError::Thrown { exception, type_name }) => {
             let thrown = type_name.clone().unwrap_or_else(|| "an exception".into());
-            return Err(super::interpreter_threw(&memory, exception, type_name, format!("{lead}the {what} threw {thrown}"), modules));
+            return Err(super::interpreter_threw(&mut memory, &interpreter, exception, type_name, format!("{lead}the {what} threw {thrown}"), modules));
         }
         Err(ExecError::Budget(budget)) => {
             return Err(Error::Message(format!("{lead}the {what} ran out of {budget}")));

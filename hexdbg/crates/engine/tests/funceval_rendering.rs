@@ -251,20 +251,34 @@ fn never_renders_as_before_and_the_other_modes_interpret_first() {
 /// failed evaluation, and opening to the exception where the program holds one. Until then the
 /// row read `<unavailable: the getter threw ...>`. Per mode, on `corpus/Members`'s `Raising` (under `raised.Getters`):
 /// a getter the interpreter runs to its end (`Refused` constructs and throws, `Quotient`
-/// divides by zero) is the throw in every mode -- nothing ran in the program, so there is no
-/// exception object; one that needs a call made in the program (`Loaded`, a P/Invoke whose
-/// library does not exist) is refused under `never`, offered under `onRequest` until the
-/// offer is taken, and under `always` is the program's `DllNotFoundException`, to be opened.
+/// divides by zero) is the throw in every mode; nothing ran in the program, so under `never`
+/// and an implicit listing under `onRequest` there is no exception object, and under `always`
+/// -- where a call into the program is allowed -- the exception is made in the program (the
+/// user's decision (g) of 2026-10-31) and the row opens to it; one that needs a call made in
+/// the program (`Loaded`, a P/Invoke whose library does not exist) is refused under `never`,
+/// offered under `onRequest` until the offer is taken, and under `always` is the program's
+/// `DllNotFoundException`, to be opened. Every row's `type` is Visual Studio's `declared
+/// {thrown}`, the property's `int` and then the exception (the user's decision (b)), and an
+/// opened throw's `namedVariables` counts its rows (decision (f)).
 #[test]
 fn a_property_row_whose_getter_throws_is_answered_as_a_throw() {
-    let interpreted = |rows: &[Variable], mode: &str| {
-        for (name, exception) in [("Refused", "System.InvalidOperationException"), ("Quotient", "System.DivideByZeroException")] {
+    let interpreted = |s: &Stop, rows: &[Variable], mode: &str| {
+        for (name, exception, message) in [
+            ("Refused", "System.InvalidOperationException", "\"getter refused\""),
+            ("Quotient", "System.DivideByZeroException", "\"Attempted to divide by zero.\""),
+        ] {
             let r = row(rows, name);
             assert_eq!(r.value, format!("'raised.Getters.{name}' threw an exception of type '{exception}'"), "{mode}: {r:?}");
-            // Visual Studio's `declared {thrown}` (the user's decision of 2026-10-31): the
-            // property's `int`, then the exception.
             let ty = format!("int {{{exception}}}");
-            assert_eq!((r.type_name.as_str(), r.thrown.as_deref(), r.lazy, r.reference), (ty.as_str(), Some(exception), false, 0), "{mode}: {r:?}");
+            assert_eq!((r.type_name.as_str(), r.thrown.as_deref(), r.lazy), (ty.as_str(), Some(exception), false), "{mode}: {r:?}");
+            if mode != "always" {
+                assert_eq!((r.reference, r.named), (0, None), "{mode}: nothing is made for an implicit read: {r:?}");
+                continue;
+            }
+            let opened = s.expand(r.reference);
+            let made = opened.iter().find(|v| v.name == "_message").unwrap_or_else(|| panic!("{mode}: no _message under {r:?}: {opened:?}"));
+            assert_eq!(made.value, message, "{mode}: the made exception carries the interpretation's message: {opened:?}");
+            assert_eq!(r.named, Some(opened.len() as u32), "{mode}: {r:?}");
         }
         // The field rows beside them are untouched.
         assert_eq!(row(rows, "Kept").value, "60", "{mode}");
@@ -279,7 +293,7 @@ fn a_property_row_whose_getter_throws_is_answered_as_a_throw() {
     let raised = row(&s.locals(), "raised").clone();
     let getters = row(&s.expand(raised.reference), "Getters").clone();
     let rows = s.expand(getters.reference);
-    interpreted(&rows, "never");
+    interpreted(&s, &rows, "never");
     let loaded = row(&rows, "Loaded");
     assert!(loaded.value.starts_with("<unavailable: ") && loaded.thrown.is_none(), "never makes no call, so there is no throw to show: {loaded:?}");
     drop(s);
@@ -288,7 +302,7 @@ fn a_property_row_whose_getter_throws_is_answered_as_a_throw() {
     let raised = row(&s.locals(), "raised").clone();
     let getters = row(&s.expand(raised.reference), "Getters").clone();
     let rows = s.expand(getters.reference);
-    interpreted(&rows, "onRequest");
+    interpreted(&s, &rows, "onRequest");
     let loaded = row(&rows, "Loaded");
     assert!(loaded.lazy && loaded.thrown.is_none(), "a getter a call away is an offer until it is taken: {loaded:?}");
     let taken = s.expand(loaded.reference);
@@ -302,7 +316,7 @@ fn a_property_row_whose_getter_throws_is_answered_as_a_throw() {
     let raised = row(&s.locals(), "raised").clone();
     let getters = row(&s.expand(raised.reference), "Getters").clone();
     let rows = s.expand(getters.reference);
-    interpreted(&rows, "always");
+    interpreted(&s, &rows, "always");
     let loaded = row(&rows, "Loaded");
     assert_eq!(loaded.value, "'raised.Getters.Loaded' threw an exception of type 'System.DllNotFoundException'", "{loaded:?}");
     assert_eq!((loaded.type_name.as_str(), loaded.thrown.as_deref(), loaded.lazy), ("int {System.DllNotFoundException}", Some("System.DllNotFoundException"), false), "{loaded:?}");
