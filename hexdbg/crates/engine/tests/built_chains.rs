@@ -238,11 +238,19 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
         stop.check(mode, table);
         // ... and `Max`/`Min`/`Average` throw, as the program's own code does (the corpus's
         // `emptyMax`), answered as a throw (section 8 question 4), not refused.
-        for expression in ["nums.Where(n => n > 100).Max()", "nums.Where(n => n > 100).Min()", "nums.Where(n => n > 100).Average()", "ratios.Where(r => r > 100).Max()", "prices.Skip(3).Max()"] {
+        // Typed `declared {thrown}` since 2026-10-31 (the binder's inference over static types;
+        // `Average` of `int`s is a `double`, as the compiler's `typeof` says).
+        for (expression, declared) in [
+            ("nums.Where(n => n > 100).Max()", "int"),
+            ("nums.Where(n => n > 100).Min()", "int"),
+            ("nums.Where(n => n > 100).Average()", "double"),
+            ("ratios.Where(r => r > 100).Max()", "double"),
+            ("prices.Skip(3).Max()", "decimal"),
+        ] {
             let threw = "System.InvalidOperationException";
             assert_eq!(
                 stop.answer(expression),
-                Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())),
+                Ok((format!("'{expression}' threw an exception of type '{threw}'"), format!("{declared} {{{threw}}}"))),
                 "{expression} under {mode}"
             );
         }
@@ -260,23 +268,28 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
 }
 
-/// A throw's `type` (the user's decision of 2026-10-31): Visual Studio's `declared {thrown}`
-/// where the declared type is worked out from declarations -- an instance method of `List<T>`
-/// (`FindIndex` returns `int`, `Exists` `bool`) -- and the exception's alone for a LINQ
-/// extension method or a generic method whose type arguments are inferred (`ConvertAll`),
-/// whose result type is not worked out without binding.
+/// A throw's `type` (the user's decision of 2026-10-31): Visual Studio's `declared {thrown}`,
+/// the declared type worked out from declarations alone (`binder::static_type_name`). Since
+/// 2026-10-31 that includes a generic method whose type arguments the binder infers
+/// (`ConvertAll`) and a LINQ extension method (`Select(..).Last()`), typed by the binder's own
+/// overload resolution and inference over the arguments' static types, never by running them;
+/// until then those named the exception alone. Each declared type is the C# compiler's, from a
+/// scratch program's `typeof` over the same declarations (.NET SDK 10.0.402, 2026-10-31).
 fn thrown_type(expression: &str, threw: &str) -> String {
-    let declared = if expression.contains(".FindIndex(") {
-        Some("int")
-    } else if expression.contains(".Exists(") {
-        Some("bool")
-    } else {
-        None
+    let declared = match expression {
+        "people.FindIndex(p => 1 / (p.Age - p.Age) == 0)"
+        | "nums.Select(n => 10 / (n - n)).First()"
+        | "roamers.FindIndex(p => p.Home.City == \"Lima\")"
+        | "trips.FindIndex(t => t.Next.Next.Name == \"x\")"
+        | "trips.ConvertAll(t => t.Next.Next).Count"
+        | "roamers.ConvertAll(p => p.Home.City).Count" => "int",
+        "people.Exists(p => p.Age % (p.Age - p.Age) == 0)" | "roamers.Exists(p => p.Home.City == \"Lima\")" => "bool",
+        "roamers.Select(p => p.Home.City).Last()" | "trips.Select(t => t.Next.Name).Last()" => "string",
+        "trips.Select(t => t.Next.Next).Last()" => "Linq.Trip",
+        "trips.Select(t => t.Next.Start).Last()" | "trips.Select(t => t.Next.Start.AddDays(1)).Last()" => "System.DateTime",
+        other => panic!("no declared type recorded for {other}"),
     };
-    match declared {
-        Some(d) => format!("{d} {{{threw}}}"),
-        None => threw.to_string(),
-    }
+    format!("{declared} {{{threw}}}")
 }
 
 /// `OrderBy(..)` then an aggregate (decided by the user 2026-10-31, `EVALUATOR.md` section 8

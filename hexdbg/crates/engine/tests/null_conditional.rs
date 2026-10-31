@@ -166,7 +166,9 @@ fn null_conditional() -> Vec<(&'static str, std::result::Result<(String, String)
             Err("'VSCodeTestEvaluate.MethodCallTest2' does not contain a definition for 'member' and no accessible extension method 'member' accepting a first argument of type 'VSCodeTestEvaluate.MethodCallTest2' could be found".into()),
         ),
         // Parentheses end what `?.` short-circuits: `.i` is then read from a null.
-        ("(conditional_access_null?.member).i", threw("(conditional_access_null?.member).i", "System.NullReferenceException")),
+        // `int` in C#: the group is a `conditional_access1`, its `i` an `int` (the throw-type
+        // walk types a parenthesised `?.` group since 2026-10-31).
+        ("(conditional_access_null?.member).i", threw_as("(conditional_access_null?.member).i", "System.NullReferenceException", "int")),
     ]
 }
 

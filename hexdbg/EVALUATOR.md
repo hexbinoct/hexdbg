@@ -1465,10 +1465,10 @@ netcoredbg#239.
      vsdbg's `Bcd(5,6)`) and a type-qualified static (`Probes.FiveAsLong`, `Calls.Throws()`,
      `Ns.Type.Member`) -- and an operator over primitives by C#'s promotion rules
      (`numbers[0] / total` is `int`). **Where it is not known, the exception's type alone**,
-     as before, rather than a guess: a LINQ extension method (`nums.Select(...).First()`), a
-     generic method whose type arguments are inferred (`ConvertAll`), a lambda, a `?? `, a
-     parenthesised `?.` group, and a null-conditional chain whose last link is a value type
-     (C# lifts `a?.Count` to `int?`; the link walk does not, so it is not said). On the wire:
+     as before, rather than a guess. *Until the follow-up below* that was: a LINQ extension
+     method (`nums.Select(...).First()`), a generic method whose type arguments are inferred
+     (`ConvertAll`), a `??`, a parenthesised `?.` group, a null-conditional chain whose last
+     link is a value type, and a member after a cast to `T?` or a lifted operator. On the wire:
      `'Probes.FiveAsLong' threw ...` is `long {System.InvalidCastException}`,
      `'raised.Getters.Refused' threw ...` is `int {System.InvalidOperationException}`,
      `'(string)(object)chain' threw ...` is `string {System.InvalidCastException}`. Both
@@ -1476,6 +1476,52 @@ netcoredbg#239.
      same where it types one), so every throw row whose declared type is known diverges from
      them by design; difftest records those per class as `expected` (the user's decision,
      Visual Studio's shape), each note citing this paragraph.
+
+     **The walk's gaps, closed 2026-10-31 (linux-x64, an agent worktree).** `binder::
+     expression_static_type` replaces the old two-step (`declared_type`, then two roots, then
+     operators); still nothing evaluated -- every type is a declaration's, a cast's, a
+     literal's, or C#'s rule over those. What it adds, each checked against the C# compiler (a
+     scratch program's `typeof(X)` from `T<X>(Func<X> f)` over the corpus's declarations, .NET
+     SDK 10.0.402):
+     - **a parenthesised operator or cast with a member after it** (`Root::Folded`): the
+       operator's type by the lifted rules (`lambda_body_type_lifted`, the typer lambda
+       inference already used, with every non-literal operand typed by this walk) --
+       `((int?)null).Value` is `int`, `(noneInt + 1).Value` is `int` (`noneInt + 1` is `int?`);
+     - **a parenthesised `?.` group** (`Root::Group`): the group's own type, lifted --
+       `(child_null?.i_child).Value` is `int` (the group is `int?`, §12.8.8);
+     - **a `?.` chain ending at a value type** is that type's `T?` (§12.8.8, the lift at the
+       end of a chain whose own spine has a `?.`/`?[`, never through parentheses):
+       `raised?.Getters.Refused` is `int? {System.InvalidOperationException}`, `nums?.Count`
+       `int?`;
+     - **a call by the binder's own overload resolution and inference** (`static_call_type`):
+       first, where every overload of the arity declares one return type naming no method type
+       parameter, that type (`Array.FindIndex(maybes, ..)` is `int`, `list.Exists(..)` `bool`);
+       otherwise `resolve_overload`/`bind` -- the code that binds the call for evaluation --
+       over arguments typed by this walk (`static_argument`: a lambda as itself, a literal
+       constant by its value, anything else by its static type and what that converts to), and
+       the chosen method's return type under the type arguments it inferred, the receiver's
+       extension methods where none of its own applies. **Reused, not re-implemented, because
+       it runs without evaluating anything:** resolution reads an argument's type name, its
+       bases and interfaces, and whether it is a constant; inference unifies those names and
+       types a lambda by typing its body (`lambda_result_type`, by declarations); nothing in
+       either reads a value. So `trips.ConvertAll(t => t.Next.Next).Count` is `int`,
+       `roamers.Select(p => p.Home.City).Last()` `string`, `trips.Select(t => t.Next.Next).Last()`
+       `Linq.Trip`, `trips.Select(t => t.Next.Start).Last()` `System.DateTime`,
+       `nums.Where(n => n > 100).Average()` `double`, `prices.Skip(3).Max()` `decimal`;
+     - **`??`** by §12.15: through the lifted typer for a primitive `T?` (`noneInt ?? (int)noneInt`
+       is `int`, `noneInt ?? someInt` `int?`), else `A0`/`A`/`B` by identity, a reference or a
+       boxing conversion (`noneText ?? noneText` is `string`, `obj ?? text` `object`);
+     - **a keyword-qualified static** as a type-qualified one (`string.Empty.Substring(5)` is
+       `string`, `int.Parse(s)` `int`).
+     **Still the exception's alone:** a call whose argument nothing types (a lambda whose body
+     the typer does not take, an argument naming something undeclared), an overload set that
+     resolution cannot settle without values, a `void` call, a user-defined operator's result
+     (`testClass == null` throws from `op_Equality`, which is `bool` to C#; operators over
+     program types are not typed here), a generic type's statics, and anything with a
+     conditional whose branches are references. Tests: `nullable_members.rs` (the four rows that
+     said "a follow-up", and `a_throw_is_typed_through_lifts_coalescing_and_keyword_statics`),
+     `built_chains.rs` (`thrown_type`, now a table of the compiler's answers, and the empty
+     `Max`/`Min`/`Average` rows); each fails with the change off (checked).
    - **(f) `namedVariables` on a throw's reference**, as on any other object's: the
      exception's rows -- its fields and property rows, and `Static members` where its type has
      statics -- counted as `describe` counts an object's (`values::thrown_named_count`),

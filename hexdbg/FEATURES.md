@@ -152,8 +152,9 @@ taken) -- is answered as Visual Studio
 answers it, not refused: `'names[9]' threw an exception of type
 'System.ArgumentOutOfRangeException'`, typed as Visual Studio types it -- the expression's
 declared type, then the exception's, `string {System.ArgumentOutOfRangeException}` (decided
-2026-10-31; the exception's type alone where the declared type is not worked out, as for a LINQ
-extension method) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
+2026-10-31; worked out from declarations, never by evaluating: members and calls, a generic or a
+LINQ extension method by the binder's own overload resolution and inference, `T?` lifting through
+`?.` and operators, `??`; the exception's type alone where declarations do not say) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
 program holds the exception (a call made in it threw), it expands to the exception object, with
 `namedVariables` as any object has. A logpoint hole that throws prints the
 same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
