@@ -267,6 +267,22 @@ pub enum This<'a> {
 /// until then only the fields). The answer comes back as every read's does: a live value,
 /// or the computed markers (`Error::Synthetic`, `Error::Copy`).
 pub(crate) fn copy_member(copy: &values::StructCopy, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
+    // A `Nullable<T>` copy's two properties are its two fields, as CoreLib's getters read them
+    // (`Nullable.cs`): `HasValue` is `hasValue`, and `Value` is `value` -- or, with no value,
+    // the runtime's InvalidOperationException, which interpreting `get_Value` would reach only
+    // through `ThrowHelper`'s resource lookup (2026-10-31; `((int?)null).Value`).
+    if copy.nullable {
+        let has_value = match copy.field("hasValue") {
+            Err(Error::Synthetic { value, .. }) => Some(value == "true"),
+            _ => None,
+        };
+        match (name, has_value) {
+            ("HasValue", Some(has)) => return Err(Error::Synthetic { value: has.to_string(), type_name: "bool".into() }),
+            ("Value", Some(false)) => return Err(Error::no_value()),
+            ("Value", Some(true)) => return copy.field("value"),
+            _ => {}
+        }
+    }
     let no_field = match copy.field(name) {
         Err(Error::Message(m)) if !copy.fields.iter().any(|(n, _)| n == name) => Error::Message(m),
         other => return other,

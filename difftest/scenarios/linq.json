@@ -120,7 +120,18 @@
     "trips.ConvertAll(t => t.Next.Next).Count",
     "trips.Select(t => t.Start).First()",
     "trips.Select(t => t.Start).Last()",
-    "trips.Select(t => t.Start.AddDays(1)).First()"
+    "trips.Select(t => t.Start.AddDays(1)).First()",
+    "maybes.Select(m => m + 1).Sum()",
+    "maybes.Select(m => m).ElementAt(1)",
+    "maybes.Max(m => m + 1)",
+    "Array.ConvertAll(maybes, m => m + 1)[2]",
+    "maybes.Where(m => m).Count()",
+    "Array.FindIndex(maybes, m => m.ToString() == \"\")",
+    "Array.FindIndex(maybes, m => m.HasValue && m.Value.CompareTo(5) > 0)",
+    "maybes.Where(m => m.Equals(4)).Count()",
+    "maybes.Where(m => object.Equals(m, 8)).Count()",
+    "people.Find(p => p.Age > 100)",
+    "trips.Select(t => t.Next.Next).First()"
   ],
   "arms": [
     {

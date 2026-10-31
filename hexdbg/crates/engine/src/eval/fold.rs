@@ -185,6 +185,10 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                     //
                     // Anything outside the subset is unknown and hands the whole thing back.
                     Err(FoldError::Prim(error)) => error.code().is_none(),
+                    // A leaf that threw (`m.Value.CompareTo(5)` with no value, `p.Home.City`
+                    // through a null Home) failed at evaluation too, and was skipped: the
+                    // guard is what it guards against (2026-10-31; the throw was the answer).
+                    Err(FoldError::Thrown(_)) => true,
                     Err(other) => return Err(other.clone()),
                 };
                 if !right_is_bool {
@@ -217,7 +221,17 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             // A branch that reads a pattern's variable it would not have assigned is only being
             // typed, and is not taken: the other branch answers at its own type (2026-10-25,
             // `PrimError::Unassigned`; an approximation where the two types differ).
-            let unassigned = |r: &FoldResult| matches!(r, Err(FoldError::Prim(PrimError::Unassigned(_))));
+            //
+            // A branch that failed at evaluation -- a throw (`m.Value` with no value, a read
+            // through a null) or a runtime error with no compiler code -- is not taken either,
+            // and is skipped as C# skips it (2026-10-31; `m.HasValue ? m.Value : 0` threw for a
+            // null `m`), by the same approximation where the two types differ.
+            let unassigned = |r: &FoldResult| match r {
+                Err(FoldError::Prim(PrimError::Unassigned(_)) | FoldError::Thrown(_)) => true,
+                Err(FoldError::Prim(PrimError::Lifted)) => false,
+                Err(FoldError::Prim(e)) => e.code().is_none(),
+                _ => false,
+            };
             let (yes, no) = (fold(when_true, leaves), fold(when_false, leaves));
             if !taken && unassigned(&yes) {
                 return no;
@@ -305,6 +319,11 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                     return Err(FoldError::Prim(PrimError::NoValue));
                 }
                 return Ok(Operand::computed(primitive::cast(target, &value.value)?, false));
+            }
+            // `(string)null` is a null *string* (2026-10-31; it read `object`, the untyped
+            // literal's rendering): concatenation applies to it, and its type is `string`.
+            if target == CsType::String && value.is_null() {
+                return Ok(Operand { value: CsValue::Null, constant: value.constant, null_of: Some(CsType::String), lifted: false });
             }
             Ok(Operand::computed(primitive::cast(target, &value.value)?, value.constant))
         }

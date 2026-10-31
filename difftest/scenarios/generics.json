@@ -33,7 +33,19 @@
     "point.ToString()",
     "named.Name",
     "named.Where.Y",
-    "plain.Item2"
+    "plain.Item2",
+    "noneInt.Value",
+    "((int?)5).HasValue",
+    "((long?)someInt).Value",
+    "(someInt + 1).Value",
+    "(noneInt + 1).HasValue",
+    "(noneInt + 1).ToString()",
+    "(object)someInt",
+    "(object)noneInt",
+    "(IComparable)someInt",
+    "object.Equals(noneInt, null)",
+    "object.Equals(someInt + 1, 8)",
+    "(string)null"
   ],
   "arms": [
     {

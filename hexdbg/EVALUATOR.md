@@ -3857,7 +3857,7 @@ netcoredbg#239.
      CS1503 (`Argument 1: cannot convert from 'long' to 'int'`, `'<null>' to 'int'`) and
      CS1501 (`No overload for method 'GetValueOrDefault' takes 2 arguments`). Any other member
      of the parameter is refused by name as before (`m.GetValueOrDefault().ToString()`,
-     `m.Equals(4)`). `maybes.Where(m => m.GetValueOrDefault() > 3).Count()` 2,
+     `m.Equals(4)`) -- **built 2026-10-31** ("Built 2026-10-31 ... the `T?` family", item 2). `maybes.Where(m => m.GetValueOrDefault() > 3).Count()` 2,
      `GetValueOrDefault(9) > 5` 2, `GetValueOrDefault() == 0` 1.
    - **A `T?` passed on to a call taking `T?`.** Three causes. (i) Inference: `unify` had no
      rule for a parameter rendered `!!0?` (`Nullable<T>`), so `Nullable.Compare(someInt,
@@ -3874,7 +3874,8 @@ netcoredbg#239.
      tokens a `ldfld` resolves; the value converted to `U`, or `U`'s zero with `hasValue`
      false). A `Nullable<T>` the program holds already went on as itself. A typed `T?` that
      would reach a reference type (`object`, an interface: a boxing of a nullable) is refused
-     by name, never answered with a CS1503 C# would not give. `Nullable.Compare(someInt,
+     by name, never answered with a CS1503 C# would not give -- **built 2026-10-31** ("Built
+     2026-10-31 ... the `T?` family", item 4). `Nullable.Compare(someInt,
      noneInt)` 1, `(noneInt, someInt)` -1, `(noneInt, null)` 0, `(someInt, 3)` 1,
      `(someInt + 1, someInt)` 1, `((long?)someInt, 9L)` -1, `Nullable.Equals(someInt + 0, 7)`
      true, `(someInt, 3L)` CS1503 `'long' to 'int?'`; `maybes.Where(m => Nullable.Equals(m,
@@ -3883,7 +3884,8 @@ netcoredbg#239.
      `Comparer<int>.Default`, whose type initializer `never` does not run (refused by name) and
      `onRequest` offers.
    Not taken here: a lambda that *returns* a `T?` (`Select(m => m + 1)`), another agent's
-   (`invoke_delegate`/`lambda_arg`). `tests/lifted.rs` +2 tests and +12 rows on `Linq` (now
+   (`invoke_delegate`/`lambda_arg`) -- **built 2026-10-31** ("Built 2026-10-31 ... the `T?`
+   family", item 1). `tests/lifted.rs` +2 tests and +12 rows on `Linq` (now
    five: 19 rows of casts and `GetValueOrDefault` on `Generics` under `never` and `always`,
    11 of passing on, 24 on `Linq` under `onRequest` and `always`), each failing with its
    change switched off (the walk's exclusion: `(long?)someInt`; the parameter's
@@ -4187,7 +4189,8 @@ netcoredbg#239.
    every mode, `trips.Select(t => t.Next.Next).First()` is `null`. **A null answer's `type`**
    reads `object`, as a call's null result already does (`people.Find(p => p.Age > 100)`
    reads the same): a null the interpreter returns carries no type, where C#'s static type is
-   `Linq.Trip`. Recorded, not changed here (Visual Studio would show the declared type).
+   `Linq.Trip`. Recorded, not changed here (Visual Studio would show the declared type) --
+   **changed 2026-10-31** ("Built 2026-10-31 ... the `T?` family", item 5).
 
    *2. A struct the program holds, reached through a live parameter* (`t => t.Start`, a
    `DateTime` field of a class element). `lambda_body_object` declined any value type, and the
@@ -4270,6 +4273,154 @@ netcoredbg#239.
    changes no answer (the fold raises the same throw), as said above. `cargo test --release
    --no-fail-fast` **547** green in the full run (none failed, warning-free), on this branch
    (`196f68b` and these commits).
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): the `T?` family.** NEXT.md's item 4, the
+   nullable things still refused by name, in the order asked, and two wrong answers found on
+   the way. **Nothing is made or run in the program for any of it**: a `T?` the evaluation
+   computed becomes a `Nullable<T>` struct copy built in an interpretation of its own
+   (`DebuggeeMemory::nullable_value`, the 2026-10-26 argument path), read-only as the user
+   decided for every copy, and `Nullable<T>`'s own methods are CoreLib's bodies interpreted
+   against it (question (h)'s standing practice, not widened). No JIT placeholder is crossed.
+   Every value and sentence below was compiled and run with the .NET 10 SDK (10.0.402, runtime
+   10.0.13) on a scratch program over the corpus locals (`someInt` 7, `noneInt` null, `maybes`
+   `{4, null, 8}`, `people`, `trips`, `roamers`, `words`).
+
+   *1. A lambda that returns a `T?`* (`binder.rs` `lambda_parameters`, `lambda_body_type_lifted`,
+   `lifted_return_mismatch`; `memory.rs` `LambdaBinding::returns`, `invoke_delegate`; `mod.rs`
+   `evaluate_lambda_body`). Three causes. (i) *Typing*: a lambda's `int?` parameter named no
+   type (`named_type_of("int?")`), so output inference never typed the body and
+   `maybes.Select(m => m + 1)` was CS0411, `Max(m => m + 1)` ambiguous among ten overloads. Now
+   the parameter is the `Nullable<int>` it is (`inferred_type_of`), typed by its declarations
+   (`m.Value` an `int`, `m.ToString()` a `string`), and the body's typer knows a `T?` operand
+   (`lambda_body_type_lifted`, by typing and never by running, as before): the lifted rules the
+   fold applies to values (§12.4.8 arithmetic/bitwise/unary `T?`, comparisons `bool`; §12.15
+   `??`'s `A0`/`A`/`B`; §12.18 with a `T?` branch; a cast to `U?` a `U?`, to `U` a `U`), and a
+   call or member inside an operator typed by its declaration (`m.GetValueOrDefault() + 1`).
+   Betterness then picks `Func<int?, int?>` by identity. (ii) *The delegate's return*: the
+   binding now carries what the delegate returns (read off its `Invoke` once inference fixed it),
+   and a body answering a `T`, a `T?` or `null` to a `U?` return goes back as the `Nullable<U>`
+   the caller's IL reads, the value converted to `U` (§10.6.1). (iii) *A return that does not
+   take it*: a body typed `T?` for a delegate returning `bool` (`maybes.Where(m => m)`,
+   `Array.FindIndex(maybes, m => m + 1)`) is the compiler's CS0029, a numeric target CS0266,
+   asked at bind time of the types. *Not built, refused by name*: a `T?` answer to a delegate
+   returning `object` or an interface (`Select<int?, object>(m => m)`): the interpreter's box is
+   not reachable from `invoke_delegate`, as recorded for a struct (2026-10-26).
+   `maybes.Select(m => m + 1).Sum()` 14 `int?`, `.First()` 5, `.Last()` 9, `Select(m => m *
+   2).Max()` 16, `Select(m => m).Count()` 3, `.ElementAt(1)` null `int?`, `Select(m => -m).Min()`
+   -8, `Select(m => m == null ? 0 : m).Sum()` 12 `int?`, `Select(m => (long?)m).Sum()` 12
+   `long?`, `Select(m => m + 1.5).Sum()` 15 `double?`, `Select(m => m ?? -1).Sum()` 11 `int`,
+   `maybes.Max(m => m + 1)` 9, `Sum(m => m * 2)` 24, `Max(m => m.HasValue ? m : -1)` 8,
+   `Array.ConvertAll(maybes, m => m + 1)[2]` 9, `[1]` null, `ConvertAll(maybes, m => (long?)m *
+   2)[2]` 16 `long?`; CS0029 for the two above.
+
+   *2. Members of a lambda's `T?` parameter* (`memory.rs` `lambda_arg`; `mod.rs`
+   `LambdaLeaves::leaf`). The parameter keeps the `Nullable<T>` copy it was passed beside its
+   lifted reading, and any member but the three answered from the value -- `m.ToString()`,
+   `m.Equals(4)`, `m.GetHashCode()`, `m.Value.CompareTo(5)`, `m.GetValueOrDefault().ToString()`
+   -- is the copy's walk (`binder::evaluate_as_value_from_copy`), `Nullable<T>`'s own body
+   interpreted, a throw raised where the delegate was invoked. The pattern typer and the struct
+   answer keep away from that copy (a `T?` stays the lifted reading's). **A wrong answer next to
+   it, fixed** (`fold.rs`): a guard's skipped side that *threw* was taken as the answer --
+   `m.HasValue && m.Value.CompareTo(5) > 0` threw where C# answers 2 -- because the fold's
+   short-circuit passed over a primitive's evaluation failure and not a leaf's typed throw; and
+   a `?:` folded both branches and threw from the one not taken (`m.HasValue ? m.Value : 0`). A
+   branch or right side that failed *at evaluation* (a throw, a runtime error with no compiler
+   code) is now skipped as C# skips it, by the approximation `Unassigned` already used.
+   `Array.FindIndex(maybes, m => m.ToString() == "")` 1, `== "8"` 2, `m.Equals(8)` 2,
+   `m.Equals(null)` 1, `m.GetHashCode() == 0` 1, `m.HasValue && m.Value.CompareTo(5) > 0` 2, `!
+   m.HasValue || ...` 1, `m.Value.CompareTo(5) > 0` InvalidOperationException;
+   `maybes.Where(m => m.ToString() == "8").Count()` 1, `Where(m => m.Equals(4))` 1, `Select(m =>
+   m.GetHashCode()).Sum()` 12, `Select(m => m.ToString()).ElementAt(1)` `""`, `Select(m =>
+   m.Value.ToString()).First()` "4", `Select(m => m.HasValue ? m.Value : 0).Sum()` 12, `?
+   m.Value.CompareTo(5) : 9` 9.
+
+   *3. A cast to `T?`, or a lifted operator, with a member after it* (`binder.rs` `Root::Folded`,
+   `folded_carried`, `lifted_copy`; `getter.rs` `copy_member`). `((int?)5).HasValue` was refused
+   as a cast to a value type, `(someInt + 1).Value` the Phase 1 catch-all (no chain shape had an
+   operator at its root). A parenthesised operator, conditional, `??` or cast to a primitive or
+   its `T?`, with a member after it, is now a chain root the fold computes -- under the lambda
+   scope, so `(m + 1).HasValue` in a body sees `m` -- and the chain walks on from what it
+   answered: a `T?` as the `Nullable<T>` copy, so its members are `Nullable<T>`'s; anything else
+   as the computed value (`(1 + 2).ToString()` "3", `((long)someInt).ToString()` "7" fall out of
+   it). A `T?` a null-conditional answered (`(child?.i_child).HasValue`) is walked into the same
+   way. A copy's `HasValue` and `Value` are its fields, as CoreLib's getters read them, and
+   `Value` with none is the runtime's InvalidOperationException (interpreting `get_Value` reached
+   `ThrowHelper`'s resource lookup, an unloaded static). **A wrong answer next to it, fixed**
+   (`values.rs` `member`): `noneInt.Value` read the `value` field and answered **0**; the
+   getter throws, and the member walk now raises that throw (a throw from the member walk is no
+   longer a cue to try a getter). `noneInt.Value` and `noneInt.Value.ToString()` throw;
+   `((int?)5).HasValue` true, `.Value` 5, `((long?)someInt).Value` 7 `long`, `((int?)null).Value`
+   throws, `((long?)noneInt).GetValueOrDefault()` 0 `long`, `((int?)5).ToString()` "5",
+   `((int?)null).ToString()` "", `.GetHashCode()` 5, `.Equals(5)` true, `((int?)null).Equals(null)`
+   true, `((decimal?)someInt).Value` 7, `(someInt + 1).Value` 8, `(noneInt + 1).HasValue` false,
+   `(noneInt + 1).ToString()` "", `(someInt + 1).Value.CompareTo(5)` 1, `(noneInt ?? 3).CompareTo(2)`
+   1, `(-someInt).Value` -7.
+
+   *4. Boxing a `T?`* (§10.2.9; `binder.rs` `nullable_held`, `to_stack_boxed`, `typed_arg`,
+   `boxing_targets`, `cast_to`, `conversion_exists`). C# boxes what a `T?` holds: a null, or its
+   `T` -- never the `Nullable<T>` struct (ECMA-335 III.4.1). Four places. A computed `T?`
+   argument to `object` or an interface was refused by name; it now reaches what `T` boxes to,
+   and the box made at the call is the `T`'s (or a null). **A wrong answer, fixed**: a
+   `Nullable<T>` the program holds passed to `object` was boxed as the struct, so
+   `object.Equals(noneInt, null)` and `object.ReferenceEquals(noneInt, null)` answered **false**
+   (C#: true); it now goes the same way. A cast of one (`(object)someInt`) was refused as a
+   struct's box and is now the computed `T?`'s cast (`(object)(someInt + 1)` already was): 7
+   `int`, or null `object`; a `Nullable<T>` copy a call returned likewise. And a cast to an
+   interface (`(IComparable)someInt`) was CS0030: `S?` converts to a reference type exactly where
+   `S` boxes to it. `object.Equals(someInt, 7)` true, `(noneInt, null)` true,
+   `ReferenceEquals(noneInt, null)` true, `(someInt, null)` false, `Equals(someInt + 1, 8)` true,
+   `ReferenceEquals(noneInt + 1, null)` true, `Equals((long?)someInt, 7L)` true, `(..., 7)`
+   false; `(IComparable)noneInt` null; inside a lambda `maybes.Where(m => object.Equals(m,
+   8)).Count()` 1, `ReferenceEquals(m, null)` 1. *Not built*: boxing a `T?` as a lambda's
+   answer (item 1).
+
+   *5. A null answer's `type`* (`binder.rs` `returned`, `as_value`; `fold.rs` the cast arm). The
+   question was what the oracles say, so the rows went into difftest first: sharpdbg types
+   `trips.Select(t => t.Next.Next).First()`'s null `Linq.Trip`, the declared type, and
+   `people.Find(p => p.Age > 100)`'s `System.__Canon` -- the shared generic's canonical type,
+   a sharpdbg defect; netcoredbg evaluates no lambda. Visual Studio shows the declared type. So a
+   null reference an interpreted call returns is now a null of the type the signature declares
+   (`Carried::Typed`): `Linq.Person`, `Linq.Trip`, `Linq.Address`, `string` (`object` stays
+   itself). It is still a null to `==` (`as_value` reads a typed null of a class as null, as it
+   read a `string`'s), a member after it is the program's NullReferenceException (it was a
+   refusal about a computed value), and as an argument it binds by its static type, as C# binds
+   it. `(string)null` is a null `string` (it read `object`; concatenation over it is `""`).
+   `people.Find(p => p.Age > 100)` null `Linq.Person`, `== null` true, `.Name`
+   NullReferenceException; `trips.Select(t => t.Next.Next).First()` null `Linq.Trip`;
+   `roamers.Select(p => p.Home).Last()` null `Linq.Address`; `words.FirstOrDefault(w => w.Length
+   > 50)` null `string`, `?? "none"` "none".
+
+   *Still refused, each by name:* a `T?` answered to a delegate's `object` return (item 1);
+   `OrderBy(..)` then an aggregate (question (d)) and a decimal `CompareTo` in a lambda under
+   `never` (`Type.get_TypeHandle`), both outside this family and untouched; `p.Home != null` in a
+   lambda over a live parameter ("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated
+   only when it comes to a C# primitive"), found while checking the short-circuit fix and not
+   this family's.
+
+   *Measured, difftest* (live, linux-x64): `generics` +12 rows and `linq` +11, appended to the
+   `evaluate` lists (no corpus change, no breakpoint moved). sharpdbg agrees with every hexdbg
+   value but three, each sharpdbg's: `object.Equals(noneInt, null)` false (it boxes the struct,
+   the defect fixed here), `(object)someInt`/`(object)noneInt`/`(IComparable)someInt` typed
+   `int?` where hexdbg reads the box's `int` (as for `(object)5`) or the static `object`, and
+   `(string)null` typed `object`; and `people.Find`'s `System.__Canon`. Classes, all
+   fingerprinted (difftest/README.md, "The `T?` family"): netcoredbg's `NullableType not
+   implemented!` (casts to `T?` with a member), `CastExpression not implemented!` (`(object)`,
+   `(IComparable)`, `(string)null`), its CS0019 over `int?` and `int`, `noneInt.Value` "does not
+   exist", `error: 0xADDR` on `object.Equals` with a `T?` (one entry under the sharpdbg pairing
+   for its own wrong `false`, gap on both), the lambda parse per pairing (sharpdbg, always, the
+   onRequest arm's five eager rows), all `gap on netcoredbg`; the onRequest arm's five iterator
+   rows offered at `CurrentManagedThreadId`, `expected` (the mode's contract), their other
+   fields under the same verdict; `maybes.Where(m => m)` (CS0029 on hexdbg, Roslyn's two
+   sentences on sharpdbg), `gap on netcoredbg`.
+
+   *Tests.* `tests/nullable_members.rs` (new, five tests): a member of a computed `T?` (32 rows,
+   `never` and `always`; 5 null-conditional rows on `nc-evaluate`'s corpus), boxing (14 rows, both modes), a `T?` parameter's members (10 rows under
+   `never`/`always`, 10 iterator rows under `onRequest`/`always`), a lambda returning a `T?` (8
+   and 12), a null answer's type (6 in both modes, 5 iterator rows under `always`); binder unit
+   tests for the `Root::Folded` shape (one updated: `((int)x).ToString()` is now a chain). Each
+   row was observed failing on the build before the change it pins (the refusals and the two
+   wrong answers quoted above, and `m.HasValue && m.Value.CompareTo(5) > 0` throwing on the
+   build with every change but the fold's).
 
 ## 9. Kick-off checklist, 2026-09-11
 

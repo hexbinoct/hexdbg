@@ -86,6 +86,12 @@ impl Error {
         Error::Thrown(Box::new(Thrown { type_name: type_name.into(), sentence: sentence.into(), exception }))
     }
 
+    /// The runtime's `InvalidOperationException` for `Nullable<T>.Value` with no value
+    /// (`SR.InvalidOperation_NoValue`), as the fold's `PrimError::NoValue` raises it.
+    pub fn no_value() -> Error {
+        Error::thrown("System.InvalidOperationException", "Nullable object must have a value.", None)
+    }
+
     /// The program's own `NullReferenceException`, raised by a read through a null that
     /// the program's code would have made too (a member, an element, a call's receiver).
     pub fn null_reference() -> Error {
