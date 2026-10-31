@@ -2896,6 +2896,12 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: 
             let Some(object) = &object else {
                 return Err(Error::null_reference());
             };
+            // `Nullable<T>.Value` is its getter, not its field: with no value it throws the
+            // runtime's InvalidOperationException (CoreLib `Nullable.cs`, `get_Value`), where
+            // the field holds `T`'s zero. Until 2026-10-31 `noneInt.Value` answered that zero.
+            if is_nullable && name == "Value" && f.name == "value" && le_u64(&read_generic(&field_by_name(object, module, token, "hasValue")?)?) == 0 {
+                return Err(Error::no_value());
+            }
             return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
         }
     }

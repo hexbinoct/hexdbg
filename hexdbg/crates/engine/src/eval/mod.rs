@@ -631,6 +631,9 @@ fn walk_steps(
                 // cannot reach — a computed property — reaches the getter.
                 current = match values::member(&current, &member, modules, raw_frame) {
                     Ok(v) => v,
+                    // The member threw, as the program's read would (`noneInt.Value`): the
+                    // throw is the answer, not a cue to try a getter (2026-10-31).
+                    Err(thrown @ Error::Thrown(_)) => return Err(thrown),
                     Err(no_field) => match getter::read_instance(&current, &member, modules, raw_frame) {
                         Some(Ok(v)) => v,
                         // A computed result -- a string the getter built, a number, a
@@ -837,10 +840,23 @@ impl Leaves for LambdaLeaves<'_> {
                         Ok(operand.unlifted())
                     }
                 }
-                _ => Err(FoldError::Leaf(format!(
-                    "'{text}' is not evaluated: '{root}' is this lambda's parameter and holds a '{}', of which only the value, HasValue, Value and GetValueOrDefault are read",
-                    arg.type_name
-                ))),
+                // Anything else is `Nullable<T>`'s own member, read from the copy the
+                // parameter also holds (2026-10-31): `m.ToString()`, `m.Equals(4)`,
+                // `m.GetHashCode()` interpreted against it, `m.Value.CompareTo(5)` walked on
+                // from its `Value`. Nothing is made or run in the program.
+                _ => match &arg.copy {
+                    Some(copy) => match binder::evaluate_as_value_from_copy(copy, root, expr, self.inner.text, self.inner.frame, self.inner.modules) {
+                        Some(Ok(value)) => Ok(Operand::live(value)),
+                        Some(Err(e)) => Err(leaf_failed(e)),
+                        None => Err(FoldError::Leaf(format!(
+                            "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
+                        ))),
+                    },
+                    None => Err(FoldError::Leaf(format!(
+                        "'{text}' is not evaluated: '{root}' is this lambda's parameter and holds a '{}', of which only the value, HasValue, Value and GetValueOrDefault are read",
+                        arg.type_name
+                    ))),
+                },
             };
         }
         let frame = self.inner.frame;
@@ -1093,25 +1109,21 @@ pub(super) fn evaluate_lambda_body(
     bindings: &[LambdaArg],
     frame: &FrameInfo,
     modules: &Modules,
-) -> Result<CsValue> {
+) -> Result<Operand> {
     let _scope = LambdaScope::enter(text, bindings);
     let visible = LambdaScope::visible(text);
     let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &visible };
     match fold::fold(body, &mut leaves) {
-        // A `T?` answer would go back to the program's code as a `Nullable<T>`, which is not
-        // built: refused by name rather than handed back as the bare `T` (2026-10-26).
-        Ok(operand) if operand.lifted => Err(Error::Unsupported(format!(
-            "this lambda answers a '{}', and handing a nullable back to the program's code is not built yet",
-            operand.type_name()
-        ))),
-        Ok(operand) => Ok(operand.value),
+        // A `T?` answer is handed back as the lifted operand it is (2026-10-31; refused by name
+        // until then): `invoke_delegate` makes it the `Nullable<U>` the delegate returns.
+        Ok(operand) => Ok(operand),
         Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
         Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         // An operator over a parameter held as a struct copy -- `d > dates[0]` -- is the one
         // its type declares, bound and run as for two locals (2026-10-26).
         Err(fold::FoldError::NotPrimitive) => match binder::operator_as_value(body, text, frame, modules) {
-            Some(Ok(value)) => Ok(value),
+            Some(Ok(value)) => Ok(Operand::live(value)),
             Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(not_folded(body, &visible)),
             Some(Err(e)) => Err(e),
             None => Err(not_folded(body, &visible)),
@@ -1154,10 +1166,11 @@ pub(super) fn lambda_body_struct(body: &Expr, text: &str, bindings: &[LambdaArg]
         if !type_args.is_empty() {
             return None;
         }
-        return bindings.iter().position(|a| &a.name == name && a.copy.is_some()).map(LambdaStruct::Parameter);
+        // A `T?` parameter's copy is not this: its reading is the lifted one (2026-10-31).
+        return bindings.iter().position(|a| &a.name == name && a.copy.as_ref().is_some_and(|c| !c.nullable)).map(LambdaStruct::Parameter);
     }
     let root = chain_root(inner)?;
-    let copy = bindings.iter().find(|a| a.name == root)?.copy.as_ref()?;
+    let copy = bindings.iter().find(|a| a.name == root)?.copy.as_ref().filter(|c| !c.nullable)?;
     let _scope = LambdaScope::enter(text, bindings);
     binder::struct_from_copy(copy, root, inner, text, frame, modules).map(LambdaStruct::Copy)
 }

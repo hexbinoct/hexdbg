@@ -34,7 +34,7 @@ use icordebug::*;
 
 use csharp_expr::ast::Expr;
 
-use super::primitive::CsValue;
+use super::primitive::{CsType, CsValue};
 use crate::frames::FrameInfo;
 use crate::module::{Module, Modules};
 use crate::types;
@@ -158,6 +158,11 @@ pub(super) struct LambdaBinding {
     /// The text the body's spans index into -- the whole expression the user typed, because
     /// that is what the spans were cut from.
     pub source: String,
+    /// What the delegate it was passed as returns, as C# spells it once inference has fixed
+    /// it (`int?` for `Select(m => m + 1)` over an `int?[]`), read off the delegate's `Invoke`;
+    /// `None` where that could not be read. A `U?` is what makes a `T?` answer -- or a `T` one --
+    /// go back as the `Nullable<U>` the program's code reads (2026-10-31).
+    pub returns: Option<String>,
 }
 
 impl<'a> DebuggeeMemory<'a> {
@@ -823,8 +828,13 @@ impl<'a> DebuggeeMemory<'a> {
                 // a field from the copy, a property's getter interpreted against it
                 // (`getter::copy_member`), and passed on to a call or an operator as a copy. It
                 // is read-only, as every copy is; nothing is made in the program for it.
+                // A `T?` keeps its copy beside the lifted reading (2026-10-31): the operators take
+                // the value, and any member but `HasValue`/`Value`/`GetValueOrDefault` --
+                // `m.ToString()`, `m.Equals(4)`, `m.Value.CompareTo(5)` -- is `Nullable<T>`'s
+                // own, interpreted against the copy as any struct copy's is.
                 let copy = match (&value, other) {
                     (None, Value::Struct { .. }) if !named.as_deref().is_some_and(|n| n.ends_with('?')) => self.struct_copy(other).ok().flatten(),
+                    (Some(_), Value::Struct { .. }) => self.struct_copy(other).ok().flatten().filter(|c| c.nullable),
                     _ => None,
                 };
                 super::LambdaArg {
@@ -1601,11 +1611,11 @@ impl Memory for DebuggeeMemory<'_> {
         // Taken out of the table up front: reading each argument needs `&mut self`, and a
         // lambda's AST is a handful of nodes, so cloning is cheaper than the alternative of
         // splitting the table out of `DebuggeeMemory`.
-        let (names, body, source) = {
+        let (names, body, source, returns) = {
             let binding = self.lambdas.get(index as usize).ok_or_else(|| {
                 MemoryError("the evaluation used a lambda handle it was never given".into())
             })?;
-            (binding.parameters.clone(), binding.body.clone(), binding.source.clone())
+            (binding.parameters.clone(), binding.body.clone(), binding.source.clone(), binding.returns.clone())
         };
         // Arity is checked here rather than during overload resolution, because here is
         // where both numbers are known: the delegate's own signature said how many values
@@ -1660,7 +1670,7 @@ impl Memory for DebuggeeMemory<'_> {
             }
             None => {}
         }
-        let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules).map_err(|e| {
+        let answer = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules).map_err(|e| {
             // A throw in the body (`m.Value` with no value, `n / 0`) is the program's
             // exception, raised by the interpreter where the delegate was invoked.
             if let crate::Error::Thrown(t) = &e {
@@ -1668,6 +1678,40 @@ impl Memory for DebuggeeMemory<'_> {
             }
             MemoryError(e.to_string())
         })?;
+        // A delegate that returns `U?` of a C# primitive `U` (`Func<int?, int?>`, 2026-10-31):
+        // what goes back is the `Nullable<U>` its caller's IL reads -- the answer converted to
+        // `U` as C# converts a lambda's return (§10.6.1: a `T` or a `T?` to `U?`), or none.
+        let nullable_return = returns
+            .as_deref()
+            .and_then(|r| r.strip_suffix('?'))
+            .and_then(super::binder::cs_type)
+            .filter(|u| !matches!(u, CsType::String | CsType::Null));
+        if let (Some(u), Some(spelt)) = (nullable_return, returns.as_deref()) {
+            let held = if answer.is_null() {
+                None
+            } else {
+                let v = super::primitive::convert(&answer.value, u).map_err(|e| MemoryError(e.message()))?;
+                Some(match &v {
+                    CsValue::Decimal(d) => self.decimal_value(d)?,
+                    other => super::binder::cs_value_to_stack_public(other)
+                        .ok_or_else(|| MemoryError(format!("this lambda answered a '{}', which the interpreter's stack does not hold", other.ty().name())))?,
+                })
+            };
+            let ty = super::binder::inferred_type_public(spelt, self.modules)
+                .ok_or_else(|| MemoryError(format!("the type '{spelt}' this lambda returns is not loaded")))?;
+            return self.nullable_value(&ty, held);
+        }
+        // A `T?` answer to a delegate that returns anything else: an `object` or an interface
+        // would box it, which a lambda's answer does not get here (as for a struct, recorded);
+        // the binder has already refused a return it does not convert to (CS0029/CS0266).
+        if answer.lifted {
+            return Err(MemoryError(format!(
+                "this lambda answers a '{}' where its delegate returns '{}', and boxing a lambda's answer is not built",
+                answer.type_name(),
+                returns.as_deref().unwrap_or("a type that could not be read")
+            )));
+        }
+        let value = answer.value;
         // A decimal answer goes back as the struct the delegate's `decimal` return is,
         // the layout the program's own decimals have (`prices.Select(p => p * 2)`).
         if let CsValue::Decimal(d) = &value {

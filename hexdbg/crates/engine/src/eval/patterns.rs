@@ -391,7 +391,8 @@ fn lambda_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
         if !type_args.is_empty() {
             return None;
         }
-        if let Some(copy) = &arg.copy {
+        // A `T?` parameter's copy (2026-10-31) is not a static type here: a `T?` stays unknown.
+        if let Some(copy) = arg.copy.as_ref().filter(|c| !c.nullable) {
             return Some(Static::of_type(&copy.ty, cx.modules));
         }
         return match (&arg.live, &arg.value) {
@@ -400,8 +401,8 @@ fn lambda_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
         };
     }
     let root_ty = match (&arg.copy, &arg.live) {
-        (Some(copy), _) => copy.ty.clone(),
-        (None, Some(live)) if !values::is_null_reference(live) => values::peel(live).ok()?.ty,
+        (Some(copy), _) if !copy.nullable => copy.ty.clone(),
+        (_, Some(live)) if !values::is_null_reference(live) => values::peel(live).ok()?.ty,
         _ => return None,
     };
     binder::declared_type_from(&root_ty, root, e, cx.source, cx.frame, cx.modules).map(|t| Static::of_type(&t, cx.modules))
