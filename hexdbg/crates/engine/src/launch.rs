@@ -208,6 +208,9 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
 
     let suspended = {
         let _swap = StdioSwap::install(&stdin.read, &stdout.write, &stderr.write)?;
+        // The child's three streams and nothing else of this process's: mscordbi leaves
+        // every earlier session's transport FIFOs open here, inheritable (`inherit_only_stdio`).
+        icordebug::proc::inherit_only_stdio();
         shim.create_process_for_launch(&cmdline, env.as_deref(), cfg.cwd.as_deref())?
     };
     #[cfg(any(target_os = "linux", target_os = "macos"))]
