@@ -128,28 +128,12 @@
       "right": "True",
       "verdict": "gap"
     },
-    "0312d9e0f83b0013": {
-      "left": "'{System.Collections.Generic.List<double>}'",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].value",
-      "right": "'Count = 3'",
-      "verdict": "gap"
-    },
     "031ced23706b88c0": {
       "left": "<absent>",
       "note": "Collection views. The locals the 2026-10-26 inference and struct-lambda rows added to the Linq corpus: dates (List<DateTime>) and spots (List<Spot>), which the new program lambdas capture, so the compiler hoists them into the closure and the locals list reorders -- toSort, bigs, ratios, prices and maybes move two places down (42-46 to 44-48), the rows recorded at their old paths. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children and values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on List<T> -- with the paging hints that say so. gap on netcoredbg, as recorded for every List and array local in the corpus.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[45:bigs].indexedVariables",
       "right": "3",
-      "verdict": "gap"
-    },
-    "035e28b7dee8a979": {
-      "left": "13",
-      "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "037df75ad6b43f11": {
@@ -368,14 +352,6 @@
       "right": "'bool'",
       "verdict": "gap"
     },
-    "08009bf1cc84c4c9": {
-      "left": "3",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[45:prices].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "082d04a5da802b06": {
       "left": "'{System.Collections.Generic.List<string>}'",
       "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views. The locals the 2026-10-26 inference and struct-lambda rows added to the Linq corpus: dates (List<DateTime>) and spots (List<Spot>), which the new program lambdas capture, so the compiler hoists them into the closure and the locals list reorders -- toSort, bigs, ratios, prices and maybes move two places down (42-46 to 44-48), the rows recorded at their old paths. netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children and values a List 'Count = 3'. gap on netcoredbg.",
@@ -568,14 +544,6 @@
       "right": "\"'nums.First(n => n > 4)' is not evaluated: comparing an object reference with a type handle\"",
       "verdict": "gap"
     },
-    "0ba3d28bb36bab1f": {
-      "left": "'{int?[3]}'",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[46:maybes].value",
-      "right": "'int?[3]'",
-      "verdict": "gap"
-    },
     "0bd42d94280674a8": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -760,14 +728,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "101607b975331f3e": {
-      "left": "205",
-      "note": "hexdbg-always/net10.0: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 176 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 205, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP. Re-opened (it was 178/155) by the 2026-10-26 inference and struct-lambda rows, which lengthen the program and the statement; same class as before.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "176",
-      "verdict": "expected"
-    },
     "1028562a3014d2e9": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Under always, Environment.CurrentManagedThreadId -- an FCall, unreadable here because the stopped thread has no Thread object -- is made in the program, so the LINQ iterator's constructor completes; the iterator is then an object this evaluation built in its own heap (section 8 question 8), and as the intermediate of a chain (`.Count()`, `.Sum()`, `.First()` on it) it is refused: 'its result is a new ... that this evaluation built and the program does not have'. The call was made; the wall moved to the built-intermediate rule. gap on hexdbg.",
@@ -847,14 +807,6 @@
       "path": ".stops[0].evaluate.int.MaxValue.message",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "131ae0da21cb9d8f": {
-      "left": "172",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 151 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 172, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees. The same class as the 127/113 entry, re-opened only because the 2026-10-26 rows lengthened the statement.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "151",
-      "verdict": "expected"
     },
     "135c2fb7b68de1be": {
       "left": "<absent>",
@@ -1896,22 +1848,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "27cfbf973ba1e607": {
-      "left": "<absent>",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[45:prices].indexedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
-    "280134081c5aa221": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[43:bigs].indexedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
     "283ff2eafbb9e68f": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -2080,14 +2016,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "2c1560fca9052d13": {
-      "left": "127",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 113 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 127, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees: every arm stops at 113. The same class as the 81/74 entry before it, re-opened only because the 2026-09-28 rows moved and lengthened the statement.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "113",
-      "verdict": "expected"
-    },
     "2c3def9e5ef78b6e": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda: sharpdbg answers all twelve and netcoredbg answers none. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. sharpdbg answers each with the program's value (it Roslyn-compiles a helper assembly and loads it INTO THE TARGET PROCESS). gap on netcoredbg.",
@@ -2168,14 +2096,6 @@
       "right": "\"'nums.Select(n => n * 2)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
       "verdict": "gap"
     },
-    "2d10bfc0b2cf8991": {
-      "left": "178",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 155 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 178, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees. The same class as the 127/113 and 172/151 entries before it, re-opened only because the 2026-10-26 decimal-lambda locals (pricesWhereSum, pricesWhereMax, pricesWhereAverage, pricesDoubledSum) moved and lengthened the statement. expected.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "155",
-      "verdict": "expected"
-    },
     "2d135cad30cdf3c9": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for a DECIMAL LAMBDA PARAMETER (EVALUATOR.md section 8, the LINQ intermediates entry, 'Built 2026-10-26 ... a decimal lambda parameter'): prices.Where(p => p > 2).Max() and .Average() and prices.Select(p => p * 2).Sum() beside the existing prices.Where(p => p > 2).Sum(); every expected value is a local the corpus program computes (pricesWhereSum 12.25, pricesWhereMax 10, pricesWhereAverage 6.125, pricesDoubledSum 27.50) and was checked on the .NET 10 runtime with a scratch program. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value (10, 6.125, 27.50). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -2191,14 +2111,6 @@
       "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "2dd5ecda9698ae93": {
-      "left": "221",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 188 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 221, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees. The same class as the 205/176 entries before it, re-opened only because the 2026-10-26 struct-copy follow-up locals lengthened the program and the statement.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "188",
-      "verdict": "expected"
     },
     "2e0ca1aa1d516a36": {
       "left": "False",
@@ -2510,14 +2422,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
       "right": "'01/02/2026 00:00:00'",
-      "verdict": "gap"
-    },
-    "32327839ad0a5739": {
-      "left": "13",
-      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "3249307d1abacfa0": {
@@ -2912,14 +2816,6 @@
       "right": "'int'",
       "verdict": "gap"
     },
-    "398cbf0a23d63d3b": {
-      "left": "<absent>",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].indexedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
     "3a16b93ea4bba836": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. The three that build a Select iterator are these. Expected.",
@@ -3080,14 +2976,6 @@
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
-    "3c8026877258dfbe": {
-      "left": "'{System.Collections.Generic.List<string>}'",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].value",
-      "right": "'Count = 3'",
-      "verdict": "gap"
-    },
     "3cc3b6cdaf733bbb": {
       "left": "False",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -3231,14 +3119,6 @@
       "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Sum().success",
       "right": "True",
       "verdict": "expected"
-    },
-    "40f7d8d6d59f8816": {
-      "left": "'{decimal[3]}'",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[45:prices].value",
-      "right": "'decimal[3]'",
-      "verdict": "gap"
     },
     "40f87f6d9568fb44": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
@@ -3504,14 +3384,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "44227309b85b053b": {
-      "left": "3",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[46:maybes].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "44544e2c4d60a456": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
@@ -3632,14 +3504,6 @@
       "right": "'decimal'",
       "verdict": "gap"
     },
-    "47e8d7dcc4cb04e3": {
-      "left": "3",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[45:prices].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "4804c2c526dd6f4b": {
       "left": "False",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.Select(p => p.Home.City).Last() and trips.Select(t => t.Next.Next).Last() (the program's NullReferenceException), trips.Select(t => t.Start).First() 06/01/2025, .Last() 02/14/2026 and trips.Select(t => t.Start.AddDays(1)).First() 06/02/2025 -- each the .NET 10 runtime's, from the corpus's own locals; the always arm answers each. The five that build a Select iterator are these. Expected.",
@@ -3744,14 +3608,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "4a30ff7eea500986": {
-      "left": "3",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[46:maybes].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "4a3b50c6975157e9": {
       "left": "'System.Reflection.TargetParameterCountException'",
       "note": "hexdbg-always/net10.0 (funcEval always), a program Type compared with a type handle (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4): nums.Sum() / Max() / Min() on a List<int> now answer 25 / 9 / 1, sharpdbg's values and the source's ({ 5, 3, 9, 1, 7 }). LINQ's TryGetSpan asks source.GetType() == typeof(List<int>); GetType() is made in the program and its RuntimeType is now compared by the type its m_handle names, where it was refused as 'comparing an object reference with a type handle' (the Type-identity wall). Past it, the operator is made whole in the program by escalation. netcoredbg answers each with a TargetParameterCountException object (its own recorded failure on these operators): gap on netcoredbg.",
@@ -3846,14 +3702,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.OrderBy(n => n).Max().type",
       "right": "'int'",
-      "verdict": "gap"
-    },
-    "4d8e758662bbb80f": {
-      "left": "<absent>",
-      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].indexedVariables",
-      "right": "3",
       "verdict": "gap"
     },
     "4d998b080f5f9f1d": {
@@ -4688,14 +4536,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "5fea27fd2e3dd6f9": {
-      "left": "'{System.Collections.Generic.List<double>}'",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].value",
-      "right": "'Count = 3'",
-      "verdict": "gap"
-    },
     "600c93f8c0653e6b": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
@@ -4734,14 +4574,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:nums].namedVariables",
       "right": "1",
-      "verdict": "gap"
-    },
-    "61233369ebeabcb1": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[46:maybes].indexedVariables",
-      "right": "3",
       "verdict": "gap"
     },
     "612a52d7669e9496": {
@@ -4816,14 +4648,6 @@
       "right": "\"'people.FindIndex(p => p.Initial == 'C')' is not evaluated: 'Linq.Person.Initial' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: 'System.Runtime.CompilerServices.Unsafe.Add' returns a reference (a managed pointer), which a func-eval cannot hand back\"",
       "verdict": "gap"
     },
-    "6275c287eb410953": {
-      "left": "172",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing here waits on a call. The onRequest pairing's note: hexdbg resolves setBreakpoints through the PDB before the module loads and answers verified:true with line 151, the first line of the multi-line Console.WriteLine it will stop on; netcoredbg answers 'pending' and echoes the requested 172. Both legitimate, and the bound line agrees. Re-opened only by the 2026-10-26 rows. expected.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "151",
-      "verdict": "expected"
-    },
     "62ab71479bf59aa9": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always): the twelve answered, each the runtime's and sharpdbg's. Rows added 2026-10-26 for INFERENCE WITH A LAMBDA and STRUCT LAMBDA PARAMETERS (EVALUATOR.md section 8, 'Built 2026-10-26 ... inference with a lambda, and a struct lambda parameter'): Array.FindIndex(prices, p => p > 2) and Array.FindIndex(words, w => w.Length > 3) (T inferred from the T[] argument), prices.Select(p => p.ToString()).First() and nums.Select(n => n.ToString()).Last() (TResult from the call in the body), and a List<DateTime> (dates) and a List<Spot> (spots, a readonly struct) through FindIndex with a member, a computed property, a call on the copy and the type's own operator, a Where with a selector Sum and a Select Sum. Every expected value is a local the corpus program computes (pricesIndexOver2 1, wordsIndexOver3 0, pricesFirstText \"1.5\", numsLastText \"7\", dateIndex2025 0, dateIndexAfterFirst 2, spotIndexXOver3 1, spotIndexTotal11 2, spotIndexDot 2, spotIndexBeyond 1, spotsWideYSum 8, datesMonthSum 9), checked on the .NET 10 runtime with a scratch program. The first two were CS0411 ('cannot be inferred'): the binder's unify never descended an array parameter, and output type inference never typed a call in a lambda body. The struct rows were refused at the parameter ('holds a 'System.DateTime' ...'): a struct copy had no reading; now its members are the copy's (getter::copy_member), a call binds on it and an operator over it is its type's own. Nothing is made or run in the program for any of it beyond the iterator's CurrentManagedThreadId this mode makes. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException ('Parameter not implemented!'); the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -4886,14 +4710,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:spots].value",
       "right": "'Count = 3'",
-      "verdict": "gap"
-    },
-    "646779088a61d465": {
-      "left": "13",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].namedVariables",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "64fc0b8a0be3c2a2": {
@@ -5472,14 +5288,6 @@
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
-    "7024757d36935e72": {
-      "left": "13",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "704842c2615d8933": {
       "left": "False",
       "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
@@ -5671,14 +5479,6 @@
       "path": ".stops[0].evaluate.prices.Where(p => p > 2).Average().presentationHint",
       "right": "{\"lazy\": true}",
       "verdict": "expected"
-    },
-    "7516bc05da35b14d": {
-      "left": "<absent>",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[43:bigs].indexedVariables",
-      "right": "3",
-      "verdict": "gap"
     },
     "75410537fde79114": {
       "left": "False",
@@ -5966,14 +5766,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.prices.Select(p => p.ToString()).First().type",
       "right": "''",
-      "verdict": "expected"
-    },
-    "7a16d6e524fc5d8b": {
-      "left": "127",
-      "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 113 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 127, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees: every arm stops at 113. The same class as the 81/74 entry before it, re-opened only because the 2026-09-28 rows moved and lengthened the statement.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "113",
       "verdict": "expected"
     },
     "7a7058b7ca3cb043": {
@@ -6824,14 +6616,6 @@
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
-    "8c8d90c4d3eb6ec9": {
-      "left": "205",
-      "note": "hexdbg/net10.0: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 176 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 205, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP. Re-opened (it was 178/155) by the 2026-10-26 inference and struct-lambda rows, which lengthen the program and the statement; same class as before.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "176",
-      "verdict": "expected"
-    },
     "8d0dca2e2c9691c3": {
       "left": "False",
       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer; the lambda body's call resolves Object through the same import scopes as the frame's. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
@@ -6902,14 +6686,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.words.Max(w => w.Length).success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "8e3aac704daab703": {
-      "left": "3",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[43:bigs].namedVariables",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "8e6daa14baa5f440": {
@@ -7208,14 +6984,6 @@
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
-    "94d19c277787a41d": {
-      "left": "'{System.Collections.Generic.List<double>}'",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].value",
-      "right": "'Count = 3'",
-      "verdict": "gap"
-    },
     "9505821cac5ba918": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice: funcEval onRequest, this arm's mode, never runs program code on an implicit read (an evaluate in context 'watch', how the harness asks every row), so a chain whose first LINQ operator needs Environment.CurrentManagedThreadId made in the program (this thread has no Thread object) is OFFERED as a lazy node naming that call -- the mode's contract, as for every neighbouring chain. Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.Select(p => p.Home.City).Last() and trips.Select(t => t.Next.Next).Last() (the program's NullReferenceException), trips.Select(t => t.Start).First() 06/01/2025, .Last() 02/14/2026 and trips.Select(t => t.Start.AddDays(1)).First() 06/02/2025 -- each the .NET 10 runtime's, from the corpus's own locals; the always arm answers each. The five that build a Select iterator are these. Expected.",
@@ -7231,14 +6999,6 @@
       "path": ".stops[0].evaluate.maybes.Where(m => m > 100).Max().result",
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
-    },
-    "959559f46157d434": {
-      "left": "'{System.Collections.Generic.List<string>}'",
-      "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].value",
-      "right": "'Count = 3'",
-      "verdict": "gap"
     },
     "95d1d8085797e7e7": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -7304,14 +7064,6 @@
       "right": "True",
       "verdict": "expected"
     },
-    "97b9533257b490f4": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[45:prices].indexedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
     "97b9648b4a055ca1": {
       "left": "False",
       "note": "int? inference, fixed 2026-10-26 (binder bind/inferred_type_of: a T? type argument is System.Nullable<T>; EVALUATOR.md section 8, the binder's four defects, the fifth item): maybes.Take(3).Sum(), .Max() and maybes.Where(m => m > 100).Max() on an int?[] were CS0411 ('type arguments cannot be inferred') and now reach the same wall as every other LINQ chain under this arm's mode -- the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which funcEval onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call: the class of the neighbouring nums/bigs/ratios/prices rows. netcoredbg fails each (a bare HRESULT, or its lambda parse). The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -7319,14 +7071,6 @@
       "path": ".stops[0].evaluate.maybes.Take(3).Max().success",
       "right": "True",
       "verdict": "expected"
-    },
-    "980c555d40a4d232": {
-      "left": "13",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "981aa026eda6b6cc": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -7559,14 +7303,6 @@
       "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().presentationHint",
       "right": "{\"lazy\": true}",
       "verdict": "expected"
-    },
-    "9edcbf23ef3893e0": {
-      "left": "3",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[46:maybes].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "9eeda099be60ddf2": {
       "left": "<absent>",
@@ -8008,14 +7744,6 @@
       "right": "\"'nums.OrderBy(n => n)' is not evaluated: its result is a new 'System.Linq.Enumerable.OrderedIterator<int, int>' that this evaluation built and the program does not have, and an object like that is not shown\"",
       "verdict": "gap"
     },
-    "a702689b1a78def5": {
-      "left": "'{long[3]}'",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[43:bigs].value",
-      "right": "'long[3]'",
-      "verdict": "gap"
-    },
     "a7046363b9434a7c": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Here the decimal operators over prices.Skip(1): 12.25, 10, 6.125. netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for a LINQ operator with no lambda over an ARRAY local (prices.Skip(1), maybes.Take(3)), where over the List nums it hands back a TargetParameterCountException object (the recorded class): an extension call on an array fails inside its func-eval path for a reason the HRESULT does not say. gap on netcoredbg.",
@@ -8206,14 +7934,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "aab1b8b849fce4a2": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].indexedVariables",
-      "right": "3",
       "verdict": "gap"
     },
     "aabba3d548c25171": {
@@ -8936,14 +8656,6 @@
       "right": "1",
       "verdict": "gap"
     },
-    "bad57c58a6d3bfb5": {
-      "left": "'{System.Collections.Generic.List<string>}'",
-      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].value",
-      "right": "'Count = 3'",
-      "verdict": "gap"
-    },
     "bafc1992180096ce": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -9048,14 +8760,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "bca91bc101f0a32c": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].indexedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
     "bd38fed07bdbcf5c": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
@@ -9094,14 +8798,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[47:prices].namedVariables",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "bde0da6367d34fde": {
-      "left": "<absent>",
-      "note": "Collection views, on the four Linq-corpus sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children, values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child, which is DAP's own split and why namedVariables and indexedVariables differ. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[46:maybes].indexedVariables",
-      "right": "3",
       "verdict": "gap"
     },
     "be198a07fc85edeb": {
@@ -9375,14 +9071,6 @@
       "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().result",
       "right": "\"<not evaluated: this needs a call to 'System.Environment.get_CurrentManagedThreadId' run in the program; expand to run it>\"",
       "verdict": "expected"
-    },
-    "c2f535fbccefc85f": {
-      "left": "3",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[43:bigs].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "c317d92cc72116b4": {
       "left": "<absent>",
@@ -9776,14 +9464,6 @@
       "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
-    "ca724dfbb858a9f9": {
-      "left": "3",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[45:prices].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "cb093ef0de39a219": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Answered here: nums.Select(x => x * 2).Max() 18, Select(n => n * 2).Min() 2 and Sum() 50 (a row since 2026-09-19, refused before at GetMethodTable), Where(n => n > 2).Sum() 24 and Average() 6, people.Select(p => p.Age).Average() 34, people.Where(p => p.Age > 30).Sum(p => p.Age) 75 (a selector overload asks no span question; it answered before this increment), bigs 3000000012 / 3000000000 / 1000000004, ratios 3.75 / 2.25 / 1.5, and the empty sequence's Sum 0. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. gap on netcoredbg.",
@@ -10054,14 +9734,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 2).Average().message",
       "right": "<absent>",
-      "verdict": "expected"
-    },
-    "d1385638a554dded": {
-      "left": "221",
-      "note": "hexdbg-always/net10.0: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 188 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 221, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP. Re-opened (it was 205/176) by the 2026-10-26 struct-copy follow-up rows, which lengthen the program and the statement; same class as before.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "188",
       "verdict": "expected"
     },
     "d16fe0224568157d": {
@@ -10823,14 +10495,6 @@
       "path": ".stops[0].evaluate.dates.Select(d => d).Last().type",
       "right": "'System.DateTime'",
       "verdict": "gap"
-    },
-    "e268dc9b7396c6cd": {
-      "left": "178",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing here waits on a call. The onRequest pairing's note: hexdbg resolves setBreakpoints through the PDB before the module loads and answers verified:true with line 155, the first line of the multi-line Console.WriteLine it will stop on; netcoredbg answers 'pending' and echoes the requested 178. Both legitimate, and the bound line agrees. Re-opened only by the 2026-10-26 decimal-lambda locals. expected.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "155",
-      "verdict": "expected"
     },
     "e26ef54b112c665c": {
       "left": "<absent>",
@@ -11760,14 +11424,6 @@
       "right": "'double'",
       "verdict": "gap"
     },
-    "f848dcc1e7412a00": {
-      "left": "13",
-      "note": "hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest; nothing in these rows waits on a call. The onRequest pairing's note: collection views on the four Linq-corpus sources added 2026-10-26 (bigs, ratios, prices, maybes): netcoredbg has none ('{Ns.Type}', _items/_size/_version, named array elements); hexdbg presents elements as indexed children, a List as 'Count = 3' with a 'Raw View' child. Recorded in full against the 'views' scenario. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[44:ratios].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "f865d9e6815ecb1e": {
       "left": "<absent>",
       "note": "The same four rows under hexdbg's funcEval onRequest (this arm's mode): like every other LINQ chain here, the iterator's constructor needs Environment.CurrentManagedThreadId made in the program, which onRequest never does on an implicit read ('watch', how the harness asks every row), so the row is OFFERED as a lazy node naming that call; its value under a request is the funcEval-always arm's (2, 2, 1, 1, sharpdbg's). netcoredbg fails each with its lambda parse. The oracles run code on an implicit read; not doing so is this mode's contract, so expected.",
@@ -11837,14 +11493,6 @@
       "note": "hexdbg-always/net10.0 (funcEval always), a program Type compared with a type handle (EVALUATOR.md section 8 question 10, 'Built 2026-10-24', item 4): words.Count(w => w.Length < 3) on a string[] now answers 2, sharpdbg's value. The Type-identity wall it stopped at is answered (GetType() made in the program, its RuntimeType compared by the type its m_handle names), and the array's path needs no call the lambda prevents. netcoredbg does not parse a lambda (SyntaxKindNotImplementedException): gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "fa8eabc4d61f0db1": {
-      "left": "3",
-      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, reaching the four sources added 2026-10-26 (bigs long[3], ratios List<double>, prices decimal[3], maybes int?[3]). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, and presents a collection by a summary value ('Count = 3', 'long[3]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[43:bigs].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
     },

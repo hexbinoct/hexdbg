@@ -904,14 +904,6 @@
       "right": "3",
       "verdict": "gap"
     },
-    "308a6f2d17e19623": {
-      "left": "137",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (here the first line of the multi-line statement the marker sits in, 130 against the requested 137); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place. The recorded class. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a setBreakpoints answer, given before anything is evaluated.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "130",
-      "verdict": "expected"
-    },
     "30c16d5adc9130aa": {
       "left": "'{System.Collections.Immutable.ImmutableHashSet<string>}'",
       "note": "Collection views, the recorded class, met on the 2026-10-25 batch: ImmutableSortedSet<T>, ImmutableHashSet<T>, ConcurrentBag<T> (each queue tail first, as ToArray copies it), the .Keys/.Values objects of Dictionary and SortedDictionary, and the dictionaries the key lookups read -- walked with no code run, every element equal to sharpdbg's proxy-made view and the program's own enumeration. netcoredbg has none ('{Ns.Type}', fields and func-evaluated members). Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing: a known collection's view reads its fields with no code run and stays ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -2751,14 +2743,6 @@
       "path": ".stops[0].scopes[0:Locals].variables[13:defaultArray].children",
       "right": "2 members; array, Static members",
       "verdict": "gap"
-    },
-    "9b7f9d55a7f3b817": {
-      "left": "137",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (here the first line of the multi-line statement the marker sits in, 130 against the requested 137); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place. The recorded class.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "130",
-      "verdict": "expected"
     },
     "9cc9c42667084f8f": {
       "left": "5",
