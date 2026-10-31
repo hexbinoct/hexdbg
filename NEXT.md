@@ -24,6 +24,49 @@ worktrees, at most three at a time (the 2026-10-25 OOM).
 - **Decimal `CompareTo` under `never` (`Type.get_TypeHandle`) stays refused**: placeholders are
   admitted one at a time with an argument, and none was made for this one.
 
+**Decided by the user 2026-10-31, second round** (questions the first wave raised):
+- **Admit `Unsafe.IsAddressLessThan`**, only for two element pointers into the same array,
+  answered as an index comparison (the next wall after (d) for every sorting operator).
+- **A lambda the expression wrote compared with null answers `false`**; two such lambdas compared
+  with each other stay refused (a capturing lambda evaluated twice is two delegates).
+- **Throws from the engine's own reads** (member through a null, index past the end, failed cast)
+  **stay a recorded gap**: no exception object is made for them (unlike (g)).
+- **Upstream reports: drafted, not filed** -- the user files them.
+
+**Built and merged so far today** (each agent's tests fail with its change off; every re-opened
+difftest row triaged per class, fingerprinted):
+- **run11** on `c3edb16`: whole suite **46 of 46** (`nc-nojmcasyncstepping` re-run alone: sharpdbg's
+  first-step 30 s timeout under load, the README's recorded class). **Stale prune, 46 entries**
+  (linq 44, nodeviews 2), only those the corpus rules out on *every* platform (breakpoint lines
+  and local indexes that no longer exist); **4,955 entries stale on linux-x64 only are left** for a
+  prune with the osx and win archives beside it (`python -m difftest.stale`). The linux-x64 archive
+  is `difftest/captures-linux-x64.zip` (gitignored; carry it).
+- **vscode-smoke `pretest` builds the `Terminal` corpus** (a fresh checkout failed `terminal` and
+  `nodebug`: 223/227).
+- **Process hygiene** (`2728592`). **The "two ICorDebug sessions in one process collide" cause is
+  found**: dbgshim's PAL calls mscordbi's `DllMain(DLL_PROCESS_ATTACH)` on every `LoadLibrary`, each
+  replacing the process-wide `g_pDbgTransportTarget`; an attach reads it three times (the third at
+  the first event), so a session starting in between connects a second transport to the same
+  debuggee, which drops it, and the attach waits out **`0x80131C08` = `CORDBG_E_TIMEOUT`**. Fixed by
+  a process-wide start gate (`launch.rs` `StartGate`); 4 launches at once failed 3 of 4 before.
+  Also: concurrent launches swapped each other's stdio (output to the wrong session; fixed, a
+  mutex); a debuggee no longer inherits earlier sessions' `clr-debug-pipe-*` FIFOs (marked
+  close-on-exec before create; **not** the collision's cause; mscordbi still leaks 2 fds per session
+  on Unix, a runtime bug); dropping an `Engine` ends its session (no orphaned debuggees); difftest's
+  corpus builds take the same flock as the tests; `rerun-if-changed` in both build scripts.
+- **The `T?` family** (`a0ef389`): a lambda returning `T?`, `Nullable<T>`'s own members on a lambda
+  parameter, a cast to `T?` then a member, boxing a computed `T?` (null or the `T`), a null answer
+  typed by its declaration. Wrong answers fixed: `noneInt.Value` was 0; `object.Equals(noneInt,
+  null)` was false; `&&`/`?:` took a throwing side they never evaluate.
+- **The throw shape** (`a483337`): (b) `declared {thrown}`, (f) `namedVariables`, (g) an exception
+  made in the program for an interpreter-alone throw where a call is allowed (fields copied from
+  the interpreted constructor; no stack trace, rebuilt each read).
+- **`wip/spans` ported, (d) built, (h) recorded** (`fdb0c98`). `wip/spans-2026-10-24/` is deleted.
+  (d) alone unlocks nothing: sorting then stops at `Unsafe.IsAddressLessThan` (round two above).
+- **(e) the compiler's own `<`-named fields hidden** (`d9520a2`), netcoredbg's test word for word;
+  what it loses from outside a method (an iterator's state, hoisted locals) is in difftest/README.md.
+- `cargo test --release` on the integrated tree before (e): **572 of 572**.
+
 ## Cloud session, 2026-10-26 (linux-x64) -- start here
 
 Branch `ccr-dd15b025-18p34d` (off `main` at `796e76d`, the Mac branch merged as PR #3), all
