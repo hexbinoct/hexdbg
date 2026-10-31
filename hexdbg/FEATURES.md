@@ -83,9 +83,15 @@ answers need no code to run in the program at all. When something does need the 
 What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
 `checked` rules, lifted operators over nullable values (`someInt > 3`, `noneInt + 1` is
 `null`, `someInt ?? 0`, `(int)someInt`; an `int?` lambda parameter, `maybes.Where(m => m >
-100)`, with its `HasValue`, `Value` and `GetValueOrDefault()`), casts to a nullable type
-(`(long?)someInt`, `(int?)null`), a nullable passed on to a method taking one
-(`Nullable.Compare(someInt, noneInt)`, `maybes.Where(m => Nullable.Equals(m, 8))`), a nullable result shown as its value or `null`,
+100)`, with its `HasValue`, `Value`, `GetValueOrDefault()` and every other member of
+`Nullable<T>` -- `m.ToString()`, `m.Equals(4)`, `m.Value.CompareTo(5)`), casts to a nullable type
+(`(long?)someInt`, `(int?)null`) and members after one or after a nullable operator
+(`((int?)5).HasValue`, `(someInt + 1).Value`), a lambda that answers a nullable
+(`maybes.Select(m => m + 1).Sum()`, `maybes.Max(m => m + 1)`), a nullable passed on to a method taking one
+(`Nullable.Compare(someInt, noneInt)`, `maybes.Where(m => Nullable.Equals(m, 8))`) or boxed to
+`object` or an interface as C# boxes it (its value, or `null`: `object.Equals(noneInt, null)`,
+`(object)someInt`), a nullable result shown as its value or `null`, a null result shown at the
+type it was declared with (`people.Find(p => p.Age > 100)` is a null `Linq.Person`),
 casts between numeric types and to reference types (`(object)5`,
 `((IEnumerable)numbers).GetEnumerator()`; a failed one is InvalidCastException or C#'s CS0030),
 boxing a value where `object` or an interface is taken (`Id<object>(7)`), `System.Array`'s
@@ -114,10 +120,10 @@ tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
 iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-after an `OrderBy` (a delegate comparison inside the sorted iterator); a lambda that answers a
-nullable (`maybes.Select(m => m + 1)`), or passes a nullable on to a call; a decimal's
+after an `OrderBy` (a delegate comparison inside the sorted iterator); a lambda whose answer
+its delegate boxes (a nullable or a struct returned as `object`); a decimal's
 `CompareTo`/`Equals` inside a lambda body under `never` (a JIT placeholder,
-`Type.get_TypeHandle`), and `GetHashCode()` of a computed `double`; a cast to a nullable type (`(long?)x`); `Span<T>`
+`Type.get_TypeHandle`), and `GetHashCode()` of a computed `double`; `Span<T>`
 elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast.
