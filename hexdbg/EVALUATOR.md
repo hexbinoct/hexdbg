@@ -1613,6 +1613,29 @@ netcoredbg#239.
    opened, so the first build asked `IsNullRef` of the *string the entry held*, declined, and
    moved not one row; and `As<T>` on a box would have handed back the box's contents.
 
+   **Decided 2026-10-31 (by the user): two more are admitted, under the same line.**
+   `MemoryMarshal.GetArrayDataReference<T>(T[])` and `Unsafe.Add<T>(ref T, int | nint |
+   nuint)`, built 2026-10-24 by an agent and held for this decision in `wip/spans-2026-10-24/`
+   (taken, ported onto the tree of 2026-10-31 -- the patch no longer applied -- and the folder
+   deleted). **The argument the user accepted**, from that folder's README: both fall *inside*
+   the 2026-09-24 decision's own stated line -- "a question about a value the interpreter
+   already holds in its own representation" -- not outside it. `GetArrayDataReference` is, by
+   the JIT's own expansion (a null check, then element 0's address with the range check
+   cleared), `ldelema` at 0: an element pointer the interpreter already makes. `Unsafe.Add` is
+   answered only where the sum is again a pointer the interpreter represents -- an element
+   pointer moved by whole elements, any pointer moved by zero -- never as an address, which our
+   heap does not have; and a read through a pointer past the end is refused, not thrown. So the
+   list is four, and it is **still a list**: every other placeholder stays refused, and each new
+   one is admitted by its own decision with its own argument. Not admitted, by name:
+   `Type.get_TypeHandle` (a decimal's `CompareTo` inside a lambda under `never` -- the user's
+   2026-10-31 decision keeps it refused, no argument having been made for it);
+   `Unsafe.IsAddressLessThan` (measured: where `OrderBy(..)` then an aggregate now stops,
+   question (d) in the LINQ intermediates entry; `GenericArraySortHelper`'s `AreSame` and
+   `ByteOffset` are on the same road for longer arrays, read in the source, not measured);
+   `As<TFrom, TTo>(ref TFrom)` (where `ToList()`/`ToArray()` over a `Where` now stop) and
+   `AsPointer`, as before. What it bought: "Built 2026-10-24 (linux-x64): a span over the program's array",
+   section 8 question 10.
+
    **And `Environment.CurrentManagedThreadId` (same day, same decision-maker): admitted as a
    named read of debuggee state, not as an intrinsic.** It is program state, so
    `eval::intrinsic`'s rule excludes it and still does; `call_out` answers this one FCall by
@@ -2856,6 +2879,95 @@ netcoredbg#239.
    each expansion making it). Both integration tests fail with `expression_value` switched
    off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
 
+   **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
+   program's array -- two more JIT placeholders answered by the interpreter** (`cil`
+   `JitIntrinsic::ArrayDataReference`/`AddElements`, `interp.rs` `past_the_end`;
+   `eval/memory.rs` `jit_intrinsic`). Held in `wip/spans-2026-10-24/` until the user's decision
+   (next to the 2026-09-24 one, section 8 question 8); the patch was made on `361f734` and no
+   longer applied, so it was re-expressed on the tree of 2026-10-31: the two intrinsics sit next
+   to `BuiltType` (the user's 2026-10-25 `GetType()` decision, built 2026-10-26), and
+   `jit_intrinsic` matches owner, name, generic arity and argument count in one table after
+   the `Object.GetType()` check. The wall it removes: `nums.Any`/`All`/`Count`/`First` with a
+   lambda on a `List<int>`, and `toSort.Sort` with one, got past `GetType() == typeof(...)` and
+   stopped at `MemoryMarshal.GetArrayDataReference`, a placeholder returning a managed pointer,
+   which no func-eval hands back; every enclosing frame takes the lambda, so escalation had
+   nothing to make. Since `BuiltType`, a *built* source (`new int[] { 4, 6 }.Sum()`, `Count()`
+   over a `Where`) stopped there too.
+
+   *What.* **`GetArrayDataReference<T>(T[])`** is, by the JIT's own expansion
+   (`importercalls.cpp`, 10.0.13: a null check, then `gtNewArrayIndexAddr(array, 0)` with the
+   range check cleared), `ldelema` at 0 -- a `ManagedPtr::Element` (or `BuiltElement`), which the
+   interpreter already makes; a null array throws the program's `NullReferenceException`.
+   **`Unsafe.Add<T>(ref T, int | nint | nuint)`** is `source + offset * sizeof(T)`
+   (`NI_SRCS_UNSAFE_Add`), answered only where the sum is again a pointer the interpreter
+   represents: an element pointer moved by whole elements (a `ref T` into a `T[]`, or by
+   covariance into an array of `T`-sized elements, so the element size is `sizeof(T)` and the
+   sum is an index), and any pointer moved by zero, which is itself. Refused, with the
+   placeholder's sentence as before: a non-zero offset on anything but an element pointer (a
+   string's `_firstChar`, a local, a field), an index below 0, `Add<T>(void*, int)` (it arrives
+   as a native int), and the non-generic `GetArrayDataReference(Array)` (it has a body). **Past
+   the end**: an empty array's "where element 0 would have been" (CoreLib's own contract: never
+   dereferenced), or `Add` beyond the last element, makes a pointer that compares and moves like
+   any; a read or write through it is undefined in the program and is refused (`past_the_end`),
+   never reported as an `IndexOutOfRangeException` the program would not have thrown -- the
+   interpreter's built-array read through such a pointer used to say exactly that.
+
+   *Measured on 2026-10-31* (every value checked against the .NET 10.0.13 runtime with a scratch
+   program over the corpus values). Under `always`, and under `onRequest` in the REPL (where the
+   request makes the program object's `GetType()`; a watch offers it, the mode's contract):
+   `nums.Any(n => n > 8)` true, `All(n => n > 0)` true, `Count(n => n > 3)` 3, `First(n => n >
+   4)` 5 -- the program's own locals and sharpdbg's values; `words.Any(w => w.Length > 6)` true,
+   `people.Any(p => p.Age > 40)` true; over the appended `Spans` class, `Spans.Empty.Any(n => n
+   > 0)` false, `.All(..)` true, `Spans.NoInts.Count(..)` 0 (made, never read),
+   `Spans.Some.Count(n => n > 5)` 2, `.First(..)` 8, `.Sum()` 27, `.Max()` 15. Over a *built*
+   source, with nothing made in the program: `new int[] { 4, 6 }.Sum()` 10, `.Max()` 6,
+   `nums.Where(n => n > 3).Count()` 3. `toSort.Sort((a, b) =>
+   ...)` reaches the comparison (`ArraySortHelper<T>.Sort`'s `try`), the lambda divides by zero,
+   and the catch rule refuses it (the program wraps it in `InvalidOperationException`,
+   sharpdbg's and the runtime's answer); the list is untouched. **Under `never` and `onRequest`
+   (watch) one row moved**: `String.get_Chars` is `Unsafe.Add(ref _firstChar, index)`, so
+   `people.FindIndex(p => p.Initial == 'C')` (`Name[0]`) answers 2 with no call, where it was
+   offered as a call to `get_Chars`; `youngest.Name[1]` is still the placeholder under `never`
+   (a call under the other two). The next walls, by name: `ToList()`/`ToArray()` over a `Where`
+   at `Unsafe.As` (reinterpretation, refused by the 2026-09-24 line); `OrderBy(..)` then an
+   aggregate at `Unsafe.IsAddressLessThan` (question (d), the LINQ intermediates entry); under
+   `never`, `new int[] { 4, 6 }.Sum()` at `Vector.get_IsHardwareAccelerated`.
+
+   *Found, not fixed (recorded by the 2026-10-24 agent, not re-measured).* With these two
+   switched off, `words.Count(w => w.Length < 3)` answered while `people.Any(...)` stopped at
+   `GetArrayDataReference`: for a `string` element type `TryGetSpan`'s `GetType() ==
+   typeof(TSource[])` and `== typeof(List<TSource>)` both came out **false**, and LINQ took its
+   enumerator path -- a wrong intermediate the final answers do not show (both paths compute
+   the same value). From the code only: `type_identity` keys `System.String` as `ee` when
+   ICorDebug gives `ELEMENT_TYPE_STRING` and as `t<module>:<typedef>` when it gives a `CLASS`,
+   so the same type can compare unequal depending on where it came from. No expression the
+   binder accepts shows it directly; left with a recorded symptom and no test.
+
+   *Measured, difftest* (live, linux-x64, 2026-10-31): `linq` gains 9 rows, appended
+   (`Spans.Empty.Any`/`All`, `Spans.NoInts.Count`, `Spans.Some.Count`/`First`, `new int[] { 4, 6
+   }.Sum()`, and three `OrderBy` rows for question (d)); classes, all fingerprinted
+   (difftest/README.md, "A span over the program's array"): netcoredbg's lambda parse against
+   sharpdbg and against the always arm's answers, `gap` on netcoredbg; its `OmittedArraySize`
+   for `new int[] { .. }`, `gap` on netcoredbg; the onRequest arm's new rows offered,
+   `expected` (the mode's contract); `people.FindIndex(p => p.Initial == 'C')` answered under
+   onRequest, `gap` on netcoredbg; `toSort.Sort` at the catch rule, `gap` on hexdbg. Confirmed
+   green live; `collections`, `views`, `comparer`, `gates`, `usings`, `generics`, `basics`,
+   `members`, `enumerators`, `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-evaluate`,
+   `nc-generic` live: green, nothing moved. (`ToList()` over a `Where` stops in
+   `<PrivateImplementationDetails>.InlineArrayAsSpan`, the inline-array scratch buffer's
+   `Unsafe.As<TBuffer, TElement>`.)
+
+   *Tests.* `cil` +4 (element 0 and `Add` by an `int` and a backwards `nint`, the same pointer
+   `ldelema` makes; null throws; past the end refused on an empty array and after `Add`; `Add`
+   on a local by one and before element 0 is the placeholder's refusal, by zero the local),
+   `tests/funceval_spans.rs` (new, 4: the four rows and `Spans.Some`, `words`, `people`; empty
+   storage made and never read; the sort at the catch rule; a string's first character under
+   `never`), `linq.rs` (the `Initial` row answers, `Name[1]` refused), `built_chains.rs` (two
+   walls moved: `nums.Where(..).Count()` answers, `new int[] { 4, 6 }.Sum()`/`.Max()` answer,
+   `ToList()` over a `Where` named at `Unsafe.As`). Each fails with its half switched off
+   (checked: `Add` off -- three of `funceval_spans`' four; `GetArrayDataReference` off -- three
+   of the four, a different three).
+
    **Built 2026-10-24 (linux-x64): a struct copy's properties, its `ToString`, and a copy
    passed on** (`values::Held`/`HeldField`/`HeldValue`, `StructCopy::ty`/`held`,
    `copy_text`/`copy_properties`/`copy_statics`/`static_named`; `eval/memory.rs`
@@ -3191,7 +3303,8 @@ netcoredbg#239.
    `RuntimeHelpers.GetMethodTable`, a JIT placeholder that cannot be made in the program for a
    receiver the program does not have; `Count()`, `Any()`, `First()` over a `Where` and every
    `ToList`/`ToArray` span the list's array through `MemoryMarshal.GetArrayDataReference`, the
-   placeholder held for the user (`wip/spans-2026-10-24/`). **A question for the user, not
+   placeholder then held for the user (`wip/spans-2026-10-24/`; taken 2026-10-31, section 8
+   question 8). **A question for the user, not
    answered here:** `Object.GetType()` on an object *the interpretation built* is a question
    about a value it holds in its own representation (the 2026-09-24 line), but answering it
    means handing back a type handle where the program would see a `RuntimeType`, and
@@ -3290,6 +3403,8 @@ netcoredbg#239.
    lambda from this expression rather than a delegate the debuggee holds with an object
    reference") -- answering that comparison (an expression lambda is a new delegate, so never
    reference-equal to one the program holds) is a separate decision, not taken here.
+   **Decided by the user 2026-10-31 (question (d)), and built**: "Built 2026-10-31 ... question
+   (d)", after this entry.
    `prices.Where(p => p > 2)` stopped inside the lambda (a decimal parameter was read on its own
    only as a C# primitive) -- **built 2026-10-26**, the next paragraph. The `int?` operators never bind: `maybes.Take(3)` is CS0411 "cannot
    be inferred", where C# infers `int?` from an `int?[]` -- a binder inference defect over a
@@ -3319,6 +3434,75 @@ netcoredbg#239.
    (the old `GetMethodTable` assertion; `people.Select(p => p.Age).Max()` now answers). Each fails
    with its change switched off (checked: `BuiltType` off -- both fail; the static-member match
    off -- the `Max`/`Min` rows fail).
+
+   **Question (d), decided by the user 2026-10-31: a lambda the expression wrote is never the
+   same object as a delegate the program holds.** When CoreLib compares (`ceq`, `cgt.un`,
+   `beq`, `bne.un`) a lambda the evaluator built against a reference the program holds, the
+   answer is "not the same object": the lambda has no object anywhere -- nothing ever puts it in
+   the program's heap -- so no program reference can be it. *Only that*: two program objects
+   are compared as before (by reference), and nothing new is said about two lambdas or a lambda
+   against null (both still refused, "comparing a lambda from this expression ...": neither was
+   asked, and two lambdas are not simply their indices -- a capturing lambda evaluated twice is
+   two delegates in C#, one index here).
+
+   **Built 2026-10-31 (linux-x64): question (d)** (`cil/src/interp.rs` `compare_branch`, one
+   arm). *Where it is asked* (measured with `HEXDBG_EVAL_TRACE`): `OrderBy(..)`'s iterator, once
+   enumerated, builds an `EnumerableSorter<TElement, TKey>`, and `ComputeKeys` asks
+   `keySelector == EnumerableHelpers.IdentityFunction<TElement>.Instance` -- the expression's
+   `Lambda(0)` against the program's cached identity delegate, a non-null `Obj`. It answers
+   `false` now, and the key selector runs. *What it unlocks, measured: no final answer on its
+   own.* Past the comparison, `EnumerableSorter.ComputeMap` fills its index map in
+   `Enumerable.FillIncrementing` with `while (Unsafe.IsAddressLessThan(ref pos, ref end))` --
+   a JIT placeholder nobody has admitted -- so every aggregate that sorts moves from the
+   comparison to that placeholder, refused by name: `nums.OrderBy(n => n).Max()`, `.Min()`,
+   `.Sum()`, `.Average()`, `.ElementAt(2)`, `.Count(n => n > 3)`, `.First(n => n > 3)`,
+   `.Sum(n => n * 2)`, `.ToList()`, `.ToArray()`, `.Select(..).Sum()`, `.Where(..).Sum()`,
+   `.Skip(1).First()`, `.Take(2).Sum()`, `.Distinct().Count()`, `.SequenceEqual(nums)`;
+   `nums.OrderBy(n => -n).Max()`, `nums.OrderByDescending(n => n).Sum()`/`.ElementAt(1)`,
+   `nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)`, `words.OrderBy(w => w).ElementAt(2)`,
+   `words.OrderBy(w => w.Length).Max(w => w.Length)`, `people.OrderBy(p => p.Age).Sum(p =>
+   p.Age)`/`.ElementAt(1)`, `prices.OrderBy(p => p).Sum()`, `ratios.OrderBy(r => r).Max()`,
+   `bigs.OrderBy(b => b).Min()`, `maybes.OrderBy(m => m).Max()`, `Spans.Some.OrderBy(n =>
+   n).Max()`. Unchanged, because they never sort (`TryGetFirst`/`TryGetLast`/`TryGetCount`):
+   `nums.OrderBy(n => n).First()` 1, `.Last()` 9, `.Count()` 5, `.Any()` true, `.Contains(7)`
+   true, `.Reverse().First()` 9, `.ThenBy(n => -n).First()` 1, `words.OrderBy(w =>
+   w.Length).First()` "al", `people.OrderBy(p => p.Age).First().Name` "Bo",
+   `prices.OrderBy(p => -p).ElementAt(0)` 10, `dates.OrderBy(d => d).First()` 2024-05-01,
+   `spots.OrderBy(s => s.X).First().Y` 2, `Spans.Empty.OrderBy(n => n).Sum()` 0 and `.Max()` the
+   program's `InvalidOperationException` -- each the .NET 10.0.13 runtime's value. Other walls,
+   not this one's: `nums.Order()` (catch rule in `GenericArraySortHelper.Sort`),
+   `nums.OrderDescending()` (`Unsafe.AsRef`), `maybes.OrderBy(m => m).First()`
+   (`Comparer<T>.Compare` with no IL). Under `never` every chain still stops at its first link
+   (`CurrentManagedThreadId`). No other recorded row named the comparison (all adjudication
+   files searched: only `nums.OrderBy(n => n).Max()` on `linq`).
+
+   *What would unlock the aggregates, measured in a scratch build and not kept.* Answering
+   `IsAddressLessThan` for two element pointers into the same array (an index comparison --
+   arguably inside the 2026-09-24 line, as `Add` was, but no one has decided it) answers the
+   rows whose sort is a quick-select: `nums.OrderBy(n => n).ElementAt(2)` 5, `nums.OrderBy(n =>
+   -n).ElementAt(1)` 7, `nums.OrderByDescending(n => n).ElementAt(1)` 7, `.Skip(1).First()` 3,
+   `.Take(2).Sum()` 4, `nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)` 9,
+   `people.OrderBy(p => p.Age).ElementAt(1).Name` "Ann" (each the runtime's); `Max`/`Min`/`Sum`/
+   `Average`, `ToList`/`ToArray` and the rest then stop at `ldftn` (IL_002f of
+   `EnumerableSorter<TElement, TKey>.QuickSort`, which makes a `Comparison<int>` over one of the
+   sorter's own compare methods -- the sorter being an object the evaluation built -- for
+   `Span<int>.Sort`), an opcode the interpreter does not implement (the same `ldftn` as
+   `Where(..).Where(..)`'s predicate combining). So `OrderBy(..)` then an aggregate needs two
+   more decisions or builds: the `IsAddressLessThan` placeholder, and a delegate made by
+   interpreted code over a built object.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains `nums.OrderBy(n => n).Sum()`,
+   `.ElementAt(2)` and `.Count()`, appended; the always arm's `OrderBy(..).Max()`/`.Sum()`/
+   `.ElementAt(2)` refused at `IsAddressLessThan` where sharpdbg answers 9, 25 and 5, `gap` on
+   hexdbg; `.Count()` 5 against netcoredbg's lambda parse, `gap` on netcoredbg; the onRequest
+   arm's three offered at `CurrentManagedThreadId`, `expected`.
+
+   *Tests.* `cil` `a_lambda_is_never_the_same_object_as_a_program_delegate` (both orders, `ceq`,
+   `cgt.un`, `beq`, `bne.un`; a lambda against null and two lambdas still refused; two program
+   references compared as before), `tests/built_chains.rs`
+   `an_order_by_s_key_selector_is_never_the_program_s_identity_delegate` (seven aggregates under
+   `onRequest` and `always` refused at `IsAddressLessThan`, not at the comparison; the five that
+   never sort answer). Both fail with the arm off.
 
    **Built 2026-10-26 (linux-x64): a decimal lambda parameter** (`eval/memory.rs`
    `DebuggeeMemory::lambda_arg`, `invoke_delegate`). *The defect.* The interpreter holds every
@@ -4102,6 +4286,18 @@ netcoredbg#239.
    chased), `1.5.GetHashCode()` stops at "the size of 'double' is not known to the interpreter",
    and `n.ToString("D3")` at a string's field address; under `onRequest`/`always` those make the
    call in the program instead, as for any refused call.
+
+   **A standing rule, decided by the user 2026-10-31 (question (h) of 2026-10-26)**:
+   interpreting a framework struct's own methods on a computed primitive (`7.CompareTo(5)`,
+   `n.Equals(9)` inside a lambda) is admitted under "never made in the program" -- the value is
+   the evaluation's, the body is CoreLib's own IL, and nothing is made, run or written in the
+   program, so it is the rule applied, not an exception to it. It is not provisional and needs
+   no further decision per method; what it does *not* cover is unchanged: a body that reaches a
+   JIT placeholder is refused by that placeholder's name (a decimal's `CompareTo` inside a
+   lambda under `never`, `Type.get_TypeHandle`, stays refused -- the user's decision of the
+   same day), and a new intrinsic family still needs its own decision. No code treated it as
+   provisional (`binder.rs` `Receiver::Computed`/`CallThis::Computed`, checked 2026-10-31);
+   this is a record, not a change.
 
    *Checked against the runtime.* Every answer was compiled with the .NET 10 SDK and run, on the
    corpus program's own locals (new: `Spot.Fee`, `Spot.Price`, and `spotIndexPriceOver10`,
