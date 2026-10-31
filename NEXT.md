@@ -1,5 +1,29 @@
 # Resume here
 
+## Cloud session, 2026-10-31 (linux-x64) -- start here
+
+Branch `ccr-6fc780fe-o4thdq`, off `main` at `c3edb16` (PR #4 merged). Coordinator plus agents in
+worktrees, at most three at a time (the 2026-10-25 OOM).
+
+**Decided by the user 2026-10-31** (the questions of 2026-10-26 below):
+- **(d) yes**: `ceq` of a lambda the expression wrote against a program delegate answers `false`
+  (it can never be the same object), which unlocks aggregates after `OrderBy(..)`.
+- **(e) hide** an iterator's compiler-generated `<`-named fields, as netcoredbg does.
+- **(a) no** console line for a failed condition (the breakpoint's message stays the only place).
+- **(b) yes**: a throw's `type` reads as VS's, `int {System.Exception}`, where the declared type is
+  known.
+- **(c)** not chosen: `wip/throws-2026-10-25/` stays for now.
+- **(f) yes**: `namedVariables` on a throw's reference.
+- **(g) build the object**: a getter the interpreter runs alone that throws gets a real exception
+  object in the program, where the eval policy allows a call into it (not under `never`).
+- **(h) yes, a standing rule**: interpreting a framework struct's own methods on a computed
+  primitive is admitted under "never made in the program".
+- **`wip/spans-2026-10-24/`: take it** (`GetArrayDataReference`, `Unsafe.Add`). The patch no
+  longer applies cleanly to `c3edb16` (conflicts in `cil/src/memory.rs`, `cil/tests/interpret.rs`,
+  `engine/src/eval/memory.rs`), so it is ported, not `git am`ed.
+- **Decimal `CompareTo` under `never` (`Type.get_TypeHandle`) stays refused**: placeholders are
+  admitted one at a time with an argument, and none was made for this one.
+
 ## Cloud session, 2026-10-26 (linux-x64) -- start here
 
 Branch `ccr-dd15b025-18p34d` (off `main` at `796e76d`, the Mac branch merged as PR #3), all
