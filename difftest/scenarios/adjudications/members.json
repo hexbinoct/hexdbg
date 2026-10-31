@@ -16,14 +16,6 @@
       "right": "'System.InvalidOperationException: getter refused\\n   at Members.Raising.get_Refused() in Program.cs:line 221'",
       "verdict": "gap"
     },
-    "02fed8e8a19bd3f7": {
-      "left": "32",
-      "note": "funcEval always: raised.Getters.Loaded's row is the throw of a call made in the program (the P/Invoke Members.Raising.Missing, DllNotFoundException) and its reference opens to that exception (engine test funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw), but hexdbg sends no namedVariables count on a throw's answer (Variable::thrown rows carry none); netcoredbg counts 32. DAP's count is optional and a client asks by expanding, so the members are reachable. Gap on hexdbg, small.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -47,14 +39,6 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:counted].children",
       "right": "2 members; only here: Proxy View",
       "verdict": "expected"
-    },
-    "0ddb806483371758": {
-      "left": "26",
-      "note": "A property row whose getter throws, where the interpreter raised the exception (members' raised.Getters.Refused constructs and throws an InvalidOperationException, .Quotient divides by zero; EVALUATOR.md section 8 question 4, 2026-10-26): the getter is interpreted to its end in every mode, nothing runs in the program, so no exception object is ever allocated and the throw's row has nothing to open (variablesReference 0, no namedVariables). netcoredbg func-evals the getter and expands the program's exception (26 members); Visual Studio, which func-evals too, would open one. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "0e1c05e8809830a0": {
       "left": "3",
@@ -95,6 +79,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].namedVariables",
       "right": "4",
       "verdict": "gap"
+    },
+    "19e2e22f0377b436": {
+      "left": "'System.InvalidOperationException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.type",
+      "right": "'int {System.InvalidOperationException}'",
+      "verdict": "expected"
     },
     "1b8f8db3f09f051f": {
       "left": "2 members; only here: Real",
@@ -142,6 +134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:lazy].value",
       "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
+    "23b3529f8d7e87cb": {
+      "left": "26",
+      "note": "funcEval always: raised.Getters.Refused and .Quotient (exceptions the interpreter threw, made in the program since the user's decision (g) of 2026-10-31) and .Loaded (the program's DllNotFoundException) now carry namedVariables on the throw's reference (the user's decision (f) of the same day), and the count is netcoredbg's less one: 25 against 26 on InvalidOperationException and DivideByZeroException, 31 against 32 on DllNotFoundException. The one row is the recorded 'Static members' class (graphs, entry 033267b362826450 and the .children entry beside it): netcoredbg lists System.Exception's const fields (EXCEPTION_COMPLUS, InnerExceptionPrefix) under a Static members node, hexdbg skips fdLiteral (a const has no storage in the program), which leaves the node empty and omitted. The count matches what hexdbg's expansion lists (DAP test throws.rs). Until today these rows had no count (gap on hexdbg, the throw carried none). Gap on hexdbg, small.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].namedVariables",
+      "right": "25",
       "verdict": "gap"
     },
     "24468865a9b08a78": {
@@ -230,6 +230,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].value",
       "right": "\"<not evaluated: this needs a call to 'Members.Raising.Missing' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "45e53999405ef5d8": {
+      "left": "'System.DivideByZeroException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.type",
+      "right": "'int {System.DivideByZeroException}'",
       "verdict": "expected"
     },
     "462a2c4528d8f591": {
@@ -328,6 +336,14 @@
       "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
       "verdict": "gap"
     },
+    "62e8206f582dfebd": {
+      "left": "'System.DllNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Loaded.type",
+      "right": "'int {System.DllNotFoundException}'",
+      "verdict": "expected"
+    },
     "65ea253422c2f817": {
       "left": "3 members; only here: BaseHidden",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",
@@ -366,6 +382,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.raised.Getters.Loaded.type",
       "right": "''",
+      "verdict": "expected"
+    },
+    "70ffb119e2e1d78e": {
+      "left": "'System.DllNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].type",
+      "right": "'int {System.DllNotFoundException}'",
       "verdict": "expected"
     },
     "71cbf63f8a8b9cfb": {
@@ -480,6 +504,14 @@
       "right": "'System.DivideByZeroException: Attempted to divide by zero.\\n   at Members.Raising.get_Quotient() in Program.cs:line 222'",
       "verdict": "gap"
     },
+    "909e8417acd3ea70": {
+      "left": "'System.InvalidOperationException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Refused.type",
+      "right": "'int {System.InvalidOperationException}'",
+      "verdict": "expected"
+    },
     "90e4088f2751ef1d": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
@@ -584,6 +616,14 @@
       "right": "\"System.DllNotFoundException: Unable to load shared library 'hexdbg-no-such-library' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library.so: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library: cannot open shared object file: No such file or directory\\nlibhexdbg-no-such-library: cannot open shared object file: No such file or directory\\n\\n   at Members.Raising.Missing()\\n   at Members.Raising.get_Loaded() in Program.cs:line 223\"",
       "verdict": "gap"
     },
+    "ac04938099b111d4": {
+      "left": "32",
+      "note": "funcEval always: raised.Getters.Refused and .Quotient (exceptions the interpreter threw, made in the program since the user's decision (g) of 2026-10-31) and .Loaded (the program's DllNotFoundException) now carry namedVariables on the throw's reference (the user's decision (f) of the same day), and the count is netcoredbg's less one: 25 against 26 on InvalidOperationException and DivideByZeroException, 31 against 32 on DllNotFoundException. The one row is the recorded 'Static members' class (graphs, entry 033267b362826450 and the .children entry beside it): netcoredbg lists System.Exception's const fields (EXCEPTION_COMPLUS, InnerExceptionPrefix) under a Static members node, hexdbg skips fdLiteral (a const has no storage in the program), which leaves the node empty and omitted. The count matches what hexdbg's expansion lists (DAP test throws.rs). Until today these rows had no count (gap on hexdbg, the throw carried none). Gap on hexdbg, small.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].namedVariables",
+      "right": "31",
+      "verdict": "gap"
+    },
     "ac71eabc8e00c18d": {
       "left": "'{System.DivideByZeroException}'",
       "note": "A property row whose getter throws, answered as a throw (EVALUATOR.md section 8 question 4, built 2026-10-26, members' raised.Getters): hexdbg's row reads Visual Studio's sentence over the row's full expression ('raised.Getters.Refused' threw an exception of type 'System.InvalidOperationException', Roslyn's ResultProvider), typed as the exception and marked failedEvaluation (rows' hints are not captured); netcoredbg's is the exception as the value ('{System.X}'), its evaluate shape (netcoredbg#239). The row's form of the recorded throw's-result-text class. Gap on netcoredbg.",
@@ -606,6 +646,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:lazy].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "aed070a6dbde9341": {
+      "left": "'System.DivideByZeroException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.raised.Getters.Quotient.type",
+      "right": "'int {System.DivideByZeroException}'",
       "verdict": "expected"
     },
     "b048993fee1ec056": {
@@ -655,6 +703,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[12:mixed].value",
       "right": "'mixed 40'",
       "verdict": "gap"
+    },
+    "bd9df7f287785951": {
+      "left": "'System.DivideByZeroException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].type",
+      "right": "'int {System.DivideByZeroException}'",
+      "verdict": "expected"
     },
     "c2ab6a45f144c1d7": {
       "left": "'{System.Lazy<int>}'",
@@ -816,14 +872,6 @@
       "right": "3 members; only here: Count, First, Raw View",
       "verdict": "gap"
     },
-    "ef91ca1e6da2c7f1": {
-      "left": "26",
-      "note": "A property row whose getter throws, where the interpreter raised the exception (members' raised.Getters.Refused constructs and throws an InvalidOperationException, .Quotient divides by zero; EVALUATOR.md section 8 question 4, 2026-10-26): the getter is interpreted to its end in every mode, nothing runs in the program, so no exception object is ever allocated and the throw's row has nothing to open (variablesReference 0, no namedVariables). netcoredbg func-evals the getter and expands the program's exception (26 members); Visual Studio, which func-evals too, would open one. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "f14264d85a44250a": {
       "left": "'System.DivideByZeroException'",
       "note": "AN EXPRESSION THAT THROWS: the recorded 52-entry class (nc-evaluate), reached here by members' raised.Getters.Refused, .Quotient and .Loaded (added 2026-10-26), getters that throw the program's InvalidOperationException, DivideByZeroException and DllNotFoundException. Both oracles run the getter and name the same exception: netcoredbg answers success:true with the exception object as the value (result '{System.X}', type 'System.X') and no failedEvaluation hint; sharpdbg answers 'error: Evaluation threw System.X' with the hint and no type field. Gap on netcoredbg, as recorded for the class.",
@@ -831,6 +879,22 @@
       "path": ".stops[0].evaluate.raised.Getters.Quotient.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "f2aae1a5650fa24a": {
+      "left": "'System.InvalidOperationException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].type",
+      "right": "'int {System.InvalidOperationException}'",
+      "verdict": "expected"
+    },
+    "f3fcd0b49cd069b0": {
+      "left": "'System.DivideByZeroException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].type",
+      "right": "'int {System.DivideByZeroException}'",
+      "verdict": "expected"
     },
     "f8763d6ad0664176": {
       "left": "2 members; only here: Real",
@@ -855,6 +919,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[10:fielded].children",
       "right": "2 members; only here: Proxy View",
       "verdict": "expected"
+    },
+    "fe39bf244e5e6787": {
+      "left": "'System.InvalidOperationException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[2:Refused].type",
+      "right": "'int {System.InvalidOperationException}'",
+      "verdict": "expected"
+    },
+    "ff3cc7c6a5ac043f": {
+      "left": "26",
+      "note": "funcEval always: raised.Getters.Refused and .Quotient (exceptions the interpreter threw, made in the program since the user's decision (g) of 2026-10-31) and .Loaded (the program's DllNotFoundException) now carry namedVariables on the throw's reference (the user's decision (f) of the same day), and the count is netcoredbg's less one: 25 against 26 on InvalidOperationException and DivideByZeroException, 31 against 32 on DllNotFoundException. The one row is the recorded 'Static members' class (graphs, entry 033267b362826450 and the .children entry beside it): netcoredbg lists System.Exception's const fields (EXCEPTION_COMPLUS, InnerExceptionPrefix) under a Static members node, hexdbg skips fdLiteral (a const has no storage in the program), which leaves the node empty and omitted. The count matches what hexdbg's expansion lists (DAP test throws.rs). Until today these rows had no count (gap on hexdbg, the throw carried none). Gap on hexdbg, small.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[3:Quotient].namedVariables",
+      "right": "25",
+      "verdict": "gap"
     }
   },
   "rules": [

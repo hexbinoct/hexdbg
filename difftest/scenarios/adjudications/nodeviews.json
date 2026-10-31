@@ -472,6 +472,14 @@
       "right": "21",
       "verdict": "expected"
     },
+    "17cccaf502b3dea8": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sortedOrdinal[\"c\"].type",
+      "right": "'int {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
+    },
     "197c23719620e577": {
       "left": "'{System.Collections.Concurrent.ConcurrentDictionary<string, int>}'",
       "note": "Collection views, the recorded class, met on the 2026-10-25 batch. netcoredbg has none: a collection expands into its fields plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the type's own [DebuggerDisplay]) and keeps the fields under 'Raw View'; elements are indexed children and 'Raw View' a named one, DAP's split, hence namedVariables/indexedVariables. New walked views (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows them): ImmutableSortedSet<T> (element i by descent, the comparer's order: 1,3,5,7 and 9,6,2), ImmutableHashSet<T> (the trie of single values: x, xx, y), ConcurrentBag<T> (each work-stealing queue tail first, as ToArray copies it: 20, 10, 2, 1), and the .Keys/.Values objects of Dictionary (c, a, d across a removed entry) and SortedDictionary; plus four more dictionaries the key lookups read (concurrentInt, concurrentIgnoreCase, sortedInt, sortedOrdinal) and the plain Dictionary. Every element equals sharpdbg's proxy-made view and the program's own enumeration (printed by corpus/NodeViews before the stop). Gap on netcoredbg.",
@@ -519,6 +527,14 @@
       "path": ".stops[0].evaluate.sortedDict[\"c\"].presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "1da79516012b6243": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.segment[3].type",
+      "right": "'int {System.ArgumentOutOfRangeException}'",
+      "verdict": "expected"
     },
     "1daa9312cccce386": {
       "left": "14",
@@ -638,6 +654,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:linked].value",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "23d830eb64e7d127": {
+      "left": "'System.InvalidOperationException'",
+      "note": "defaultArray[0] on a default ImmutableArray<T>: the program throws NullReferenceException (the indexer is array![index]); sharpdbg and hexdbg agree, now both in the throw shape (EVALUATOR.md section 8 question 4). netcoredbg answers InvalidOperationException, which only the explicit interface indexers throw (ThrowInvalidOperationIfNotInitialized): it bound a member C# cannot reach by defaultArray[0]. The recorded nodeviews class, re-opened by the throw shape. Gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'int {System.NullReferenceException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.defaultArray[0].type",
+      "right": "'int {System.NullReferenceException}'",
       "verdict": "gap"
     },
     "242e7b457882dce1": {
@@ -904,6 +928,14 @@
       "right": "3",
       "verdict": "gap"
     },
+    "3083a93f8ef9bb57": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.sortedOrdinal[\"c\"].type",
+      "right": "'int {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
+    },
     "30c16d5adc9130aa": {
       "left": "'{System.Collections.Immutable.ImmutableHashSet<string>}'",
       "note": "Collection views, the recorded class, met on the 2026-10-25 batch: ImmutableSortedSet<T>, ImmutableHashSet<T>, ConcurrentBag<T> (each queue tail first, as ToArray copies it), the .Keys/.Values objects of Dictionary and SortedDictionary, and the dictionaries the key lookups read -- walked with no code run, every element equal to sharpdbg's proxy-made view and the program's own enumeration. netcoredbg has none ('{Ns.Type}', fields and func-evaluated members). Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing: a known collection's view reads its fields with no code run and stays ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -976,14 +1008,6 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
-    "33541e87d4f4f565": {
-      "left": "<absent>",
-      "note": "sortedInt[25] on a SortedDictionary<long,...>: the int literal converts to the long key, the key is missing, and the program throws KeyNotFoundException -- hexdbg's answer, now in the throw shape (EVALUATOR.md section 8 question 4), and sharpdbg's. netcoredbg answers 'error: 0xADDR': it does not convert the literal (the recorded nodeviews class). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.sortedInt[25].type",
-      "right": "'System.Collections.Generic.KeyNotFoundException'",
-      "verdict": "gap"
-    },
     "3367ce79767d8a0f": {
       "left": "14",
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
@@ -1024,6 +1048,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "35204cad3800ab92": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.immSorted[4].type",
+      "right": "'int {System.ArgumentOutOfRangeException}'",
+      "verdict": "expected"
+    },
     "35856821fba7494c": {
       "left": "12",
       "note": "nodeviews, netcoredbg on .NET 10 against itself on .NET 9: the BCL's own members differ between the two runtimes -- ConcurrentDictionary gained _initialCapacity in .NET 10; ImmutableList/ImmutableDictionary nodes lost their explicit IBinaryTree implementations and the collections their Root property; PriorityQueue's _unorderedItems field became a Capacity property -- so the raw member lists and their counts differ. A difference in the program's types, not in the debugger. The fields hexdbg's walked views read (_tables, _buckets, _root, _key, _left, _right, _count, _value, head, next, item, root, count) are present in both. Expected.",
@@ -1055,6 +1087,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[30:sortedValues].value",
       "right": "'Count = 3'",
       "verdict": "gap"
+    },
+    "377ed81548433851": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.sortedDict[\"c\"].type",
+      "right": "'int {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
     },
     "37c09e5d0e97e3d7": {
       "left": "14",
@@ -1552,6 +1592,14 @@
       "right": "'Count = 4'",
       "verdict": "gap"
     },
+    "5886699386e04233": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.immArray[3].type",
+      "right": "'int {System.IndexOutOfRangeException}'",
+      "verdict": "expected"
+    },
     "58ec98b01ad86875": {
       "left": "'{System.Collections.Generic.Dictionary<string, int>}'",
       "note": "Collection views, the recorded class, met on the 2026-10-25 batch. netcoredbg has none: a collection expands into its fields plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the type's own [DebuggerDisplay]) and keeps the fields under 'Raw View'; elements are indexed children and 'Raw View' a named one, DAP's split, hence namedVariables/indexedVariables. New walked views (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows them): ImmutableSortedSet<T> (element i by descent, the comparer's order: 1,3,5,7 and 9,6,2), ImmutableHashSet<T> (the trie of single values: x, xx, y), ConcurrentBag<T> (each work-stealing queue tail first, as ToArray copies it: 20, 10, 2, 1), and the .Keys/.Values objects of Dictionary (c, a, d across a removed entry) and SortedDictionary; plus four more dictionaries the key lookups read (concurrentInt, concurrentIgnoreCase, sortedInt, sortedOrdinal) and the plain Dictionary. Every element equals sharpdbg's proxy-made view and the program's own enumeration (printed by corpus/NodeViews before the stop). Gap on netcoredbg.",
@@ -2048,6 +2096,14 @@
       "right": "2 members; only here: Raw View, [\"A\"]",
       "verdict": "gap"
     },
+    "7174ea41af12a32e": {
+      "left": "<absent>",
+      "note": "sortedInt[25] on a SortedDictionary<long,...>: the int literal converts to the long key, the key is missing, and the program throws KeyNotFoundException -- hexdbg's answer, now in the throw shape (EVALUATOR.md section 8 question 4), and sharpdbg's. netcoredbg answers 'error: 0xADDR': it does not convert the literal (the recorded nodeviews class). Gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'string {System.Collections.Generic.KeyNotFoundException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sortedInt[25].type",
+      "right": "'string {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "gap"
+    },
     "718cc46b5876ce1a": {
       "left": "20 members; only here: Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values, System.Collections.ICollection.IsSynchronized (+10 more)",
       "note": "Collection views, the recorded class, met on the 2026-10-25 batch: ImmutableSortedSet<T>, ImmutableHashSet<T>, ConcurrentBag<T> (each queue tail first, as ToArray copies it), the .Keys/.Values objects of Dictionary and SortedDictionary, and the dictionaries the key lookups read -- walked with no code run, every element equal to sharpdbg's proxy-made view and the program's own enumeration. netcoredbg has none ('{Ns.Type}', fields and func-evaluated members). Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing: a known collection's view reads its fields with no code run and stays ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -2087,6 +2143,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[33:sortedInt].namedVariables",
       "right": "1",
       "verdict": "gap"
+    },
+    "731db945a23eefe1": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.immList[9].type",
+      "right": "'int {System.ArgumentOutOfRangeException}'",
+      "verdict": "expected"
+    },
+    "737d1b55e9d6024e": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.immArray[3].type",
+      "right": "'int {System.IndexOutOfRangeException}'",
+      "verdict": "expected"
     },
     "73f1711b8bc16290": {
       "left": "<absent>",
@@ -2448,6 +2520,14 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "8987833524ae7366": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.segment[3].type",
+      "right": "'int {System.ArgumentOutOfRangeException}'",
+      "verdict": "expected"
+    },
     "8995ed11149287d6": {
       "left": "'{System.Collections.Concurrent.ConcurrentDictionary<int, string>}'",
       "note": "sharpdbg honours the type's [DebuggerDisplay] -- 'Count = N' on ImmutableSortedSet, ImmutableHashSet, ConcurrentBag, the .Keys/.Values objects and the dictionaries of the 2026-10-25 batch -- and netcoredbg honours no display ('{Ns.Type}'). Gap on netcoredbg, the recorded display class.",
@@ -2584,14 +2664,6 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
-    "94f951f4b911482d": {
-      "left": "<absent>",
-      "note": "sortedInt[25] on a SortedDictionary<long,...>: the int literal converts to the long key, the key is missing, and the program throws KeyNotFoundException -- hexdbg's answer, now in the throw shape (EVALUATOR.md section 8 question 4), and sharpdbg's. netcoredbg answers 'error: 0xADDR': it does not convert the literal (the recorded nodeviews class). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.sortedInt[25].type",
-      "right": "'System.Collections.Generic.KeyNotFoundException'",
-      "verdict": "gap"
-    },
     "950b8f70780e4d6f": {
       "left": "'{System.Collections.Immutable.ImmutableList<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
@@ -2662,6 +2734,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:concurrent].namedVariables",
       "right": "21",
+      "verdict": "expected"
+    },
+    "98d216970ce7e35e": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.immSorted[4].type",
+      "right": "'int {System.ArgumentOutOfRangeException}'",
       "verdict": "expected"
     },
     "991cabbfeb0b5df6": {
@@ -3038,14 +3118,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.segment[3].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "abda04d46db20466": {
-      "left": "'System.InvalidOperationException'",
-      "note": "defaultArray[0] on a default ImmutableArray<T>: the program throws NullReferenceException (the indexer is array![index]); sharpdbg and hexdbg agree, now both in the throw shape (EVALUATOR.md section 8 question 4). netcoredbg answers InvalidOperationException, which only the explicit interface indexers throw (ThrowInvalidOperationIfNotInitialized): it bound a member C# cannot reach by defaultArray[0]. The recorded nodeviews class, re-opened by the throw shape. Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.defaultArray[0].type",
-      "right": "'System.NullReferenceException'",
       "verdict": "gap"
     },
     "abec7f1a6779a1e7": {
@@ -3568,6 +3640,14 @@
       "right": "'Count = 35'",
       "verdict": "gap"
     },
+    "c2c6c0d61dcc25d4": {
+      "left": "<absent>",
+      "note": "sortedInt[25] on a SortedDictionary<long,...>: the int literal converts to the long key, the key is missing, and the program throws KeyNotFoundException -- hexdbg's answer, now in the throw shape (EVALUATOR.md section 8 question 4), and sharpdbg's. netcoredbg answers 'error: 0xADDR': it does not convert the literal (the recorded nodeviews class). Gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'string {System.Collections.Generic.KeyNotFoundException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.sortedInt[25].type",
+      "right": "'string {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "gap"
+    },
     "c30ac14189dfad22": {
       "left": "'{System.ArraySegment<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables.",
@@ -3648,6 +3728,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c566913f9e84c7dd": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.concurrentInt[4].type",
+      "right": "'string {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
+    },
     "c5c7c1de87f2e6ff": {
       "left": "'{System.Collections.Immutable.ImmutableHashSet<string>}'",
       "note": "Collection views, the recorded class, met on the 2026-10-25 batch. netcoredbg has none: a collection expands into its fields plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the type's own [DebuggerDisplay]) and keeps the fields under 'Raw View'; elements are indexed children and 'Raw View' a named one, DAP's split, hence namedVariables/indexedVariables. New walked views (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows them): ImmutableSortedSet<T> (element i by descent, the comparer's order: 1,3,5,7 and 9,6,2), ImmutableHashSet<T> (the trie of single values: x, xx, y), ConcurrentBag<T> (each work-stealing queue tail first, as ToArray copies it: 20, 10, 2, 1), and the .Keys/.Values objects of Dictionary (c, a, d across a removed entry) and SortedDictionary; plus four more dictionaries the key lookups read (concurrentInt, concurrentIgnoreCase, sortedInt, sortedOrdinal) and the plain Dictionary. Every element equals sharpdbg's proxy-made view and the program's own enumeration (printed by corpus/NodeViews before the stop). Gap on netcoredbg.",
@@ -3670,6 +3758,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].scopes[0:Locals].variables[22:immSorted].children[0:_root].children[8:Left].namedVariables",
       "right": "21",
+      "verdict": "expected"
+    },
+    "c68046c50ab53ddd": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.concurrent[\"b\"].type",
+      "right": "'int {System.Collections.Generic.KeyNotFoundException}'",
       "verdict": "expected"
     },
     "c973e22be42230a2": {
@@ -3904,6 +4000,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d2506a9fe89c57ea": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.concurrent[\"b\"].type",
+      "right": "'int {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
+    },
     "d2e998e42f45e2e2": {
       "left": "9 members; _root, Count, Item, System.Collections.Generic.IList<T>.Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item, Static members",
       "note": "nodeviews, netcoredbg on .NET 10 against itself on .NET 9: the BCL's own members differ between the two runtimes -- ConcurrentDictionary gained _initialCapacity in .NET 10; ImmutableList/ImmutableDictionary nodes lost their explicit IBinaryTree implementations and the collections their Root property; PriorityQueue's _unorderedItems field became a Capacity property -- so the raw member lists and their counts differ. A difference in the program's types, not in the debugger. The fields hexdbg's walked views read (_tables, _buckets, _root, _key, _left, _right, _count, _value, head, next, item, root, count) are present in both. Expected.",
@@ -4135,6 +4239,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[13:defaultArray].value",
       "right": "'Uninitialized'",
       "verdict": "gap"
+    },
+    "de339e9c2ae7557b": {
+      "left": "'System.InvalidOperationException'",
+      "note": "defaultArray[0] on a default ImmutableArray<T>: the program throws NullReferenceException (the indexer is array![index]); sharpdbg and hexdbg agree, now both in the throw shape (EVALUATOR.md section 8 question 4). netcoredbg answers InvalidOperationException, which only the explicit interface indexers throw (ThrowInvalidOperationIfNotInitialized): it bound a member C# cannot reach by defaultArray[0]. The recorded nodeviews class, re-opened by the throw shape. Gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'int {System.NullReferenceException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.defaultArray[0].type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "gap"
+    },
+    "de4d822bee97f4bb": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.immList[9].type",
+      "right": "'int {System.ArgumentOutOfRangeException}'",
+      "verdict": "expected"
     },
     "deb23dbfdd88e3f8": {
       "left": "5",
@@ -4456,14 +4576,6 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
-    "ec66ec6cb4e56e85": {
-      "left": "'System.InvalidOperationException'",
-      "note": "defaultArray[0] on a default ImmutableArray<T>: the program throws NullReferenceException (the indexer is array![index]); sharpdbg and hexdbg agree, now both in the throw shape (EVALUATOR.md section 8 question 4). netcoredbg answers InvalidOperationException, which only the explicit interface indexers throw (ThrowInvalidOperationIfNotInitialized): it bound a member C# cannot reach by defaultArray[0]. The recorded nodeviews class, re-opened by the throw shape. Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.defaultArray[0].type",
-      "right": "'System.NullReferenceException'",
-      "verdict": "gap"
-    },
     "ec7b9b1f25fc39a6": {
       "left": "18",
       "note": "nodeviews, netcoredbg on .NET 10 against itself on .NET 9: the BCL's own members differ between the two runtimes -- ConcurrentDictionary gained _initialCapacity in .NET 10; ImmutableList/ImmutableDictionary nodes lost their explicit IBinaryTree implementations and the collections their Root property; PriorityQueue's _unorderedItems field became a Capacity property -- so the raw member lists and their counts differ. A difference in the program's types, not in the debugger. The fields hexdbg's walked views read (_tables, _buckets, _root, _key, _left, _right, _count, _value, head, next, item, root, count) are present in both. Expected.",
@@ -4543,6 +4655,14 @@
       "path": ".stops[0].evaluate.sortedInt[25].message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "f035c938b8250130": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.concurrentInt[4].type",
+      "right": "'string {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
     },
     "f05888168187c5d4": {
       "left": "6",

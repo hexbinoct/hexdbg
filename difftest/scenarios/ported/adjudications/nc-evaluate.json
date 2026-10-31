@@ -15048,6 +15048,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "c4375561b240f86c": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2.nullMember.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
+    },
     "c43f48518591c6c7": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -15943,6 +15951,14 @@
       "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
       "right": "'Void <Main>b__1(System.String)'",
       "verdict": "gap"
+    },
+    "d3699b6d02b50788": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest1Null.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
     },
     "d38fece201ee923a": {
       "left": "'IntPtr'",
@@ -17448,6 +17464,14 @@
       "right": "\"'test_null??A_class??test_null' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "e809f286626f89d8": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest1Null.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
+    },
     "e84e9dd7754b11ed": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -18943,6 +18967,14 @@
       "path": ".stops[13].evaluate.test_decimal??A_class.result",
       "right": "\"error: Operator '??' cannot be applied to operands of type 'decimal' and 'coalesce_test_A'\"",
       "verdict": "gap"
+    },
+    "fc11bb5c4ceff82f": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2.nullMember.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
     },
     "fc12d634b37eba41": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'VSCodeTestEvaluate.coalesce_test_B'\"",

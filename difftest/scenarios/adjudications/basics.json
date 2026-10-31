@@ -216,6 +216,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "1ee13739a6e0aa38": {
+      "left": "'System.InvalidCastException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.type",
+      "right": "'long {System.InvalidCastException}'",
+      "verdict": "expected"
+    },
     "2119900fb4c24036": {
       "left": "'\"renamed\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -342,6 +350,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:text = \"changed\".value",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3b618398aed264e8": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'string {System.InvalidCastException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.type",
+      "right": "'string {System.InvalidCastException}'",
       "verdict": "gap"
     },
     "3cbeb64bda32a5c7": {
@@ -912,14 +928,6 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
-    "876fa20ca8f880c4": {
-      "left": "<absent>",
-      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.(string)(object)chain.type",
-      "right": "'System.InvalidCastException'",
-      "verdict": "gap"
-    },
     "8a686b22a4dde7a0": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when the user's decision on writing calls made the mode reach it: Dictionary.Keys and Values, getters that cache into _keys/_values, are made in the lookup's Raw View, rows the scenario's collection-view rule covers): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing here is an offer or a call the mode makes (a setBreakpoints answer, a set's response, a binder or interpreter answer, a value's layout), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -1014,6 +1022,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.text.Length.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "98702569f97b674b": {
+      "left": "<absent>",
+      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg. RE-OPENED 2026-10-31 by the throw's type, not by this row's cause: hexdbg's type is now 'string {System.InvalidCastException}' -- The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ. The cause and the verdict above are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.(string)(object)chain.type",
+      "right": "'string {System.InvalidCastException}'",
       "verdict": "gap"
     },
     "99f9b69dea8f8a55": {
@@ -1135,6 +1151,14 @@
       "path": ".stops[0].set.Locals:text = \"changed\".success",
       "right": "False",
       "verdict": "gap"
+    },
+    "aba0a658f204e753": {
+      "left": "'System.InvalidCastException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.type",
+      "right": "'long {System.InvalidCastException}'",
+      "verdict": "expected"
     },
     "ac541ba5b31cbff0": {
       "left": "'Basics.Program.Probe()'",
@@ -1358,14 +1382,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.numbers.Length.result",
       "right": "'5'",
-      "verdict": "gap"
-    },
-    "d1d564455ee5aec7": {
-      "left": "<absent>",
-      "note": "A cast that fails at run time, answered as a throw since the throw presentation merged (2026-10-26, the user's decision; C# section 12.9.7, EVALUATOR.md section 8, the binder's four defects, item 2): (string)(object)chain is InvalidCastException in the program (checked on the .NET 10 runtime: Unable to cast object of type 'Basics.Node' to type 'System.String'.). hexdbg (both arms) answers it as Visual Studio answers a throw -- success:true, \"'(string)(object)chain' threw an exception of type 'System.InvalidCastException'\", typed System.InvalidCastException, presentationHint.attributes [\"failedEvaluation\"]; it was the refusal \"the cast threw System.InvalidCastException\". sharpdbg names the same exception as an 'error: ...' result. netcoredbg has no cast ('CastExpression not implemented!'). One cause across message, result, success, type and hint. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.(string)(object)chain.type",
-      "right": "'System.InvalidCastException'",
       "verdict": "gap"
     },
     "d400eafd275258e8": {
