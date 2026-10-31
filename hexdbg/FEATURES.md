@@ -112,7 +112,12 @@ in the program for it), LINQ's span fast path with a lambda (`nums.Any(n => n > 
 `nums.Count(n => n > 3)`, `people.Any(p => p.Age > 40)`, `new int[] { 4, 6 }.Sum()`,
 `nums.Where(n => n > 3).Count()`; `MemoryMarshal.GetArrayDataReference` and `Unsafe.Add`
 answered in the interpreter, taken 2026-10-31; a string's first character, `p.Initial == 'C'`,
-with no call even under `never`), a `decimal` lambda parameter (`prices.Where(p => p > 2).Sum()`,
+with no call even under `never`), any aggregate after an `OrderBy` (`nums.OrderBy(n =>
+n).Max()`, `.ElementAt(2)`, `.Skip(1).First()`, `.ToList()[1]`, `ThenBy`, `OrderByDescending`;
+`Unsafe.IsAddressLessThan` answered for two elements of one array, 2026-10-31), combined
+operators (`nums.Where(n => n > 2).Where(n => n < 9).Sum()`, `Select(..).Select(..)`; a delegate
+CoreLib's own code makes with `ldftn` is made and invoked in the interpreter, never in the
+program), a `decimal` lambda parameter (`prices.Where(p => p > 2).Sum()`,
 `prices.Select(p => p * 2).Sum()` at decimal's own scale), a struct lambda parameter read through
 its copy (`dates.FindIndex(d => d.Year == 2025)`, `spots.FindIndex(s => s.Total == 11)`, a
 decimal member `s.Price > 10`, its type's own operator in `d > dates[0]`, also inside `&&`, `||`,
@@ -130,15 +135,15 @@ tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `
 
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
-iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`/
-`ElementAt` and anything else that sorts after an `OrderBy` (the key selector's comparison with
-the program's identity delegate answers since 2026-10-31; the sort's index map then needs
-`Unsafe.IsAddressLessThan`, a JIT placeholder not admitted, and past it an `ldftn`;
-`First`/`Last`/`Count()` after an `OrderBy` work); a lambda whose answer
+iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Order()`/
+`OrderDescending()` (the catch rule; `Unsafe.AsRef`), `Distinct()` after an `OrderBy`
+(`RuntimeHelpers.GetMethodTable`), and an `OrderBy` over `int?` keys (`Comparer<T>.Compare`, no
+IL) or that sorts strings by themselves past the first (`words.OrderBy(w => w).ElementAt(2)`);
+a lambda whose answer
 its delegate boxes (a nullable or a struct returned as `object`); a decimal's
 `CompareTo`/`Equals` inside a lambda body under `never` (a JIT placeholder,
 `Type.get_TypeHandle`), and `GetHashCode()` of a computed `double`; `Span<T>`
-elements beyond a program array's (`stackalloc`), and `ToList()`/`ToArray()` over a chain
+elements beyond a program array's (`stackalloc`), and `ToList()`/`ToArray()` over a `Where`
 (`Unsafe.As<TFrom, TTo>`, a JIT placeholder that reinterprets storage); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast.

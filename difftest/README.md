@@ -5336,6 +5336,53 @@ cause (the `nint` initializer) and stay. `lambda1`'s display class (`DisplayClas
 captured local) is unchanged. No platform file (`adjudications/platform/`) has an entry on any
 of these paths. Every other scenario of the whole-suite run is unmoved by the change.
 
+### `OrderBy(..)` then an aggregate, and combined LINQ operators (2026-10-31, second round, linux-x64)
+
+Three decisions of the user's, built (EVALUATOR.md section 8, next to the placeholder
+admissions and in the LINQ intermediates entry): **`Unsafe.IsAddressLessThan` admitted only for
+two element pointers into the same array** (an index comparison, inside the 2026-09-24 line as
+`Unsafe.Add` is); **`ldftn`/`ldvirtftn` and `newobj` of a delegate type** made in the
+interpreter's own heap and invoked by interpreting the method (interpreter capability, not a
+placeholder; never handed to the program); and **a lambda the expression wrote compared with
+null answers `false`** (two lambdas stay refused). `linq` gains thirteen rows, **appended** (no
+corpus change, so no breakpoint line moved): `nums.OrderBy(n => -n).ElementAt(1)`,
+`.Skip(1).First()`, `.Take(2).Sum()`, `OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)`,
+`people.OrderBy(p => p.Age).ElementAt(1).Name`, `nums.OrderBy(n => n).Average()`,
+`.ToList()[1]`, `people.OrderBy(p => p.Age).Sum(p => p.Age)`, `nums.Where(n => n > 2).Where(n =>
+n < 9).Count()`/`.Sum()`, `nums.Select(n => n * 2).Select(n => n + 1).Sum()`, `nums.Where(n => n >
+2).Where(n => 10 / (n - 5) > 0).Count()` (throws) and `nums.Where(n => n > 3).ToList().Count`
+(stays refused). Triaged from a `--dump` of the live run, one class per cause, fingerprinted
+entries only (179), then confirmed green live:
+
+- **The lambda parse, netcoredbg against sharpdbg** on the thirteen rows (52): sharpdbg answers 7,
+  3, 4, 9, "Ann", 5, 3, 102, 3, 15, 55, `DivideByZeroException` and 3 -- each the .NET 10.0.13
+  runtime's value or throw (a scratch program over the corpus values): `gap on netcoredbg`.
+- **The onRequest arm's thirteen rows offered** at `CurrentManagedThreadId` (65): `expected`, the
+  mode's contract.
+- **The always arm's answers** (56): the eleven new value rows and the three earlier ones that
+  were refused at `IsAddressLessThan` -- `nums.OrderBy(n => n).Max()` 9, `.Sum()` 25,
+  `.ElementAt(2)` 5 -- each the runtime's and sharpdbg's, against netcoredbg's lambda parse:
+  `gap on netcoredbg`.
+- **The combined predicate that throws** (5): the program's `DivideByZeroException` raised where
+  the closure delegate LINQ made is invoked, as sharpdbg and the runtime throw it: `gap on
+  netcoredbg`.
+- **`nums.Where(n => n > 3).ToList().Count`** (1): refused at `Unsafe.As<TFrom, TTo>(ref TFrom)`,
+  the placeholder the 2026-09-24 line keeps refused, where sharpdbg answers 3: `gap on hexdbg`.
+
+**Pruned, four entries**, all `netcoredbg/net10.0 vs hexdbg-always/net10.0` `.message` entries
+whose right value is a refusal this tree can no longer produce on any platform (the row now
+answers, so the path holds no message at all): `037d224f7a0eb3e2`, `09a55b717e893094` and
+`fe5e01812f0d6a1e` (`nums.OrderBy(n => n).Max()`/`.ElementAt(2)`/`.Sum()` at
+`Unsafe.IsAddressLessThan`), and `577cbdb05847b7ee` (`nums.OrderBy(n => n).Max()` at the older
+"comparing a lambda ..." wall, stale since question (d) was built). No entry anywhere recorded
+an `ldftn` wall. `--stale` on `linq` otherwise lists 113 value-keyed entries left for a
+cross-platform prune, as before. Run live after recording: `linq` green; `collections` and
+`views` green; `generics` has **one untriaged class not of this change**: `noneInt.Value.type`
+reads `int {System.InvalidOperationException}` under both hexdbg arms where the recorded entries
+say `'System.InvalidOperationException'` -- decision (b)'s Visual-Studio-style declared type,
+merged before this work; nothing here touches a property getter's throw. Left for whoever
+triages (b).
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

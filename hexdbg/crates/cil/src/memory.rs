@@ -92,6 +92,17 @@ pub enum JitIntrinsic {
     /// byte offset, a pointer into anything but an array, and `Add<T>(void*, int)` stay
     /// refused: those need an address, and our heap has none.
     AddElements,
+    /// `Unsafe.IsAddressLessThan<T>(ref T, ref T)` (admitted by the user 2026-10-31, the
+    /// second round, under the 2026-09-24 line, as `Add` was): answered **only for two element
+    /// pointers into the same array** -- [`crate::value::ManagedPtr::Element`] or
+    /// `BuiltElement`, the interpreter's own representation of a `ref` into an array element
+    /// -- as the comparison of their indices, which is what the addresses' order is for
+    /// elements of one array (one past the last included: `Add` makes that pointer and LINQ's
+    /// loops end on it). Two arrays, a field, a local, a string's characters: refused with the
+    /// placeholder's sentence, since their order is an address question and our heap has none.
+    /// `Enumerable.FillIncrementing`'s `while (Unsafe.IsAddressLessThan(ref pos, ref end))`
+    /// is the first one met, by every sort after `OrderBy(..)`.
+    AddressLessThan,
 }
 
 /// What a call the implementation made for the interpreter ([`Memory::call_out`],
@@ -401,6 +412,16 @@ pub trait Memory {
     /// cannot lay out as a field map -- a string, an array, a delegate, a type the runtime
     /// gives a shape metadata does not describe -- and the `newobj` stays refused.
     fn object_layout(&mut self, _ctor: MethodId, _inst: &Instantiation) -> Result<Option<(TypeId, Vec<(FieldId, Value)>)>, Self::Error> {
+        Ok(None)
+    }
+
+    /// The delegate type a `newobj` on `ctor` makes, when `ctor` is a delegate's constructor
+    /// (`Func<T, bool>::.ctor(object, native int)`): the runtime provides its body, and C#
+    /// calls it only with an object and an `ldftn` (or `ldvirtftn`). The interpreter then makes
+    /// the delegate **in its own heap** over the method that function pointer names, and
+    /// invokes it by interpreting that method (2026-10-31). `None` for any other constructor;
+    /// only the implementation can see the base chain.
+    fn delegate_type(&mut self, _ctor: MethodId, _inst: &Instantiation) -> Result<Option<TypeId>, Self::Error> {
         Ok(None)
     }
 

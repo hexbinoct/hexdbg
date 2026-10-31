@@ -140,7 +140,20 @@
     "new int[] { 4, 6 }.Sum()",
     "nums.OrderBy(n => n).Sum()",
     "nums.OrderBy(n => n).ElementAt(2)",
-    "nums.OrderBy(n => n).Count()"
+    "nums.OrderBy(n => n).Count()",
+    "nums.OrderBy(n => -n).ElementAt(1)",
+    "nums.OrderBy(n => n).Skip(1).First()",
+    "nums.OrderBy(n => n).Take(2).Sum()",
+    "nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)",
+    "people.OrderBy(p => p.Age).ElementAt(1).Name",
+    "nums.OrderBy(n => n).Average()",
+    "nums.OrderBy(n => n).ToList()[1]",
+    "people.OrderBy(p => p.Age).Sum(p => p.Age)",
+    "nums.Where(n => n > 2).Where(n => n < 9).Count()",
+    "nums.Where(n => n > 2).Where(n => n < 9).Sum()",
+    "nums.Select(n => n * 2).Select(n => n + 1).Sum()",
+    "nums.Where(n => n > 2).Where(n => 10 / (n - 5) > 0).Count()",
+    "nums.Where(n => n > 3).ToList().Count"
   ],
   "arms": [
     {

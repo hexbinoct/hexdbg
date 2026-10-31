@@ -90,6 +90,12 @@ pub enum Instr {
     /// Decoded so the interpreter can refuse it *as an allocation*, the same rule as
     /// `newobj`, rather than as an opcode it has not built.
     NewArr(Token),
+    /// `ldftn`: a pointer to a method, which C# only ever hands to a delegate's constructor
+    /// (`new Func<T, bool>(closure.Method)`, a method group). The interpreter makes the
+    /// delegate in its own heap; see `Value::Function`.
+    LdFtn(Token),
+    /// `ldvirtftn`: the same, with the method looked up on an object's runtime type first.
+    LdVirtFtn(Token),
     Ret,
 
     Conv(ConvTo),
@@ -197,6 +203,8 @@ impl Instr {
             Instr::CallVirt(_) => "callvirt",
             Instr::NewObj(_) => "newobj",
             Instr::NewArr(_) => "newarr",
+            Instr::LdFtn(_) => "ldftn",
+            Instr::LdVirtFtn(_) => "ldvirtftn",
             Instr::Ret => "ret",
             Instr::Conv(_) => "conv",
             Instr::ConvOvf { .. } => "conv.ovf",
@@ -462,8 +470,8 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
                 // watch window through a `Lazy<T>` getter and its hex is masked in a
                 // capture, so the recorded refusal could not even say which opcode.
                 0x00 => Instr::Unsupported { byte: 0xFE00, name: "arglist" },
-                0x06 => Instr::Unsupported { byte: 0xFE06, name: "ldftn" },
-                0x07 => Instr::Unsupported { byte: 0xFE07, name: "ldvirtftn" },
+                0x06 => Instr::LdFtn(r.token()?),
+                0x07 => Instr::LdVirtFtn(r.token()?),
                 0x0F => Instr::Unsupported { byte: 0xFE0F, name: "localloc" },
                 0x11 => Instr::Unsupported { byte: 0xFE11, name: "endfilter" },
                 0x17 => Instr::Unsupported { byte: 0xFE17, name: "cpblk" },
@@ -660,5 +668,9 @@ mod tests {
     fn the_two_byte_prefix_decodes() {
         assert_eq!(decode(&[0xFE, 0x01], 0).unwrap().instr, Instr::Ceq);
         assert_eq!(decode(&[0xFE, 0x04], 0).unwrap().instr, Instr::Clt { unsigned: false });
+        // ldftn 0x06000012, ldvirtftn 0x0A000003: a token operand each, six bytes long.
+        let d = decode(&[0xFE, 0x06, 0x12, 0x00, 0x00, 0x06], 0).unwrap();
+        assert_eq!((d.instr, d.next), (Instr::LdFtn(Token(0x0600_0012)), 6));
+        assert_eq!(decode(&[0xFE, 0x07, 0x03, 0x00, 0x00, 0x0A], 0).unwrap().instr, Instr::LdVirtFtn(Token(0x0A00_0003)));
     }
 }

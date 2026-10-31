@@ -1389,6 +1389,12 @@ impl Memory for DebuggeeMemory<'_> {
     /// tells the generic `GetArrayDataReference` from the `(Array)` overload, which has a
     /// body. `Add<T>(void*, int)` shares `Add`'s arity, and reaches the interpreter with a
     /// native int, not a managed pointer, so it is never answered.
+    ///
+    /// **And `Unsafe.IsAddressLessThan<T>(ref T, ref T)`, admitted by the user 2026-10-31 (the
+    /// second round), only for two element pointers into the same array**: an index
+    /// comparison, inside the 2026-09-24 line as `Add` is. Every sort after `OrderBy(..)` asks
+    /// it first, in `Enumerable.FillIncrementing`. Anything else the interpreter refuses with
+    /// the placeholder's sentence.
     fn jit_intrinsic(&mut self, method: MethodId) -> R<Option<JitIntrinsic>> {
         let (module, token) = self.method_module(method)?;
         let props = module.metadata.method_props(token)?;
@@ -1405,6 +1411,7 @@ impl Memory for DebuggeeMemory<'_> {
             (Some("System.Runtime.CompilerServices.Unsafe"), "IsNullRef", 1, _) => Some(JitIntrinsic::IsNullRef),
             (Some("System.Runtime.CompilerServices.Unsafe"), "As", 1, _) => Some(JitIntrinsic::AsObject),
             (Some("System.Runtime.CompilerServices.Unsafe"), "Add", 1, Some(2)) => Some(JitIntrinsic::AddElements),
+            (Some("System.Runtime.CompilerServices.Unsafe"), "IsAddressLessThan", 1, Some(2)) => Some(JitIntrinsic::AddressLessThan),
             (Some("System.Runtime.InteropServices.MemoryMarshal"), "GetArrayDataReference", 1, Some(1)) => Some(JitIntrinsic::ArrayDataReference),
             _ => None,
         })
@@ -1888,7 +1895,8 @@ impl Memory for DebuggeeMemory<'_> {
     ///
     /// Declined, so the `newobj` keeps its old refusal, where metadata is not the whole
     /// shape: a `string` (its characters are not a field), a delegate (its target and method
-    /// are bound by the runtime from an `ldftn` this interpreter does not make), and anything
+    /// are bound by the runtime from an `ldftn`; [`Memory::delegate_type`] makes one in the
+    /// interpreter's own representation instead), and anything
     /// abstract or an interface, which valid IL never constructs.
     fn object_layout(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<(TypeId, Vec<(FieldId, Value)>)>> {
         let (module, token) = self.method_module(ctor)?;
@@ -1927,6 +1935,21 @@ impl Memory for DebuggeeMemory<'_> {
             }
         }
         Ok(Some((self.intern_type(ty), fields)))
+    }
+
+    /// A delegate type's constructor (2026-10-31): `Func<T, bool>::.ctor(object, native int)`,
+    /// whose body the runtime provides. The type is the instantiated delegate, so `GetType()`
+    /// and `isinst` on the delegate the interpreter makes answer as for the program's.
+    fn delegate_type(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<TypeId>> {
+        let (module, token) = self.method_module(ctor)?;
+        let props = module.metadata.method_props(token)?;
+        if props.name != ".ctor" || !derives_from_delegate(module, props.class) {
+            return Ok(None);
+        }
+        let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.class)?;
+        let (class_inst, _) = self.instantiation_types(inst)?;
+        let ty = super::instantiate::instantiate(&class, &class_inst, self.modules)?;
+        Ok(Some(self.intern_type(ty)))
     }
 
     /// `T[]` for `newarr T`, built by the app domain the way a `T[]` in an expression is.
@@ -2299,6 +2322,7 @@ impl DebuggeeMemory<'_> {
             }
             Value::Built(_) => return Ok(Err("a field of it is an object this evaluation built, which exists nowhere in the program".into())),
             Value::Lambda(_) => return Ok(Err("a field of it is a lambda written in the expression".into())),
+            Value::Function(_) => return Ok(Err("a field of it is a function pointer from this evaluation's ldftn".into())),
             Value::ByRef(_) => return Ok(Err("a field of it is a managed pointer the evaluation holds".into())),
             Value::TypeHandle(_) | Value::FieldHandle(_) => return Ok(Err("a field of it is a runtime handle the evaluation holds".into())),
         }))
@@ -2620,6 +2644,9 @@ impl DebuggeeMemory<'_> {
                 }
                 Value::Lambda(_) => {
                     return Ok(Err(format!("{what} is a lambda written in the expression, which has no delegate in the program")));
+                }
+                Value::Function(_) => {
+                    return Ok(Err(format!("{what} is a function pointer from this evaluation's ldftn, which the program has no entry point for")));
                 }
                 Value::TypeHandle(_) | Value::FieldHandle(_) => {
                     return Ok(Err(format!("{what} is a runtime handle the evaluation holds, not a value in the program")));
@@ -3000,6 +3027,7 @@ impl DebuggeeMemory<'_> {
                 Value::TypeHandle(t) => values::HeldValue::Type(self.type_at(*t).map_err(|e| e.to_string())?),
                 Value::Built(_) => return Err("a field holds an object this evaluation built, which exists nowhere in the program".into()),
                 Value::Lambda(_) => return Err("a field holds a lambda written in the expression".into()),
+                Value::Function(_) => return Err("a field holds a function pointer from this evaluation's ldftn".into()),
                 Value::ByRef(_) => return Err("a field holds a managed pointer the evaluation holds".into()),
                 Value::FieldHandle(_) => return Err("a field holds a runtime handle the evaluation holds".into()),
             };
@@ -3083,6 +3111,7 @@ impl DebuggeeMemory<'_> {
             }
             Value::Built(_) => CopyField::Unavailable("an object this evaluation built, which exists nowhere in the program".into()),
             Value::Lambda(_) => CopyField::Unavailable("a lambda written in the expression".into()),
+            Value::Function(_) => CopyField::Unavailable("a function pointer from this evaluation's ldftn".into()),
             Value::ByRef(_) => CopyField::Unavailable("a managed pointer the evaluation holds".into()),
             Value::TypeHandle(_) | Value::FieldHandle(_) => CopyField::Unavailable("a runtime handle the evaluation holds".into()),
         })
