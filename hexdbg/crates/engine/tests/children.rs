@@ -94,7 +94,8 @@ fn a_child_is_caught_at_its_runtime_startup_and_debugged_from_its_first_statemen
     // A child is caught when the watcher sees it inside the 10-18 ms from its fork to its
     // debugger transport; under a box's full load it can miss (1 in 40 measured with four
     // busy loops beside), and is then announced as found late -- the next try is the test.
-    let (parent_events, child, mut output) = {
+    // The parent's engine is kept with its events: dropping an engine ends its session.
+    let (_parent, parent_events, child, mut output) = {
         let mut attempt = 0;
         loop {
             attempt += 1;
@@ -102,7 +103,7 @@ fn a_child_is_caught_at_its_runtime_startup_and_debugged_from_its_first_statemen
             let mut output = String::new();
             let child = wait_child(&parent_events, &mut output);
             if child.at_startup || attempt == 2 {
-                break (parent_events, child, output);
+                break (parent, parent_events, child, output);
             }
             eprintln!("the child was found late (load?); once more");
             let _ = parent_exit(&parent_events, &mut output);
