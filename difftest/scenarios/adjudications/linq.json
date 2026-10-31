@@ -2944,14 +2944,6 @@
       "right": "'27.5'",
       "verdict": "gap"
     },
-    "32a3726603729616": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.roamers.Select(p => p.Home.City).Last().type",
-      "right": "'System.NullReferenceException'",
-      "verdict": "gap"
-    },
     "3301ceee67c6cfff": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
@@ -4408,6 +4400,14 @@
       "right": "'string'",
       "verdict": "gap"
     },
+    "4d2f30d66dd22f4e": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'int' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.ConvertAll(t => t.Next.Next).Count.type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "gap"
+    },
     "4d5400e68bd2b3e3": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -4494,14 +4494,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.Array.FindIndex(prices, p => p > 2).message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "4e9856fa023a1a63": {
-      "left": "<absent>",
-      "note": "roamers.FindIndex(p => p.Home.City == \"Lima\") and trips.ConvertAll(t => t.Next.Next).Count, added 2026-10-26 for a lambda body through a null (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'). hexdbg/net10.0 (funcEval onRequest; neither builds an iterator, so nothing waits on a call) answers the program's NullReferenceException as a throw -- success, \"'<expr>' threw an exception of type 'System.NullReferenceException'\", type the exception's, failedEvaluation -- raised where the delegate is invoked (cil::Memory::delegate_threw); ConvertAll's first element answers null and its second reads through the null. .NET 10 raises the same (the corpus's roamersIndexLima and tripsConvertedNext, and a scratch program, 10.0.13), and sharpdbg names the same exception. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: a refusal, so no body and no hint; the recorded lambda-parse gap). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.trips.ConvertAll(t => t.Next.Next).Count.type",
-      "right": "'System.NullReferenceException'",
       "verdict": "gap"
     },
     "4e98e6df04cebdbe": {
@@ -4872,6 +4864,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "554c5368d281d6e1": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'string' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.roamers.Select(p => p.Home.City).Last().type",
+      "right": "'string {System.NullReferenceException}'",
+      "verdict": "gap"
+    },
     "55783259e10615ce": {
       "left": "<absent>",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Under always, Environment.CurrentManagedThreadId -- an FCall, unreadable here because the stopped thread has no Thread object -- is made in the program, so the LINQ iterator's constructor completes; the iterator is then an object this evaluation built in its own heap (section 8 question 8), and as the intermediate of a chain (`.Count()`, `.Sum()`, `.First()` on it) it is refused: 'its result is a new ... that this evaluation built and the program does not have'. The call was made; the wall moved to the built-intermediate rule. gap on hexdbg.",
@@ -5208,14 +5208,6 @@
       "right": "True",
       "verdict": "expected"
     },
-    "5c113d5f077295be": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.trips.Select(t => t.Next.Next).Last().type",
-      "right": "'System.NullReferenceException'",
-      "verdict": "gap"
-    },
     "5c1a38d066ec29bd": {
       "left": "<absent>",
       "note": "Collection views. The locals the 2026-10-26 inference and struct-lambda rows added to the Linq corpus: dates (List<DateTime>) and spots (List<Spot>), which the new program lambdas capture, so the compiler hoists them into the closure and the locals list reorders -- toSort, bigs, ratios, prices and maybes move two places down (42-46 to 44-48), the rows recorded at their old paths. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}', and an array's elements are named children. hexdbg presents the elements as indexed children and values a List 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on List<T> -- with the paging hints that say so. gap on netcoredbg, as recorded for every List and array local in the corpus.",
@@ -5376,6 +5368,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "5fe1bf424a3a3701": {
+      "left": "<absent>",
+      "note": "roamers.FindIndex(p => p.Home.City == \"Lima\") and trips.ConvertAll(t => t.Next.Next).Count, added 2026-10-26 for a lambda body through a null (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'). hexdbg/net10.0 (funcEval onRequest; neither builds an iterator, so nothing waits on a call) answers the program's NullReferenceException as a throw -- success, \"'<expr>' threw an exception of type 'System.NullReferenceException'\", type the exception's, failedEvaluation -- raised where the delegate is invoked (cil::Memory::delegate_threw); ConvertAll's first element answers null and its second reads through the null. .NET 10 raises the same (the corpus's roamersIndexLima and tripsConvertedNext, and a scratch program, 10.0.13), and sharpdbg names the same exception. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: a refusal, so no body and no hint; the recorded lambda-parse gap). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'int' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.trips.ConvertAll(t => t.Next.Next).Count.type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "gap"
+    },
     "600c93f8c0653e6b": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
@@ -5462,6 +5462,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.dates.FindIndex(d => d.Year == 2025).result",
       "right": "'0'",
+      "verdict": "gap"
+    },
+    "61899f2ba0aa748d": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'double' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().type",
+      "right": "'double {System.InvalidOperationException}'",
       "verdict": "gap"
     },
     "61bb7bdd07179417": {
@@ -6032,14 +6040,6 @@
       "right": "'Linq.Person'",
       "verdict": "gap"
     },
-    "6d7eb03738e37502": {
-      "left": "<absent>",
-      "note": "nums.Select(n => 10 / (n - n)).First(), added 2026-10-26 for a lambda whose body throws (EVALUATOR.md section 8 question 4). hexdbg-always/net10.0 answers the program's DivideByZeroException as a throw -- success, \"'nums.Select(n => 10 / (n - n)).First()' threw an exception of type 'System.DivideByZeroException'\", type the exception's, failedEvaluation -- the body's throw raised where the delegate is invoked (cil::Memory::delegate_threw); .NET 10 raises the same (a scratch program, 2026-10-26), and sharpdbg names the same exception. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: a refusal, so no body and no hint; the recorded lambda-parse gap). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.nums.Select(n => 10 / (n - n)).First().type",
-      "right": "'System.DivideByZeroException'",
-      "verdict": "gap"
-    },
     "6d9101ae919b3a29": {
       "left": "'error: 0xADDR'",
       "note": "hexdbg-always/net10.0 (funcEval always), as under onRequest: Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. hexdbg refuses the three int? rows at binding: 'The type arguments for method Enumerable.Take/Where cannot be inferred from the usage' -- C# infers TSource = int? from an int?[] (12.6.3) and the binder does not, a type-inference defect over a Nullable<T> element, not this increment's. netcoredbg fails too (a bare HRESULT for Take, its lambda parse for Where). sharpdbg answers 12, 8 and null. gap on hexdbg (and on netcoredbg).",
@@ -6438,14 +6438,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Find(p => p.Age > 100).result",
       "right": "'null'",
-      "verdict": "gap"
-    },
-    "73a952cdee406ffc": {
-      "left": "<absent>",
-      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().type",
-      "right": "'System.InvalidOperationException'",
       "verdict": "gap"
     },
     "73cdf1d3f84a8349": {
@@ -7486,6 +7478,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Max().message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "86c5d3dc2bce8709": {
+      "left": "<absent>",
+      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'int' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Max().type",
+      "right": "'int {System.InvalidOperationException}'",
       "verdict": "gap"
     },
     "86fcb0832c814a5a": {
@@ -10656,6 +10656,14 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "c235c63968a375f0": {
+      "left": "<absent>",
+      "note": "nums.Select(n => 10 / (n - n)).First(), added 2026-10-26 for a lambda whose body throws (EVALUATOR.md section 8 question 4). hexdbg-always/net10.0 answers the program's DivideByZeroException as a throw -- success, \"'nums.Select(n => 10 / (n - n)).First()' threw an exception of type 'System.DivideByZeroException'\", type the exception's, failedEvaluation -- the body's throw raised where the delegate is invoked (cil::Memory::delegate_threw); .NET 10 raises the same (a scratch program, 2026-10-26), and sharpdbg names the same exception. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: a refusal, so no body and no hint; the recorded lambda-parse gap). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'int' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => 10 / (n - n)).First().type",
+      "right": "'int {System.DivideByZeroException}'",
+      "verdict": "gap"
+    },
     "c241b28ef2af15a3": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always): Enumerable.Sum/Max/Min/Average first ask the iterator the previous operator built `source.GetType() == typeof(T[])` (TryGetSpan). GetType() on an object only this evaluation has is now answered in the interpreter as the type it built the object as (JitIntrinsic::BuiltType), compared by identity with typeof; nothing is made in the program for it. Past it the operator enumerates the iterator and runs its own IL; Max/Min reach static abstract interface members (IMinMaxCalc<T>.Compare, INumberBase<double>.IsNaN, IAdditionOperators<decimal>.op_Addition), now matched to their implicit static implementations. Each answer is the program's local, sharpdbg's value and the .NET 10 runtime's. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. Here the decimal operators over prices.Skip(1): 12.25, 10, 6.125. netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for a LINQ operator with no lambda over an ARRAY local (prices.Skip(1), maybes.Take(3)), where over the List nums it hands back a TargetParameterCountException object (the recorded class): an extension call on an array fails inside its func-eval path for a reason the HRESULT does not say. gap on netcoredbg.",
@@ -12616,14 +12624,6 @@
       "right": "'Linq.Person'",
       "verdict": "gap"
     },
-    "e89ab7b2f8092f0a": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.trips.ConvertAll(t => t.Next.Next).Count.type",
-      "right": "'System.NullReferenceException'",
-      "verdict": "gap"
-    },
     "e8b7c634355d7041": {
       "left": "\"error CS1525: Invalid expression term '>'\\n\"",
       "note": "netcoredbg refuses a C# 9 relational pattern ('is > 10') at parse time with CS1525 'Invalid expression term >'; the answering arm gives 1, the runtime's (the pattern's constant converted to the operand's decimal type, C# 11.2.2). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
@@ -13392,14 +13392,6 @@
       "right": "''",
       "verdict": "expected"
     },
-    "f675cc5930814a8e": {
-      "left": "<absent>",
-      "note": "Max/Min/Average over an empty sequence the interpretation built (nums.Where(n => n > 100)): the program throws InvalidOperationException (\"Sequence contains no elements\", the corpus's emptyMax), and hexdbg-always answers that throw in vsdbg's shape (EVALUATOR.md section 8 question 4; the GetType-on-built-objects work reached it, the throw work shapes it, both merged 2026-10-26). netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 100).Average().type",
-      "right": "'System.InvalidOperationException'",
-      "verdict": "gap"
-    },
     "f682e1b4df00f888": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows added 2026-10-26 for Sum/Max/Min/Average over an iterator (EVALUATOR.md section 8, the LINQ intermediates entry: Object.GetType() on an object the interpretation built, decided by the user 2026-10-25), over int, long (bigs), double (ratios), decimal (prices) and int? (maybes) sources and an empty sequence; every expected value is a local the corpus program computes (whereSum, selectMax, bigsSum, ratiosMax, pricesAverage, emptyMax, ...) and was checked on the .NET 10 runtime with a scratch copy of the corpus types. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk throws SyntaxKindNotImplementedException; the user is handed a .NET exception type name. sharpdbg answers each with the program's value, the empty sequence's Max/Average with 'error: Evaluation threw System.InvalidOperationException' (the program's own throw, emptyMax), and maybes.Where(m => m > 100).Max() with null (maybesNoneMax). gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS.",
@@ -13662,6 +13654,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).result",
       "right": "'2'",
+      "verdict": "gap"
+    },
+    "fc54fb5a251b72c4": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'Linq.Trip' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Next.Next).Last().type",
+      "right": "'Linq.Trip {System.NullReferenceException}'",
       "verdict": "gap"
     },
     "fc927d1b0843d534": {

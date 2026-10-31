@@ -64,6 +64,14 @@
       "right": "'long'",
       "verdict": "gap"
     },
+    "0788e3a1ddce4568": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'int' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.type",
+      "right": "'int {System.InvalidOperationException}'",
+      "verdict": "gap"
+    },
     "0800565ec22ae61b": {
       "left": "4 members; only here: System.Runtime.CompilerServices.ITuple.Item",
       "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
@@ -270,14 +278,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.(someInt + 1).Value.result",
       "right": "'8'",
-      "verdict": "gap"
-    },
-    "1f60eda119057035": {
-      "left": "<absent>",
-      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.noneInt.Value.type",
-      "right": "'System.InvalidOperationException'",
       "verdict": "gap"
     },
     "20096ca90871849e": {
@@ -1024,6 +1024,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "71687e601817c885": {
+      "left": "<absent>",
+      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg. Re-opened 2026-10-31 by the throw-type walk's gaps closing (hexdbg/EVALUATOR.md section 8 question 4, 'The walk's gaps, closed 2026-10-31'): hexdbg's type now reads Visual Studio's declared {thrown}, the declared type 'int' being C#'s static type of the expression worked out from declarations (the .NET 10 compiler's typeof over the same declarations, a scratch program, 2026-10-31); the throw itself is unchanged, and netcoredbg still cannot evaluate the row. Same cause, same verdict.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.noneInt.Value.type",
+      "right": "'int {System.InvalidOperationException}'",
+      "verdict": "gap"
+    },
     "726d2b8a4107492d": {
       "left": "\"error: The name 'named.Name' does not exist in the current context\"",
       "note": "Both arms fail to resolve a named tuple element: the names live in the TupleElementNames custom debug information, which neither reads (sharpdbg does). netcoredbg says the name does not exist; hexdbg names the ValueTuple type and says properties are not evaluated, which is the wrong reason. Gap on both; re-opens when hexdbg resolves tuple names.",
@@ -1070,14 +1078,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.(object)someInt.type",
       "right": "'int'",
-      "verdict": "gap"
-    },
-    "7852b0b3f0706db3": {
-      "left": "<absent>",
-      "note": "noneInt.Value, added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): hexdbg read the value field and answered 0; the .NET 10 runtime's get_Value throws InvalidOperationException ('Nullable object must have a value.'), and hexdbg now answers that throw (failedEvaluation, type the exception's), as sharpdbg does ('error: Evaluation threw System.InvalidOperationException'). netcoredbg cannot evaluate Nullable<T>'s members ('does not exist in the current context', the ROADMAP 4B finding). Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.noneInt.Value.type",
-      "right": "'System.InvalidOperationException'",
       "verdict": "gap"
     },
     "78847a8d66f8b067": {
