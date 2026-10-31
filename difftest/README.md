@@ -5091,6 +5091,8 @@ each claimed exactly once by `triage_coverage.py`).
     `<>3__start`) where netcoredbg hides every field whose name begins with `<` by design
     (`IsSynthesizedLocalName` in its evaluator). Recorded `gap` on hexdbg, not blessed, and
     raised rather than decided: Visual Studio's answer was not checked (vsdbg's EULA).
+    **Decided 2026-10-31 (hide, as netcoredbg does) and built**: see "The compiler's own
+    fields" below; the two entries are pruned.
   - The rest are the classes every scenario records (breakpoint wording and resolution,
     frame names, sharpdbg's missing paging hints, collection views).
 
@@ -5241,6 +5243,98 @@ prune (`--stale` on `linq`: 114 of 1735 entries, most from earlier reorders). Ru
 day, green with nothing to triage: `collections`, `views`, `comparer`, `gates`, `usings`,
 `generics`, `basics`, `members`, `enumerators`, `nc-evalarraysindexers`, `nc-extensionmethods`,
 `nc-evaluate`, `nc-generic`.
+
+### The compiler's own fields (2026-10-31, linux-x64)
+
+The user's decision (e) of 2026-10-31: **hide an expansion's compiler-generated `<`-named
+fields, as netcoredbg does**. The question `enumerators` raised (above, "The binder's
+follow-ups"), measured first on all three references and then built.
+
+**What each does**, read from source and measured on a new corpus, `Generated` (an instance
+iterator with a hoisted local, a closure over a parameter, an outer scope's local and `this`,
+a capture-free lambda, an anonymous type, a positional record, auto-properties, a primary
+constructor's captured parameter, a fixed buffer, and a struct a getter makes), through a
+throwaway scenario at depth 3, not committed:
+
+- **netcoredbg** (`InternalWalkMembers`, src/debugger/evaluator.cpp): skips every field whose
+  name begins with `<` or `CS$<` (`IsSynthesizedLocalName`), static or not, and lists
+  properties through their getters. The same walk serves its evaluator's member lookup
+  (`FollowFields`), so a hidden field cannot be reached by name either. The iterator expands
+  to `limit` and the two explicit `Current`s; the closure's display class to `offset` alone;
+  the lambda cache `<>c` is not expandable.
+- **sharpdbg** (`AddFields`, ManagedDebugger_VariableInfo.cs; its `IsCompilerGeneratedFieldName`
+  is netcoredbg's test, credited): Roslyn's `GeneratedNameParser` classifies the name; a
+  hoisted local `<i>5__1` is shown as `i` **on any object's expansion**, every other generated
+  kind is hidden. Its iterator shows `limit`, **`i`** and the two `Current`s (under a `Raw
+  View` node); the display class `offset`.
+- **Visual Studio**, from Roslyn's result provider (MIT source, `TypeHelpers.cs` and
+  `CSharpResultProvider.TryGetGeneratedMemberDisplay` at `main`; not vsdbg): hides every member
+  whose name begins with `<` or contains a `$` (`GeneratedMetadataNames.IsCompilerGenerated`),
+  except a primary constructor's `<seed>P`, displayed as `seed`; all of them are shown in
+  the raw view (`, raw`). Read, not run.
+
+**What hexdbg does now** (`browsable::is_generated_name`, netcoredbg's test verbatim, read by
+`browsable::for_field` as `Never`, so every field walk and the `namedVariables` count agree;
+a struct copy's expansion filters the same names). Per edge case:
+
+- **An iterator or async state machine expanded as a value**: its parameters (`limit`) and its
+  `Current` properties; not `<>1__state`, `<>2__current`, `<>l__initialThreadId`,
+  `<>3__limit`, `<>4__this` or the hoisted `<i>5__1`. Exactly netcoredbg's set.
+- **A closure's display class** (a delegate's `_target`/`Target`): the captured locals of the
+  lambda's own scope (`offset`); not `<>4__this` and not `CS$<>8__locals1`, the link to the
+  enclosing scope's display class. netcoredbg's and sharpdbg's set.
+- **The lambda cache `<>c`**: its statics are `<>9` and the cached delegates; nothing is left,
+  so it is no longer expandable (it offered a `Static members` node). netcoredbg's answer.
+- **Auto-property backing fields `<X>k__BackingField`, records' positional members**: still
+  shown, as the property `X`, read from the field (no getter). netcoredbg shows the same row
+  by running the getter. Unchanged.
+- **Anonymous types**: unchanged; the compiler already marks `<Name>i__Field`
+  `[DebuggerBrowsable(Never)]`, and the properties `Name`, `Count` are listed. All three agree.
+- **A record's `EqualityContract`**: a property, not a `<`-named field, so not this rule's;
+  hexdbg still lists it after the fields, answered `<unavailable>` (a `System.Type` is not
+  rendered), where both oracles list it first and expand the `RuntimeType`. Unchanged.
+- **A primary constructor's `<seed>P`**: already hidden by the compiler's `Never` on a live
+  object (all three arms; "The auto-property trap" above); now also hidden on a **struct copy**,
+  which listed it. Visual Studio would show it as `seed` (above).
+- **A fixed buffer**: the field is the user's `Data`; only its *type* is
+  `<Data>e__FixedBuffer`. Shown, with its `FixedElementField`. All three agree.
+- **Inside the method's own frame** -- an iterator's or async method's `MoveNext`, a lambda's
+  body -- nothing changes: `frames.rs` reads the raw fields and shows `<>4__this` as `this`, a
+  hoisted local by its own name (scoped by the PDB), a display class's captures (outer scopes'
+  included) as locals.
+- **The evaluator**: a `<`-name is not a C# identifier and hexdbg's lexer does not take one, so
+  nothing could be typed to reach a hidden field before or after; getters that read one
+  (`Current` reading `<>2__current`, `anonymous.Name`, `seeded.Doubled`) work as before.
+- **A collection's `Raw View`**: the same walk, so the same rule. CoreLib's collections have
+  no `<`-named fields but auto-property backing fields, which stay.
+
+**What this loses, recorded rather than worked around**, since the decision was "as netcoredbg
+does": an iterator or state machine looked at from *outside* its method no longer shows how far
+it has got (`<>1__state`), its hoisted locals (sharpdbg shows them as `i`; netcoredbg and VS do
+not) or the object it belongs to (`<>4__this`); a display class looked at through a delegate no
+longer reaches the enclosing scope's captures (`step`) or the captured `this` behind
+`CS$<>8__locals1` and `<>4__this` (none of the three references shows them). Each is visible
+from inside the method's own frame. Visual Studio keeps all of it reachable through `, raw`;
+hexdbg has no raw specifier for an object, so here they are not reachable at all.
+
+`hexdbg/crates/engine/tests/generated_names.rs`: five tests on `Generated`, three of which fail
+with the rule off (the iterator's nine rows, the display class's `CS$<>8__locals1`, the copy's
+`<factor>P`); two guard what must stay. `browsable.rs` has a unit test of the name test.
+
+**Triage.** The divergence is gone where it was recorded: `enumerators`' two `gap` entries on
+the iterator's `namedVariables` (hexdbg 7, netcoredbg 3) under both hexdbg pairings no longer
+match and are pruned. The rule is platform-independent (a name test on metadata), so they are
+stale on every platform. In `nc-evaluate`, hexdbg's `_target`/`Target` rows for `lambda2` (a
+capture-free lambda, `Program.<>c`) offered `namedVariables: 1`, a `Static members` node of
+`<>9` and the cached delegates, where netcoredbg offered none; those entries were judged `gap
+on netcoredbg` ("the value is expandable and it does not say so"), a judgement this change
+shows to have been about bookkeeping. hexdbg agrees with netcoredbg now and the fifteen
+entries are pruned: `_target.namedVariables` at stops 9-13 under both hexdbg pairings (ten) and
+`Target.namedVariables` at stops 9-13 under the always pairing (five; under onRequest that row
+is offered lazily and carries no hint). The same rows' `value` and `type` entries are another
+cause (the `nint` initializer) and stay. `lambda1`'s display class (`DisplayClass11_0`, one
+captured local) is unchanged. No platform file (`adjudications/platform/`) has an entry on any
+of these paths. Every other scenario of the whole-suite run is unmoved by the change.
 
 ## Reported upstream
 

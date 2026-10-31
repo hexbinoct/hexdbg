@@ -275,6 +275,15 @@ impl std::fmt::Debug for StructCopy {
 }
 
 impl StructCopy {
+    /// The fields its expansion lists: all but those the compiler named for itself
+    /// (`browsable::is_generated_name`), as a live struct's expansion leaves them out. An
+    /// auto-property's backing field is already under its property's name here. The hidden
+    /// ones stay in `fields`: a getter run against the copy, or a member read of it, still
+    /// reaches them.
+    pub fn shown_fields(&self) -> impl Iterator<Item = &(String, CopyField)> {
+        self.fields.iter().filter(|(name, _)| !browsable::is_generated_name(name))
+    }
+
     /// How the copy is shown: its type in braces, as any struct with no presentation is.
     pub fn text(&self) -> String {
         self.display.clone().unwrap_or_else(|| format!("{{{}}}", self.type_name))
@@ -351,7 +360,7 @@ pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &
         }
         return Variable { name, value: text, type_name: copy.type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None };
     }
-    let count =copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
+    let count = copy.shown_fields().count() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
     let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
     let named = (count > 0).then_some(count as u32);
     Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
@@ -385,8 +394,7 @@ fn copy_properties(copy: &StructCopy, modules: &Modules) -> Vec<crate::eval::get
 /// has it recorded for the replay (`always`) or is offered by name (`onRequest`).
 pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Vec<Variable> {
     let mut out: Vec<Variable> = copy
-        .fields
-        .iter()
+        .shown_fields()
         .map(|(name, field)| {
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             match field {
@@ -3014,6 +3022,10 @@ pub fn class_has_accessor(class: &ComPtr<ICorDebugClass>, name: &str, modules: &
 }
 
 /// Every instance field of an object value, base classes included, with its value handle.
+/// The compiler's own fields are included, under their raw names (an auto-property's
+/// backing field under its property's): `frames.rs` reads a state machine's and a display
+/// class's this way, to present `<>4__this` as `this` and a hoisted `<i>5__1` as `i`. The
+/// variables tree's expansion of an object is `object_children`, which hides them.
 pub fn instance_fields(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<Vec<(String, ComPtr<ICorDebugValue>)>> {
     let peeled = peel(v)?;
     if peeled.is_null {
