@@ -104,14 +104,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "3973982d98df4f19": {
-      "left": "3",
-      "note": "A compiler-generated iterator's fields (scenario added 2026-10-26; read at depth 2 on a throwaway copy of the scenario). hexdbg lists all seven of <Counter>d__1's members: the fields <>1__state 1, <>2__current 7, <>l__initialThreadId, start 7, <>3__start 7, and the two explicit Current properties (7, 7). netcoredbg lists three: it hides every field whose name begins with '<' by design (src/debugger/evaluator.cpp, IsSynthesizedLocalName: 'Prevent access to internal compiler added fields (without visible name)... hidden from user/ide'), keeping start and the two Current properties (and renders the non-generic IEnumerator.Current box as '{int}'). sharpdbg shows a 'Raw View' and a 'Results' node. hexdbg hides only an auto-property's backing field (renamed to its property); whether Roslyn's other generated names should be hidden is a presentation decision not taken here, and Visual Studio's own answer was not checked (vsdbg's EULA). Recorded as gap on hexdbg, not blessed: a reader of the expansion sees the lowering's bookkeeping.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:iterator].namedVariables",
-      "right": "7",
-      "verdict": "gap"
-    },
     "3d2c6fb57c52cb9d": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -174,14 +166,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:list].value",
       "right": "'Count = 2'",
-      "verdict": "gap"
-    },
-    "6d5064189b2a6297": {
-      "left": "3",
-      "note": "A compiler-generated iterator's fields (scenario added 2026-10-26; read at depth 2 on a throwaway copy of the scenario). hexdbg lists all seven of <Counter>d__1's members: the fields <>1__state 1, <>2__current 7, <>l__initialThreadId, start 7, <>3__start 7, and the two explicit Current properties (7, 7). netcoredbg lists three: it hides every field whose name begins with '<' by design (src/debugger/evaluator.cpp, IsSynthesizedLocalName: 'Prevent access to internal compiler added fields (without visible name)... hidden from user/ide'), keeping start and the two Current properties (and renders the non-generic IEnumerator.Current box as '{int}'). sharpdbg shows a 'Raw View' and a 'Results' node. hexdbg hides only an auto-property's backing field (renamed to its property); whether Roslyn's other generated names should be hidden is a presentation decision not taken here, and Visual Studio's own answer was not checked (vsdbg's EULA). Recorded as gap on hexdbg, not blessed: a reader of the expansion sees the lowering's bookkeeping.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:iterator].namedVariables",
-      "right": "7",
       "verdict": "gap"
     },
     "6fde564a5a5d24dc": {
