@@ -43,6 +43,18 @@ pub const CORDBG_E_CANT_SETIP_INTO_OR_OUT_OF_FILTER: Hresult = 0x8013_131Cu32 as
 pub const CORDBG_E_CANT_SET_IP_OUT_OF_FINALLY_ON_WIN64: Hresult = 0x8013_131Eu32 as i32;
 pub const CORDBG_E_CANT_SET_IP_OUT_OF_CATCH_ON_WIN64: Hresult = 0x8013_131Fu32 as i32;
 pub const CORDBG_E_SET_IP_NOT_ALLOWED_ON_EXCEPTION: Hresult = 0x8013_1333u32 as i32;
+// What starting a session can fail with (corerror.xml at the runtime pin). `CORDBG_E_TIMEOUT`
+// ("a wait timed out, likely an indication of deadlock") is, on Unix, the transport's
+// `WaitForSessionToOpen(10000)` giving up: in `DbgTransportPipeline::DebugActiveProcess`, in
+// `BuildPlatformSpecificDataTarget` and in `NewEventChannelForThisPlatform`
+// (`debug/di/dbgtransportpipeline.cpp`, `shimremotedatatarget.cpp`, `remoteeventchannel.cpp`,
+// v10.0.13). Measured causes: a debuggee whose runtime has not made its debugger transport
+// yet (one paused for a diagnostics client, `launch::paused_at_startup`), and two sessions
+// starting at once in one process (`launch.rs`, `StartGate`).
+pub const CORDBG_E_TIMEOUT: Hresult = 0x8013_1C08u32 as i32;
+pub const CORDBG_E_DEBUGGER_ALREADY_ATTACHED: Hresult = 0x8013_132Eu32 as i32;
+pub const CORDBG_E_INCOMPATIBLE_PROTOCOL: Hresult = 0x8013_134Bu32 as i32;
+pub const CORDBG_E_DEBUG_COMPONENT_MISSING: Hresult = 0x8013_1C3Cu32 as i32;
 
 #[repr(C)]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -110,6 +122,10 @@ pub fn hresult_name(hr: Hresult) -> Option<&'static str> {
         CORDBG_E_CANT_SET_IP_OUT_OF_FINALLY_ON_WIN64 => "CORDBG_E_CANT_SET_IP_OUT_OF_FINALLY_ON_WIN64",
         CORDBG_E_CANT_SET_IP_OUT_OF_CATCH_ON_WIN64 => "CORDBG_E_CANT_SET_IP_OUT_OF_CATCH_ON_WIN64",
         CORDBG_E_SET_IP_NOT_ALLOWED_ON_EXCEPTION => "CORDBG_E_SET_IP_NOT_ALLOWED_ON_EXCEPTION",
+        CORDBG_E_TIMEOUT => "CORDBG_E_TIMEOUT",
+        CORDBG_E_DEBUGGER_ALREADY_ATTACHED => "CORDBG_E_DEBUGGER_ALREADY_ATTACHED",
+        CORDBG_E_INCOMPATIBLE_PROTOCOL => "CORDBG_E_INCOMPATIBLE_PROTOCOL",
+        CORDBG_E_DEBUG_COMPONENT_MISSING => "CORDBG_E_DEBUG_COMPONENT_MISSING",
         _ => return None,
     })
 }
@@ -310,4 +326,18 @@ macro_rules! com_get {
             Err(e) => Err(e),
         }
     }};
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_start_failure_is_named() {
+        let e = ComError { hr: 0x8013_1C08u32 as i32, what: "DebugActiveProcess" };
+        assert_eq!(e.to_string(), "DebugActiveProcess failed: CORDBG_E_TIMEOUT (0x80131C08)");
+        assert_eq!(hresult_name(0x8013_132Eu32 as i32), Some("CORDBG_E_DEBUGGER_ALREADY_ATTACHED"));
+        assert_eq!(hresult_name(0x8013_134Bu32 as i32), Some("CORDBG_E_INCOMPATIBLE_PROTOCOL"));
+        assert_eq!(hresult_name(0x8013_1C3Cu32 as i32), Some("CORDBG_E_DEBUG_COMPONENT_MISSING"));
+    }
 }

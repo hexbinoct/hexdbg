@@ -23,6 +23,11 @@ const WAIT: Duration = Duration::from_secs(60);
 /// 2026-09-25). This file's two tests launched together, unserialised, and under load one
 /// launch failed in `DebugActiveProcess` (HRESULT 0x80131C08) -- 1 run in 8 of this file
 /// alone beside four busy loops, 2026-10-26 -- or timed out waiting for the runtime to start.
+/// 0x80131C08 is `CORDBG_E_TIMEOUT`: the Unix transport's `WaitForSessionToOpen(10000)`
+/// giving up. Explained 2026-10-31: two sessions starting at once in one process each
+/// replace mscordbi's process-wide transport list, and an attach then opens a second
+/// connection the debuggee refuses (`engine/src/launch.rs`, `StartGate`, which now keeps
+/// starts one at a time). The serialisation here is kept: it is not yet shown unnecessary.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
