@@ -134,8 +134,16 @@ unsafe extern "system" fn startup_callback(cordb: *mut c_void, parameter: *mut c
 /// So a session holds this from before its ICorDebug is made until its first callback is
 /// dispatched (by then all three reads are done), and a failed start releases it. A start
 /// whose first callback never comes holds it for [`START_LIMIT`] at most; the next start then
-/// goes ahead. Not covered: the children watcher's registrations (`children.rs`), whose
-/// dbgshim callback also makes an ICorDebug, at a time the child chooses.
+/// goes ahead.
+///
+/// The children watcher's registrations (`children.rs`) do not take the gate: they cannot
+/// (dbgshim answers them at a moment the child chooses, and the gate would be held from the
+/// registration to an announcement that may never come), and they need not, because they make
+/// no ICorDebug: their library provider refuses mscordbi, so dbgshim never loads it for them
+/// (`DbgShim::register_for_runtime_announcement`). Before that they did, and an announcement
+/// inside a session's start broke it every time (`tests/children.rs`
+/// `a_childs_announcement_inside_a_starting_session_does_not_break_it`). Anything else in this
+/// process that loads mscordbi must go through the gate too.
 struct StartGate {
     /// The holder's ticket number and since when, if any; the next number to hand out.
     held: Mutex<(Option<(u64, Instant)>, u64)>,

@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use libloading::{Library, Symbol};
 
-use crate::com::{check, ComError, ComPtr, Hresult, Result, E_FAIL};
+use crate::com::{check, ComError, ComPtr, Guid, Hresult, IUnknownVtbl, Result, E_FAIL, E_NOINTERFACE, E_NOTIMPL, E_POINTER, IID_IUNKNOWN, S_OK};
 use crate::wide::{from_wide, to_wide};
 use crate::ICorDebug;
 
@@ -70,6 +70,97 @@ type RegisterForRuntimeStartupFn = unsafe extern "system" fn(
 
 type UnregisterForRuntimeStartupFn =
     unsafe extern "system" fn(pUnregisterToken: *mut c_void) -> Hresult;
+
+type RegisterForRuntimeStartup3Fn = unsafe extern "system" fn(
+    dwProcessId: u32,
+    lpApplicationGroupId: *const u16,
+    pLibraryProvider: *mut c_void,
+    pfnCallback: StartupCallbackFn,
+    parameter: *mut c_void,
+    ppUnregisterToken: *mut *mut c_void,
+) -> Hresult;
+
+/// `CORDBG_E_LIBRARY_PROVIDER_ERROR`: what dbgshim's startup callback is given when the
+/// library provider refused ([`DbgShim::register_for_runtime_announcement`]).
+pub const CORDBG_E_LIBRARY_PROVIDER_ERROR: Hresult = 0x8013_1C43u32 as i32;
+
+/// `ICLRDebuggingLibraryProvider3` (`metahost.idl`), `{DE3AAB18-46A0-48B4-BF0D-2C336E69EA1B}`.
+const IID_ICLR_DEBUGGING_LIBRARY_PROVIDER3: Guid =
+    Guid::new(0xDE3A_AB18, 0x46A0, 0x48B4, [0xBF, 0x0D, 0x2C, 0x33, 0x6E, 0x69, 0xEA, 0x1B]);
+
+/// `ICLRDebuggingLibraryProvider3`'s vtable: IUnknown, `ProvideWindowsLibrary`,
+/// `ProvideUnixLibrary`.
+#[repr(C)]
+struct LibraryProvider3Vtbl {
+    base: IUnknownVtbl,
+    provide_windows_library: unsafe extern "system" fn(
+        this: *mut c_void,
+        pwszFileName: *const u16,
+        pwszRuntimeModule: *const u16,
+        indexType: i32,
+        dwTimestamp: u32,
+        dwSizeOfImage: u32,
+        ppResolvedModulePath: *mut *mut u16,
+    ) -> Hresult,
+    provide_unix_library: unsafe extern "system" fn(
+        this: *mut c_void,
+        pwszFileName: *const u16,
+        pwszRuntimeModule: *const u16,
+        indexType: i32,
+        pbBuildId: *const u8,
+        iBuildIdSize: i32,
+        ppResolvedModulePath: *mut *mut u16,
+    ) -> Hresult,
+}
+
+/// A library provider that provides nothing: a static object, so its reference count is a
+/// constant and it is never freed.
+#[repr(C)]
+struct NoLibraries {
+    vtbl: &'static LibraryProvider3Vtbl,
+}
+
+// One immutable vtable pointer; dbgshim's threads only read it.
+unsafe impl Sync for NoLibraries {}
+
+static NO_LIBRARIES: NoLibraries = NoLibraries { vtbl: &NO_LIBRARIES_VTBL };
+
+static NO_LIBRARIES_VTBL: LibraryProvider3Vtbl = LibraryProvider3Vtbl {
+    base: IUnknownVtbl { query_interface: no_libraries_qi, add_ref: no_libraries_ref, release: no_libraries_ref },
+    provide_windows_library: no_windows_library,
+    provide_unix_library: no_unix_library,
+};
+
+unsafe extern "system" fn no_libraries_qi(this: *mut c_void, iid: *const Guid, out: *mut *mut c_void) -> Hresult {
+    if iid.is_null() || out.is_null() {
+        return E_POINTER;
+    }
+    if *iid == IID_IUNKNOWN || *iid == IID_ICLR_DEBUGGING_LIBRARY_PROVIDER3 {
+        *out = this;
+        S_OK
+    } else {
+        *out = std::ptr::null_mut();
+        E_NOINTERFACE
+    }
+}
+
+unsafe extern "system" fn no_libraries_ref(_this: *mut c_void) -> u32 {
+    1
+}
+
+unsafe extern "system" fn no_windows_library(_: *mut c_void, _: *const u16, _: *const u16, _: i32, _: u32, _: u32, out: *mut *mut u16) -> Hresult {
+    if !out.is_null() {
+        *out = std::ptr::null_mut();
+    }
+    E_NOTIMPL
+}
+
+unsafe extern "system" fn no_unix_library(_: *mut c_void, _: *const u16, _: *const u16, _: i32, _: *const u8, _: i32, out: *mut *mut u16) -> Hresult {
+    if !out.is_null() {
+        *out = std::ptr::null_mut();
+    }
+    E_NOTIMPL
+}
 
 pub struct DbgShim {
     library: Library,
@@ -186,6 +277,32 @@ impl DbgShim {
         Ok(StartupRegistration { token })
     }
 
+    /// [`register_for_runtime_startup`](Self::register_for_runtime_startup) for a caller that
+    /// wants the announcement and not an ICorDebug: `RegisterForRuntimeStartup3` with a
+    /// library provider that provides nothing ([`NO_LIBRARIES`]). The runtime is held in
+    /// `callback` all the same, but dbgshim never loads mscordbi for it: its startup handler
+    /// asks the provider for mscordbi's path, is refused, and calls `callback(NULL,
+    /// parameter, CORDBG_E_LIBRARY_PROVIDER_ERROR)` instead of `CreateCoreDbg`
+    /// (`RuntimeStartupHelper::InvokeStartupCallback`, diagnostics `src/dbgshim/dbgshim.cpp`,
+    /// v9.0.661903). Why that matters: every `LoadLibrary` of mscordbi runs its `DllMain`
+    /// attach again, which replaces the process-wide transport target a session starting in
+    /// this process may be reading (the engine's `launch.rs`, `StartGate`).
+    ///
+    /// # Safety
+    /// As [`register_for_runtime_startup`](Self::register_for_runtime_startup).
+    pub unsafe fn register_for_runtime_announcement(
+        &self,
+        pid: u32,
+        callback: StartupCallbackFn,
+        parameter: *mut c_void,
+    ) -> Result<StartupRegistration> {
+        let f: Symbol<RegisterForRuntimeStartup3Fn> = self.sym(b"RegisterForRuntimeStartup3\0")?;
+        let mut token = std::ptr::null_mut();
+        let provider = &NO_LIBRARIES as *const NoLibraries as *mut c_void;
+        check(f(pid, std::ptr::null(), provider, callback, parameter, &mut token), "RegisterForRuntimeStartup3")?;
+        Ok(StartupRegistration { token })
+    }
+
     pub fn unregister_for_runtime_startup(&self, registration: StartupRegistration) -> Result<()> {
         unsafe {
             let f: Symbol<UnregisterForRuntimeStartupFn> =
@@ -278,4 +395,34 @@ fn find_file(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
     // Newest version directory first, so a stale package does not shadow a newer one.
     subdirs.sort();
     subdirs.iter().rev().find_map(|d| find_file(d, name, depth - 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The provider answers as `ICLRDebuggingLibraryProvider3` and `IUnknown` only, and
+    /// refuses both libraries with a null path: dbgshim's `ProvideLibraries` then fails
+    /// without falling back to another interface or to the runtime's own directory.
+    #[test]
+    fn the_library_provider_provides_nothing() {
+        let this = &NO_LIBRARIES as *const NoLibraries as *mut c_void;
+        let vt = NO_LIBRARIES.vtbl;
+        unsafe {
+            let mut out = std::ptr::null_mut();
+            assert_eq!((vt.base.query_interface)(this, &IID_ICLR_DEBUGGING_LIBRARY_PROVIDER3, &mut out), S_OK);
+            assert_eq!(out, this);
+            assert_eq!((vt.base.query_interface)(this, &IID_IUNKNOWN, &mut out), S_OK);
+            // ICLRDebuggingLibraryProvider2, {E04E2FF1-DCFD-45D5-BCD1-16FFF2FAF7BA}.
+            let v2 = Guid::new(0xE04E_2FF1, 0xDCFD, 0x45D5, [0xBC, 0xD1, 0x16, 0xFF, 0xF2, 0xFA, 0xF7, 0xBA]);
+            assert_eq!((vt.base.query_interface)(this, &v2, &mut out), E_NOINTERFACE);
+            assert!(out.is_null());
+            let mut path = 1usize as *mut u16;
+            assert!((vt.provide_unix_library)(this, std::ptr::null(), std::ptr::null(), 2, std::ptr::null(), 0, &mut path) < 0);
+            assert!(path.is_null());
+            let mut path = 1usize as *mut u16;
+            assert!((vt.provide_windows_library)(this, std::ptr::null(), std::ptr::null(), 2, 0, 0, &mut path) < 0);
+            assert!(path.is_null());
+        }
+    }
 }

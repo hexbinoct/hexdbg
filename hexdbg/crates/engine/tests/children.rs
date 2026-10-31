@@ -280,3 +280,71 @@ fn a_child_already_running_is_announced_as_found_late() {
     // this process's, and the PAL's reaping takes it.)
     let _ = parent.wait();
 }
+
+/// `kill -<signal> <pid>`.
+fn signal(pid: u32, signal: &str) {
+    let status = Command::new("kill").arg(format!("-{signal}")).arg(pid.to_string()).status().expect("kill");
+    assert!(status.success(), "kill -{signal} {pid}");
+}
+
+/// A child's announcement lands inside another session's start, and that session still
+/// attaches. The announcement comes at a moment the child chooses, on a dbgshim thread
+/// (`children.rs`); a session starting in this process meanwhile reads mscordbi's
+/// process-wide transport target at its `DebugActiveProcess` and again at
+/// `BuildPlatformSpecificDataTarget` (`launch.rs`, `StartGate`). Made to happen every time:
+/// the session attaches to a process stopped with `SIGSTOP`, so its `DebugActiveProcess` has
+/// read the target once and waits for the transport to open; the parent, held at its entry
+/// until then, is let go, and its child announced; then the process is continued.
+///
+/// When the watcher registered with no library provider, dbgshim `LoadLibrary`'d mscordbi
+/// to make an ICorDebug for the announcement, and its `DllMain` replaced the target between
+/// the two reads: the attach failed `CORDBG_E_TIMEOUT` (0x80131C08) 10 s after the continue,
+/// 6 of 6 runs (2026-10-31, linux-x64, .NET 10.0.13, dbgshim 9.0.661903); with the provider
+/// that refuses mscordbi, 6 of 6 pass in about 2 s. (Unforced -- parents launched in a loop
+/// beside two threads of plain launches -- it was 1 announcement in 40.)
+#[cfg(target_os = "linux")]
+#[test]
+fn a_childs_announcement_inside_a_starting_session_does_not_break_it() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
+    // The process the session attaches to: Smoke with `attach` waits for a debugger.
+    let smoke = built_smoke();
+    let dotnet = std::env::var_os("DOTNET_ROOT").map(|r| std::path::PathBuf::from(r).join("dotnet")).filter(|p| p.exists()).unwrap_or_else(|| "dotnet".into());
+    let mut target = Command::new(dotnet).arg(&smoke).arg("attach").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("start Smoke");
+    let target_pid = smoke_running(target.stdout.take().unwrap());
+    assert_eq!(target_pid, target.id());
+
+    // The parent, its children watched, held at its entry: its child is not started yet.
+    let (parent, parent_events) = Engine::start().expect("engine (needs dbgshim)");
+    parent.request(Request::AutoAttachChildren(true)).unwrap();
+    parent.request(Request::Launch(LaunchConfig { stop_at_entry: true, ..parent_config() })).expect("launch the parent");
+    parent.request(Request::ConfigurationDone).unwrap();
+    let _ = wait_stopped(&parent_events, WAIT);
+
+    // The session, attaching to a stopped process: inside `DebugActiveProcess` until the
+    // process runs again.
+    signal(target_pid, "STOP");
+    let attaching = std::thread::spawn(move || {
+        let (engine, events) = Engine::start().expect("engine");
+        let attached = engine.request(Request::Attach { pid: target_pid, just_my_code: true, step_filtering: true, func_eval: FuncEvalOverrides::default() });
+        (engine, events, attached)
+    });
+    std::thread::sleep(Duration::from_millis(1500));
+
+    // The child's announcement, while that session is starting.
+    parent.request(Request::Continue).unwrap();
+    let mut output = String::new();
+    let child = wait_child(&parent_events, &mut output);
+    signal(target_pid, "CONT");
+    let (engine, events, attached) = attaching.join().unwrap();
+    child.abandon();
+    let attached = attached.map(|_| ());
+    if attached.is_ok() {
+        engine.request(Request::ConfigurationDone).unwrap();
+        let _ = common::wait_exit(&events, WAIT);
+    }
+    let (code, _) = parent_exit(&parent_events, &mut output);
+    // (Smoke's status is not this test's to read: the PAL's reaping takes it.)
+    let _ = target.wait();
+    attached.expect("the attach that a child's announcement interrupted");
+    assert_eq!(code, 7, "{output}");
+}
