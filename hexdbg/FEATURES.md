@@ -143,7 +143,8 @@ elements beyond a program array's (`stackalloc`), and `ToList()`/`ToArray()` ove
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast.
 
-An expression that throws -- a null dereference, an index past the end, a division by zero, an
+An expression that throws -- a null dereference, an index past the end, a division by zero,
+`int.MinValue / -1` or `% -1` (the runtime's `OverflowException`, since 2026-10-31), an
 invalid cast, a `switch` with no matching arm, a call that throws, a lambda the expression wrote
 whose body throws (`nums.Select(n => 10 / (n - n)).First()`) or reads through a null
 (`trips.ConvertAll(t => t.Next.Next).Count`, `NullReferenceException`), a type initializer that throws (the
@@ -174,8 +175,8 @@ decided 2026-10-31): the exception the getter built, field for field, or for a n
 dereference, a division by zero, an index past an array's end or an overflow the type's own `new
 T()`, whose message is the runtime's. Limits: under `never`, a watch, a hover or a listing under
 `onRequest`, a breakpoint condition or a logpoint, nothing is made and there is no object to open;
-an invalid cast, `int.MinValue / -1`, a lambda body's throw and the engine's own reads (a member
-through a null, an element past a list's end) have none in any mode; a made exception has no stack
+an invalid cast, a lambda body's throw and the engine's own reads (a member through a null, an
+element past a list's end, `int.MinValue / -1` folded) have none in any mode; a made exception has no stack
 trace (it was never thrown in the program), where Visual Studio's would show the getter's frames.
 
 ## Launching and attaching

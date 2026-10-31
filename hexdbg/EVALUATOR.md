@@ -1202,7 +1202,8 @@ netcoredbg#239.
    refused a null array and threw on a bad index, and division by zero refused while
    `int.MinValue / -1` wrapped silently to `MinValue`. Now: **a dereference of null, a
    division by zero, and `MinValue / -1` are all throws**
-   (`NullReferenceException`, `DivideByZeroException`, `ArithmeticException`), because in
+   (`NullReferenceException`, `DivideByZeroException`, `ArithmeticException` -- since
+   2026-10-31 `OverflowException`, the runtime's own, below), because in
    every one of them the program did the thing and the runtime would have raised. A refusal
    stays what it was: we will not (section 8 question 1's `stfld`) or cannot (an opcode not
    built, a budget) — a statement about this evaluator, never about the program. The one
@@ -1558,11 +1559,11 @@ netcoredbg#239.
      - **Not made, in any mode (recorded gaps):** an `InvalidCastException` the interpreter
        raised (the runtime's text names both types -- "Unable to cast object of type 'X' to
        type 'Y'." -- where `new InvalidCastException()` says "Specified cast is not valid."),
-       an `ArithmeticException` (`int.MinValue / -1`; the runtime raises an
-       `OverflowException` there, a separate question), a lambda body's throw (carried across
+       a lambda body's throw (carried across
        the delegate by its type alone, `cil::LastThrow::Carried`: its message is not known),
        and **the engine's own reads** -- a member, an element or a call's receiver through a
-       null, an element past an array's or a list's end, a division by zero in the fold, a
+       null, an element past an array's or a list's end, a division by zero or a `MinValue /
+       -1` in the fold, a
        walked view's indexer, a failed reference cast, a `switch` with no arm (`Error::thrown`
        outside an interpretation): no interpretation threw them, and building them would mean
        a second mechanism; each still answers the throw with no object to open.
@@ -1583,6 +1584,40 @@ netcoredbg#239.
      under `always`, (b), (f)), `funceval::always_runs_the_initializer_and_reports_one_that_throws`
      ((b), (f)), the types in `basics`, `binder_basics`, `built_chains`, `enumerators`,
      `lifted` and `null_conditional`; unit `error::tests::a_throws_type_is_the_declared_type_then_the_exceptions`.
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): `MinValue / -1` is the runtime's
+   `OverflowException`.** *What the runtime throws* for `int.MinValue / -1`, `int.MinValue % -1`
+   and `long`'s over operands that are not constants: `System.OverflowException` ("Arithmetic
+   operation resulted in an overflow.") for all four, in `checked` and `unchecked` code alike --
+   measured on linux-x64 .NET 10.0.13 (a scratch program, `[NoInlining]` operands) -- and on
+   arm64 the same by the JIT's own code at v10.0.13 (read, not run: `codegenarm64.cpp`'s
+   `genCodeForDivMod` checks a `-1` divisor and a `MinValue` dividend and jumps to
+   `SCK_ARITH_EXCPN`, which `flowgraph.cpp` maps to `CORINFO_HELP_OVERFLOW`, which
+   `jithelpers.h` binds to `ThrowHelpers.ThrowOverflowException`; arm64 has no remainder
+   instruction, so `morph.cpp`'s `fgMorphModToSubMulDiv` rewrites `%` to `a - (a / b) * b` and
+   the `/` carries the check). ECMA III.3.31 names `ArithmeticException`, the base class; the
+   runtime raises the subclass. *What the compiler does with constants:* `int.MinValue / -1` and
+   `-2147483648 / -1` are CS0220 ("The operation overflows at compile time in checked mode"),
+   `unchecked(...)` folds them to `-2147483648`, and `% -1` folds to `0` in either context, never
+   an error (the .NET 10 compiler, 2026-10-31). *What hexdbg does now:* the interpreter's
+   `div`/`rem` raise `OverflowException` (`cil::interp::int_op32`/`int_op64`; they raised
+   ECMA's `ArithmeticException`, and since `OverflowException` is one of the runtime raises
+   whose text is the type's default, an interpretation that throws it now gets the object made
+   in the program under (g)'s rules); the fold's `/` and `%` raise it where the operands are not
+   both constants (`PrimError::IntegerOverflow`; it wrapped silently, `int.MinValue / -1`
+   answering `-2147483648` and `% -1` answering `0`). Two literal constants keep the fold this
+   evaluator takes for every constant, Roslyn's unchecked one (`-2147483648 / -1` is
+   `-2147483648`, the corpus test's `uncheckedConstant` column), so CS0220 is not reported, the
+   recorded divergence for `2147483647 + 1` (`primitive.rs`'s header). **One edge stays open:**
+   the fold reads `int.MinValue`, a `const` field, as a value and not a constant, so
+   `int.MinValue / -1` throws `OverflowException` where the compiler says CS0220 (and
+   `unchecked(...)` folds); making a `const` field a constant operand would reach further than this
+   (§10.2.11's constant conversions decide a mixed operator's type, and every `const` read
+   would start taking them), so it is left to be decided.
+   Tests: `cil` `division_by_zero_and_min_over_minus_one_are_the_programs_exceptions` (`div`,
+   `rem`, 32 and 64 bits), engine `built_chains::min_value_over_minus_one_is_the_runtimes_overflow`
+   (the fold at the root and in a lambda body, the constants, CoreLib's `Math.DivRem` through
+   the interpreter); each fails with the change off.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —

@@ -2161,13 +2161,14 @@ impl DebuggeeMemory<'_> {
     ///   field holds something only the interpretation has: an object it built, a lambda.
     /// - **An exception the interpreter raised in the runtime's place** with the runtime's
     ///   fixed text (a null dereference, a division by zero, an index past an array's end, a
-    ///   checked overflow): the type's parameterless constructor, made in the program, whose
-    ///   message is the runtime's own for that raise (CoreLib 10.0.13, `Strings.resx`:
+    ///   checked overflow, `MinValue / -1`): the type's parameterless constructor, made in the
+    ///   program, whose message is the runtime's own for that raise (CoreLib 10.0.13, `Strings.resx`:
     ///   `Arg_NullReferenceException`, `Arg_DivideByZero`, `Arg_IndexOutOfRangeException`,
     ///   `Arg_OverflowException`). Not for one whose runtime text depends on the values (an
     ///   `InvalidCastException` names both types; the parameterless one says "Specified cast is
-    ///   not valid.") nor `ArithmeticException` (`MinValue / -1`, whose runtime raise is an
-    ///   `OverflowException`): a made object would say something the program would not.
+    ///   not valid."): a made object would say something the program would not. (`MinValue /
+    ///   -1` raised ECMA's `ArithmeticException` until 2026-10-31; it raises the runtime's
+    ///   `OverflowException` now, and is made like the others.)
     /// - **A lambda body's throw**, carried across the delegate by its type alone
     ///   (`cil::LastThrow::Carried`): its message is not known, so nothing is made.
     ///

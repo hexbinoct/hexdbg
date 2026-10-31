@@ -337,6 +337,14 @@ pub enum PrimError {
     DivideByZero,
     /// `System.OverflowException`, which only decimal throws — the integral types wrap.
     Overflow,
+    /// `System.OverflowException` from an integral division with no representable quotient:
+    /// `int.MinValue / -1` and `int.MinValue % -1` (and `long`'s), over operands that are not
+    /// both constants. The runtime raises it in checked and unchecked code alike, on x64 (the
+    /// `idiv` fault, mapped to `OverflowException`) and on arm64 (the JIT's explicit check,
+    /// `SCK_ARITH_EXCPN` -> `CORINFO_HELP_OVERFLOW`, a `%` being morphed to a `/` first): measured
+    /// on linux-x64 .NET 10.0.13 and read in the JIT at v10.0.13 (2026-10-31). Two constants are
+    /// the compiler's fold, unchecked as every constant here is (`-2147483648`, and `0` for `%`).
+    IntegerOverflow,
     /// `System.InvalidOperationException`: a `T?` with no value converted to `T`
     /// (`(int)noneInt`, `m.Value`), the runtime's `Nullable<T>.Value` (2026-10-26).
     NoValue,
@@ -356,7 +364,12 @@ impl PrimError {
             PrimError::NoUnaryOperator { .. } => "CS0023",
             PrimError::NullOperand { .. } => "CS8310",
             PrimError::NoConversion { .. } => "CS0030",
-            PrimError::Lifted | PrimError::DivideByZero | PrimError::Overflow | PrimError::NoValue | PrimError::Unassigned(_) => return None,
+            PrimError::Lifted
+            | PrimError::DivideByZero
+            | PrimError::Overflow
+            | PrimError::IntegerOverflow
+            | PrimError::NoValue
+            | PrimError::Unassigned(_) => return None,
         })
     }
 
@@ -384,6 +397,8 @@ impl PrimError {
             PrimError::Lifted => "the operator is lifted to a nullable type".to_string(),
             PrimError::DivideByZero => "Attempted to divide by zero".to_string(),
             PrimError::Overflow => "Value was either too large or too small for a Decimal".to_string(),
+            // The runtime's own sentence (`SR.Arg_OverflowException`), as the program says it.
+            PrimError::IntegerOverflow => "Arithmetic operation resulted in an overflow.".to_string(),
             // The runtime's own sentence (`SR.InvalidOperation_NoValue`).
             PrimError::NoValue => "Nullable object must have a value.".to_string(),
             PrimError::Unassigned(name) => format!("Use of unassigned local variable '{name}'"),
@@ -396,7 +411,7 @@ impl PrimError {
     pub fn thrown_type(&self) -> Option<&'static str> {
         match self {
             PrimError::DivideByZero => Some("System.DivideByZeroException"),
-            PrimError::Overflow => Some("System.OverflowException"),
+            PrimError::Overflow | PrimError::IntegerOverflow => Some("System.OverflowException"),
             PrimError::NoValue => Some("System.InvalidOperationException"),
             _ => None,
         }
@@ -1032,9 +1047,15 @@ fn arithmetic(op: BinaryOp, text: &'static str, left: &Operand, right: &Operand)
     }
 
     let (a, b, common) = promote(text, left, right)?;
+    // `MinValue / -1` and `MinValue % -1` over operands that are not both constants: the
+    // runtime's OverflowException (`PrimError::IntegerOverflow`); two constants fold unchecked.
+    let folded = left.constant && right.constant;
     Ok(match common {
         CsType::Int => {
             let (x, y) = (int_of(&a), int_of(&b));
+            if matches!(op, BinaryOp::Divide | BinaryOp::Remainder) && x == i32::MIN && y == -1 && !folded {
+                return Err(PrimError::IntegerOverflow);
+            }
             CsValue::Int(match op {
                 BinaryOp::Add => x.wrapping_add(y),
                 BinaryOp::Subtract => x.wrapping_sub(y),
@@ -1075,6 +1096,9 @@ fn arithmetic(op: BinaryOp, text: &'static str, left: &Operand, right: &Operand)
         }
         CsType::Long => {
             let (x, y) = (long_of(&a), long_of(&b));
+            if matches!(op, BinaryOp::Divide | BinaryOp::Remainder) && x == i64::MIN && y == -1 && !folded {
+                return Err(PrimError::IntegerOverflow);
+            }
             CsValue::Long(match op {
                 BinaryOp::Add => x.wrapping_add(y),
                 BinaryOp::Subtract => x.wrapping_sub(y),

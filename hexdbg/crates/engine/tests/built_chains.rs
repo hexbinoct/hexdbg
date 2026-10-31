@@ -361,6 +361,43 @@ fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
     }
 }
 
+/// `MinValue / -1` and `MinValue % -1` (2026-10-31): the runtime raises `OverflowException`
+/// for both, checked or unchecked, at 32 and 64 bits -- measured on linux-x64 .NET 10.0.13 (a
+/// scratch program over non-constant operands), and on arm64 by the JIT's own check
+/// (`SCK_ARITH_EXCPN` -> `CORINFO_HELP_OVERFLOW`, a `%` morphed to a `/` first; JIT source at
+/// v10.0.13). Until then the fold wrapped silently (`int.MinValue / -1` answered
+/// -2147483648 and `% -1` answered 0) and the interpreter raised ECMA's
+/// `ArithmeticException`. Two literal constants are the compiler's fold, which this evaluator
+/// takes unchecked as it takes every constant (`-2147483648 / -1` is -2147483648, the corpus
+/// test's `uncheckedConstant`; Roslyn's checked default is CS0220 for `/`, and `0` for `%`).
+#[test]
+fn min_value_over_minus_one_is_the_runtimes_overflow() {
+    let threw = "System.OverflowException";
+    for mode in ["never", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        // The fold, at the root and in a lambda body over a parameter.
+        for (expression, declared) in [
+            ("int.MinValue / -1", "int"),
+            ("int.MinValue % -1", "int"),
+            ("long.MinValue / -1", "long"),
+            ("long.MinValue % -1L", "long"),
+            ("nums.FindIndex(n => int.MinValue / (n - n - 1) == 0)", "int"),
+            ("nums.FindIndex(n => int.MinValue % (n - n - 1) == 0)", "int"),
+            ("nums.Exists(n => long.MinValue / (n - n - 1) == 0)", "bool"),
+        ] {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+            assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref()), (format!("{declared} {{{threw}}}").as_str(), Some(threw)), "{expression} under {mode}");
+        }
+        // Two constants: folded unchecked, as before.
+        stop.check(mode, &[("-2147483648 / -1", "-2147483648", "int"), ("-2147483648 % -1", "0", "int"), ("-9223372036854775808 / -1L", "-9223372036854775808", "long")]);
+        // The interpreter's `div` and `rem`, in CoreLib's own `Math.DivRem(int, int)`.
+        let v = stop.eval("Math.DivRem(int.MinValue, -1)").unwrap_or_else(|e| panic!("Math.DivRem under {mode} was refused: {e}"));
+        assert_eq!(v.value, format!("'Math.DivRem(int.MinValue, -1)' threw an exception of type '{threw}'"), "{mode}");
+        assert_eq!(v.thrown.as_deref(), Some(threw), "{mode}");
+    }
+}
+
 /// A lambda body that is a member chain **through a null** (2026-10-26, corpus `roamers` and
 /// `trips`, whose second element has no `Home` / `Next`): the program's
 /// `NullReferenceException`, raised where the delegate was invoked (`delegate_threw`), and a
