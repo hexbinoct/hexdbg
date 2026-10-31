@@ -5172,6 +5172,43 @@ entries only:
   Roslyn's CS0029 and CS1662 on sharpdbg (success true, `error: ...`); netcoredbg's parse;
   `gap on netcoredbg`.
 
+**A span over the program's array, and `OrderBy(..)` then an aggregate (2026-10-31).** Two
+decisions of the user's: `MemoryMarshal.GetArrayDataReference` and `Unsafe.Add` answered by the
+interpreter (`wip/spans-2026-10-24/`, ported and taken), and a lambda the expression wrote
+compared with a program delegate answered "not the same object" (question (d)); EVALUATOR.md
+section 8, next to the 2026-09-24 placeholder decision and in the LINQ intermediates entry.
+`linq` gains nine rows, **appended** (the `Spans` class appended to `corpus/Linq` with a module
+initializer, so no breakpoint line moved): `Spans.Empty.Any`/`All`, `Spans.NoInts.Count`,
+`Spans.Some.Count`/`First`, `new int[] { 4, 6 }.Sum()`, `nums.OrderBy(n => n).Sum()`/
+`.ElementAt(2)`/`.Count()`. Triaged from a `--dump` of the live run, one class per cause,
+fingerprinted entries only, then confirmed green live:
+
+- **The lambda parse**, netcoredbg against sharpdbg on the eight new lambda rows (sharpdbg false,
+  true, 0, 2, 8, 25, 5, 5, each the .NET 10.0.13 runtime's), and against the always arm on the
+  rows it now answers -- `nums.Any`/`All`/`Count`/`First` with a lambda (true, true, 3, 5, which
+  stopped at `GetArrayDataReference`), `nums.Where(n => n > 3).Count()` 3, the five `Spans` rows,
+  `nums.OrderBy(n => n).Count()` 5 (which never sorts and answered before): `gap on netcoredbg`.
+- **`new int[] { 4, 6 }.Sum()`**: netcoredbg's `OmittedArraySizeExpression not implemented!`
+  against sharpdbg's and the always arm's 10; `gap on netcoredbg`, per pairing.
+- **The onRequest arm's nine new rows offered** (at `GetMethodTable`, `CurrentManagedThreadId`
+  or `Vector.get_IsHardwareAccelerated`): `expected`, the mode's contract.
+- **`people.FindIndex(p => p.Initial == 'C')` under onRequest** answers 2 with no call
+  (`String.get_Chars` is `Unsafe.Add` moved by zero), where it was offered: `gap on netcoredbg`.
+- **`OrderBy(..).Max()`/`.Sum()`/`.ElementAt(2)` under always**: past the key-selector
+  comparison, refused at `Unsafe.IsAddressLessThan` (`Enumerable.FillIncrementing`), a JIT
+  placeholder nobody has admitted, where sharpdbg answers 9, 25, 5: `gap on hexdbg` (and on
+  netcoredbg).
+- **`toSort.Sort((a, b) => ...)` under always** reaches the comparison and is refused by the
+  catch rule (the program wraps the lambda's division by zero in `InvalidOperationException`,
+  sharpdbg's answer): `gap on hexdbg`.
+
+The entries quoting the walls these rows left (`GetArrayDataReference`, "comparing a lambda
+...", the `String.get_Chars` offer) are stale on this platform and left for a cross-platform
+prune (`--stale` on `linq`: 114 of 1735 entries, most from earlier reorders). Run live the same
+day, green with nothing to triage: `collections`, `views`, `comparer`, `gates`, `usings`,
+`generics`, `basics`, `members`, `enumerators`, `nc-evalarraysindexers`, `nc-extensionmethods`,
+`nc-evaluate`, `nc-generic`.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
