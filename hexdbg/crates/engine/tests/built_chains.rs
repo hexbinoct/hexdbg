@@ -449,6 +449,41 @@ fn a_lambda_body_through_a_null_is_answered_as_a_throw() {
     }
 }
 
+/// An object a lambda's live parameter reaches, compared with `null` (2026-10-31): C#'s
+/// reference equality (§12.12.7), `Linq.Address` and `Linq.Person` declaring no `operator ==`,
+/// so `p.Home != null` guards the `p.Home.City` after it. Until then the fold refused the
+/// object outright ("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated only when
+/// it comes to a C# primitive") and the guard was never reached. The object's leaf now hands
+/// the operator to the binder, as an operator over two locals is; with no operator of the
+/// type's own the comparison is the reference's null check (a class that declares `==` is
+/// `operators.rs`' `testClass == null`, its operator called with the null). Every value is the
+/// program's, from a scratch program on .NET 10.0.13 over the same list (2026-10-31); a
+/// comparison of two non-null objects still keeps the refusal, by the same sentence.
+#[test]
+fn a_lambda_parameter_s_object_compares_with_null() {
+    for mode in ["never", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(
+            mode,
+            &[
+                ("roamers.FindIndex(p => p.Home != null && p.Home.City == \"Lima\")", "-1", "int"),
+                ("roamers.FindIndex(p => p.Home != null && p.Home.City == \"Rome\")", "0", "int"),
+                ("roamers.FindIndex(p => p.Home == null)", "1", "int"),
+                ("roamers.FindIndex(p => null == p.Home)", "1", "int"),
+                ("roamers.Exists(p => p.Home != null && p.Home.City == \"Rome\")", "true", "bool"),
+                ("roamers.FindIndex(p => p != null)", "0", "int"),
+                ("roamers.Exists(p => p == null)", "false", "bool"),
+                ("roamers.FindIndex(p => (p.Home == null ? 1 : 0) == 1)", "1", "int"),
+                // At the frame, a null and a non-null reference the program holds.
+                ("roamers[1].Home == null", "true", "bool"),
+                ("roamers[0].Home != null", "true", "bool"),
+            ],
+        );
+        let err = stop.answer("roamers.FindIndex(p => p.Home == p.Home)").unwrap_err();
+        assert!(err.contains("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated only when it comes to a C# primitive"), "{mode}: {err}");
+    }
+}
+
 /// A lambda whose parameter is a `decimal` reads it as the decimal it is (2026-10-26): the
 /// interpreter holds a decimal element as a struct copy of `System.Decimal`, and the lambda's
 /// binding now reads that copy as the C# primitive a decimal local already is, so `p > 2`

@@ -1692,7 +1692,7 @@ pub(super) fn leaf(expr: &Expr, text: &str, frame: &FrameInfo, modules: &Modules
             arg.type_name
         ))));
     }
-    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &bound };
+    let mut leaves = LambdaLeaves::new(DebuggeeLeaves { text, frame, modules }, &bound, false);
     Some(leaves.leaf(expr))
 }
 

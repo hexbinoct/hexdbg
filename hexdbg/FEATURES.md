@@ -120,7 +120,10 @@ decimal member `s.Price > 10`, its type's own operator in `d > dates[0]`, also i
 (`spots.Select(s => s).First()`, `dates.Select(d => d.AddDays(1))`, the result a read-only copy),
 or a struct the program holds through a class element (`trips.Select(t => t.Start).First()`,
 `t => t.Start.AddDays(1)`, again a read-only copy; nothing written back), a lambda that answers
-null (`trips.Select(t => t.Next.Next).First()`),
+null (`trips.Select(t => t.Next.Next).First()`), an object compared with `null` -- in a lambda
+(`roamers.FindIndex(p => p.Home != null && p.Home.City == "Lima")`) and at the frame -- by
+reference, or by the type's own `operator ==` where it declares one, called with the null as C#
+calls it,
 methods of a number the evaluation computed (`nums.Select(n => n.CompareTo(5)).Sum()`,
 `n.Equals(9)`, `n.GetHashCode()`, `7.CompareTo(5)`, CoreLib's own body interpreted -- a standing
 rule since 2026-10-31), type arguments inferred from an array (`Array.FindIndex(prices, p

@@ -4190,10 +4190,29 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
         };
         return if applies { None } else { Some(Err(op.none_applies(&args))) };
     }
+    // `x == null`, `x != null` with `x` a reference (2026-10-31): the `null` contributes no
+    // operator of its own, so the candidates are the reference's type's (§12.4.5) -- a user
+    // `operator ==` that applies is called with the null, as C# calls it -- and where none
+    // applies, the predefined reference equality (§12.12.7), answered here.
+    let null_compare = match op {
+        Overloadable::Binary(csharp_expr::ast::BinaryOp::Equal | csharp_expr::ast::BinaryOp::NotEqual) => null_comparison(&args, modules),
+        _ => None,
+    };
     let mut user_types: Vec<ComPtr<ICorDebugType>> = Vec::new();
-    for arg in &args {
+    for (i, arg) in args.iter().enumerate() {
+        if let Some(references) = &null_compare {
+            if let Some(ty) = references[i].ty.as_ref().filter(|t| declares_operators(t, modules)) {
+                user_types.push(ty.clone());
+            }
+            continue;
+        }
         if let Some(ty) = operand_type(arg, modules)? {
             user_types.push(ty);
+        }
+    }
+    if user_types.is_empty() {
+        if let Some(references) = &null_compare {
+            return Some(Ok(reference_equality(op, references)));
         }
     }
     // Every operand a C# primitive, though the fold refused the expression: one of them is
@@ -4228,6 +4247,9 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
         }
     }
     if candidates.is_empty() {
+        if let Some(references) = &null_compare {
+            return Some(Ok(reference_equality(op, references)));
+        }
         return predefined(op, args, &lead, source, frame, modules);
     }
 
@@ -4252,6 +4274,69 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
     let row = conversions.swap_remove(best);
     let candidate = &candidates[best];
     Some(run_operator(candidate, args, row, name, &lead, source, frame, modules))
+}
+
+/// An operand of `x == null` as reference equality sees it: whether it is null, and the type
+/// whose operators are asked (none for the `null` literal, which has no type).
+struct NullOperand {
+    null: bool,
+    ty: Option<ComPtr<ICorDebugType>>,
+}
+
+/// Both operands of `==`/`!=` as references, where at least one is null (2026-10-31): the
+/// `null` literal, a typed null of a class (a call's, a `?.`'s), or a reference the program
+/// holds -- null or not, read from its slot, so a boxed value is a reference too and a null
+/// one keeps its slot's type. `None` for anything else -- a value type, a `T?`, two non-null
+/// references (identity is not compared here) -- which keeps the path it had.
+fn null_comparison(args: &[Arg], modules: &Modules) -> Option<Vec<NullOperand>> {
+    let operand = |arg: &Arg| -> Option<NullOperand> {
+        match &arg.value {
+            Carried::Computed(CsValue::Null) => Some(NullOperand { null: true, ty: None }),
+            Carried::Typed { value: None, type_name } if !type_name.ends_with('?') && cs_type(type_name).is_none() => {
+                Some(NullOperand { null: true, ty: named_type_of(type_name, modules) })
+            }
+            Carried::Live(v) => {
+                let et = values::element_type(v).ok()?;
+                if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+                    return None;
+                }
+                let peeled = values::peel(v).ok()?;
+                // A box's operators are not asked: its static type is a reference type
+                // (`object`, an interface), which declares none.
+                let ty = is_reference(&peeled.ty).then_some(peeled.ty);
+                Some(NullOperand { null: peeled.is_null, ty })
+            }
+            _ => None,
+        }
+    };
+    let operands: Vec<NullOperand> = args.iter().map(operand).collect::<Option<_>>()?;
+    operands.iter().any(|o| o.null).then_some(operands)
+}
+
+/// Whether `ty` is a class or struct of the program's own whose user-defined operators are
+/// asked, by [`operand_type`]'s rule: not an enum, `object`, `string`, `Nullable<T>` or a
+/// delegate.
+fn declares_operators(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> bool {
+    let mut et = 0u32;
+    if com_call!(ty, GetType, &mut et).is_err() || (et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE) {
+        return false;
+    }
+    let Ok(class) = com_get!(ty, GetClass => ICorDebugClass) else { return false };
+    let Ok((module, td)) = modules.for_class(&class) else { return false };
+    if values::is_enum(module, td).unwrap_or(true) {
+        return false;
+    }
+    let Ok(full) = module.metadata.type_def_full_name(td) else { return false };
+    let excluded = ["System.Object", "System.String", "System.Nullable`1", "System.Delegate", "System.MulticastDelegate"];
+    !excluded.contains(&full.as_str()) && !base_type_names_of_type(ty, modules).iter().any(|b| b == "System.Delegate" || b == "System.MulticastDelegate")
+}
+
+/// C#'s predefined reference equality (§12.12.7) where one operand is null: equal exactly when
+/// both are.
+fn reference_equality(op: Overloadable, operands: &[NullOperand]) -> Carried {
+    let equal = operands.iter().all(|o| o.null);
+    let not = matches!(op, Overloadable::Binary(csharp_expr::ast::BinaryOp::NotEqual));
+    Carried::Computed(CsValue::Bool(equal != not))
 }
 
 /// The chosen operator, run: each operand converted to its parameter -- by `op_Implicit` in

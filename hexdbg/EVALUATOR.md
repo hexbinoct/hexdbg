@@ -4777,7 +4777,7 @@ netcoredbg#239.
    `never` (`Type.get_TypeHandle`), both outside this family and untouched; `p.Home != null` in a
    lambda over a live parameter ("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated
    only when it comes to a C# primitive"), found while checking the short-circuit fix and not
-   this family's.
+   this family's (**built 2026-10-31**, "An object compared with `null`", below).
 
    *Measured, difftest* (live, linux-x64): `generics` +12 rows and `linq` +11, appended to the
    `evaluate` lists (no corpus change, no breakpoint moved). sharpdbg agrees with every hexdbg
@@ -4803,6 +4803,39 @@ netcoredbg#239.
    row was observed failing on the build before the change it pins (the refusals and the two
    wrong answers quoted above, and `m.HasValue && m.Value.CompareTo(5) > 0` throwing on the
    build with every change but the fold's).
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): an object compared with `null`.**
+   `roamers.FindIndex(p => p.Home != null && p.Home.City == "Lima")` was refused: the fold
+   cannot hold an object, so its leaf for `p.Home` refused it outright and the `!=` was never
+   bound -- and at the frame, any operator with a `null` operand handed the whole expression
+   back (`operand_type` had no rule for the literal), so `testClass == null` was the Phase 1
+   catch-all. C#'s rule (§12.4.5, §12.12.7): the candidate operators are the operand types'
+   own user-defined ones -- the `null` literal contributes none, and converts to any reference
+   type -- and only where none applies the predefined reference equality, which needs both
+   operands references or `null`. Now:
+   - **The binder** (`user_operator`): for `==`/`!=` where both operands are references or
+     null and one is null (`null_comparison`: the literal, a typed null of a class, a
+     reference the program holds read from its slot -- a null one keeps its slot's type, a
+     box asks no operators), the candidates are the references' types' `op_Equality` /
+     `op_Inequality`; one that applies is called with the null, as C# calls it
+     (`TestOperators1`'s `operator ==` reads `d2.data` through it, so `testClass == null`,
+     `testClass != null` and `null == testClass` are the program's NullReferenceException, a
+     scratch program on .NET 10.0.13); with none, reference equality answers -- equal exactly
+     when both are null (`reference_equality`). Two non-null references are not compared
+     (identity is not built) and keep their path.
+   - **The lambda's leaves** (`LambdaLeaves`): a leaf that comes to an object the program
+     holds -- the parameter itself, or a member chain from it -- hands back (`NotPrimitive`)
+     rather than refusing, so the fold offers the operator around it to the binder
+     (`Leaves::operator`), as an operator over two locals is; its refusal sentence is kept and
+     is still the answer where nothing takes the operator (`p => p.Home`, `p.Home == p.Home`).
+     A pattern's leaves keep refusing (`objects: false`).
+   Answers, each the program's (a scratch program over the same `roamers`): `p.Home != null &&
+   p.Home.City == "Lima"` -1, `... "Rome"` 0, `p.Home == null` 1, `null == p.Home` 1,
+   `Exists(p => p.Home != null && p.Home.City == "Rome")` true, `p != null` 0, `Exists(p => p ==
+   null)` false, `(p.Home == null ? 1 : 0) == 1` 1; at the frame `roamers[1].Home == null` true.
+   Tests: `built_chains::a_lambda_parameter_s_object_compares_with_null` (`never`, `always`),
+   `operators::comparisons_parentheses_and_operands` (the three `testClass` spellings, which
+   asserted the catch-all); each fails with the change off.
 
 ## 9. Kick-off checklist, 2026-09-11
 

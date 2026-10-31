@@ -805,6 +805,36 @@ pub(super) struct LambdaArg {
 struct LambdaLeaves<'a> {
     inner: DebuggeeLeaves<'a>,
     bindings: &'a [LambdaArg],
+    /// Whether a leaf that comes to an **object** the program holds -- `p`, `p.Home` -- hands
+    /// back (`NotPrimitive`) rather than refusing (2026-10-31), so that an operator over it is
+    /// offered to the binder as an operator over two locals is ([`Leaves::operator`]): `p.Home
+    /// != null` is reference equality, or the type's own `operator ==` where it declares one.
+    /// The refusal it would have been is kept in `object_refusal`, and is the answer where
+    /// nothing takes the operator. Off for a pattern's leaves, which keep their sentences.
+    objects: bool,
+    object_refusal: Option<String>,
+}
+
+impl<'a> LambdaLeaves<'a> {
+    fn new(inner: DebuggeeLeaves<'a>, bindings: &'a [LambdaArg], objects: bool) -> Self {
+        LambdaLeaves { inner, bindings, objects, object_refusal: None }
+    }
+
+    /// A leaf that came to an object: handed back with its sentence kept where `objects` is
+    /// on, refused with it otherwise.
+    fn object(&mut self, sentence: String) -> FoldResult {
+        if self.objects {
+            self.object_refusal = Some(sentence);
+            return Err(FoldError::NotPrimitive);
+        }
+        Err(FoldError::Leaf(sentence))
+    }
+
+    /// What a fold that handed back is refused as: the object leaf's sentence, where one
+    /// handed it back.
+    fn refusal(&self) -> Option<Error> {
+        self.object_refusal.clone().map(Error::Message)
+    }
 }
 
 impl Leaves for LambdaLeaves<'_> {
@@ -826,12 +856,15 @@ impl Leaves for LambdaLeaves<'_> {
                     }
                     // Never a constant, for `DebuggeeLeaves`' own reason: it came out of a
                     // running program, so no implicit constant conversion applies to it.
+                    let sentence = format!(
+                        "'{name}' is this lambda's parameter and holds a '{}', which is read through its members ({name}.Field) and on its own only as a C# primitive",
+                        arg.type_name
+                    );
                     return match &arg.value {
                         Some(value) => Ok(Operand::live(value.clone())),
-                        None => Err(FoldError::Leaf(format!(
-                            "'{name}' is this lambda's parameter and holds a '{}', which is read through its members ({name}.Field) and on its own only as a C# primitive",
-                            arg.type_name
-                        ))),
+                        // An object the program holds: `p != null` is an operator over it.
+                        None if arg.live.is_some() => self.object(sentence),
+                        None => Err(FoldError::Leaf(sentence)),
                     };
                 }
             }
@@ -922,7 +955,11 @@ impl Leaves for LambdaLeaves<'_> {
         match evaluate_chain_from(live, expr, self.inner.text, frame, modules) {
             Ok(value) => match primitive_of(&value, modules, frame) {
                 Some(read) => Ok(read_operand(read)),
-                None => Err(FoldError::Leaf(not_a_primitive(text, &value, frame, modules))),
+                // `p.Home`: an object, whose `!= null` is the binder's operator (2026-10-31).
+                None => {
+                    let sentence = not_a_primitive(text, &value, frame, modules);
+                    self.object(sentence)
+                }
             },
             // `p.Name.Length` on a string is synthesized, as the chain walk does for a local.
             Err(Error::Synthetic { value, type_name }) => {
@@ -937,7 +974,13 @@ impl Leaves for LambdaLeaves<'_> {
     /// reads `s` through the lambda scope, as `evaluate_lambda_body` does for a body that is
     /// the operator alone.
     fn operator(&mut self, expr: &Expr) -> FoldResult {
-        self.inner.operator(expr)
+        let answer = self.inner.operator(expr);
+        // The operator took the object a leaf handed back: that leaf's refusal is not the
+        // expression's any more.
+        if answer.is_ok() {
+            self.object_refusal = None;
+        }
+        answer
     }
 }
 
@@ -1108,7 +1151,7 @@ impl LambdaScope {
 /// the caller evaluates it against the frame as before. The binder tries a chain rooted
 /// at a parameter first, because that keeps a live value live; this is the rest.
 pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Result<Operand> {
-    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: visible };
+    let mut leaves = LambdaLeaves::new(DebuggeeLeaves { text, frame, modules }, visible, true);
     match fold::fold(expr, &mut leaves) {
         // A `T?` is handed on as one (`Operand::lifted`), and the caller types it `T?`
         // (2026-10-26).
@@ -1116,7 +1159,7 @@ pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], f
         Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
         Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
-        Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
+        Err(fold::FoldError::NotPrimitive) => Err(leaves.refusal().unwrap_or_else(|| Error::Unsupported(String::new()))),
     }
 }
 
@@ -1130,7 +1173,7 @@ pub(super) fn evaluate_lambda_body(
 ) -> Result<Operand> {
     let _scope = LambdaScope::enter(text, bindings);
     let visible = LambdaScope::visible(text);
-    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &visible };
+    let mut leaves = LambdaLeaves::new(DebuggeeLeaves { text, frame, modules }, &visible, true);
     match fold::fold(body, &mut leaves) {
         // A `T?` answer is handed back as the lifted operand it is (2026-10-31; refused by name
         // until then): `invoke_delegate` makes it the `Nullable<U>` the delegate returns.
@@ -1140,11 +1183,12 @@ pub(super) fn evaluate_lambda_body(
         Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         // An operator over a parameter held as a struct copy -- `d > dates[0]` -- is the one
         // its type declares, bound and run as for two locals (2026-10-26).
+        // So is one over an object a parameter reaches (`p.Home != null`, 2026-10-31).
         Err(fold::FoldError::NotPrimitive) => match binder::operator_as_value(body, text, frame, modules) {
             Some(Ok(value)) => Ok(Operand::live(value)),
-            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(not_folded(body, &visible)),
+            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(leaves.refusal().unwrap_or_else(|| not_folded(body, &visible))),
             Some(Err(e)) => Err(e),
-            None => Err(not_folded(body, &visible)),
+            None => Err(leaves.refusal().unwrap_or_else(|| not_folded(body, &visible))),
         },
     }
 }
