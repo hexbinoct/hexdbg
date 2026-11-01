@@ -447,6 +447,39 @@ impl Metadata {
         Some(if data.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(data as *const u8, len as usize) }.to_vec() })
     }
 
+    /// Every blob of an attribute applied to `token` more than once -- `InternalsVisibleTo` on
+    /// an assembly is the case -- where [`Self::custom_attribute`] returns only the first.
+    /// Matched by the attribute type's full name, through its constructor's parent.
+    pub fn custom_attributes(&self, token: u32, attribute: &str) -> Vec<Vec<u8>> {
+        let Ok(rows) = self.enumerate(|henum, buf, n, fetched| unsafe {
+            (self.import.vtbl().EnumCustomAttributes)(self.import.as_raw(), henum, token, 0, buf, n, fetched)
+        }) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for cv in rows {
+            let (mut owner, mut ctor, mut data, mut len) = (0u32, 0u32, std::ptr::null::<c_void>(), 0u32);
+            let hr = unsafe { (self.import.vtbl().GetCustomAttributeProps)(self.import.as_raw(), cv, &mut owner, &mut ctor, &mut data, &mut len) };
+            if hr != 0 {
+                continue;
+            }
+            let class = match ctor >> 24 {
+                0x0a => self.member_ref_props(ctor).ok().map(|m| m.parent),
+                0x06 => self.method_props(ctor).ok().map(|m| m.class),
+                _ => None,
+            };
+            let name = match class.map(|c| (c >> 24, c)) {
+                Some((0x01, c)) => self.type_ref_full_name(c).ok(),
+                Some((0x02, c)) => self.type_def_full_name(c).ok(),
+                _ => None,
+            };
+            if name.as_deref() == Some(attribute) {
+                out.push(if data.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(data as *const u8, len as usize) }.to_vec() });
+            }
+        }
+        out
+    }
+
     pub fn scope_name(&self) -> Result<String> {
         let mut mvid = icordebug::Guid::new(0, 0, 0, [0; 8]);
         unsafe {

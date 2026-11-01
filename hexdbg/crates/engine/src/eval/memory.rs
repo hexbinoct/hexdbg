@@ -203,6 +203,179 @@ impl<'a> DebuggeeMemory<'a> {
         self.deferred = None;
     }
 
+    /// [`Memory::read_field`] before its replay check.
+    fn read_field_unchecked(&mut self, obj: Ref, field: FieldId) -> R<Value> {
+        let value = self.handle(obj)?;
+        let slot = self.field_at(field)?;
+        let (class, token) = (slot.class.clone(), slot.token);
+        let peeled = values::peel(&value)?;
+        if peeled.is_null {
+            return err(values::NULL_REFERENCE);
+        }
+        // A string's two fields are not fields ICorDebug will read. A string is an
+        // `ICorDebugStringValue`, and `GetFieldValue` answers E_INVALIDARG for its
+        // internals, so a body that reads `this.Length` on a real debuggee string stops
+        // dead. Both are pure functions of the text already in hand -- the rule
+        // `eval::intrinsic` is admitted under. The length is the first thing
+        // `String.CompareTo` reads, which is every `SortedList<string, V>` lookup; the first
+        // character is what `StartsWith(char)` compares (EVALUATOR.md §8 question 9).
+        if let Some(field) = self.string_internal(&class, token) {
+            // The length from the runtime, not from the text: a string may hold U+0000,
+            // where the text read through `GetString` stops (found 2026-10-19 on a string
+            // `FastAllocateString` had just made, all zeros, whose length read as 0).
+            if field == StringField::Length {
+                if let Ok(s) = peeled.value.cast::<ICorDebugStringValue>() {
+                    let mut len = 0u32;
+                    if com_call!(s, GetLength, &mut len).is_ok() {
+                        return Ok(Value::I32(len as i32));
+                    }
+                }
+            }
+            if let Some(text) = values::string_text(&peeled.value)? {
+                return Ok(field.of(&text));
+            }
+        }
+        // Not an object with fields at all: an array (or a string) read through a class it is
+        // not an instance of -- `Unsafe.As<RawArrayData>(array).Length`, which
+        // `Array.LongLength`, `NativeLength` and `ArrayEnumerator.MoveNext` read. The code
+        // reinterprets the object as the runtime's own layout; ICorDebug reads an array's
+        // elements and length, not fields of a type it is not. Said in words (2026-10-26):
+        // it was the cast's bare "QueryInterface failed: E_NOINTERFACE".
+        let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else {
+            return Err(MemoryError(format!(
+                "{}: the code reads the {} as an instance of a type it is not (an 'Unsafe.As' reinterpretation of its memory), and ICorDebug reads no fields of one",
+                self.describe_field_read(&class, token, &peeled.ty),
+                if values::array_length(&value).ok().flatten().is_some() { "array" } else { "object" }
+            )));
+        };
+        // A failure here is nearly always a field read against a class that does not
+        // declare it -- E_INVALIDARG is what `GetFieldValue` answers when the object is not
+        // an instance of `class` -- and the bare HRESULT says none of that. Naming the
+        // field, the type that declares it and the receiver's runtime type turns an opaque
+        // refusal into a diagnosis, which is the whole of ROADMAP section 5's complaint
+        // about `error: 0xADDR`.
+        let read = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), token) {
+            Ok(read) => read,
+            Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_field_read(&class, token, &peeled.ty)))),
+        };
+        self.to_stack(&read)
+    }
+
+    /// [`Memory::read_static`] before its replay check.
+    fn read_static_unchecked(&mut self, _ty: TypeId, field: FieldId) -> R<Value> {
+        let slot = self.field_at(field)?;
+        let token = slot.token;
+        let class = slot.class.clone();
+        let Some(ty) = slot.ty.clone() else {
+            return err("the type declaring this static could not be instantiated, so its storage cannot be found");
+        };
+        let read = match values::static_field_value(&ty, token, self.frame) {
+            Ok(read) => read,
+            Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_static_read(&class, token, &ty)))),
+        };
+        self.to_stack(&read)
+    }
+
+    /// [`Memory::unbox`] before its replay check.
+    fn unbox_unchecked(&mut self, obj: Ref) -> R<Value> {
+        let value = self.handle(obj)?;
+        let peeled = values::peel(&value)?;
+        if peeled.is_null {
+            return err(values::NULL_REFERENCE);
+        }
+        self.to_stack(&value)
+    }
+
+    /// A value just read from the program, checked against the same read in an earlier round
+    /// of this request's replay ([`crate::funceval::checked_read`]). Where it changed from a
+    /// value (not from its default), a call made since wrote it, and the code being
+    /// interpreted would go on from the wrong moment: refused, and settled -- a frame
+    /// enclosing the read would be made against the program as that call left it, which is
+    /// the same mistake. `key` says which read it is; a static never refuses.
+    fn verified(&mut self, value: Value, key: u64, is_static: bool, what: impl FnOnce(&mut Self) -> String) -> R<Value> {
+        if !crate::funceval::replaying() {
+            return Ok(value);
+        }
+        let (print, default) = self.fingerprint(&value);
+        match crate::funceval::checked_read(key, print, default, !is_static) {
+            crate::funceval::ReadCheck::Agrees => Ok(value),
+            crate::funceval::ReadCheck::Stale => {
+                self.settled = true;
+                let what = what(self);
+                let call = crate::funceval::last_made().map(|name| format!(" ('{name}' is the last one made)")).unwrap_or_default();
+                err(format!(
+                    "{what} was changed by a call this evaluation made in the program after the code read it{call}: run again, the read no longer answers what it did, so the evaluation is refused rather than answered from the wrong moment"
+                ))
+            }
+        }
+    }
+
+    /// What a read answered, as a number two rounds can compare, and whether it was the
+    /// type's default (a null, a zero, a struct of them). An object counts by what a garbage
+    /// collection cannot change -- that it is there, a string's text, an array's length --
+    /// and **not by its address**: a call made in the program may collect, and a collection
+    /// moves objects. The cost is what this cannot see: a field a call points at another
+    /// object (of any type; the type name is not read, for speed).
+    fn fingerprint(&mut self, value: &Value) -> (u64, bool) {
+        use std::hash::{Hash, Hasher};
+        fn feed(memory: &mut DebuggeeMemory<'_>, value: &Value, h: &mut std::collections::hash_map::DefaultHasher) -> bool {
+            match value {
+                Value::I32(v) => {
+                    (0u8, *v).hash(h);
+                    *v == 0
+                }
+                Value::I64(v) => {
+                    (1u8, *v).hash(h);
+                    *v == 0
+                }
+                Value::NativeInt(v) => {
+                    (2u8, *v).hash(h);
+                    *v == 0
+                }
+                Value::F(v) => {
+                    (3u8, v.to_bits()).hash(h);
+                    *v == 0.0
+                }
+                Value::Obj(r) if r.is_null() => {
+                    4u8.hash(h);
+                    true
+                }
+                Value::Obj(r) => {
+                    5u8.hash(h);
+                    if let Ok(value) = memory.handle(*r) {
+                        if let Ok(peeled) = values::peel(&value) {
+                            if let Ok(Some(text)) = values::string_text(&peeled.value) {
+                                text.hash(h);
+                            } else if let Ok(Some(length)) = values::array_length(&value) {
+                                length.hash(h);
+                            }
+                        }
+                    }
+                    false
+                }
+                Value::Str(text) => {
+                    (6u8, text).hash(h);
+                    false
+                }
+                Value::Struct { fields, .. } => {
+                    7u8.hash(h);
+                    let mut all = true;
+                    for (_, field) in fields {
+                        all &= feed(memory, field, h);
+                    }
+                    all
+                }
+                _ => {
+                    8u8.hash(h);
+                    false
+                }
+            }
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let default = feed(self, value, &mut h);
+        (h.finish(), default)
+    }
+
     /// The live type behind an id this memory gave out: the type of an object the
     /// interpreter built (`Interpreter::built_type`), which the next link of a chain binds on.
     pub(super) fn live_type(&self, id: TypeId) -> R<ComPtr<ICorDebugType>> {
@@ -899,60 +1072,9 @@ impl Memory for DebuggeeMemory<'_> {
     type Error = MemoryError;
 
     fn read_field(&mut self, obj: Ref, field: FieldId) -> R<Value> {
-        let value = self.handle(obj)?;
-        let slot = self.field_at(field)?;
-        let (class, token) = (slot.class.clone(), slot.token);
-        let peeled = values::peel(&value)?;
-        if peeled.is_null {
-            return err(values::NULL_REFERENCE);
-        }
-        // A string's two fields are not fields ICorDebug will read. A string is an
-        // `ICorDebugStringValue`, and `GetFieldValue` answers E_INVALIDARG for its
-        // internals, so a body that reads `this.Length` on a real debuggee string stops
-        // dead. Both are pure functions of the text already in hand -- the rule
-        // `eval::intrinsic` is admitted under. The length is the first thing
-        // `String.CompareTo` reads, which is every `SortedList<string, V>` lookup; the first
-        // character is what `StartsWith(char)` compares (EVALUATOR.md §8 question 9).
-        if let Some(field) = self.string_internal(&class, token) {
-            // The length from the runtime, not from the text: a string may hold U+0000,
-            // where the text read through `GetString` stops (found 2026-10-19 on a string
-            // `FastAllocateString` had just made, all zeros, whose length read as 0).
-            if field == StringField::Length {
-                if let Ok(s) = peeled.value.cast::<ICorDebugStringValue>() {
-                    let mut len = 0u32;
-                    if com_call!(s, GetLength, &mut len).is_ok() {
-                        return Ok(Value::I32(len as i32));
-                    }
-                }
-            }
-            if let Some(text) = values::string_text(&peeled.value)? {
-                return Ok(field.of(&text));
-            }
-        }
-        // Not an object with fields at all: an array (or a string) read through a class it is
-        // not an instance of -- `Unsafe.As<RawArrayData>(array).Length`, which
-        // `Array.LongLength`, `NativeLength` and `ArrayEnumerator.MoveNext` read. The code
-        // reinterprets the object as the runtime's own layout; ICorDebug reads an array's
-        // elements and length, not fields of a type it is not. Said in words (2026-10-26):
-        // it was the cast's bare "QueryInterface failed: E_NOINTERFACE".
-        let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else {
-            return Err(MemoryError(format!(
-                "{}: the code reads the {} as an instance of a type it is not (an 'Unsafe.As' reinterpretation of its memory), and ICorDebug reads no fields of one",
-                self.describe_field_read(&class, token, &peeled.ty),
-                if values::array_length(&value).ok().flatten().is_some() { "array" } else { "object" }
-            )));
-        };
-        // A failure here is nearly always a field read against a class that does not
-        // declare it -- E_INVALIDARG is what `GetFieldValue` answers when the object is not
-        // an instance of `class` -- and the bare HRESULT says none of that. Naming the
-        // field, the type that declares it and the receiver's runtime type turns an opaque
-        // refusal into a diagnosis, which is the whole of ROADMAP section 5's complaint
-        // about `error: 0xADDR`.
-        let read = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), token) {
-            Ok(read) => read,
-            Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_field_read(&class, token, &peeled.ty)))),
-        };
-        self.to_stack(&read)
+        let value = self.read_field_unchecked(obj, field)?;
+        let key = u64::from(self.field_at(field)?.token);
+        self.verified(value, key, false, |m| format!("'{}'", m.describe_field(field)))
     }
 
     /// §8 question 1: an evaluation never writes back, ever. A `stfld` reached here is a
@@ -964,7 +1086,9 @@ impl Memory for DebuggeeMemory<'_> {
     fn read_element(&mut self, array: Ref, index: &[u32]) -> R<Value> {
         let value = self.handle(array)?;
         let element = values::array_element_at(&value, index, self.modules)?;
-        self.to_stack(&element)
+        let read = self.to_stack(&element)?;
+        let key = (0xe1 << 56) | u64::from(index.first().copied().unwrap_or(0));
+        self.verified(read, key, false, |_| "an element of an array the program holds".to_string())
     }
 
     fn write_element(&mut self, _array: Ref, _index: &[u32], _value: Value) -> R<()> {
@@ -989,18 +1113,10 @@ impl Memory for DebuggeeMemory<'_> {
     /// static being read is one the *interpreter* reached inside a CoreLib body, so unlike
     /// the chain walk's statics there is nothing in the user's expression that says which
     /// field this was.
-    fn read_static(&mut self, _ty: TypeId, field: FieldId) -> R<Value> {
-        let slot = self.field_at(field)?;
-        let token = slot.token;
-        let class = slot.class.clone();
-        let Some(ty) = slot.ty.clone() else {
-            return err("the type declaring this static could not be instantiated, so its storage cannot be found");
-        };
-        let read = match values::static_field_value(&ty, token, self.frame) {
-            Ok(read) => read,
-            Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_static_read(&class, token, &ty)))),
-        };
-        self.to_stack(&read)
+    fn read_static(&mut self, ty: TypeId, field: FieldId) -> R<Value> {
+        let value = self.read_static_unchecked(ty, field)?;
+        let key = (0x5 << 56) | u64::from(self.field_at(field)?.token);
+        self.verified(value, key, true, |m| format!("the static '{}'", m.describe_field(field)))
     }
 
     /// The IL of a method, and enough of its shape to run it.
@@ -1504,7 +1620,9 @@ impl Memory for DebuggeeMemory<'_> {
                 }
             }
         }
-        Ok(Entered::Interpret(crate::funceval::mark().map(|m| m as u64)))
+        // The call ordinal in the low half, the run's read count in the high: `escalate` gets
+        // the mark back and records both (`Escalation::reads_mark`).
+        Ok(Entered::Interpret(crate::funceval::mark().map(|m| m as u64 | ((crate::funceval::read_mark() as u64) << 32))))
     }
 
     /// An object an escalated `newobj` of this request made in the program, by address.
@@ -1622,7 +1740,8 @@ impl Memory for DebuggeeMemory<'_> {
                 return Ok(());
             }
         };
-        call.escalation = Some(crate::funceval::Escalation { mark: mark as usize, shape, inst_names });
+        let (mark, reads_mark) = ((mark & 0xffff_ffff) as usize, (mark >> 32) as usize);
+        call.escalation = Some(crate::funceval::Escalation { mark, shape, inst_names, reads_mark });
         crate::session::trace(|| format!("FuncEval escalation: '{name}' is to be made in place of: {refusal}{}", wrote.map(|w| format!(" (it writes to the program: {w})")).unwrap_or_default()));
         crate::funceval::wanted(&named);
         crate::funceval::record(call);
@@ -1892,12 +2011,8 @@ impl Memory for DebuggeeMemory<'_> {
     }
 
     fn unbox(&mut self, obj: Ref) -> R<Value> {
-        let value = self.handle(obj)?;
-        let peeled = values::peel(&value)?;
-        if peeled.is_null {
-            return err(values::NULL_REFERENCE);
-        }
-        self.to_stack(&value)
+        let read = self.unbox_unchecked(obj)?;
+        self.verified(read, 0xb0 << 56, false, |_| "a value boxed in the program".to_string())
     }
 
     fn constructed_value_type(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<TypeId>> {

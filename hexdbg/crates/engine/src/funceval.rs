@@ -505,6 +505,10 @@ pub(crate) struct Escalation {
     /// The class and method type arguments, by name: a generic type's methods share one
     /// token across instantiations, and the interpreter's type ids are per run.
     pub inst_names: Vec<String>,
+    /// How many of the run's reads of the program had been made when it entered the frame:
+    /// the reads after this were made inside it, and a replay that answers the frame whole
+    /// does not make them again ([`remember_frame`], [`checked_read`]).
+    pub reads_mark: usize,
 }
 
 impl Call {
@@ -593,6 +597,10 @@ struct Replay {
     /// The type initializers a read was waiting on have run (or had), and the read still
     /// fails: a `Missing` note no longer closes escalation ([`spend_inits`]).
     inits_spent: bool,
+    /// Every read of the program the runs have made, in run order ([`checked_read`]); and
+    /// the index the next read of this run takes.
+    reads: Vec<ReadMemo>,
+    read_next: usize,
 }
 
 /// The session ran every initializer this request's reads were waiting on, and a read
@@ -781,6 +789,7 @@ pub(crate) fn replay_round() {
         let mut r = r.borrow_mut();
         let replay = r.as_mut()?;
         replay.next = 0;
+        replay.read_next = 0;
         replay.wanted_string = None;
         Some((replay.pending.take(), replay.wanted_box.take()))
     });
@@ -955,7 +964,15 @@ pub(crate) fn remember_frame(escalation: Escalation, key: (usize, u32), argc: us
     let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
         Some(replay) => {
             let gone: Vec<Entry> = replay.memo.drain(escalation.mark.min(replay.memo.len())..).collect();
-            replay.memo.push(Entry { key, argc, name, answer, frame: Some((escalation.shape, escalation.inst_names, args)), made_new: false });
+            replay.memo.push(Entry {
+                key,
+                argc,
+                name,
+                answer,
+                frame: Some((escalation.shape, escalation.inst_names, args)),
+                made_new: false,
+            });
+            replay.reads.truncate(escalation.reads_mark);
             Ok(gone)
         }
         None => Err((answer, args)),
@@ -971,6 +988,101 @@ pub(crate) fn remember_frame(escalation: Escalation, key: (usize, u32), argc: us
             release_args(&args);
         }
     }
+}
+
+/// How many reads of the program this run has made: what a frame records on entry.
+pub(crate) fn read_mark() -> usize {
+    REPLAY.with(|r| r.borrow().as_ref().map_or(0, |replay| replay.read_next))
+}
+
+/// A read of the program as a replay remembers it ([`checked_read`]).
+#[derive(Clone, Copy)]
+struct ReadMemo {
+    /// Which read it was: a field by token, an element, a static. Two rounds that disagree
+    /// here have taken different paths, and nothing after is compared.
+    key: u64,
+    /// What it answered (`DebuggeeMemory::fingerprint`).
+    print: u64,
+    /// It answered the type's default -- a null, a zero, a struct of them.
+    default: bool,
+}
+
+/// What a replay makes of a read of the program ([`checked_read`]).
+pub(crate) enum ReadCheck {
+    /// As the round that first made it saw it, or a read no earlier round made.
+    Agrees,
+    /// Changed from something other than its default: a call made since wrote it.
+    Stale,
+}
+
+/// One read of the program, checked against the same read in the round that first made it.
+///
+/// **Why a replay checks its reads** (2026-11-01, found on Jellyfin). A replay runs the
+/// evaluation again from the top against the program as it is *now*, after every call made
+/// so far. A read the run makes before the point where a later call was made sees what that
+/// call left, not what the code being interpreted read -- and the ordinal check does not
+/// notice, because the calls still come in the same order. `Request.Headers.Last().Key` made
+/// Kestrel's `MoveNext` once a round on the program's enumerator; every replay read `Current`
+/// between the memoized calls from the enumerator's final state, and `Last()` answered a pair
+/// with a null key. Interpretation is deterministic, so the n-th read of a round is the n-th
+/// read of the round before, up to where that one stopped, and each is compared:
+///
+/// * the same read (`key`) answering the same (`print`): it agrees;
+/// * the same read answering something else, where it first answered its **default**: a
+///   lazily filled cache (`m_signature ??= ..`, an `AppContext` switch), which a call made
+///   since filled. Harmless, and the code now takes another path: nothing after is compared,
+///   and the reads from here on are remembered afresh;
+/// * the same read answering something else, where it first answered a value: **stale** --
+///   the caller refuses (`Ticker._current` 3, then 2; Kestrel's `Current`);
+/// * a different read: the round took another path (a static a call cached, a type
+///   initializer run between rounds), and nothing after is compared either.
+///
+/// **Values are not answered from the memo**, only compared: tried first (2026-11-01), a
+/// round whose path had drifted handed a remembered pointer-sized number from another read
+/// to a call made in the program, and the program died. A static never refuses (`stale`
+/// false): statics are where caches live, a call made in the program fills them as a matter
+/// of course, and a static read is kept only to notice that the path changed.
+pub(crate) fn checked_read(key: u64, print: u64, default: bool, stale_can_refuse: bool) -> ReadCheck {
+    if !replaying() {
+        return ReadCheck::Agrees;
+    }
+    REPLAY.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(replay) = r.as_mut() else { return ReadCheck::Agrees };
+        let index = replay.read_next;
+        replay.read_next += 1;
+        let now = ReadMemo { key, print, default };
+        match replay.reads.get(index).copied() {
+            Some(then) if then.key == key && then.print == print => ReadCheck::Agrees,
+            Some(then) if then.key == key && !then.default && stale_can_refuse => ReadCheck::Stale,
+            Some(_) => {
+                replay.reads.truncate(index);
+                replay.reads.push(now);
+                ReadCheck::Agrees
+            }
+            None => {
+                replay.reads.push(now);
+                ReadCheck::Agrees
+            }
+        }
+    })
+}
+
+/// Drop every read this request remembers: a type initializer is about to run between rounds,
+/// and the next round reads a program the earlier ones did not (`session` calls this). Reads
+/// after it are remembered afresh.
+pub(crate) fn forget_reads() {
+    REPLAY.with(|r| {
+        if let Some(replay) = r.borrow_mut().as_mut() {
+            replay.reads.clear();
+            replay.read_next = 0;
+        }
+    });
+}
+
+/// The name of the call this request made in the program most recently, for a sentence.
+pub(crate) fn last_made() -> Option<String> {
+    REPLAY.with(|r| r.borrow().as_ref().and_then(|replay| replay.memo.last().map(|e| e.name.clone())))
 }
 
 // -----------------------------------------------------------------------------------------
@@ -1205,7 +1317,7 @@ mod tests {
         assert_eq!(mark, 1);
         remember((1, 8), 0, "Inside".into(), Answer::Null, false);
         // The next run refuses inside the frame past `Inside`, and the frame is escalated.
-        let frame = Escalation { mark, shape: cil::Shape::Call, inst_names: vec!["int".into()] };
+        let frame = Escalation { mark, shape: cil::Shape::Call, inst_names: vec!["int".into()], reads_mark: 0 };
         let args = vec![CallArg::Primitive { et: 0x08, bytes: 3i32.to_le_bytes().to_vec() }];
         remember_frame(frame, (1, 9), 1, "Frame".into(), args, Answer::Primitive { et: 0x08, bytes: 4i32.to_le_bytes().to_vec() });
         replay_round();

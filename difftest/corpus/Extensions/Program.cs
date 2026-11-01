@@ -1,0 +1,87 @@
+using System.Collections;
+using System.Reflection.Metadata;
+
+namespace Extensions;
+
+/// <summary>
+/// Extension-method calls as C# binds them, for the engine's own tests
+/// (<c>engine/tests/extension_calls.rs</c>; no scenario reads this program). Found on Jellyfin,
+/// 2026-11-01, where <c>Request.Headers.Any()</c> was refused as ambiguous and
+/// <c>Request.Headers.Last().Key</c> answered null:
+/// <list type="bullet">
+/// <item>LINQ over a <c>Dictionary</c> infers <c>TSource</c> as a constructed
+/// <c>KeyValuePair&lt;string, int&gt;</c>.</item>
+/// <item><see cref="Untyped.Any"/>, public, takes the non-generic <c>IEnumerable</c>: C# picks
+/// LINQ's <c>Any&lt;T&gt;(IEnumerable&lt;T&gt;)</c> over it for a <c>List&lt;int&gt;</c> (a
+/// better conversion target), as <c>numbers.Any()</c> below compiles to.</item>
+/// <item><c>System.Reflection.Metadata</c> is loaded, and its <em>internal</em>
+/// <c>EnumerableExtensions.Select</c> has LINQ's exact signature: inaccessible here, so not
+/// a candidate.</item>
+/// <item><see cref="Countdown"/> hands out one enumerator the program holds, whose
+/// <c>MoveNext</c> writes to it: an evaluation that makes it in the program and then reads
+/// <c>Current</c> again on a replay would read what a later call left there.</item>
+/// </list>
+/// </summary>
+public static class Program
+{
+    public static void Main()
+    {
+        var ages = new Dictionary<string, int> { ["ann"] = 31, ["bob"] = 42, ["cy"] = 27 };
+        var numbers = new List<int> { 4, 8, 15 };
+        var metadataType = typeof(MetadataReader).Name;
+        var countdown = new Countdown(3);
+        var linqAny = numbers.Any();
+        var firstAge = ages.Where(kv => kv.Value > 30).Select(kv => kv.Key).First();
+        Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0}"); // BREAK: main
+    }
+}
+
+/// <summary>A non-generic <c>Any</c> of the program's own, public and in scope.</summary>
+public static class Untyped
+{
+    public static bool Any(this IEnumerable source) => source.GetEnumerator().MoveNext();
+}
+
+/// <summary>Counts down from <c>from</c> to 1 -- once: every enumeration is the same
+/// <see cref="Ticker"/>, an object the program holds.</summary>
+public sealed class Countdown : IEnumerable<int>
+{
+    private readonly Ticker _ticker;
+
+    public Countdown(int from) => _ticker = new Ticker(from);
+
+    public IEnumerator<int> GetEnumerator() => _ticker;
+
+    IEnumerator IEnumerable.GetEnumerator() => _ticker;
+}
+
+/// <summary>An enumerator whose <c>MoveNext</c> stores into itself, and clears
+/// <see cref="Current"/> at the end, as <c>Dictionary</c>'s and Kestrel's do.</summary>
+public sealed class Ticker : IEnumerator<int>
+{
+    private int _left;
+    private int _current;
+
+    public Ticker(int from) => _left = from;
+
+    public int Current => _current;
+
+    object IEnumerator.Current => _current;
+
+    public bool MoveNext()
+    {
+        if (_left == 0)
+        {
+            _current = 0;
+            return false;
+        }
+        _current = _left--;
+        return true;
+    }
+
+    public void Reset() => throw new NotSupportedException();
+
+    public void Dispose()
+    {
+    }
+}

@@ -4424,6 +4424,10 @@ impl Controller {
             Owner::Class(c) => (c.clone(), Vec::new()),
         };
         let what = format!("the type initializer of '{name}'");
+        // What the request's reads saw so far was a program without this initializer run:
+        // the next round may take another path, so its reads are its own from here on
+        // (`funceval::checked_read`).
+        funceval::forget_reads();
         let outcome = self.func_eval(s, thread, &what, |eval| {
             let eval2 = eval.cast::<ICorDebugEval2>()?;
             let mut raw: Vec<*mut c_void> = args.iter().map(|a| a.as_raw()).collect();

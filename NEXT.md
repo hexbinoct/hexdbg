@@ -51,6 +51,30 @@ row in the run before, `flaky`). Jellyfin re-measured on `a9f4a9f`, clean in bot
 `ControllerBase` rows answer, and the table is now **COMPARISON.md "On a real application:
 Jellyfin"** (README points there). `captures-osx-arm64.zip` re-packed on `a9f4a9f`.
 
+**Done the same day, second batch: item 2 below, and a wrong answer under it.**
+`Request.Headers.Any()` answers `true` (both oracles do). Three causes in the binder, all C#'s
+own rules: inference to a constructed type (`KeyValuePair<K, V>`: **every LINQ call over a
+`Dictionary` was CS0411**; the corpus had none), the better conversion target between two
+references (`IEnumerable<T>` over `IEnumerable`), and only *accessible* extension methods
+(internal `[Extension]` classes in other assemblies -- EF Core's, System.Reflection.Metadata's
+`Select` with LINQ's exact signature -- were candidates; `InternalsVisibleTo` honoured).
+**Then a wrong answer the fixes made reachable:** `Request.Headers.Last().Key` answered `null`
+(program: `"User-Agent"`). Kestrel's `MoveNext` is made in the program once a replay round, and
+each replay re-read `Current` between the memoized calls from the enumerator's final state; the
+ordinal check does not see it because the calls still come in the same order. A replay now
+**checks its reads** (`funceval::checked_read`): keyed, fingerprinted, a changed value refused
+by name, a cache filled from its default let through, statics for alignment only. Two designs
+measured wrong first (EVALUATOR.md section 8, the entry "found on Jellyfin the same day"):
+guarding the object a writing frame stored into refused every caching getter, and **answering
+the remembered values killed the debuggee** (a drifted round passed another read's pointer to a
+made call). `corpus/Extensions` + `extension_calls.rs`; `funceval_calls`'s mismatch row is now
+refused earlier, at the read. `cargo test` **608 of 608**; whole suite **46 of 46** after one
+triage (graphs, `always` arm: the `TargetSite` listing's call budget now reaches two rows further
+-- `Module`, `ReturnType` answer as netcoredbg does -- so the offer on `ReturnTypeCustomAttributes`
+names the next call; one `gap` entry under its class note); `test_diffing` all pass.
+`captures-osx-arm64.zip` was **not** re-packed on this commit (it is `a9f4a9f`'s). Still refused where sharpdbg answers:
+any walk past the first header that reads each one (`Headers.Where(..).Count()`).
+
 **Next, in order:**
 1. ~~**Inherited ASP.NET members are refused**~~ (fixed, above). The finding as it was: `Request`, `HttpContext`, `ModelState`, `User`, ... -- every property of
    `ControllerBase` -- in every mode and context: `The name 'Request' does not exist in the
@@ -59,10 +83,17 @@ Jellyfin"** (README points there). `captures-osx-arm64.zip` re-packed on `a9f4a9
    inherited across Jellyfin's own assemblies work, and the same members reached through a field
    (`_controllerContext.HttpContext.Request.Path.Value`) work: the walk up to a base type in the
    shared ASP.NET framework is the suspect. Every controller in every ASP.NET app hits this.
-2. `Request.Headers.Any()` refused as ambiguous between three **internal** EF Core
+2. ~~`Request.Headers.Any()`~~ (fixed, above; two decisions it leaves are item 2a). The finding as it was: `Request.Headers.Any()` refused as ambiguous between three **internal** EF Core
    `EnumerableExtensions.Any` copies from namespaces the file does not import (C# considers only
    imported, accessible extensions; both oracles answer `true`). `Headers.Where(h => ...)` on an
    `IHeaderDictionary` fails inference (sharpdbg: 1).
+2a. **Two decisions for the user**, both written up in EVALUATOR.md's entry: (i) extension
+   methods only from **imported namespaces** (C#'s rule; the PDB's import scopes are already
+   read) -- a file without `using System.Linq` would then lose LINQ in the debugger, as in C#;
+   (ii) let a replay **answer** its remembered reads, holding each object read as a strong
+   handle, so a walk over a program-held enumerator that writes (Kestrel's headers) answers
+   instead of refusing -- a handle per read is the cost, and the value replay must stop at the
+   first changed key (the unguarded version killed the debuggee).
 3. Speed on the real app: a call made in the program costs hexdbg ~3x the oracles (116-133 ms vs
    35-45); a step ~8 ms vs 4-6. The corpus did not show either.
 4. The `Isa.IsSupported` family (`AdvSimd.Arm64.IsSupported` is what `Headers.Count`'s watch read

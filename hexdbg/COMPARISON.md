@@ -93,10 +93,16 @@ controller inherits from `ControllerBase` -- `Request`, `HttpContext`, `ModelSta
 refused, because the property search stopped at a base class in another assembly; and a bare
 property name was not looked up in a method's frame at all. Both now answer (`Request` renders
 through ASP.NET's own `[DebuggerDisplay]`, `GET http://.../System/Info/Public HTTP/1.1`).
-**Still refused where an oracle answers:** `Request.Headers.Any()` (hexdbg sees three internal
-EF Core `Any` extensions as ambiguous, where C# considers only imported ones; both oracles answer
-`true`) and `Request.Headers.Where(h => ...).Count()` (type inference through an interface;
-sharpdbg answers `1`, netcoredbg cannot parse a lambda).
+**Found next, and fixed after these numbers were taken:** `Request.Headers.Any()` was refused as
+ambiguous among three *internal* EF Core extensions, and `Headers.Where(h => ...)` could not
+infer its type argument -- nor could any LINQ call over a `Dictionary` (`KeyValuePair<K, V>` was
+not inferred). Both now bind as C# does: `Request.Headers.Any()` answers `true`, as both oracles
+do. Fixing them exposed an older **wrong answer**: `Request.Headers.Last().Key` answered `null`
+(the program's answer is `"User-Agent"`), because the evaluator re-read Kestrel's enumerator after
+calls it had made in the program had moved it on. That is refused now, by name. **Still refused
+where an oracle answers:** `Request.Headers.Where(h => ...).Count()` and any other walk past the
+first header that reads each one (sharpdbg answers `1`, netcoredbg cannot parse a lambda);
+`First()`, `Skip(n).First()` and `Any()` answer.
 
 **What it says.** hexdbg is fastest wherever it can read or interpret instead of running code:
 stacks 4-12 times faster, object expansion up to 50 times faster than sharpdbg, a field or getter

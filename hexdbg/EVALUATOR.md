@@ -2149,7 +2149,10 @@ netcoredbg#239.
    other branch, and its call number 1 is `abs` where the memo's is `memset` -- refused,
    naming both. That is the replay's one real hazard, and it is a call with a side effect on
    what the interpretation read *before* it; the ordinal check catches it rather than
-   answering `abs` with `memset`'s result.
+   answering `abs` with `memset`'s result. (Since 2026-11-01 the replay checks its reads and
+   refuses this one earlier, at the read of `holder.Field`; the ordinal check catches only
+   the hazard that changes the control flow, and Jellyfin found one that does not -- the
+   entry "found on Jellyfin the same day: LINQ over a dictionary ..." below.)
 
    **What steps 1 and 2 taught, which changes the plan for 3-5:**
    - *The leaf is usually the wrong call to make.* Most walls are a placeholder with a
@@ -3154,6 +3157,88 @@ netcoredbg#239.
    with Jellyfin's sentences word for word, and the `Seven` rows with the dropped call. `cargo test` 603 -> **606**. *Not done:* an
    inherited **static** property named bare from a derived class in another assembly
    (`read_static` still walks `find_on_class`, having no type); not met.
+
+   **Built 2026-11-01 (osx-arm64), found on Jellyfin the same day: LINQ over a dictionary,
+   extension methods as C# sees them, and a replay that read the program at the wrong
+   moment** (`binder.rs` `inferred_type_of`, `better`, `extension_candidates`;
+   `metadata.rs` `custom_attributes`; `funceval.rs` `checked_read`; `eval/memory.rs`
+   `verified`, `fingerprint`; `session.rs` `run_type_initializer`). `Request.Headers.Any()` in an ASP.NET controller was refused as "ambiguous
+   between" three copies of EF Core's internal `EnumerableExtensions.Any(IEnumerable)`, and
+   `Request.Headers.Where(h => ..)` as CS0411; both oracles answer. *Three causes, and a
+   fourth that the first three made reachable.* (1) **Inference to a constructed type:** an
+   inferred type argument was turned into a type by name, and only a plain name had one, so
+   `TSource = KeyValuePair<string, StringValues>` was not inferred -- nor on any `Dictionary`
+   (`ages.Any()`, `.Where(..)`, `.First()`, all CS0411; the corpus had no LINQ over a
+   dictionary). `Head<A, B>` is now built as the generic `Head`2` over its inferred arguments,
+   `E[]` as an array, and the type built must render back to exactly the inferred name, so a
+   name this cannot rebuild (a tuple, a type nested in a generic one) is still refused, never
+   another type. (2) **Better conversion target between two references** (§12.6.4.7): only
+   `object` was ranked below other reference targets; now a target that converts implicitly
+   to the other, and not back, is better -- `IEnumerable<T>` over the `IEnumerable` it extends,
+   which is how C# picks LINQ's `Any<T>` beside a non-generic `Any(IEnumerable)`. (3) **Only
+   accessible extension methods** (§12.8.10.3): the scan took every `[Extension]` class in
+   every module, and the framework ships internal ones with LINQ's exact signatures
+   (System.Reflection.Metadata's `EnumerableExtensions.Select`: `Headers.Select(h => h.Key)`
+   was "ambiguous" with it after (1) and (2)). A non-public class or method in another
+   assembly is now not a candidate unless that assembly names the frame's in an
+   `[InternalsVisibleTo]` (read with `custom_attributes`, which enumerates an attribute
+   applied more than once). **Not done, and C#'s rule: only extensions whose namespace is
+   imported** (`using`, the enclosing namespaces, global usings) are candidates. The PDB's
+   import scopes are already read for type names; applying them here would make a file that
+   does not import `System.Linq` lose LINQ in the debugger, as it does in C#. That is a
+   change in what users can type, and is the user's to decide; it was not needed for any
+   answer found.
+
+   (4) **The stale read, a wrong answer.** With (1)-(3), `Request.Headers.Last().Key`
+   answered **`null`** (the program's answer `"User-Agent"`) and
+   `Headers.Select(h => h.Value.Count).Last()` `0` (1). Kestrel's header enumerator is a box
+   `GetEnumeratorFast` makes in the program (it writes the headers' enumerator cache), and
+   its `MoveNext` stores into that box, so each `MoveNext` is escalated as a writing frame and
+   made, one a round. Every replay then runs from the top against the program as it is
+   *now*: the interpreted `Current` between two memoized `MoveNext`s reads the box as the
+   latest made call left it -- after the last one, `default`. `TryGetLast` copies `Current`
+   before the final `MoveNext` and returns the copy, so it returned the cleared pair. This
+   is the hazard the steps-1-and-2 entry above names ("a call with a side effect on what the
+   interpretation read before it"); the ordinal check catches it only when the control flow
+   changes, and here every replay makes the same calls in the same order. A `Dictionary`
+   does not show it (its enumerator is interpreted whole; nothing is made). **Now: a replay
+   checks its reads** (`funceval::checked_read`). Every read of the program the interpreter
+   makes in a replay -- a field, an element, an unbox, a static -- is remembered in run order
+   with a key (which read) and a fingerprint (what it answered); a frame answered whole drops
+   the reads made inside it, as it drops its calls, and a type initializer run between rounds
+   drops them all. The next round compares its n-th read with the n-th remembered: the same
+   answer agrees; a different key means the round took another path, and nothing after is
+   compared; **a different answer where the first was a value is stale, and refused by name
+   and settled** ("... was changed by a call this evaluation made in the program after the
+   code read it ('X' is the last one made): ... refused rather than answered from the wrong
+   moment" -- no outer frame is offered, it would be made against the program in the same
+   state); a different answer where the first was the type's **default** is a cache a made
+   call filled (`m_signature ??= ..`, an `AppContext` switch), harmless, and the reads from
+   there are remembered afresh. A static never refuses: statics are where caches live, and a
+   static read is kept only to notice a changed path. An object is fingerprinted by what a
+   collection cannot move -- present, a string's text, an array's length -- **not by
+   address**: a made call may collect (measured, the first version refused
+   `RuntimeMethodInfo.m_signature`, a cache written once, read at two addresses). *Built in
+   three tries, two of them measured wrong:* a guard keyed to the object a writing frame
+   stored into refused every caching getter the design makes on purpose (`TargetSite`,
+   `CultureInfo.Calendar` under `DateTime.ToString`, `Delegate.Method`); and **answering the
+   remembered values instead of comparing them killed the debuggee** -- a round whose path
+   had drifted (an escalated getter had cached a static) handed a pointer-sized number from
+   another read to a call made in the program. So nothing is answered from the remembered
+   reads. *Not covered:* a field a call points at another object (no address, no type name
+   compared), a value that a made call changes from its default (a counter from 0), and
+   reads outside the interpreter (the binder's own walk). *The price:* enumerating more than
+   one element of a program-held enumerator whose `MoveNext` writes, and reading it between,
+   is refused (`Headers.Count(h => ..)`, `Headers.Any(h => ..)` -- which answered `true`
+   before by reading the final state); a single element answers (`Headers.First()`,
+   `Skip(2).First().Key` `"User-Agent"`). *To answer them,* a replay would answer the
+   remembered reads, holding each object read as a strong handle so a collection cannot move
+   it, and stop answering at the first changed key -- the user's to decide (a handle a read is
+   the cost). *Tests:* `corpus/Extensions`
+   (new, the engine's only) and `tests/extension_calls.rs`: LINQ over a dictionary, an
+   accessible non-generic `Any` beside LINQ's, System.Reflection.Metadata loaded, and
+   `Countdown`, a program-held enumerator that writes to itself (`Last()` would answer 0
+   where the program's answer is 1; refused now, `First()` 3).
 
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`

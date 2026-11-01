@@ -1609,7 +1609,7 @@ fn static_step(ty: &ComPtr<ICorDebugType>, link: &Link, source: &str, frame: &Fr
         Link::Call { name, type_args, args, .. } => {
             let all = candidates_on_type(&classed, name, modules);
             if all.is_empty() {
-                return Err(if extension_candidates(name, modules).is_empty() {
+                return Err(if extension_candidates(name, frame, modules).is_empty() {
                     Error::Message(format!(
                         "'{shown}' does not contain a definition for '{name}' and no accessible extension method '{name}' accepting a first argument of type '{shown}' could be found"
                     ))
@@ -1822,7 +1822,7 @@ fn call_on_type<'a>(
     let mut extension_receiver = None;
     if candidates.is_empty() {
         if let Some(receiver_arg) = extension_receiver_arg(&receiver, frame, modules)? {
-            candidates = extension_candidates(name, modules);
+            candidates = extension_candidates(name, frame, modules);
             if !candidates.is_empty() {
                 extension_receiver = Some(receiver_arg);
             }
@@ -1891,7 +1891,7 @@ fn call_on_type<'a>(
         Ok(bound) => bound,
         Err(Error::Message(own)) if !looked_for_extensions && !own.contains("is ambiguous") => {
             let Some(receiver_arg) = extension_receiver_arg(&receiver, frame, modules)? else { return Err(Error::Message(own)) };
-            extensions = extension_candidates(name, modules);
+            extensions = extension_candidates(name, frame, modules);
             if extensions.is_empty() {
                 return Err(Error::Message(own));
             }
@@ -2184,18 +2184,49 @@ fn method_placeholders(arity: usize) -> Vec<String> {
 /// C# scopes the scan by `using` directives, which a debugger does not have; every
 /// loaded module is in scope here, which can find a method the source could not name
 /// and cannot miss one it could.
-fn extension_candidates(name: &str, modules: &Modules) -> Vec<Candidate> {
+/// Every extension method of this name the frame's code can call: C# §12.8.10.3 considers
+/// only *accessible* ones. An `internal` extension class in another assembly is invisible to
+/// the program's own code, and the framework is full of them -- System.Reflection.Metadata's
+/// `EnumerableExtensions.Select` has LINQ's exact signature, and EF Core ships three copies of
+/// an `Any(IEnumerable)` -- so without this `headers.Select(h => h.Key)` was "ambiguous"
+/// between LINQ and a method no C# file in the program could call (found on Jellyfin,
+/// 2026-11-01). An assembly that grants the frame's `InternalsVisibleTo` keeps its internal
+/// ones. With no frame module to ask from, nothing is filtered, as before.
+fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Vec<Candidate> {
     let mut out = Vec::new();
+    let caller = frame.module.and_then(|i| modules.get(i).map(|m| (i, m)));
+    let caller_assembly = caller.and_then(|(_, m)| m.metadata.scope_name().ok()).map(|n| assembly_simple_name(&n).to_string());
     let ordered = modules.iter().filter(|(_, m)| m.is_user_code()).chain(modules.iter().filter(|(_, m)| !m.is_user_code()));
     for (module_idx, module) in ordered {
+        let own = caller.is_none_or(|(i, _)| i == module_idx);
+        // Asked once a module, and only where a non-public extension turns up.
+        let mut friend: Option<bool> = None;
+        let mut sees_internals = || {
+            *friend.get_or_insert_with(|| caller_assembly.as_deref().is_some_and(|caller| grants_internals_to(module, caller)))
+        };
         for td in module.metadata.enum_type_defs().unwrap_or_default() {
             if module.metadata.custom_attribute(td, EXTENSION_ATTRIBUTE).is_none() {
+                continue;
+            }
+            // An extension class is top level (CS1109), so its visibility is public or not.
+            let public_class = module.metadata.type_def_props(td).is_ok_and(|p| p.flags & TD_VISIBILITY_MASK == TD_PUBLIC);
+            if !own && !public_class && !sees_internals() {
                 continue;
             }
             let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
             for md in module.metadata.enum_methods(td).unwrap_or_default() {
                 let Ok(props) = module.metadata.method_props(md) else { continue };
                 if props.name != name || module.metadata.custom_attribute(md, EXTENSION_ATTRIBUTE).is_none() {
+                    continue;
+                }
+                let access = props.attrs & MD_MEMBER_ACCESS_MASK;
+                let reachable = match access {
+                    MD_PUBLIC => true,
+                    MD_ASSEM | MD_FAM_OR_ASSEM => own || sees_internals(),
+                    // Private, protected, private protected: never from outside the class.
+                    _ => false,
+                };
+                if !reachable {
                     continue;
                 }
                 let arity = types::method_generic_arity(&props.signature);
@@ -2217,6 +2248,43 @@ fn extension_candidates(name: &str, modules: &Modules) -> Vec<Candidate> {
         }
     }
     out
+}
+
+const TD_VISIBILITY_MASK: u32 = 0x7;
+const TD_PUBLIC: u32 = 0x1;
+const MD_MEMBER_ACCESS_MASK: u32 = 0x7;
+const MD_ASSEM: u32 = 0x3;
+const MD_FAM_OR_ASSEM: u32 = 0x5;
+const MD_PUBLIC: u32 = 0x6;
+const INTERNALS_VISIBLE_TO: &str = "System.Runtime.CompilerServices.InternalsVisibleToAttribute";
+
+/// `Jellyfin.Api` for a scope named `Jellyfin.Api.dll`: the name an `InternalsVisibleTo`
+/// grants to.
+fn assembly_simple_name(scope: &str) -> &str {
+    let file = scope.rsplit(['/', '\\']).next().unwrap_or(scope);
+    file.strip_suffix(".dll").or_else(|| file.strip_suffix(".exe")).unwrap_or(file)
+}
+
+/// Whether `module`'s assembly names `caller` in an `[InternalsVisibleTo]`. The attribute's one
+/// argument is `"Name"` or `"Name, PublicKey=..."` (ECMA-335 II.23.3: prolog, then a packed
+/// length and UTF-8); the name is compared case-insensitively, as assembly names are, and the
+/// key is not checked -- the compiler already refused a friend whose key did not match.
+fn grants_internals_to(module: &crate::module::Module, caller: &str) -> bool {
+    const ASSEMBLY_TOKEN: u32 = 0x2000_0001;
+    module.metadata.custom_attributes(ASSEMBLY_TOKEN, INTERNALS_VISIBLE_TO).iter().any(|blob| {
+        let Some(rest) = blob.strip_prefix(&[0x01, 0x00]) else { return false };
+        let Some((&len, text)) = rest.split_first() else { return false };
+        // A one-byte packed length covers any assembly name under 128 bytes; a longer
+        // argument (a full public key) uses two, and its name still comes first.
+        let (len, text) = if len & 0x80 == 0 {
+            (len as usize, text)
+        } else {
+            let Some((&low, text)) = text.split_first() else { return false };
+            ((((len & 0x3f) as usize) << 8) | low as usize, text)
+        };
+        let Some(granted) = text.get(..len).and_then(|t| std::str::from_utf8(t).ok()) else { return false };
+        granted.split(',').next().is_some_and(|n| n.trim().eq_ignore_ascii_case(caller))
+    })
 }
 
 /// Settle a candidate's method type arguments, or say why it cannot be called with these.
@@ -2348,13 +2416,37 @@ fn bind<'a>(
 /// `T?` as `System.Nullable<T>` over it. `maybes.Take(3)` on an `int?[]` unifies `!!0` with
 /// `int?` from the array's `IEnumerable<int?>`, a name `named_type_of` has no type for, and
 /// the whole inference was refused as CS0411 (found 2026-10-26 on corpus `Linq`; C# §12.6.3
-/// infers `int?`). Any other constructed name still has no answer, and is still not inferred.
+/// infers `int?`).
+///
+/// **And a constructed name, built from its parts** (2026-11-01): every LINQ operator over a
+/// dictionary infers `TSource` as `KeyValuePair<TKey, TValue>`, a name `named_type_of` has no
+/// type for, so `small.Any()`, `.Where(kv => ..)`, `.First()` on any `Dictionary` were refused
+/// as CS0411 -- found on Jellyfin as `Request.Headers.Any()`, where the refusal surfaced as an
+/// ambiguity among the inapplicable rest. `Head<A, B>` is the generic `Head`2` over `A` and
+/// `B`, each inferred the same way; `E[]` and `E[,]` are arrays of `E`. The type built is
+/// rendered back and must spell `spelt` exactly: a name this cannot rebuild (a tuple, a type
+/// nested in a generic one) is still not inferred, which is a refusal, never another type.
 fn inferred_type_of(spelt: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
-    let Some(inner) = spelt.strip_suffix('?') else { return named_type_of(spelt, modules) };
-    let inner = inferred_type_of(inner, modules)?;
-    let (_, module, td) = modules.find_type("System.Nullable`1")?;
-    let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
-    instantiate::instantiate(&class, &[inner], modules).ok()
+    if let Some(inner) = spelt.strip_suffix('?') {
+        let inner = inferred_type_of(inner, modules)?;
+        let (_, module, td) = modules.find_type("System.Nullable`1")?;
+        let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
+        return instantiate::instantiate(&class, &[inner], modules).ok();
+    }
+    let built = if let Some((element, rank)) = split_array(spelt) {
+        let element = inferred_type_of(element, modules)?;
+        let (_, module) = modules.iter().next()?;
+        let (et, rank) = if rank == 1 { (ELEMENT_TYPE_SZARRAY, 1) } else { (ELEMENT_TYPE_ARRAY, rank as u32) };
+        instantiate::composite(module, et, rank, &element).ok()?
+    } else if let Some((head, args)) = split_generic(spelt) {
+        let args = args.iter().map(|a| inferred_type_of(a, modules)).collect::<Option<Vec<_>>>()?;
+        let (_, module, td) = modules.find_type(&format!("{head}`{}", args.len()))?;
+        let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
+        instantiate::instantiate(&class, &args, modules).ok()?
+    } else {
+        return named_type_of(spelt, modules);
+    };
+    (types::type_name(&built, modules).ok()? == spelt).then_some(built)
 }
 
 /// [`inferred_type_of`], for `eval::memory`: the `Nullable<U>` a lambda's answer goes back as.
@@ -3152,6 +3244,17 @@ fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
                 // target is better than it.
                 (None, None) if pb == "object" && pa != "object" => any_better = true,
                 (None, None) if pa == "object" && pb != "object" => return Ordering::Greater,
+                // Two other reference targets, one reaching the other: §12.6.4.7, the one
+                // that converts implicitly to the other and not back. `IEnumerable<T>`
+                // beats the non-generic `IEnumerable` it extends, which is how C# picks
+                // `Enumerable.Any<T>` for `Request.Headers.Any()` over a non-generic
+                // `Any(IEnumerable)` (2026-11-01: EF Core's internal copies, found on
+                // Jellyfin, made it "ambiguous"). Unrelated targets stay a tie.
+                (None, None) => match (reference_converts(pa, pb, modules), reference_converts(pb, pa, modules)) {
+                    (true, false) => any_better = true,
+                    (false, true) => return Ordering::Greater,
+                    _ => {}
+                },
                 _ => {}
             },
             _ => return Ordering::Greater,
@@ -3192,6 +3295,13 @@ fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
         (false, true) => Ordering::Greater,
         _ => Ordering::Equal,
     }
+}
+
+/// Whether the reference type named `from` converts implicitly to the one named `to`: `to` is
+/// among its bases and interfaces as [`base_type_names_of_type`] lists them. Either name not
+/// denoting a loaded type is `false`, which leaves a tie, never a pick.
+fn reference_converts(from: &str, to: &str, modules: &Modules) -> bool {
+    inferred_type_of(from, modules).is_some_and(|t| is_reference(&t) && base_type_names_of_type(&t, modules).iter().any(|b| b == to))
 }
 
 /// Whether the C# primitive `from` converts to `to` by boxing (§10.2.9).
@@ -5714,7 +5824,7 @@ fn static_call_type(
     if how != StaticCall::Instance {
         return None;
     }
-    let extensions = extension_candidates(name, modules);
+    let extensions = extension_candidates(name, frame, modules);
     if extensions.is_empty() {
         return None;
     }

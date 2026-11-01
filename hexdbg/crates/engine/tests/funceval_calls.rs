@@ -238,18 +238,20 @@ fn a_call_that_throws_in_the_program_throws_in_the_interpretation() {
 }
 
 /// The memo is matched, not trusted. `Calls.Mismatch` makes `memset` on the holder's field
-/// the first time; the replay then reads the zero it wrote, takes the other branch, and its
-/// first call is `abs` where the memo's first is `memset`. Refused, naming both, rather
-/// than answered with `memset`'s result. Asked again, the program is the one the run
-/// reads, and the answer is `abs`'s.
+/// the first time; the replay then reads the zero it wrote. Until 2026-11-01 the run took
+/// the other branch and was refused at its first call, `abs` where the memo's first is
+/// `memset`, naming both; since then the replay checks its reads, and refuses earlier, at
+/// the read of the field the call changed (`funceval::checked_read`) -- the ordinal check
+/// stays behind it. Either way never answered with `memset`'s result. Asked again, the
+/// program is the one the run reads, and the answer is `abs`'s.
 #[test]
 fn a_replay_whose_call_is_not_the_memos_is_refused() {
     let s = Stop::at("FuncEval", "funceval", "always");
     assert_eq!(s.answer("holder.Field", EvalContext::Watch), "3");
     let err = s.refusal("Calls.Mismatch(holder)", EvalContext::Repl);
-    assert!(err.contains("its call number 1 is now 'FuncEval.Calls.Abs"), "{err}");
-    assert!(err.contains("where it was 'FuncEval.Calls.Memset"), "{err}");
-    assert!(err.contains("refused rather than answered with another call's result"), "{err}");
+    assert!(err.contains("'FuncEval.Holder.Field' was changed by a call this evaluation made in the program after the code read it"), "{err}");
+    assert!(err.contains("Memset"), "{err}");
+    assert!(err.contains("refused rather than answered from the wrong moment"), "{err}");
     // The call it made did run, and wrote the program's memory: that is what `always` is.
     assert_eq!(s.answer("holder.Field", EvalContext::Watch), "0");
     assert_eq!(s.answer("Calls.Mismatch(holder)", EvalContext::Repl), "5");
