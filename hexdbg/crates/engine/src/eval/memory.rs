@@ -2198,8 +2198,11 @@ impl DebuggeeMemory<'_> {
     /// What the made object cannot have is the throw's stack trace: it was never thrown in the
     /// program, so `StackTrace` reads null where Visual Studio's func-eval would show the frames
     /// the getter ran.
+    ///
+    /// `funcEvalMakeExceptions: false` (2026-11-01; default true) makes none, ever: no call
+    /// and no allocation is made for one, and the throw keeps no object, as under `never`.
     pub(crate) fn exception_in_program(&mut self, interpreter: &cil::Interpreter, type_name: &str) -> Option<ComPtr<ICorDebugValue>> {
-        if !crate::funceval::makes_calls() || !crate::funceval::replaying() {
+        if !crate::funceval::makes_calls() || !crate::funceval::replaying() || !crate::settings::preferences(|p| p.make_exceptions) {
             return None;
         }
         match interpreter.last_throw(type_name) {
@@ -2590,6 +2593,9 @@ impl DebuggeeMemory<'_> {
                 // (`constrained.`, III.2.1), and so does this: the copy is boxed in the
                 // program, as step 5 boxes a copy the interpretation holds.
                 Value::Obj(r) if self.takes_object(method, param, inst)? && self.in_place(*r)? => {
+                    if !crate::settings::preferences(|p| p.box_struct_copies) {
+                        return Ok(Err(format!("{what} is a struct the program holds, passed where an object is taken, and boxing a copy of it in the program is turned off (funcEvalBoxStructCopies)")));
+                    }
                     let live = self.handle(*r)?;
                     let copy = self.to_stack(&live)?;
                     match self.plan_box(&copy)? {
@@ -2635,6 +2641,11 @@ impl DebuggeeMemory<'_> {
                 Value::Struct { .. } => {
                     if param.is_some_and(|p| !matches!(p.et, ELEMENT_TYPE_VALUETYPE | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR)) {
                         return Ok(Err(format!("{what} is a copy of a struct the evaluation holds, and the parameter it is passed to does not take one")));
+                    }
+                    // `funcEvalBoxStructCopies: false` (2026-11-01, question 3; default true):
+                    // nothing is boxed in the program for a copy, and the call is refused.
+                    if !crate::settings::preferences(|p| p.box_struct_copies) {
+                        return Ok(Err(format!("{what} is a copy of a struct the evaluation holds, not a value in the program, and boxing it there is turned off (funcEvalBoxStructCopies)")));
                     }
                     match self.plan_box(arg)? {
                         Ok(BoxPlan::Ready { key, handle }) => Planned::Boxed { key, handle },

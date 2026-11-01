@@ -65,7 +65,7 @@ pub fn for_field(module: &Module, declaring: u32, field_token: u32, display_name
         let property = meta.find_property(declaring, display_name)?;
         return meta.custom_attribute(property, ATTRIBUTE).as_deref().and_then(parse_blob);
     }
-    if is_generated_name(raw_name) {
+    if hides_generated(raw_name) {
         return Some(Browsable::Never);
     }
     meta.custom_attribute(field_token, ATTRIBUTE).as_deref().and_then(parse_blob)
@@ -87,6 +87,17 @@ pub fn for_field(module: &Module, declaring: u32, field_token: u32, display_name
 /// compiler made (a fixed buffer `Data` of `<Data>e__FixedBuffer`) is the user's.
 pub fn is_generated_name(raw_name: &str) -> bool {
     (raw_name.len() > 1 && raw_name.starts_with('<')) || (raw_name.len() > 4 && raw_name.starts_with("CS$<"))
+}
+
+/// Whether an expansion leaves this field out as the compiler's own: [`is_generated_name`],
+/// unless the session's `showCompilerGeneratedMembers` (2026-11-01; default false, decision
+/// (e)) lists them again. Shown, each is under its raw name -- `<i>5__1`, not `i` -- the
+/// expansion before (e), word for word: sharpdbg renames a hoisted local where it lists one,
+/// but two loops' `<i>5__1` and `<i>5__2` would then be two rows named `i`, and the raw
+/// structure is what a developer who asks for these fields is asking to see. Inside the
+/// method, a frame shows hoisted locals by their own names either way (`frames.rs`).
+pub fn hides_generated(raw_name: &str) -> bool {
+    is_generated_name(raw_name) && !crate::settings::preferences(|p| p.show_compiler_generated_members)
 }
 
 /// The state governing a *property* row, read straight off the property token.

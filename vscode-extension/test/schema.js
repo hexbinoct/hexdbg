@@ -23,6 +23,14 @@ for (const [request, own] of [["launch", "LAUNCH"], ["attach", "ATTACH"]]) {
   for (const k of want) if (!have.has(k)) { console.log(`schema: ${request} lacks '${k}', which the adapter reads`); failed++; }
   for (const k of have) if (!want.has(k) && !client.has(k)) { console.log(`schema: ${request} offers '${k}', which the adapter does not read`); failed++; }
   for (const [k, v] of Object.entries(attrs[request].properties)) if (!v.description) { console.log(`schema: ${request}.${k} has no description`); failed++; }
+  // `logging`'s own keys, the same both ways (settings.rs LOGGING): a typo under it is
+  // named on the console by the adapter, so the schema must offer exactly what it reads.
+  const logging = attrs[request].properties.logging;
+  const reads = new Set(list("LOGGING"));
+  const offers = new Set(Object.keys((logging && logging.properties) || {}));
+  for (const k of reads) if (!offers.has(k)) { console.log(`schema: ${request}.logging lacks '${k}', which the adapter reads`); failed++; }
+  for (const k of offers) if (!reads.has(k)) { console.log(`schema: ${request}.logging offers '${k}', which the adapter does not read`); failed++; }
+  for (const [k, v] of Object.entries((logging && logging.properties) || {})) if (!v.description) { console.log(`schema: ${request}.logging.${k} has no description`); failed++; }
 }
 for (const c of pkg.contributes.debuggers[0].initialConfigurations) {
   for (const k of Object.keys(c)) if (!["name", "type", "request"].includes(k) && !(k in attrs[c.request].properties)) { console.log(`schema: initial configuration '${c.name}' uses '${k}'`); failed++; }

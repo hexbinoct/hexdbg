@@ -55,5 +55,5 @@ pub use disasm::Instruction;
 pub use module::{ModuleSummary, SourceSummary};
 pub use session::{DebugEvent, CANCELLED, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
 pub use symbols::SymbolSettings;
-pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, SettingSource};
+pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, Preferences, SettingSource, ThrowTypeFormat};
 pub use values::Variable;

@@ -27,7 +27,21 @@ pub const SHARED: &[&str] = &[
     "sourceLinkOptions",
     "suppressJITOptimizations",
     "autoAttachChildProcesses",
+    // The preference settings (`engine::Preferences`, 2026-11-01): each defaults to the
+    // answer on record, and the settings file can carry them too.
+    "showCompilerGeneratedMembers",
+    "throwTypeFormat",
+    "funcEvalMakeExceptions",
+    "funcEvalCallBudget",
+    "funcEvalBoxStructCopies",
+    "enableSetElementWrites",
+    "enableDebugConsoleAssignment",
+    "enableWriteMemory",
 ];
+
+/// The keys of `logging` this adapter reads (`engine::settings::FILE_LOGGING_KEYS`, the same
+/// list): the editor extension's schema offers exactly these under `logging`.
+pub const LOGGING: &[&str] = &["exceptions", "moduleLoad", "failedBreakpointConditions"];
 
 /// Read by the editor extension, not by this adapter (`vscode-extension/extension.js`):
 /// `pipeTransport` says how to start the adapter on another machine, and has done its work by
@@ -59,10 +73,17 @@ const CLIENT: &[&str] = &[
 pub fn ignored(args: &Value, launch: bool) -> Vec<String> {
     let own = if launch { LAUNCH } else { ATTACH };
     let Some(map) = args.as_object() else { return Vec::new() };
-    map.keys()
+    let mut out: Vec<String> = map
+        .keys()
         .filter(|k| !k.starts_with("__") && !own.contains(&k.as_str()) && !SHARED.contains(&k.as_str()) && !EDITOR.contains(&k.as_str()) && !CLIENT.contains(&k.as_str()))
         .cloned()
-        .collect()
+        .collect();
+    // And under `logging`, which now has a setting a typo would silently miss
+    // (`failedBreakpointConditions`); a vsdbg one (`engineLogging`) is named the same way.
+    if let Some(logging) = map.get("logging").and_then(Value::as_object) {
+        out.extend(logging.keys().filter(|k| !LOGGING.contains(&k.as_str())).map(|k| format!("logging.{k}")));
+    }
+    out
 }
 
 /// The console line naming them, or `None` when there are none.
@@ -97,6 +118,27 @@ mod tests {
             "hexdbg: 'requireExactSource', 'stopAtEntyr' are not launch settings this version reads, and are ignored. CONFIGURATION.md lists the settings.\n"
         );
         assert_eq!(ignored_line(&json!({ "program": "/p.dll", "noDebug": true }), true), None);
+        // Under `logging`: its own keys read, a typo and vsdbg's others named.
+        let logging = json!({ "program": "/p.dll", "logging": { "moduleLoad": true, "failedBreakpointCondition": true, "engineLogging": false, "failedBreakpointConditions": true } });
+        assert_eq!(ignored(&logging, true), ["logging.engineLogging", "logging.failedBreakpointCondition"]);
+    }
+
+    /// The preference settings are read from the settings file as well as the configuration
+    /// (`engine::settings::FILE_KEYS`): every one this adapter lists is a key the file may
+    /// carry, and `logging`'s keys are the file's.
+    #[test]
+    fn the_preferences_are_the_settings_files_keys() {
+        let preferences = &SHARED[SHARED.iter().position(|k| *k == "showCompilerGeneratedMembers").unwrap()..];
+        for key in preferences {
+            assert!(engine::settings::FILE_KEYS.contains(key), "{key}");
+        }
+        for key in engine::settings::FILE_KEYS {
+            assert!(SHARED.contains(key), "{key}");
+        }
+        assert_eq!(LOGGING, engine::settings::FILE_LOGGING_KEYS);
+        for key in preferences {
+            assert!(crate::children::INHERITED.contains(key), "a child's session inherits {key}");
+        }
     }
 
     #[test]

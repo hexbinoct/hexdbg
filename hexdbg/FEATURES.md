@@ -57,7 +57,8 @@ Framework, no Mono.
   PDB or fetched by SourceLink (off unless allowed, checked against the PDB's checksum), and PDBs
   fetched from symbol servers (off unless configured).
 - Disassembly of the JIT's code (x64 and arm64, a call's target named on both), and the bytes behind a value
-  (read memory; write memory only inside a primitive value the stop has shown).
+  (read memory; write memory only inside a primitive value the stop has shown, and not at all
+  with `enableWriteMemory: false`).
 
 ## Looking at values
 
@@ -69,12 +70,16 @@ Framework, no Mono.
   `<i>5__1`; a closure's display class its own scope's captures, not `CS$<>8__locals1`.
   Auto-properties (and records' positional members) show as properties, anonymous types'
   members and fixed buffers as written. Inside such a method's own frame, `this`, hoisted
-  locals and captured variables are still the frame's locals.
+  locals and captured variables are still the frame's locals. `showCompilerGeneratedMembers:
+  true` lists them again, under their raw names.
 - Collection views without running program code: arrays, `List`, `Dictionary`, `HashSet`,
   `Queue`, `Stack`, `SortedList`, `LinkedList`, `SortedSet`, `SortedDictionary`, the concurrent
   and immutable collections, `ArraySegment`, `Keys`/`Values` -- paged, with a "Raw View".
 - Hex display (the client's toggle, or `, h` in a watch); set a value (`setVariable`,
-  `setExpression`), including through a property's setter under the `funcEval` rules.
+  `setExpression`), including through a property's setter under the `funcEval` rules; with
+  `enableDebugConsoleAssignment: true`, also by typing `x = 5` in the Debug Console (the same
+  write). A `SortedSet`/`HashSet` element is writable through its view unless
+  `enableSetElementWrites: false`.
 - A delegate's value is a link to the lambda or method it calls.
 
 ## Evaluating expressions (watch, hover, Debug Console, conditions)
@@ -84,7 +89,10 @@ program's own property getters and methods in an interpreter over the program's 
 answers need no code to run in the program at all. When something does need the program to run
 (a native method, a lock, a type initializer), the `funcEval` setting decides: `never`;
 `onRequest` (the default: the Debug Console runs it, a watch or hover shows "expand to run it");
-`always`.
+`always`. How many calls one request makes (`funcEvalCallBudget`, 64), whether a struct copy
+may be boxed for one (`funcEvalBoxStructCopies`) and whether a throw the interpreter ran alone
+gets an exception object made in the program (`funcEvalMakeExceptions`) are settings too
+(CONFIGURATION.md, "Preference settings"), each defaulting to the recorded answer.
 
 What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
 `checked` rules, lifted operators over nullable values (`someInt > 3`, `noneInt + 1` is
@@ -163,13 +171,15 @@ answers it, not refused: `'names[9]' threw an exception of type
 declared type, then the exception's, `string {System.ArgumentOutOfRangeException}` (decided
 2026-10-31; worked out from declarations, never by evaluating: members and calls, a generic or a
 LINQ extension method by the binder's own overload resolution and inference, `T?` lifting through
-`?.` and operators, `??`; the exception's type alone where declarations do not say) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
+`?.` and operators, `??`; the exception's type alone where declarations do not say, and
+everywhere with `throwTypeFormat: "thrown"`) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
 program holds the exception (a call made in it threw), it expands to the exception object, with
 `namedVariables` as any object has. A logpoint hole that throws prints the
 same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
 evaluated does, and the breakpoint says "The condition for a breakpoint failed to execute. The
 condition was '...'. The error returned was ''x' threw an exception of type '...''" (Visual
-Studio's behaviour; decided 2026-10-26). A property row whose getter throws, when an object is
+Studio's behaviour; decided 2026-10-26), and with `logging.failedBreakpointConditions: true`
+the Debug Console says it too, as vsdbg does. A property row whose getter throws, when an object is
 expanded, reads the same way with the row's full expression -- `'raising.Refused' threw an
 exception of type 'System.InvalidOperationException'`, marked a failed evaluation (it read
 `<unavailable: the getter threw ...>` until 2026-10-26) -- in every mode where the getter runs: a
@@ -179,7 +189,7 @@ throw), and run under `always`; its type is the property's then the exception's,
 {System.InvalidOperationException}`. A throw the interpreter raised itself (a getter that builds
 and throws its exception, a division by zero) opens to an exception **made in the program** where
 a call into it is allowed (`always`, or `onRequest` from the Debug Console or an expanded value;
-decided 2026-10-31): the exception the getter built, field for field, or for a null
+decided 2026-10-31; never with `funcEvalMakeExceptions: false`): the exception the getter built, field for field, or for a null
 dereference, a division by zero, an index past an array's end or an overflow the type's own `new
 T()`, whose message is the runtime's. Limits: under `never`, a watch, a hover or a listing under
 `onRequest`, a breakpoint condition or a logpoint, nothing is made and there is no object to open;
@@ -197,6 +207,10 @@ trace (it was never thrown in the program), where Visual Studio's would show the
 - Debug the .NET processes the program starts (`autoAttachChildProcesses`, opt-in, Linux and macOS).
 - The program's real exit code (Linux and macOS), `sourceFileMap` for a program built elsewhere, console
   lines for exceptions thrown (and modules loaded, if asked), every unread setting named.
+- Preference settings for the choices recorded one way -- compiler-generated fields, a throw's
+  type, the call budget, the writes that are a matter of policy, the Debug Console's lines --
+  each defaulting to the recorded answer, in the launch configuration or a per-user settings
+  file (CONFIGURATION.md, "Preference settings").
 
 ## For agents (experimental)
 

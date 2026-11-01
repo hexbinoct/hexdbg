@@ -110,7 +110,10 @@ hand back through `invoke_delegate`, and hands anything else to the fallback. Th
 messages Phase 1 is known for stay: a failure says why (netcoredbg#240 is the counter-example).
 
 **What is deliberately not here.** No IL emission. No Roslyn at runtime. No C# statements,
-so no assignment inside expressions beyond what `setExpression` already routes to `set`.
+so no assignment inside expressions beyond what `setExpression` already routes to `set` --
+and, with `enableDebugConsoleAssignment: true` (2026-11-01, NEXT.md's question 9; off by
+default), one top-level `target = value` typed in the Debug Console, routed to that same
+`set` by the protocol layer (`eval::top_level_assignment`), never from a watch or a hover.
 No duck-typing of types by field names, as `collections.rs` already refuses to do.
 
 ## 4. How it is verified, arm by arm
@@ -1258,7 +1261,9 @@ netcoredbg#239.
      asked for. **Since 2026-10-31** (the user's decision (g)) an exception an
      *interpretation* threw is made in the program where a call into it is allowed, so the
      reference opens to it; under `never` and wherever no call is allowed, the reference is
-     still 0 ("Built 2026-10-31", below).
+     still 0 ("Built 2026-10-31", below). **A setting since 2026-11-01**:
+     `funcEvalMakeExceptions: false` makes none anywhere (CONFIGURATION.md, "Preference
+     settings"; default true, the decision).
    - **An offer stays an offer.** Under `onRequest` an implicit read a call or an
      initializer away is still the lazy node, whatever the call would do: the throw arm
      comes after the offer arms. **Taking the offer** (its `variables` request) is the
@@ -1296,7 +1301,9 @@ netcoredbg#239.
      own vsdbg answer for one (above), so the two surfaces say a throw the same way. Not
      changed, and named for the user: vsdbg writes the failure to the Debug Console (#2683);
      hexdbg says it on the breakpoint (a `breakpoint` changed event with the message, as
-     netcoredbg does), for both kinds of failure. Engine test
+     netcoredbg does), for both kinds of failure. (The user kept that on 2026-10-31, decision
+     (a); since 2026-11-01 `logging.failedBreakpointConditions: true` also writes the same
+     sentence to the Debug Console, vsdbg's way.) Engine test
      `funceval_calls::a_breakpoint_condition_that_throws_stops_and_says_what_it_threw`
      (`always` throws, `never` refuses), DAP test `throws.rs` (an interpreted throw).
    - **A null through a static that may show an unrun initializer** (section 8 question 3's
@@ -1348,7 +1355,9 @@ netcoredbg#239.
    it reaches), so it names the one type it knows rather than guess the other. (A property
    row has its declared type in hand; it follows the same rule for one answer in both places,
    and the question stays the user's.) **Superseded 2026-10-31: the user chose Visual
-   Studio's `declared {thrown}`** ("Built 2026-10-31", below). (The difftest capture records an `evaluate` answer's
+   Studio's `declared {thrown}`** ("Built 2026-10-31", below); since 2026-11-01
+   `throwTypeFormat: "thrown"` gives the exception's alone again, for a developer who wants
+   it (CONFIGURATION.md, "Preference settings"). (The difftest capture records an `evaluate` answer's
    `presentationHint` since 2026-10-26; the engine's tests, `hexdbg/tests/throws.rs`, see it
    over the wire.)
 
@@ -2419,7 +2428,8 @@ netcoredbg#239.
    bites. *(Superseded the same day by the user's decision: a writing presentation is made
    under `always` and offered by name under `onRequest`, below.)*
 
-   **The budget** (64 calls a request) now covers a whole listing, where many values can each
+   **The budget** (64 calls a request; the setting `funcEvalCallBudget` since 2026-11-01, 1 to
+   1000, default 64 -- NEXT.md's question 7) now covers a whole listing, where many values can each
    need a call. Past it nothing is truncated silently and nothing shows the wall it stopped
    at: the read runs once more with the table offering what still waits (`ValueTable::
    offer_calls`), so every such row -- a presentation, a property row, an evaluation's result

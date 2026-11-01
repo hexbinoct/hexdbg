@@ -12,153 +12,10 @@
 //!
 //! Needs `dotnet` and dbgshim, as the engine's live tests do; fails rather than skips.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{channel, Receiver};
-use std::sync::{Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+mod support;
 
 use serde_json::{json, Value};
-
-/// One debuggee at a time, as the engine's live tests run them.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
-}
-
-/// The engine's live tests' corpus build, under the lock they build under.
-#[path = "../../engine/tests/common/build.rs"]
-mod build;
-use build::built;
-
-fn marker_line(source: &Path, name: &str) -> u32 {
-    let text = std::fs::read_to_string(source).unwrap();
-    text.lines().position(|l| l.contains(&format!("// BREAK: {name}"))).map(|i| i as u32 + 1).unwrap_or_else(|| panic!("no marker {name}"))
-}
-
-fn line_containing(source: &Path, text: &str) -> u32 {
-    let file = std::fs::read_to_string(source).unwrap();
-    file.lines().position(|l| l.contains(text)).map(|i| i as u32 + 1).unwrap_or_else(|| panic!("no line containing {text:?}"))
-}
-
-/// A DAP client over the binary's stdio: requests answered in order, events kept.
-struct Dap {
-    child: Child,
-    stdin: ChildStdin,
-    incoming: Receiver<Value>,
-    events: Vec<Value>,
-    seq: u64,
-    _one: MutexGuard<'static, ()>,
-}
-
-impl Dap {
-    fn start() -> Dap {
-        let one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
-        let bin = std::env::var("HEXDBG_BIN").unwrap_or_else(|_| env!("CARGO_BIN_EXE_hexdbg").to_string());
-        let mut child = Command::new(bin).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("hexdbg");
-        let stdin = child.stdin.take().unwrap();
-        let mut stdout = BufReader::new(child.stdout.take().unwrap());
-        let (tx, incoming) = channel();
-        std::thread::spawn(move || loop {
-            let mut length = None;
-            loop {
-                let mut header = String::new();
-                if stdout.read_line(&mut header).unwrap_or(0) == 0 {
-                    return;
-                }
-                let header = header.trim();
-                if header.is_empty() {
-                    break;
-                }
-                if let Some(n) = header.strip_prefix("Content-Length:") {
-                    length = n.trim().parse::<usize>().ok();
-                }
-            }
-            let mut body = vec![0u8; length.expect("Content-Length")];
-            if stdout.read_exact(&mut body).is_err() {
-                return;
-            }
-            if tx.send(serde_json::from_slice::<Value>(&body).expect("json")).is_err() {
-                return;
-            }
-        });
-        Dap { child, stdin, incoming, events: Vec::new(), seq: 0, _one: one }
-    }
-
-    fn next(&mut self, deadline: Instant) -> Value {
-        let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting on the adapter");
-        self.incoming.recv_timeout(left).expect("the adapter answered")
-    }
-
-    /// The whole response, `success` and all.
-    fn request(&mut self, command: &str, arguments: Value) -> Value {
-        self.seq += 1;
-        let seq = self.seq;
-        let text = json!({ "seq": seq, "type": "request", "command": command, "arguments": arguments }).to_string();
-        write!(self.stdin, "Content-Length: {}\r\n\r\n{text}", text.len()).unwrap();
-        self.stdin.flush().unwrap();
-        let deadline = Instant::now() + Duration::from_secs(90);
-        loop {
-            let msg = self.next(deadline);
-            if msg["type"] == "response" && msg["request_seq"] == seq {
-                return msg;
-            }
-            if msg["type"] == "event" {
-                self.events.push(msg);
-            }
-        }
-    }
-
-    /// The first event named `name` not taken yet.
-    fn event(&mut self, name: &str) -> Value {
-        let deadline = Instant::now() + Duration::from_secs(90);
-        loop {
-            if let Some(i) = self.events.iter().position(|e| e["event"] == name) {
-                return self.events.remove(i);
-            }
-            let msg = self.next(deadline);
-            if msg["type"] == "event" {
-                self.events.push(msg);
-            }
-        }
-    }
-
-    /// Launch `project`, set `lines` (DAP `SourceBreakpoint`s), and run to the first stop:
-    /// the top frame's id.
-    fn launch(project: &str, mode: &str, lines: Vec<Value>) -> (Dap, u32) {
-        let dll = built(project);
-        let source = repo_root().join("difftest/corpus").join(project).join("Program.cs");
-        let mut dap = Dap::start();
-        assert_eq!(dap.request("initialize", json!({ "adapterID": "hexdbg", "linesStartAt1": true, "columnsStartAt1": true }))["success"], true);
-        let launched = dap.request("launch", json!({ "program": dll, "cwd": dll.parent().unwrap(), "stopAtEntry": false, "funcEval": mode }));
-        assert_eq!(launched["success"], true, "{launched}");
-        let set = dap.request("setBreakpoints", json!({ "source": { "path": source }, "breakpoints": lines }));
-        assert!(set["body"]["breakpoints"].as_array().unwrap().iter().all(|b| b["verified"] == true), "{set}");
-        assert_eq!(dap.request("configurationDone", json!({}))["success"], true);
-        let frame = dap.stopped();
-        (dap, frame)
-    }
-
-    /// Wait for the next stop: its top frame's id.
-    fn stopped(&mut self) -> u32 {
-        let stopped = self.event("stopped");
-        let trace = self.request("stackTrace", json!({ "threadId": stopped["body"]["threadId"], "startFrame": 0, "levels": 1 }));
-        trace["body"]["stackFrames"][0]["id"].as_u64().unwrap() as u32
-    }
-
-    fn evaluate(&mut self, frame: u32, expression: &str, context: &str) -> Value {
-        self.request("evaluate", json!({ "expression": expression, "frameId": frame, "context": context }))
-    }
-}
-
-impl Drop for Dap {
-    fn drop(&mut self) {
-        let _ = self.request("disconnect", json!({ "terminateDebuggee": true }));
-        let _ = self.child.wait();
-    }
-}
+use support::{line_containing, marker_line, named, repo_root, rows_of, Dap};
 
 /// What a throw looks like: answered, naming the expression and the type, marked failed.
 /// `declared` is the expression's static type: the `type` reads as Visual Studio's,
@@ -325,17 +182,6 @@ fn a_lambda_whose_body_throws_is_a_throw_on_the_wire() {
     assert_throw(&r, expression, "System.DivideByZeroException", Some("int"));
     assert_eq!(r["body"]["variablesReference"], 0, "raised by the evaluation, so no object: {r}");
     assert_refusal(&dap.evaluate(frame, "youngest.Apply(p => p.Age / (p.Age - 27))", "watch"), "the lambda failed inside a try block");
-}
-
-/// The rows of a `variables` request on `reference`.
-fn rows_of(dap: &mut Dap, reference: &Value) -> Vec<Value> {
-    let listed = dap.request("variables", json!({ "variablesReference": reference }));
-    assert_eq!(listed["success"], true, "{listed}");
-    listed["body"]["variables"].as_array().unwrap().clone()
-}
-
-fn named<'a>(rows: &'a [Value], name: &str) -> &'a Value {
-    rows.iter().find(|v| v["name"] == name).unwrap_or_else(|| panic!("no row {name} in {rows:?}"))
 }
 
 /// A property row whose getter throws, over the wire (2026-10-26): the row's full expression
