@@ -5086,8 +5086,15 @@ fn interface_declaring(iface: &ComPtr<ICorDebugType>, method: &str, getter: bool
 /// static type is an interface that declares it -- `iterator.Current` on an `IEnumerator`
 /// local -- and so must be bound on the interface, which that walk, looking members up by
 /// name on the runtime type, cannot do. Then the chain is walked here, as one with a call in
-/// it is; `None` leaves it to the Phase 1 walk exactly as before (2026-10-25).
-pub(super) fn through_interface(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<ComPtr<ICorDebugValue>>> {
+/// it is; `None` leaves it to the Phase 1 walk exactly as before (2026-10-25). `locals` is the
+/// frame's (`frames::locals`), which that walk reads too.
+pub(super) fn through_interface(
+    tree: &Expr,
+    source: &str,
+    locals: &[(String, ComPtr<ICorDebugValue>)],
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Option<Result<ComPtr<ICorDebugValue>>> {
     let mut links = Vec::new();
     let root = walk(tree, &mut links)?;
     links.reverse();
@@ -5095,12 +5102,18 @@ pub(super) fn through_interface(tree: &Expr, source: &str, frame: &FrameInfo, mo
     if !type_args.is_empty() || !links.iter().any(|l| matches!(l, Link::Member { .. })) {
         return None;
     }
-    let mut ty = name_declared_type(name, source, frame, modules)?;
-    for link in &links {
+    let mut ty = name_declared_type_among(name, locals, source, frame, modules)?;
+    for (at, link) in links.iter().enumerate() {
         if let Link::Member { name, .. } = link {
             if is_interface(&ty, modules) && interface_declaring(&ty, &format!("get_{name}"), true, modules).is_some() {
                 return Some(run_chain(Chain { root, links }, source, frame, modules));
             }
+        }
+        // Only a link's *receiver* is asked about, so the last link's own type never is:
+        // typing it (`text.Length` looks `Length` up through System.String's hierarchy) was
+        // most of what this walk cost a chain that is not through an interface (2026-11-01).
+        if at + 1 == links.len() {
+            break;
         }
         ty = static_step(&ty, link, source, frame, modules).ok()??;
     }
@@ -5750,10 +5763,21 @@ pub(super) fn declared_type_from(root_ty: &ComPtr<ICorDebugType>, root_name: &st
 /// slot, `this`'s class, a field or property of an enclosing type by its declaration. `None`
 /// for a lambda's parameter, a pseudo-variable, and anything not found.
 fn name_declared_type(name: &str, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    name_declared_type_among(name, &frames::locals(frame, modules).ok()?, source, frame, modules)
+}
+
+/// [`name_declared_type`] with the frame's locals (`frames::locals`) already read, for a
+/// caller that reads them for itself as well.
+fn name_declared_type_among(
+    name: &str,
+    locals: &[(String, ComPtr<ICorDebugValue>)],
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Option<ComPtr<ICorDebugType>> {
     if !super::LambdaScope::visible(source).iter().all(|a| a.name != name) {
         return None;
     }
-    let locals = frames::locals(frame, modules).ok()?;
     match locals.iter().find(|(n, _)| *n == name) {
         Some((n, v)) if n == "this" => Some(values::peel(v).ok()?.ty),
         // `$exception`, `$returnValue`: no signature declares them.
