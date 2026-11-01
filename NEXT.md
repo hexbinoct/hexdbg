@@ -94,22 +94,31 @@ difftest row triaged per class, fingerprinted):
   that draft asks for a servicing release; two sharpdbg defects. dbgshim 10.x packages now exist on
   NuGet (the `shim.rs` comment saying otherwise is stale; untried).
 
-**State on `46cbb31`:** `cargo test --release` **593 of 593** (one expectation crossed between two
-branches and fixed at the merge, `built_chains`); vscode-smoke **239/239**; **run12 (linux-x64,
-whole suite) 46 of 46** after one row triaged (the same crossing, `linq`); `test_diffing` all
-controls pass. COMPARISON.md's efficiency table re-measured: hexdbg still ahead on every row but
-`chain.Next.Name` (0.96 ms vs netcoredbg's 0.84); **hexdbg's evaluate rows read slower than on
-2026-10-25**, by about the run-to-run noise -- an agent is bisecting it.
+**Wave 4 (merged, pushed):**
+- **Nine preference settings** (`430af1f`, the user's request of 2026-11-01), each defaulting to the
+  recorded decision, in launch/attach and the per-user settings file (launch wins key by key):
+  `showCompilerGeneratedMembers` (false), `throwTypeFormat` (`declaredAndThrown` | `thrown`),
+  `funcEvalMakeExceptions` (true), `funcEvalCallBudget` (64), `funcEvalBoxStructCopies` (true),
+  `enableSetElementWrites` (true), `enableDebugConsoleAssignment` (false), `enableWriteMemory`
+  (true), `logging.failedBreakpointConditions` (false). CONFIGURATION.md names the question each
+  answers. Open: the names are the agent's; a non-boolean `logging.*` now refuses the launch (was a
+  silent default); `funcEvalBoxStructCopies: false` also refuses boxing an in-place struct where an
+  object is taken; vscode-smoke covers the defaults only.
+- **The evaluate latency regression, found and fixed** (`909f2d1`): `632dd34` (2026-10-26, member
+  lookup by the static type) ran an interface check before every chain walk that decoded every
+  earlier local's type to find one slot. `chain.Next.Name` A/B: 0.30 ms (`c7215c9`), 0.63
+  (`5816c05`), 0.335 fixed. `bench_adapters.py --hexdbg A=PATH --hexdbg B=PATH --rounds --reps` is
+  the A/B mode.
 
-**The user asked 2026-11-01 for settings for the preference questions** ("one developer wants them
-one way and the other wants it different"): each becomes a launch/attach setting defaulting to the
-recorded decision (compiler-generated members, the throw type's format, the made exception object,
-a failed condition's console line, `writeMemory`, the call budget, struct-copy boxing, writes into
-set elements, assignment in the Debug Console). Correctness questions stay decisions. An agent is
-building them.
+**State on `f483377`:** `cargo test --release` **610 of 610**; vscode-smoke **239/239**; **run13
+(linux-x64, whole suite) 46 of 46, nothing to triage**; `test_diffing` all controls pass.
+COMPARISON.md re-measured after the fix: **hexdbg ahead on every efficiency row** (first stop 56 ms
+vs 135 / 686; `chain.Next.Name` 0.29 ms vs 0.81 / 3.42; 28 MB after 10,000 conditional hits vs
+279 / 295).
 
 **Next, in order:**
-1. Merge the settings agent and the latency bisect; whole suite, smoke, the extension's test.
+1. The user's answers on wave 4's open points (setting names; `logging.*` strictness; the box
+   refusal's scope); a smoke check for one non-default setting (the `capabilities` withdrawal).
 2. The Mac (and Windows when it comes): pull, `cargo build --release`, `cargo test`, vscode-smoke,
    the whole suite -- expect today's rows to need platform shapes; the `stepping` race's osx shapes;
    re-measure the removed test serialisation there (the `gates.rs` crash was macOS).
