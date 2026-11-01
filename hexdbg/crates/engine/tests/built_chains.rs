@@ -128,7 +128,7 @@ fn a_list_the_interpretation_built_is_read_by_the_next_link() {
         if mode == "never" {
             assert!(past.is_err(), "{mode}: {past:?}");
         } else {
-            assert!(matches!(&past, Ok((_, t)) if t == "System.ArgumentOutOfRangeException"), "{mode}: {past:?}");
+            assert!(matches!(&past, Ok((_, t)) if t == "int {System.ArgumentOutOfRangeException}"), "{mode}: {past:?}");
         }
         if mode != "never" {
             // `GetRange` copies with `Array.Copy`, which is made in the program where a mode
@@ -168,17 +168,21 @@ fn a_linq_operator_runs_on_the_iterator_the_previous_operator_built() {
         // the generic interfaces its bases name.
         ("words.Where(w => w.Length > 2).Count()", "2", "int"),
         ("words.Where(w => w.Length > 2).First()", "\"delta\"", "string"),
+        // `Count()` over a `Where` spans the list's array (`MemoryMarshal.GetArrayDataReference`,
+        // `Unsafe.Add`), answered by the interpreter since the user took them, 2026-10-31.
+        ("nums.Where(n => n > 3).Count()", "3", "int"),
     ];
     for mode in ["onRequest", "always"] {
         let stop = Stop::at("Linq", "linq", mode);
         stop.check(mode, table);
         assert_eq!(stop.answer("nums.Where(n => n > 3)"), Err(built_sentence("nums.Where(n => n > 3)", "System.Linq.Enumerable.ListWhereIterator<int>")), "{mode}");
         assert_eq!(stop.answer("nums.Take(2)"), Err(built_sentence("nums.Take(2)", "System.Linq.Enumerable.IListSkipTakeIterator<int>")), "{mode}");
-        // The wall a terminal operator reaches is the recorded one, named, never answered
-        // past: a span over a list's array (the held `GetArrayDataReference` decision).
-        // (`Sum`'s `source.GetType()` on the iterator answers since 2026-10-26: the test below.)
-        let err = stop.answer("nums.Where(n => n > 3).Count()").unwrap_err();
-        assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
+        // The wall a terminal operator reaches is named, never answered past: `ToList()` over a
+        // `Where` copies through `Unsafe.As<TFrom, TTo>(ref ..)`, which reinterprets storage and
+        // stays refused (the 2026-09-24 line). It stopped at `GetArrayDataReference` until the
+        // user took that placeholder, 2026-10-31.
+        let err = stop.answer("nums.Where(n => n > 3).ToList()").unwrap_err();
+        assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"), "{mode}: {err}");
     }
     let stop = Stop::at("Linq", "linq", "never");
     let err = stop.answer("people.OrderBy(p => p.Age).First().Name").unwrap_err();
@@ -234,18 +238,25 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
         stop.check(mode, table);
         // ... and `Max`/`Min`/`Average` throw, as the program's own code does (the corpus's
         // `emptyMax`), answered as a throw (section 8 question 4), not refused.
-        for expression in ["nums.Where(n => n > 100).Max()", "nums.Where(n => n > 100).Min()", "nums.Where(n => n > 100).Average()", "ratios.Where(r => r > 100).Max()", "prices.Skip(3).Max()"] {
+        // Typed `declared {thrown}` since 2026-10-31 (the binder's inference over static types;
+        // `Average` of `int`s is a `double`, as the compiler's `typeof` says).
+        for (expression, declared) in [
+            ("nums.Where(n => n > 100).Max()", "int"),
+            ("nums.Where(n => n > 100).Min()", "int"),
+            ("nums.Where(n => n > 100).Average()", "double"),
+            ("ratios.Where(r => r > 100).Max()", "double"),
+            ("prices.Skip(3).Max()", "decimal"),
+        ] {
             let threw = "System.InvalidOperationException";
             assert_eq!(
                 stop.answer(expression),
-                Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())),
+                Ok((format!("'{expression}' threw an exception of type '{threw}'"), format!("{declared} {{{threw}}}"))),
                 "{expression} under {mode}"
             );
         }
-        // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path and stops
-        // at the held `GetArrayDataReference` placeholder (question 1), not at `GetType()`.
-        let err = stop.answer("new int[] { 4, 6 }.Sum()").unwrap_err();
-        assert!(err.contains("GetArrayDataReference"), "{mode}: {err}");
+        // `GetType()` on a built *array* answers `int[]`, so `Sum` takes the span path, over
+        // `GetArrayDataReference` and `Unsafe.Add` on the built array (taken 2026-10-31).
+        stop.check(mode, &[("new int[] { 4, 6 }.Sum()", "10", "int"), ("new int[] { 4, 6 }.Max()", "6", "int")]);
         // The type value itself is not shown: nothing wider than the identity comparison.
         let err = stop.answer("nums.Select(n => n * 2).GetType()").unwrap_err();
         assert!(err.contains("'System.Type', which is not rendered yet"), "{mode}: {err}");
@@ -255,6 +266,118 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
     let stop = Stop::at("Linq", "linq", "never");
     let err = stop.answer("nums.Sum()").unwrap_err();
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
+}
+
+/// A throw's `type` (the user's decision of 2026-10-31): Visual Studio's `declared {thrown}`,
+/// the declared type worked out from declarations alone (`binder::static_type_name`). Since
+/// 2026-10-31 that includes a generic method whose type arguments the binder infers
+/// (`ConvertAll`) and a LINQ extension method (`Select(..).Last()`), typed by the binder's own
+/// overload resolution and inference over the arguments' static types, never by running them;
+/// until then those named the exception alone. Each declared type is the C# compiler's, from a
+/// scratch program's `typeof` over the same declarations (.NET SDK 10.0.402, 2026-10-31).
+fn thrown_type(expression: &str, threw: &str) -> String {
+    let declared = match expression {
+        "people.FindIndex(p => 1 / (p.Age - p.Age) == 0)"
+        | "nums.Select(n => 10 / (n - n)).First()"
+        | "roamers.FindIndex(p => p.Home.City == \"Lima\")"
+        | "trips.FindIndex(t => t.Next.Next.Name == \"x\")"
+        | "trips.ConvertAll(t => t.Next.Next).Count"
+        | "roamers.ConvertAll(p => p.Home.City).Count" => "int",
+        "people.Exists(p => p.Age % (p.Age - p.Age) == 0)" | "roamers.Exists(p => p.Home.City == \"Lima\")" => "bool",
+        "roamers.Select(p => p.Home.City).Last()" | "trips.Select(t => t.Next.Name).Last()" => "string",
+        "trips.Select(t => t.Next.Next).Last()" => "Linq.Trip",
+        "trips.Select(t => t.Next.Start).Last()" | "trips.Select(t => t.Next.Start.AddDays(1)).Last()" => "System.DateTime",
+        other => panic!("no declared type recorded for {other}"),
+    };
+    format!("{declared} {{{threw}}}")
+}
+
+/// `OrderBy(..)` then an aggregate (decided by the user 2026-10-31, `EVALUATOR.md` section 8
+/// question (d)). Sorting first asks `EnumerableSorter.ComputeKeys`'s `keySelector ==
+/// IdentityFunction<T>.Instance`: the expression's lambda against the program's cached
+/// identity delegate, which is answered `false` (never the same object). The sort then fills
+/// its index map (`Enumerable.FillIncrementing`) with `Unsafe.IsAddressLessThan`, admitted for
+/// two element pointers into one array (the user's decision of 2026-10-31, second round), so
+/// the operators whose sort is a quick-select answer -- each value the .NET 10.0.13 runtime's,
+/// from a scratch program over the corpus values. The operators that never sort (`First`,
+/// `Last`, `Count()`, `Any()`, `Contains`) answered before and still do.
+#[test]
+fn an_order_by_s_key_selector_is_never_the_program_s_identity_delegate() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(
+            mode,
+            &[
+                ("nums.OrderBy(n => n).First()", "1", "int"),
+                ("nums.OrderBy(n => n).Last()", "9", "int"),
+                ("nums.OrderBy(n => n).Count()", "5", "int"),
+                ("nums.OrderBy(n => n).Any()", "true", "bool"),
+                ("nums.OrderBy(n => n).Contains(7)", "true", "bool"),
+                // Past `IsAddressLessThan`: a quick-select over the sorter's index map.
+                ("nums.OrderBy(n => n).ElementAt(2)", "5", "int"),
+                ("nums.OrderBy(n => -n).ElementAt(1)", "7", "int"),
+                ("nums.OrderByDescending(n => n).ElementAt(1)", "7", "int"),
+                ("nums.OrderBy(n => n).Skip(1).First()", "3", "int"),
+                ("nums.OrderBy(n => n).Take(2).Sum()", "4", "int"),
+                ("nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)", "9", "int"),
+                ("people.OrderBy(p => p.Age).ElementAt(1).Name", "\"Ann\"", "string"),
+            ],
+        );
+    }
+}
+
+/// A delegate interpreted code makes (`ldftn`, then `newobj` of a delegate type; 2026-10-31):
+/// built in the interpreter's heap and invoked by interpreting its method. `OrderBy(..)`'s full
+/// sort makes a `Comparison<int>` over the sorter's own `CompareAnyKeys` in
+/// `EnumerableSorter.QuickSort` for `Span<int>.Sort`; a second `Where` (or `Select`) combines
+/// the two lambdas into a closure LINQ's `Utilities.CombinePredicates` makes. Every value is the
+/// .NET 10.0.13 runtime's, from a scratch program over the corpus values. What still refuses,
+/// refuses at its own wall, by name.
+#[test]
+fn a_delegate_interpreted_code_makes_is_invoked_in_the_interpreter() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(
+            mode,
+            &[
+                ("nums.OrderBy(n => n).Max()", "9", "int"),
+                ("nums.OrderBy(n => n).Min()", "1", "int"),
+                ("nums.OrderBy(n => n).Sum()", "25", "int"),
+                ("nums.OrderBy(n => n).Average()", "5", "double"),
+                ("nums.OrderBy(n => n).Count(n => n > 3)", "3", "int"),
+                ("nums.OrderBy(n => n).Sum(n => n * 2)", "50", "int"),
+                ("nums.OrderBy(n => n).ToList()[1]", "3", "int"),
+                ("nums.OrderBy(n => n).ToArray().Length", "5", "int"),
+                ("nums.OrderBy(n => n).Aggregate((a, b) => a * 10 + b)", "13579", "int"),
+                ("nums.OrderByDescending(n => n).Sum()", "25", "int"),
+                ("nums.OrderBy(n => n % 3).ThenBy(n => n).Last()", "5", "int"),
+                ("people.OrderBy(p => p.Age).Sum(p => p.Age)", "102", "int"),
+                ("prices.OrderBy(p => p).Sum()", "13.75", "decimal"),
+                ("ratios.OrderBy(r => r).Max()", "2.25", "double"),
+                ("bigs.OrderBy(b => b).Min()", "5", "long"),
+                ("nums.Where(n => n > 2).Where(n => n < 9).Count()", "3", "int"),
+                ("nums.Where(n => n > 2).Where(n => n < 9).Sum()", "15", "int"),
+                ("people.Where(p => p.Age > 30).Where(p => p.Home.City == \"Oslo\").Count()", "2", "int"),
+                ("Spans.Some.Where(n => n > 4).Where(n => n < 15).Sum()", "8", "int"),
+                ("nums.Select(n => n * 2).Select(n => n + 1).Sum()", "55", "int"),
+            ],
+        );
+        // A lambda that throws inside the combined predicate is the program's throw; its type
+        // reads `declared {thrown}`, `Count()` being `int` by the binder's inference.
+        let expression = "nums.Where(n => n > 2).Where(n => 10 / (n - 5) > 0).Count()";
+        let threw = "System.DivideByZeroException";
+        assert_eq!(stop.answer(expression), Ok((format!("'{expression}' threw an exception of type '{threw}'"), format!("int {{{threw}}}"))), "{mode}");
+        // Not these walls: each stops at its own, by name.
+        for (expression, wall) in [
+            ("nums.Where(n => n > 3).ToList()", "'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"),
+            ("nums.OrderBy(n => n).Distinct().Count()", "RuntimeHelpers.GetMethodTable"),
+            ("nums.OrderBy(n => n).ToList()", "this evaluation built and the program does not have"),
+        ] {
+            let err = stop.answer(expression).unwrap_err();
+            assert!(err.contains(wall), "{expression} under {mode}: {err}");
+            assert!(!err.contains("ldftn"), "{expression} under {mode}: {err}");
+        }
+    }
 }
 
 /// A lambda the expression wrote whose body throws is answered as a throw (2026-10-26,
@@ -279,11 +402,49 @@ fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
         for expression in expressions {
             let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
             assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
-            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+            let ty = thrown_type(expression, threw);
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (ty.as_str(), Some(threw), false, 0), "{expression} under {mode}");
         }
         // The catch rule holds for a lambda's throw: `Person.Apply` catches it.
         let err = stop.answer("youngest.Apply(p => p.Age / (p.Age - 27))").unwrap_err();
         assert!(err.contains("the lambda failed inside a try block in 'Linq.Person.Apply'"), "{mode}: {err}");
+    }
+}
+
+/// `MinValue / -1` and `MinValue % -1` (2026-10-31): the runtime raises `OverflowException`
+/// for both, checked or unchecked, at 32 and 64 bits -- measured on linux-x64 .NET 10.0.13 (a
+/// scratch program over non-constant operands), and on arm64 by the JIT's own check
+/// (`SCK_ARITH_EXCPN` -> `CORINFO_HELP_OVERFLOW`, a `%` morphed to a `/` first; JIT source at
+/// v10.0.13). Until then the fold wrapped silently (`int.MinValue / -1` answered
+/// -2147483648 and `% -1` answered 0) and the interpreter raised ECMA's
+/// `ArithmeticException`. Two literal constants are the compiler's fold, which this evaluator
+/// takes unchecked as it takes every constant (`-2147483648 / -1` is -2147483648, the corpus
+/// test's `uncheckedConstant`; Roslyn's checked default is CS0220 for `/`, and `0` for `%`).
+#[test]
+fn min_value_over_minus_one_is_the_runtimes_overflow() {
+    let threw = "System.OverflowException";
+    for mode in ["never", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        // The fold, at the root and in a lambda body over a parameter.
+        for (expression, declared) in [
+            ("int.MinValue / -1", "int"),
+            ("int.MinValue % -1", "int"),
+            ("long.MinValue / -1", "long"),
+            ("long.MinValue % -1L", "long"),
+            ("nums.FindIndex(n => int.MinValue / (n - n - 1) == 0)", "int"),
+            ("nums.FindIndex(n => int.MinValue % (n - n - 1) == 0)", "int"),
+            ("nums.Exists(n => long.MinValue / (n - n - 1) == 0)", "bool"),
+        ] {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+            assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref()), (format!("{declared} {{{threw}}}").as_str(), Some(threw)), "{expression} under {mode}");
+        }
+        // Two constants: folded unchecked, as before.
+        stop.check(mode, &[("-2147483648 / -1", "-2147483648", "int"), ("-2147483648 % -1", "0", "int"), ("-9223372036854775808 / -1L", "-9223372036854775808", "long")]);
+        // The interpreter's `div` and `rem`, in CoreLib's own `Math.DivRem(int, int)`.
+        let v = stop.eval("Math.DivRem(int.MinValue, -1)").unwrap_or_else(|e| panic!("Math.DivRem under {mode} was refused: {e}"));
+        assert_eq!(v.value, format!("'Math.DivRem(int.MinValue, -1)' threw an exception of type '{threw}'"), "{mode}");
+        assert_eq!(v.thrown.as_deref(), Some(threw), "{mode}");
     }
 }
 
@@ -332,8 +493,44 @@ fn a_lambda_body_through_a_null_is_answered_as_a_throw() {
         for expression in throws {
             let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
             assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
-            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (threw, Some(threw), false, 0), "{expression} under {mode}");
+            let ty = thrown_type(expression, threw);
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (ty.as_str(), Some(threw), false, 0), "{expression} under {mode}");
         }
+    }
+}
+
+/// An object a lambda's live parameter reaches, compared with `null` (2026-10-31): C#'s
+/// reference equality (§12.12.7), `Linq.Address` and `Linq.Person` declaring no `operator ==`,
+/// so `p.Home != null` guards the `p.Home.City` after it. Until then the fold refused the
+/// object outright ("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated only when
+/// it comes to a C# primitive") and the guard was never reached. The object's leaf now hands
+/// the operator to the binder, as an operator over two locals is; with no operator of the
+/// type's own the comparison is the reference's null check (a class that declares `==` is
+/// `operators.rs`' `testClass == null`, its operator called with the null). Every value is the
+/// program's, from a scratch program on .NET 10.0.13 over the same list (2026-10-31); a
+/// comparison of two non-null objects still keeps the refusal, by the same sentence.
+#[test]
+fn a_lambda_parameter_s_object_compares_with_null() {
+    for mode in ["never", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(
+            mode,
+            &[
+                ("roamers.FindIndex(p => p.Home != null && p.Home.City == \"Lima\")", "-1", "int"),
+                ("roamers.FindIndex(p => p.Home != null && p.Home.City == \"Rome\")", "0", "int"),
+                ("roamers.FindIndex(p => p.Home == null)", "1", "int"),
+                ("roamers.FindIndex(p => null == p.Home)", "1", "int"),
+                ("roamers.Exists(p => p.Home != null && p.Home.City == \"Rome\")", "true", "bool"),
+                ("roamers.FindIndex(p => p != null)", "0", "int"),
+                ("roamers.Exists(p => p == null)", "false", "bool"),
+                ("roamers.FindIndex(p => (p.Home == null ? 1 : 0) == 1)", "1", "int"),
+                // At the frame, a null and a non-null reference the program holds.
+                ("roamers[1].Home == null", "true", "bool"),
+                ("roamers[0].Home != null", "true", "bool"),
+            ],
+        );
+        let err = stop.answer("roamers.FindIndex(p => p.Home == p.Home)").unwrap_err();
+        assert!(err.contains("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated only when it comes to a C# primitive"), "{mode}: {err}");
     }
 }
 

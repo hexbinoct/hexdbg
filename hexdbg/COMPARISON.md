@@ -1,4 +1,4 @@
-# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25)
+# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured 2026-11-01)
 
 Measured, not recalled. Efficiency and the advertised protocol surface come from
 `difftest/tools/bench_adapters.py` (rerun it; the first launch on a cold machine is slower for
@@ -17,17 +17,26 @@ Two runs, in this order and then the reverse; the second shown (the first agreed
 
 | | hexdbg | netcoredbg | sharpdbg |
 |---|---:|---:|---:|
-| launch to first breakpoint stop, ms | **52** | 116 | 635 |
-| `stackTrace`, ms (median) | **0.19** | 0.58 | 0.85 |
-| `scopes` + Locals, ms (median) | **1.42** | 1.51 | 20.56 |
-| step over + top frame, ms (median) | **2.36** | 2.85 | 3.84 |
-| conditional breakpoint hit 10,000 times, s | **13.1** | 17.4 | 28.9 |
-| adapter memory at the first stop, MB (peak RSS) | **27** | 63 | 231 |
-| adapter memory after the 10,000 hits, MB | **27** | 279 | 292 |
-| `numbers[2]`, ms (median) | **0.34** | 0.68 | 2.71 |
-| `chain.Next.Name`, ms | **0.54** | 0.80 | 2.89 |
-| `text.Length`, ms | **0.66** | refused | 5.40 |
-| `numbers.Length * 2 + 1`, ms | **0.37** | refused | 2.66 |
+| launch to first breakpoint stop, ms | **56** | 135 | 686 |
+| `stackTrace`, ms (median) | **0.16** | 0.57 | 0.94 |
+| `scopes` + Locals, ms (median) | **0.64** | 1.64 | 24.22 |
+| step over + top frame, ms (median) | **2.11** | 3.04 | 3.58 |
+| conditional breakpoint hit 10,000 times, s | **12.9** | 17.7 | 30.8 |
+| adapter memory at the first stop, MB (peak RSS) | **28** | 63 | 230 |
+| adapter memory after the 10,000 hits, MB | **28** | 279 | 295 |
+| `numbers[2]`, ms (median) | **0.20** | 0.89 | 3.58 |
+| `chain.Next.Name`, ms | **0.29** | 0.81 | 3.42 |
+| `text.Length`, ms | **0.35** | refused | 5.50 |
+| `numbers.Length * 2 + 1`, ms | **0.23** | refused | 3.32 |
+
+**Re-measured 2026-11-01** on `909f2d1` (the same container shape, .NET 10.0.13; the oracles'
+pins unchanged), the second of two runs, which agreed with the first within noise.
+`tools/bench_ready.py` cannot read a boot log on Linux (UNKNOWN); nothing else ran. An earlier
+measurement the same day, on `5816c05`, had hexdbg's chain evaluates 2-3x slower than on
+2026-10-25 (`chain.Next.Name` 0.96 ms, behind netcoredbg's): **a regression, bisected to `632dd34`**
+(2026-10-26, member lookup by the static type, whose interface check ran before every chain walk
+and decoded every earlier local's type to find one slot) and fixed (`b33b0fe`, `fd472fb`; A/B over
+20 interleaved sessions per build, `bench_adapters.py --hexdbg A=... --hexdbg B=...`).
 
 Read with care: these are small programs on one machine; a conditional breakpoint's cost is mostly
 the runtime's (~0.6 ms of each hit is `ICorDebugThread::GetActiveFrame`, which every ICorDebug
@@ -38,7 +47,7 @@ sharpdbg's memory grows with the hits, hexdbg's does not. The cold first launch 
 
 ## Protocol surface (what each advertises in `initialize`)
 
-hexdbg **29** capabilities, netcoredbg **10**, sharpdbg **8**. All three: conditional and function
+hexdbg **29** capabilities (unchanged 2026-11-01), netcoredbg **10**, sharpdbg **8**. All three: conditional and function
 breakpoints, exception filters with options, exception info, terminate. Only hexdbg, of the three:
 breakpoint locations, cancel (netcoredbg too), completions, delayed stack loading, disassembly,
 hovers (sharpdbg too), set next statement (`gotoTargets`), hit counts (sharpdbg too), instruction
@@ -72,15 +81,15 @@ unadvertised one is not offered even where the code may exist.
 (display attributes and collection views without running code), on what an expression can say
 (lambdas, LINQ, patterns -- answered without side effects in the program), on control (set next
 statement, restart frame, step-in targets, instruction stepping), and on every efficiency row
-measured: a first stop in half netcoredbg's time and a twelfth of sharpdbg's; round trips 1.1 to 3
-times faster than netcoredbg's and 4 to 15 times faster than sharpdbg's; under half netcoredbg's
+measured: a first stop in under half netcoredbg's time and a twelfth of sharpdbg's; round trips 1.4
+to 4.5 times faster than netcoredbg's and 1.7 to 38 times faster than sharpdbg's; under half netcoredbg's
 memory at the first stop and a tenth after 10,000 conditional hits, an eighth of sharpdbg's.
 
 **Behind** on hot reload (netcoredbg has it), on mixed native debugging and other protocols
 (netcoredbg), on maturity and real-world use (both), and on platform reach as tested: tonight's
 work ran on linux-x64 only. Within the evaluator, sharpdbg -- running the real compiler and
-the program's own code -- can answer some shapes hexdbg refuses (`Sum()` over an iterator, a
-cast to `object`, `typeof`), at the price of running code in the program for each.
+the program's own code -- can answer some shapes hexdbg refuses (`ToList()` over a `Where`,
+`typeof`), at the price of running code in the program for each.
 
 **Not measured here:** large real-world applications (big stacks, many threads, many modules),
 attach to a long-running service, macOS and Windows, and agreement itself -- which is what

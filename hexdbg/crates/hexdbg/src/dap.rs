@@ -279,8 +279,7 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
         source_map: Mutex::new(SourceMap::default()),
         run_in_terminal: std::sync::atomic::AtomicBool::new(false),
         configuration: Mutex::new(None),
-        log_exceptions: std::sync::atomic::AtomicBool::new(true),
-        log_modules: std::sync::atomic::AtomicBool::new(false),
+        preferences: Mutex::new(engine::Preferences::default()),
         reverse: Mutex::new(HashMap::new()),
         start_debugging: std::sync::atomic::AtomicBool::new(false),
         child_settings: Mutex::new(None),
@@ -404,13 +403,15 @@ struct Adapter {
     in_flight: AtomicI64,
     /// The configuration's `sourceFileMap` (`srcmap`).
     source_map: Mutex<SourceMap>,
-    /// The launch's `logging.exceptions` (vsdbg's setting, on by default): a console line
-    /// for every exception thrown.
-    log_exceptions: std::sync::atomic::AtomicBool,
-    /// The launch's `logging.moduleLoad`: a console line for every module loaded. Off by
-    /// default here, unlike vsdbg -- the modules list and its events carry the same, and a
-    /// line per framework assembly buries the program's own output.
-    log_modules: std::sync::atomic::AtomicBool,
+    /// The session's preference settings (`engine::Preferences`), resolved at launch or
+    /// attach against the settings file; the engine has its own copy. Read here:
+    /// `logging.exceptions` (vsdbg's setting, on by default: a console line for every
+    /// exception thrown); `logging.moduleLoad` (a console line for every module loaded, off
+    /// by default here, unlike vsdbg -- the modules list and its events carry the same, and a
+    /// line per framework assembly buries the program's own output);
+    /// `logging.failedBreakpointConditions`, `enableWriteMemory` and
+    /// `enableDebugConsoleAssignment`.
+    preferences: Mutex<engine::Preferences>,
     /// The configuration the session launched or attached with, for a `restart` that sends
     /// none.
     configuration: Mutex<Option<Value>>,
@@ -473,13 +474,30 @@ impl Adapter {
         column - u32::from(!self.columns_from_1.load(Ordering::Relaxed) && column > 0)
     }
 
-    /// The configuration's settings for what the client is shown -- `sourceFileMap`, and
-    /// `logging` -- kept for the session; false when the request was refused for one.
+    /// The preference settings (`engine::Preferences`: the configuration's, else the settings
+    /// file's, else the recorded answers), kept for the session and handed to the engine
+    /// ahead of the launch or attach they apply to; a value of the wrong shape is the
+    /// launch's error. A session that withdraws `writeMemory` tells the client so now, with
+    /// DAP's `capabilities` event: `initialize` answered before any configuration came.
+    fn take_preferences(&self, args: &Value) -> Result<(), String> {
+        let preferences = engine::Preferences::for_session(args).map_err(|e| e.to_string())?;
+        self.engine.request(Request::Preferences(preferences.clone())).map_err(|e| e.to_string())?;
+        if !preferences.write_memory {
+            self.writer.event("capabilities", json!({ "capabilities": { "supportsWriteMemoryRequest": false } }));
+        }
+        *self.preferences.lock().unwrap() = preferences;
+        Ok(())
+    }
+
+    /// One of the session's preference settings.
+    fn preference<T>(&self, f: impl FnOnce(&engine::Preferences) -> T) -> T {
+        f(&self.preferences.lock().unwrap())
+    }
+
+    /// The configuration's settings for what the client is shown -- `sourceFileMap` (the
+    /// `logging` lines are preferences, `take_preferences`) -- kept for the session; false
+    /// when the request was refused for one.
     fn take_console_settings(&self, request: &Value) -> bool {
-        // `logging`, read with the rest of the configuration's console settings.
-        let logging = &request["arguments"]["logging"];
-        self.log_exceptions.store(logging["exceptions"].as_bool().unwrap_or(true), Ordering::Relaxed);
-        self.log_modules.store(logging["moduleLoad"].as_bool().unwrap_or(false), Ordering::Relaxed);
         match SourceMap::parse(&request["arguments"]["sourceFileMap"]) {
             Ok(map) => {
                 *self.source_map.lock().unwrap() = map;
@@ -737,6 +755,7 @@ impl Adapter {
         let args = &request["arguments"];
         let func_eval = func_eval_overrides(args)?;
         self.symbol_settings(args)?;
+        self.take_preferences(args)?;
         if !self.take_console_settings(request) {
             return Err(None);
         }
@@ -917,7 +936,7 @@ impl Adapter {
                         return false;
                     }
                 };
-                if let Err(e) = self.symbol_settings(args) {
+                if let Err(e) = self.symbol_settings(args).and_then(|()| self.take_preferences(args)) {
                     self.writer.fail(request, &e);
                     return false;
                 }
@@ -1118,6 +1137,33 @@ impl Adapter {
                 // `repl` is the user asking; the func-eval setting's `onRequest` runs
                 // program code for it and for nothing else implicit.
                 let context = EvalContext::from_dap(args["context"].as_str());
+                // `enableDebugConsoleAssignment` (question 9; off by default): `x = 5` typed in
+                // the Debug Console is `setExpression`'s write, by the same request -- C#'s
+                // conversions, the same refusals -- answered with the value read back. Only
+                // the `repl` context: a watch or a hover never writes.
+                if args["context"].as_str() == Some("repl") && self.preference(|p| p.debug_console_assignment) {
+                    if let Some((target, value)) = engine::eval::top_level_assignment(&expression) {
+                        let wrote = self.engine.request(Request::SetExpression { expression: target, value, frame_id });
+                        let written = wrote.is_ok();
+                        self.reply(request, wrote, |r| match r {
+                            Reply::Evaluate(v) => {
+                                let mut body = json!({ "result": v.value, "type": v.type_name, "variablesReference": v.reference, "namedVariables": v.named, "indexedVariables": v.indexed });
+                                if let Some(hint) = presentation_hint(v) {
+                                    body["presentationHint"] = hint;
+                                }
+                                self.memory_reference(&mut body, v);
+                                Some(body)
+                            }
+                            _ => None,
+                        });
+                        // The client re-reads its variables after a `setExpression`; after an
+                        // `evaluate` it has to be told they changed.
+                        if written && self.invalidated_event.load(Ordering::Relaxed) {
+                            self.writer.event("invalidated", json!({ "areas": ["variables"] }));
+                        }
+                        return false;
+                    }
+                }
                 let inner = Request::Evaluate { expression, frame_id, context };
                 self.reply(request, self.engine.request(formatted(args, inner)), |r| match r {
                     Reply::Evaluate(v) => {
@@ -1376,6 +1422,12 @@ impl Adapter {
                 false
             }
             "writeMemory" => {
+                // `enableWriteMemory: false` (question 2; on by default): the capability was
+                // withdrawn at launch, and a client that sends one anyway is refused.
+                if !self.preference(|p| p.write_memory) {
+                    self.writer.fail(request, "writeMemory is turned off for this session (enableWriteMemory)");
+                    return false;
+                }
                 let address = match parse_memory_reference(&args["memoryReference"]) {
                     Ok(a) => a,
                     Err(e) => {
@@ -1534,7 +1586,7 @@ impl Adapter {
                 self.writer.event("breakpoint", json!({ "reason": "changed", "breakpoint": self.breakpoint_json(&s) }));
             }
             DebugEvent::Module(m) => {
-                if self.log_modules.load(Ordering::Relaxed) {
+                if self.preference(|p| p.log_module_load) {
                     let place = m.path.clone().unwrap_or_else(|| m.name.clone());
                     let symbols = if m.symbols { "Symbols loaded." } else { "Symbols not found." };
                     self.writer.event("output", json!({ "category": "console", "output": format!("Loaded '{place}'. {symbols}\n") }));
@@ -1542,7 +1594,16 @@ impl Adapter {
                 self.writer.event("module", json!({ "reason": "new", "module": module_json(&m) }))
             }
             DebugEvent::ExceptionThrown { text } => {
-                if self.log_exceptions.load(Ordering::Relaxed) {
+                if self.preference(|p| p.log_exceptions) {
+                    self.writer.event("output", json!({ "category": "console", "output": format!("{text}\n") }));
+                }
+            }
+            // vsdbg's Debug Console line for a condition that failed to execute
+            // (vscode-csharp#2683), when `logging.failedBreakpointConditions` asks: the same
+            // sentence the breakpoint already says, which is the only place by default
+            // (decision (a), 2026-10-31).
+            DebugEvent::ConditionFailed { text, .. } => {
+                if self.preference(|p| p.log_failed_conditions) {
                     self.writer.event("output", json!({ "category": "console", "output": format!("{text}\n") }));
                 }
             }

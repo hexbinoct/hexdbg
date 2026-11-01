@@ -78,12 +78,44 @@ impl Thrown {
     pub fn result_text(&self, expression: &str) -> String {
         format!("'{expression}' threw an exception of type '{}'", self.type_name)
     }
+
+    /// The `type` a throw reads as (the user's decision of 2026-10-31): Visual Studio's, the
+    /// expression's declared type and then the exception's in braces, `int {System.Exception}`
+    /// -- vsdbg's own answer for `Bcd(5,6)` on the wire (netcoredbg#239) and Roslyn's
+    /// `ResultProvider.GetTypeName`, which writes `"{0} {{{1}}}"` of the declared and the
+    /// runtime type whenever the two names differ, a nullable declared type included when the
+    /// evaluation threw, and the declared type alone for a pointer. Where the declared type is
+    /// not known, the exception's alone, as before.
+    ///
+    /// The session's `throwTypeFormat: "thrown"` (2026-11-01) writes the exception's type
+    /// alone wherever: [`Thrown::type_text_as`].
+    pub fn type_text(&self, declared: Option<&str>) -> String {
+        self.type_text_as(crate::settings::preferences(|p| p.throw_type_format), declared)
+    }
+
+    /// [`Thrown::type_text`] in the format given.
+    pub fn type_text_as(&self, format: crate::settings::ThrowTypeFormat, declared: Option<&str>) -> String {
+        if format == crate::settings::ThrowTypeFormat::Thrown {
+            return self.type_name.clone();
+        }
+        match declared {
+            Some(declared) if !declared.is_empty() && declared != self.type_name && !declared.ends_with('*') => format!("{declared} {{{}}}", self.type_name),
+            Some(declared) if !declared.is_empty() => declared.to_string(),
+            _ => self.type_name.clone(),
+        }
+    }
 }
 
 impl Error {
     /// A throw (see [`Error::Thrown`]).
     pub fn thrown(type_name: impl Into<String>, sentence: impl Into<String>, exception: Option<ComPtr<ICorDebugValue>>) -> Error {
         Error::Thrown(Box::new(Thrown { type_name: type_name.into(), sentence: sentence.into(), exception }))
+    }
+
+    /// The runtime's `InvalidOperationException` for `Nullable<T>.Value` with no value
+    /// (`SR.InvalidOperation_NoValue`), as the fold's `PrimError::NoValue` raises it.
+    pub fn no_value() -> Error {
+        Error::thrown("System.InvalidOperationException", "Nullable object must have a value.", None)
     }
 
     /// The program's own `NullReferenceException`, raised by a read through a null that
@@ -115,4 +147,39 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn msg<T>(s: impl Into<String>) -> Result<T> {
     Err(Error::Message(s.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Thrown;
+
+    fn thrown(type_name: &str) -> Thrown {
+        Thrown { type_name: type_name.into(), sentence: String::new(), exception: None }
+    }
+
+    /// Roslyn's `ResultProvider.GetTypeName` for a value that threw: `declared {runtime}` where
+    /// the two names differ, the declared alone where they are the same and for a pointer, and
+    /// (hexdbg's own rule) the exception's alone where no declared type is known. vsdbg's wire
+    /// answer for `Bcd(5,6)` is `int {System.Exception}` (netcoredbg#239).
+    #[test]
+    fn a_throws_type_is_the_declared_type_then_the_exceptions() {
+        let e = thrown("System.Exception");
+        assert_eq!(e.type_text(Some("int")), "int {System.Exception}");
+        assert_eq!(e.type_text(Some("int?")), "int? {System.Exception}");
+        assert_eq!(e.type_text(Some("System.Exception")), "System.Exception");
+        assert_eq!(e.type_text(Some("int*")), "int*");
+        assert_eq!(e.type_text(None), "System.Exception");
+        assert_eq!(e.type_text(Some("")), "System.Exception");
+    }
+
+    /// `throwTypeFormat: "thrown"`: the exception's type alone, whatever is declared.
+    #[test]
+    fn the_thrown_format_is_the_exceptions_type_alone() {
+        use crate::settings::ThrowTypeFormat;
+        let e = thrown("System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::Thrown, Some("int")), "System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::Thrown, Some("int*")), "System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::Thrown, None), "System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::DeclaredAndThrown, Some("int")), "int {System.DivideByZeroException}");
+    }
 }

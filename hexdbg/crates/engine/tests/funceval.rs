@@ -7,19 +7,10 @@
 mod common;
 
 use std::sync::mpsc::Receiver;
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use common::{built, marker_line, repo_root};
 use engine::{DebugEvent, Engine, Error, EvalContext, FuncEvalMode, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, SettingSource, StopReason, Variable};
-
-/// One debuggee at a time: several ICorDebug instances in one test process crash it
-/// (`gates.rs`, 2026-09-25, not re-derived here).
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
 
 /// One debuggee of `corpus/FuncEval`, stopped at `funceval`.
 struct Session {
@@ -28,13 +19,10 @@ struct Session {
     output: String,
     frame_id: u32,
     breakpoints: Vec<u32>,
-    /// Last, so it is released after the engine has gone.
-    _one: MutexGuard<'static, ()>,
 }
 
 impl Session {
     fn start(mode: &str, timeout_ms: Option<u64>, extra_markers: &[&str]) -> Session {
-        let one = serial();
         let dll = built("FuncEval");
         let source = repo_root().join("difftest/corpus/FuncEval/Program.cs");
         let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
@@ -57,7 +45,7 @@ impl Session {
         let Reply::Breakpoints(statuses) = engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: lines }).unwrap() else { panic!() };
         assert!(statuses.iter().all(|s| s.verified), "{statuses:?}");
         engine.request(Request::ConfigurationDone).unwrap();
-        let mut session = Session { engine, events, output: String::new(), frame_id: 0, breakpoints: statuses.iter().map(|s| s.id).collect(), _one: one };
+        let mut session = Session { engine, events, output: String::new(), frame_id: 0, breakpoints: statuses.iter().map(|s| s.id).collect() };
         let (reason, thread_id) = session.wait_stopped(Duration::from_secs(60));
         assert_eq!(reason, StopReason::Breakpoint(vec![session.breakpoints[0]]));
         let Reply::StackTrace { frames, .. } = session.engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
@@ -290,7 +278,10 @@ fn always_runs_the_initializer_and_reports_one_that_throws() {
     let tie = "System.TypeInitializationException";
     let threw = s.eval("Throws.Value", EvalContext::Watch).unwrap_or_else(|e| panic!("refused: {e}"));
     assert_eq!(threw.value, format!("'Throws.Value' threw an exception of type '{tie}'"), "{threw:?}");
-    assert_eq!((threw.type_name.as_str(), threw.thrown.as_deref(), threw.lazy), (tie, Some(tie), false), "{threw:?}");
+    // Typed as Visual Studio types a throw, `int {System.TypeInitializationException}` (the
+    // user's decision of 2026-10-31): `Throws.Value` is declared `int`.
+    assert_eq!((threw.type_name.as_str(), threw.thrown.as_deref(), threw.lazy), (format!("int {{{tie}}}").as_str(), Some(tie), false), "{threw:?}");
+    assert_eq!(threw.named, Some(s.variables(threw.reference).len() as u32), "namedVariables counts the exception's rows: {threw:?}");
     let opened = s.variables(threw.reference);
     let inner = opened.iter().find(|v| v.name == "_innerException").unwrap_or_else(|| panic!("{opened:?}"));
     assert!(inner.value.contains("InvalidOperationException"), "{inner:?}");
@@ -390,7 +381,6 @@ fn a_cancelled_evaluation_is_aborted_before_its_timeout() {
 /// A bad mode is the launch's error, before anything starts.
 #[test]
 fn an_unknown_mode_fails_the_launch() {
-    let _one = serial();
     let dll = built("FuncEval");
     let (engine, _events) = Engine::start().expect("engine (needs dbgshim)");
     let err = engine

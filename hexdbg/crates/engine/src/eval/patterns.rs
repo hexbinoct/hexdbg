@@ -318,8 +318,9 @@ pub(super) fn declared_slot_type(name: &str, frame: &FrameInfo, modules: &Module
             if slot >= count {
                 return None;
             }
+            // Stepped over, not decoded: the slots before this one are not asked about.
             for _ in 0..slot {
-                read(&blob, &mut pos)?;
+                types::skip_type(&blob, &mut pos)?;
             }
             unref(read(&blob, &mut pos)?)
         };
@@ -343,13 +344,9 @@ pub(super) fn declared_slot_type(name: &str, frame: &FrameInfo, modules: &Module
     if seq > count {
         return None;
     }
-    if u32::from(*sig.get(pos)?) == ELEMENT_TYPE_VOID {
-        pos += 1;
-    } else {
-        read(&sig, &mut pos)?;
-    }
-    for _ in 1..seq {
-        read(&sig, &mut pos)?;
+    // The return type and the parameters before this one, stepped over as the slots are.
+    for _ in 0..seq {
+        types::skip_type(&sig, &mut pos)?;
     }
     unref(read(&sig, &mut pos)?)
 }
@@ -391,7 +388,8 @@ fn lambda_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
         if !type_args.is_empty() {
             return None;
         }
-        if let Some(copy) = &arg.copy {
+        // A `T?` parameter's copy (2026-10-31) is not a static type here: a `T?` stays unknown.
+        if let Some(copy) = arg.copy.as_ref().filter(|c| !c.nullable) {
             return Some(Static::of_type(&copy.ty, cx.modules));
         }
         return match (&arg.live, &arg.value) {
@@ -400,8 +398,8 @@ fn lambda_static(operand: &Expr, cx: &Ctx) -> Option<Static> {
         };
     }
     let root_ty = match (&arg.copy, &arg.live) {
-        (Some(copy), _) => copy.ty.clone(),
-        (None, Some(live)) if !values::is_null_reference(live) => values::peel(live).ok()?.ty,
+        (Some(copy), _) if !copy.nullable => copy.ty.clone(),
+        (_, Some(live)) if !values::is_null_reference(live) => values::peel(live).ok()?.ty,
         _ => return None,
     };
     binder::declared_type_from(&root_ty, root, e, cx.source, cx.frame, cx.modules).map(|t| Static::of_type(&t, cx.modules))
@@ -1691,7 +1689,7 @@ pub(super) fn leaf(expr: &Expr, text: &str, frame: &FrameInfo, modules: &Modules
             arg.type_name
         ))));
     }
-    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &bound };
+    let mut leaves = LambdaLeaves::new(DebuggeeLeaves { text, frame, modules }, &bound, false);
     Some(leaves.leaf(expr))
 }
 

@@ -57,18 +57,29 @@ Framework, no Mono.
   PDB or fetched by SourceLink (off unless allowed, checked against the PDB's checksum), and PDBs
   fetched from symbol servers (off unless configured).
 - Disassembly of the JIT's code (x64 and arm64, a call's target named on both), and the bytes behind a value
-  (read memory; write memory only inside a primitive value the stop has shown).
+  (read memory; write memory only inside a primitive value the stop has shown, and not at all
+  with `enableWriteMemory: false`).
 
 ## Looking at values
 
 - Locals, arguments, `this`, statics (a "Static members" node), `$exception`.
 - `[DebuggerDisplay]`, `[DebuggerBrowsable]` and `[DebuggerTypeProxy]` (the proxy under the
   `funcEval` rules), `ToString()` overrides.
+- The compiler's own fields are hidden, as netcoredbg hides them: an expanded iterator or async
+  state machine shows its parameters and `Current`, not `<>1__state`, `<>4__this` or a hoisted
+  `<i>5__1`; a closure's display class its own scope's captures, not `CS$<>8__locals1`.
+  Auto-properties (and records' positional members) show as properties, anonymous types'
+  members and fixed buffers as written. Inside such a method's own frame, `this`, hoisted
+  locals and captured variables are still the frame's locals. `showCompilerGeneratedMembers:
+  true` lists them again, under their raw names.
 - Collection views without running program code: arrays, `List`, `Dictionary`, `HashSet`,
   `Queue`, `Stack`, `SortedList`, `LinkedList`, `SortedSet`, `SortedDictionary`, the concurrent
   and immutable collections, `ArraySegment`, `Keys`/`Values` -- paged, with a "Raw View".
 - Hex display (the client's toggle, or `, h` in a watch); set a value (`setVariable`,
-  `setExpression`), including through a property's setter under the `funcEval` rules.
+  `setExpression`), including through a property's setter under the `funcEval` rules; with
+  `enableDebugConsoleAssignment: true`, also by typing `x = 5` in the Debug Console (the same
+  write). A `SortedSet`/`HashSet` element is writable through its view unless
+  `enableSetElementWrites: false`.
 - A delegate's value is a link to the lambda or method it calls.
 
 ## Evaluating expressions (watch, hover, Debug Console, conditions)
@@ -78,14 +89,23 @@ program's own property getters and methods in an interpreter over the program's 
 answers need no code to run in the program at all. When something does need the program to run
 (a native method, a lock, a type initializer), the `funcEval` setting decides: `never`;
 `onRequest` (the default: the Debug Console runs it, a watch or hover shows "expand to run it");
-`always`.
+`always`. How many calls one request makes (`funcEvalCallBudget`, 64), whether a struct copy
+may be boxed for one (`funcEvalBoxStructCopies`) and whether a throw the interpreter ran alone
+gets an exception object made in the program (`funcEvalMakeExceptions`) are settings too
+(CONFIGURATION.md, "Preference settings"), each defaulting to the recorded answer.
 
 What works: names, members, indexers, arithmetic and comparison with C#'s conversions and
 `checked` rules, lifted operators over nullable values (`someInt > 3`, `noneInt + 1` is
 `null`, `someInt ?? 0`, `(int)someInt`; an `int?` lambda parameter, `maybes.Where(m => m >
-100)`, with its `HasValue`, `Value` and `GetValueOrDefault()`), casts to a nullable type
-(`(long?)someInt`, `(int?)null`), a nullable passed on to a method taking one
-(`Nullable.Compare(someInt, noneInt)`, `maybes.Where(m => Nullable.Equals(m, 8))`), a nullable result shown as its value or `null`,
+100)`, with its `HasValue`, `Value`, `GetValueOrDefault()` and every other member of
+`Nullable<T>` -- `m.ToString()`, `m.Equals(4)`, `m.Value.CompareTo(5)`), casts to a nullable type
+(`(long?)someInt`, `(int?)null`) and members after one or after a nullable operator
+(`((int?)5).HasValue`, `(someInt + 1).Value`), a lambda that answers a nullable
+(`maybes.Select(m => m + 1).Sum()`, `maybes.Max(m => m + 1)`), a nullable passed on to a method taking one
+(`Nullable.Compare(someInt, noneInt)`, `maybes.Where(m => Nullable.Equals(m, 8))`) or boxed to
+`object` or an interface as C# boxes it (its value, or `null`: `object.Equals(noneInt, null)`,
+`(object)someInt`), a nullable result shown as its value or `null`, a null result shown at the
+type it was declared with (`people.Find(p => p.Age > 100)` is a null `Linq.Person`),
 casts between numeric types and to reference types (`(object)5`,
 `((IEnumerable)numbers).GetEnumerator()`; a failed one is InvalidCastException or C#'s CS0030),
 boxing a value where `object` or an interface is taken (`Id<object>(7)`), `System.Array`'s
@@ -96,7 +116,16 @@ and generic inference, extension methods, lambdas, LINQ chains (`people.Where(p 
 30).Select(p => p.Name).First()`), `Sum`/`Max`/`Min`/`Average` over a chain
 (`nums.Select(x => x * 2).Max()`, `people.Select(p => p.Age).Average()`; `int`, `long`,
 `double`, `decimal`; `Object.GetType()` on the iterator answered in the interpreter, nothing run
-in the program for it), a `decimal` lambda parameter (`prices.Where(p => p > 2).Sum()`,
+in the program for it), LINQ's span fast path with a lambda (`nums.Any(n => n > 8)`,
+`nums.Count(n => n > 3)`, `people.Any(p => p.Age > 40)`, `new int[] { 4, 6 }.Sum()`,
+`nums.Where(n => n > 3).Count()`; `MemoryMarshal.GetArrayDataReference` and `Unsafe.Add`
+answered in the interpreter, taken 2026-10-31; a string's first character, `p.Initial == 'C'`,
+with no call even under `never`), any aggregate after an `OrderBy` (`nums.OrderBy(n =>
+n).Max()`, `.ElementAt(2)`, `.Skip(1).First()`, `.ToList()[1]`, `ThenBy`, `OrderByDescending`;
+`Unsafe.IsAddressLessThan` answered for two elements of one array, 2026-10-31), combined
+operators (`nums.Where(n => n > 2).Where(n => n < 9).Sum()`, `Select(..).Select(..)`; a delegate
+CoreLib's own code makes with `ldftn` is made and invoked in the interpreter, never in the
+program), a `decimal` lambda parameter (`prices.Where(p => p > 2).Sum()`,
 `prices.Select(p => p * 2).Sum()` at decimal's own scale), a struct lambda parameter read through
 its copy (`dates.FindIndex(d => d.Year == 2025)`, `spots.FindIndex(s => s.Total == 11)`, a
 decimal member `s.Price > 10`, its type's own operator in `d > dates[0]`, also inside `&&`, `||`,
@@ -104,47 +133,69 @@ decimal member `s.Price > 10`, its type's own operator in `d > dates[0]`, also i
 (`spots.Select(s => s).First()`, `dates.Select(d => d.AddDays(1))`, the result a read-only copy),
 or a struct the program holds through a class element (`trips.Select(t => t.Start).First()`,
 `t => t.Start.AddDays(1)`, again a read-only copy; nothing written back), a lambda that answers
-null (`trips.Select(t => t.Next.Next).First()`),
+null (`trips.Select(t => t.Next.Next).First()`), an object compared with `null` -- in a lambda
+(`roamers.FindIndex(p => p.Home != null && p.Home.City == "Lima")`) and at the frame -- by
+reference, or by the type's own `operator ==` where it declares one, called with the null as C#
+calls it,
 methods of a number the evaluation computed (`nums.Select(n => n.CompareTo(5)).Sum()`,
-`n.Equals(9)`, `n.GetHashCode()`, CoreLib's own body interpreted), type arguments inferred from an array (`Array.FindIndex(prices, p
+`n.Equals(9)`, `n.GetHashCode()`, `7.CompareTo(5)`, CoreLib's own body interpreted -- a standing
+rule since 2026-10-31), type arguments inferred from an array (`Array.FindIndex(prices, p
 => p > 2)`) and from a call in a lambda (`nums.Select(n => n.ToString())`), `nameof`, `default`, `is T`, patterns (`is null`,
 `is not`, `is string s && s.Length > 2`, relational, property patterns), `switch` expressions,
 tuples, struct copies, `$returnValue`, `$exception`, and Visual Studio's `, h` `, d` `, nq`.
 
 What does not, today, each answered by a sentence saying so: assignment and increment (a
 decision -- use the Variables view or `setExpression`); a LINQ chain whose *result* is a new
-iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Sum`/`Max`/`Min`
-after an `OrderBy` (a delegate comparison inside the sorted iterator); a lambda that answers a
-nullable (`maybes.Select(m => m + 1)`), or passes a nullable on to a call; a decimal's
+iterator or list (`nums.Where(...)` alone; `.Count()`/`.First()` on it work); `Order()`/
+`OrderDescending()` (the catch rule; `Unsafe.AsRef`), `Distinct()` after an `OrderBy`
+(`RuntimeHelpers.GetMethodTable`), and an `OrderBy` over `int?` keys (`Comparer<T>.Compare`, no
+IL) or that sorts strings by themselves past the first (`words.OrderBy(w => w).ElementAt(2)`);
+a lambda whose answer
+its delegate boxes (a nullable or a struct returned as `object`); a decimal's
 `CompareTo`/`Equals` inside a lambda body under `never` (a JIT placeholder,
-`Type.get_TypeHandle`), and `GetHashCode()` of a computed `double`; a cast to a nullable type (`(long?)x`); `Span<T>`
-elements and some `Count()`/`ToList()` paths (JIT intrinsics, held for a decision); positional,
+`Type.get_TypeHandle`), and `GetHashCode()` of a computed `double`; `Span<T>`
+elements beyond a program array's (`stackalloc`), and `ToList()`/`ToArray()` over a `Where`
+(`Unsafe.As<TFrom, TTo>`, a JIT placeholder that reinterprets storage); positional,
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast.
 
-An expression that throws -- a null dereference, an index past the end, a division by zero, an
+An expression that throws -- a null dereference, an index past the end, a division by zero,
+`int.MinValue / -1` or `% -1` (the runtime's `OverflowException`, since 2026-10-31), an
 invalid cast, a `switch` with no matching arm, a call that throws, a lambda the expression wrote
 whose body throws (`nums.Select(n => 10 / (n - n)).First()`) or reads through a null
 (`trips.ConvertAll(t => t.Next.Next).Count`, `NullReferenceException`), a type initializer that throws (the
 program's `TypeInitializationException`, opened to; `always`, or `onRequest` once the offer is
 taken) -- is answered as Visual Studio
 answers it, not refused: `'names[9]' threw an exception of type
-'System.ArgumentOutOfRangeException'`, the exception's type as the type, and DAP's
-`presentationHint.attributes: ["failedEvaluation"]`; where the program holds the exception (a call
-made in it threw), it expands to the exception object. A logpoint hole that throws prints the
+'System.ArgumentOutOfRangeException'`, typed as Visual Studio types it -- the expression's
+declared type, then the exception's, `string {System.ArgumentOutOfRangeException}` (decided
+2026-10-31; worked out from declarations, never by evaluating: members and calls, a generic or a
+LINQ extension method by the binder's own overload resolution and inference, `T?` lifting through
+`?.` and operators, `??`; the exception's type alone where declarations do not say, and
+everywhere with `throwTypeFormat: "thrown"`) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
+program holds the exception (a call made in it threw), it expands to the exception object, with
+`namedVariables` as any object has. A logpoint hole that throws prints the
 same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
 evaluated does, and the breakpoint says "The condition for a breakpoint failed to execute. The
 condition was '...'. The error returned was ''x' threw an exception of type '...''" (Visual
-Studio's behaviour; decided 2026-10-26). A property row whose getter throws, when an object is
+Studio's behaviour; decided 2026-10-26), and with `logging.failedBreakpointConditions: true`
+the Debug Console says it too, as vsdbg does. A property row whose getter throws, when an object is
 expanded, reads the same way with the row's full expression -- `'raising.Refused' threw an
 exception of type 'System.InvalidOperationException'`, marked a failed evaluation (it read
 `<unavailable: the getter threw ...>` until 2026-10-26) -- in every mode where the getter runs: a
 getter the interpreter runs alone is answered in every mode; one that needs a call made in the
 program is refused under `never`, offered under `onRequest` (expanding the offer answers the
-throw), and run under `always`. Limits: a throw the interpreter raised itself (a getter that
-builds and throws its exception, a division by zero) has no exception object to open, where
-Visual Studio, which runs the getter in the program, has one; the `type` is the exception's
-type alone, where Visual Studio's is `int {System.InvalidOperationException}`.
+throw), and run under `always`; its type is the property's then the exception's, `int
+{System.InvalidOperationException}`. A throw the interpreter raised itself (a getter that builds
+and throws its exception, a division by zero) opens to an exception **made in the program** where
+a call into it is allowed (`always`, or `onRequest` from the Debug Console or an expanded value;
+decided 2026-10-31; never with `funcEvalMakeExceptions: false`): the exception the getter built, field for field, or for a null
+dereference, a division by zero, an index past an array's end or an overflow the type's own `new
+T()`, whose message is the runtime's. Limits: under `never`, a watch, a hover or a listing under
+`onRequest`, a breakpoint condition or a logpoint, nothing is made and there is no object to open;
+an invalid cast, a lambda body's throw and the engine's own reads (a member through a null, an
+element past a list's end, `int.MinValue / -1` folded) have none in any mode; a made exception has no stack
+trace (it was never thrown in the program), where Visual Studio's would show the getter's frames.
 
 ## Launching and attaching
 
@@ -156,6 +207,10 @@ type alone, where Visual Studio's is `int {System.InvalidOperationException}`.
 - Debug the .NET processes the program starts (`autoAttachChildProcesses`, opt-in, Linux and macOS).
 - The program's real exit code (Linux and macOS), `sourceFileMap` for a program built elsewhere, console
   lines for exceptions thrown (and modules loaded, if asked), every unread setting named.
+- Preference settings for the choices recorded one way -- compiler-generated fields, a throw's
+  type, the call budget, the writes that are a matter of policy, the Debug Console's lines --
+  each defaulting to the recorded answer, in the launch configuration or a per-user settings
+  file (CONFIGURATION.md, "Preference settings").
 
 ## For agents (experimental)
 

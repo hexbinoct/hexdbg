@@ -10,24 +10,12 @@
 
 mod common;
 
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use common::{built, marker_line, repo_root, variables, wait_exit, wait_stopped};
 use engine::{EvalContext, Engine, Error, ExceptionFilter, LaunchConfig, LineBreakpoint, Reply, Request, StepKind, StopReason, Variable};
 
 const WAIT: Duration = Duration::from_secs(60);
-
-/// One debuggee at a time, as every other file with more than one launching test runs them:
-/// two ICorDebug sessions starting at once in one test process collide (`gates.rs`,
-/// 2026-09-25). This file's two tests launched together, unserialised, and under load one
-/// launch failed in `DebugActiveProcess` (HRESULT 0x80131C08) -- 1 run in 8 of this file
-/// alone beside four busy loops, 2026-10-26 -- or timed out waiting for the runtime to start.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
 
 fn top(engine: &Engine, thread_id: u32) -> (u32, u32) {
     let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
@@ -93,7 +81,6 @@ fn launch() -> (Engine, std::sync::mpsc::Receiver<engine::DebugEvent>) {
 
 #[test]
 fn stepping_over_a_statement_lists_what_its_calls_returned() {
-    let _one = serial();
     let source = repo_root().join("difftest/corpus/Returns/Program.cs");
     let path = source.to_string_lossy().into_owned();
     let line = |name: &str| marker_line(&source, name);
@@ -205,7 +192,6 @@ fn stepping_over_a_statement_lists_what_its_calls_returned() {
 /// only `$exception`. Recorded as it is (ROADMAP §4C), not a value shown on the wrong frame.
 #[test]
 fn a_step_over_that_throws_into_its_own_handler() {
-    let _one = serial();
     let source = repo_root().join("difftest/corpus/Returns/Program.cs");
     let path = source.to_string_lossy().into_owned();
     let line = |name: &str| marker_line(&source, name);

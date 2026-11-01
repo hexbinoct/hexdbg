@@ -710,9 +710,19 @@ pub fn layout_for(full_name: &str) -> Option<Layout> {
 /// Whether a view's elements are where their own values filed them, so that a write in
 /// place would leave one in the wrong bucket or out of order (2026-10-25): the two
 /// immutable sets, which the program cannot write at all. `SortedSet<T>` and `HashSet<T>`
-/// are the same shape and predate this; their children are still written as they were.
+/// are the same shape and predate this; their children are still written as they were,
+/// unless the session's `enableSetElementWrites` is false (2026-11-01, question 15; default
+/// true), which refuses them the same way ([`mutable_set_elements_are_keys`]).
 pub fn elements_are_keys(full_name: &str) -> bool {
     matches!(full_name, "System.Collections.Immutable.ImmutableSortedSet`1" | "System.Collections.Immutable.ImmutableHashSet`1")
+        || (mutable_set_elements_are_keys(full_name) && !crate::settings::preferences(|p| p.set_element_writes))
+}
+
+/// `SortedSet<T>` (and so the `TreeSet<T>` a `SortedDictionary` holds, whose view is its
+/// base's) and `HashSet<T>`: sets the program can write, whose elements are their own keys
+/// all the same.
+pub fn mutable_set_elements_are_keys(full_name: &str) -> bool {
+    matches!(full_name, "System.Collections.Generic.SortedSet`1" | "System.Collections.Generic.HashSet`1")
 }
 
 /// A type that derives from one in the table but whose fields do not mean what the

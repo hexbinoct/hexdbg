@@ -15,18 +15,11 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{built, marker_line, repo_root, wait_exit};
 use engine::{DebugEvent, Engine, LaunchConfig, LineBreakpoint, ModuleSummary, Reply, Request, StackFrame, SymbolSettings};
-
-/// One debuggee at a time (`gates.rs` says why).
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
 
 /// A symbol server that has one file, `pdb`, at `/symbols/<key>`, and answers 404 to the
 /// rest. Every path asked for is recorded.
@@ -180,7 +173,6 @@ fn run_to_exit(events: &Receiver<DebugEvent>) -> Vec<DebugEvent> {
 
 #[test]
 fn a_module_without_symbols_gets_them_from_a_symbol_server_and_the_cache() {
-    let _one = serial();
     let dir = scratch("symsrv");
     let cache = scratch("symsrv-cache");
     let (dll, pdb) = without_symbols(&dir);
@@ -221,7 +213,6 @@ fn a_module_without_symbols_gets_them_from_a_symbol_server_and_the_cache() {
 
 #[test]
 fn a_directory_search_path_and_a_wrong_pdb_and_just_my_code() {
-    let _one = serial();
     let dir = scratch("symdir");
     let cache = scratch("symdir-cache");
     let (dll, pdb) = without_symbols(&dir);
@@ -260,7 +251,6 @@ fn a_directory_search_path_and_a_wrong_pdb_and_just_my_code() {
 
 #[test]
 fn suppress_jit_optimizations_is_what_lets_a_step_stop_in_a_module_with_found_symbols() {
-    let _one = serial();
     let dir = scratch("symstep");
     let (dll, pdb) = without_symbols(&dir);
     let symbols = scratch("symstep-pdbs");

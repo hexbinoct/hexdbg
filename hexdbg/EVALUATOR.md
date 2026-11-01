@@ -110,7 +110,10 @@ hand back through `invoke_delegate`, and hands anything else to the fallback. Th
 messages Phase 1 is known for stay: a failure says why (netcoredbg#240 is the counter-example).
 
 **What is deliberately not here.** No IL emission. No Roslyn at runtime. No C# statements,
-so no assignment inside expressions beyond what `setExpression` already routes to `set`.
+so no assignment inside expressions beyond what `setExpression` already routes to `set` --
+and, with `enableDebugConsoleAssignment: true` (2026-11-01, NEXT.md's question 9; off by
+default), one top-level `target = value` typed in the Debug Console, routed to that same
+`set` by the protocol layer (`eval::top_level_assignment`), never from a watch or a hover.
 No duck-typing of types by field names, as `collections.rs` already refuses to do.
 
 ## 4. How it is verified, arm by arm
@@ -1174,6 +1177,7 @@ netcoredbg#239.
    | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, `variablesReference` set — and **no `presentationHint` field at all** |
    | hexdbg until 2026-10-25 | `success: false` with a message |
    | hexdbg since 2026-10-25 | `success: true`, result `'Probes.FiveAsLong' threw an exception of type 'System.InvalidCastException'`, type `System.InvalidCastException`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` where the program holds the exception (built; see below) |
+   | hexdbg since 2026-10-31 | the same, typed as vsdbg types it -- `long {System.InvalidCastException}` -- with `namedVariables` on the reference, and the exception made in the program where an interpretation threw it and a call is allowed (the user's decisions (b), (f), (g); "Built 2026-10-31", below) |
 
    The netcoredbg and sharpdbg rows are read off the raw DAP wire
    (`DIFFTEST_DAP_LOG`, `nc-evalarraysindexers`, 2026-09-12), not off a difftest capture,
@@ -1201,7 +1205,8 @@ netcoredbg#239.
    refused a null array and threw on a bad index, and division by zero refused while
    `int.MinValue / -1` wrapped silently to `MinValue`. Now: **a dereference of null, a
    division by zero, and `MinValue / -1` are all throws**
-   (`NullReferenceException`, `DivideByZeroException`, `ArithmeticException`), because in
+   (`NullReferenceException`, `DivideByZeroException`, `ArithmeticException` -- since
+   2026-10-31 `OverflowException`, the runtime's own, below), because in
    every one of them the program did the thing and the runtime would have raised. A refusal
    stays what it was: we will not (section 8 question 1's `stfld`) or cannot (an opcode not
    built, a budget) — a statement about this evaluator, never about the program. The one
@@ -1253,7 +1258,12 @@ netcoredbg#239.
      request's replay, as every other path is read again. An exception the interpreter or
      the engine raised itself was never allocated in the program, so it has no object and
      the reference is 0; making one would be an allocation and a constructor call nobody
-     asked for.
+     asked for. **Since 2026-10-31** (the user's decision (g)) an exception an
+     *interpretation* threw is made in the program where a call into it is allowed, so the
+     reference opens to it; under `never` and wherever no call is allowed, the reference is
+     still 0 ("Built 2026-10-31", below). **A setting since 2026-11-01**:
+     `funcEvalMakeExceptions: false` makes none anywhere (CONFIGURATION.md, "Preference
+     settings"; default true, the decision).
    - **An offer stays an offer.** Under `onRequest` an implicit read a call or an
      initializer away is still the lazy node, whatever the call would do: the throw arm
      comes after the offer arms. **Taking the offer** (its `variables` request) is the
@@ -1291,7 +1301,9 @@ netcoredbg#239.
      own vsdbg answer for one (above), so the two surfaces say a throw the same way. Not
      changed, and named for the user: vsdbg writes the failure to the Debug Console (#2683);
      hexdbg says it on the breakpoint (a `breakpoint` changed event with the message, as
-     netcoredbg does), for both kinds of failure. Engine test
+     netcoredbg does), for both kinds of failure. (The user kept that on 2026-10-31, decision
+     (a); since 2026-11-01 `logging.failedBreakpointConditions: true` also writes the same
+     sentence to the Debug Console, vsdbg's way.) Engine test
      `funceval_calls::a_breakpoint_condition_that_throws_stops_and_says_what_it_threw`
      (`always` throws, `never` refuses), DAP test `throws.rs` (an interpreted throw).
    - **A null through a static that may show an unrun initializer** (section 8 question 3's
@@ -1342,7 +1354,10 @@ netcoredbg#239.
    binder has no static type for an expression the throw interrupted (it binds by the values
    it reaches), so it names the one type it knows rather than guess the other. (A property
    row has its declared type in hand; it follows the same rule for one answer in both places,
-   and the question stays the user's.) (The difftest capture records an `evaluate` answer's
+   and the question stays the user's.) **Superseded 2026-10-31: the user chose Visual
+   Studio's `declared {thrown}`** ("Built 2026-10-31", below); since 2026-11-01
+   `throwTypeFormat: "thrown"` gives the exception's alone again, for a developer who wants
+   it (CONFIGURATION.md, "Preference settings"). (The difftest capture records an `evaluate` answer's
    `presentationHint` since 2026-10-26; the engine's tests, `hexdbg/tests/throws.rs`, see it
    over the wire.)
 
@@ -1374,7 +1389,8 @@ netcoredbg#239.
      program), so what it raised is the row's answer in every mode, exactly as its value would
      have been -- `Refused` and `Quotient` read the same under `never`, `onRequest` and
      `always`, with no object (the interpretation raised it; Visual Studio, which func-evals,
-     would have one); a getter that needs a call made in the program (`Loaded`, a P/Invoke
+     would have one -- **since 2026-10-31 made in the program under `always`**, the user's
+     decision (g), "Built 2026-10-31", below); a getter that needs a call made in the program (`Loaded`, a P/Invoke
      whose library is absent) is refused under `never`, **offered under `onRequest`** -- the
      throw arm comes after the offer arms, as in `evaluate` -- and taking the offer answers the
      throw (`'raising.Loaded' threw ...`, opening to the program's `DllNotFoundException`);
@@ -1432,6 +1448,185 @@ netcoredbg#239.
      `throws.rs::a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open`; each
      fails with the throw arm off. No scenario reaches a throwing initializer (`FuncEval` has
      none), so no recorded row moves for this one.
+
+   **Built 2026-10-31 (linux-x64): the user's decisions (b), (f) and (g) on how a throw is
+   presented** (NEXT.md, "Decided by the user 2026-10-31", the questions of 2026-10-26).
+
+   - **(b) The `type` reads as Visual Studio's: the declared type, then the exception's in
+     braces.** What Visual Studio shows, from public sources only (vsdbg is never
+     decompiled): vsdbg's own wire answer for an expression that throws, quoted by
+     netcoredbg's maintainer in netcoredbg#239 -- `"result": "'Bcd(5,6)' threw an exception of
+     type 'System.Exception'"`, `"type": "int {System.Exception}"` (`Bcd` returns `int`); and
+     the formatter behind it, Roslyn's `ResultProvider.GetTypeName` (MIT,
+     `src/ExpressionEvaluator/Core/Source/ResultProvider/ResultProvider.cs`, read at
+     `d53e65c`, 2026-10-31), which writes `string.Format("{0} {{{1}}}", declaredTypeName,
+     runtimeTypeName)` -- the runtime type of a value that threw being the exception's --
+     whenever the two names differ, the declared type alone when they are the same (a property
+     of type `Exception` whose getter throws `System.Exception` reads `System.Exception`) and
+     for a pointer, and includes a nullable declared type's runtime type when the evaluation
+     threw (`ExceptionThrown`). `Thrown::type_text` is that rule. **Where the declared type
+     comes from:** a property row's is its getter's return type under the receiver's type
+     arguments (`Listed::declared_type_name`, the type a value it returned is read at); an
+     `evaluate`'s, a taken offer's and a `setVariable` read-back's are worked out from the
+     path's text by declarations alone, nothing evaluated (`binder::static_type_name`):
+     `declared_type` (a local's or parameter's slot, a field or property of the frame's class,
+     members, indexers and calls by their declarations, a cast's target), and the two roots
+     it left out that throws meet most -- a bare call of the frame's class (`method_with_exc()`,
+     vsdbg's `Bcd(5,6)`) and a type-qualified static (`Probes.FiveAsLong`, `Calls.Throws()`,
+     `Ns.Type.Member`) -- and an operator over primitives by C#'s promotion rules
+     (`numbers[0] / total` is `int`). **Where it is not known, the exception's type alone**,
+     as before, rather than a guess. *Until the follow-up below* that was: a LINQ extension
+     method (`nums.Select(...).First()`), a generic method whose type arguments are inferred
+     (`ConvertAll`), a `??`, a parenthesised `?.` group, a null-conditional chain whose last
+     link is a value type, and a member after a cast to `T?` or a lifted operator. On the wire:
+     `'Probes.FiveAsLong' threw ...` is `long {System.InvalidCastException}`,
+     `'raised.Getters.Refused' threw ...` is `int {System.InvalidOperationException}`,
+     `'(string)(object)chain' threw ...` is `string {System.InvalidCastException}`. Both
+     oracles answer a throw typed by the exception alone (netcoredbg `System.X`, sharpdbg the
+     same where it types one), so every throw row whose declared type is known diverges from
+     them by design; difftest records those per class as `expected` (the user's decision,
+     Visual Studio's shape), each note citing this paragraph.
+
+     **The walk's gaps, closed 2026-10-31 (linux-x64, an agent worktree).** `binder::
+     expression_static_type` replaces the old two-step (`declared_type`, then two roots, then
+     operators); still nothing evaluated -- every type is a declaration's, a cast's, a
+     literal's, or C#'s rule over those. What it adds, each checked against the C# compiler (a
+     scratch program's `typeof(X)` from `T<X>(Func<X> f)` over the corpus's declarations, .NET
+     SDK 10.0.402):
+     - **a parenthesised operator or cast with a member after it** (`Root::Folded`): the
+       operator's type by the lifted rules (`lambda_body_type_lifted`, the typer lambda
+       inference already used, with every non-literal operand typed by this walk) --
+       `((int?)null).Value` is `int`, `(noneInt + 1).Value` is `int` (`noneInt + 1` is `int?`);
+     - **a parenthesised `?.` group** (`Root::Group`): the group's own type, lifted --
+       `(child_null?.i_child).Value` is `int` (the group is `int?`, §12.8.8);
+     - **a `?.` chain ending at a value type** is that type's `T?` (§12.8.8, the lift at the
+       end of a chain whose own spine has a `?.`/`?[`, never through parentheses):
+       `raised?.Getters.Refused` is `int? {System.InvalidOperationException}`, `nums?.Count`
+       `int?`;
+     - **a call by the binder's own overload resolution and inference** (`static_call_type`):
+       first, where every overload of the arity declares one return type naming no method type
+       parameter, that type (`Array.FindIndex(maybes, ..)` is `int`, `list.Exists(..)` `bool`);
+       otherwise `resolve_overload`/`bind` -- the code that binds the call for evaluation --
+       over arguments typed by this walk (`static_argument`: a lambda as itself, a literal
+       constant by its value, anything else by its static type and what that converts to), and
+       the chosen method's return type under the type arguments it inferred, the receiver's
+       extension methods where none of its own applies. **Reused, not re-implemented, because
+       it runs without evaluating anything:** resolution reads an argument's type name, its
+       bases and interfaces, and whether it is a constant; inference unifies those names and
+       types a lambda by typing its body (`lambda_result_type`, by declarations); nothing in
+       either reads a value. So `trips.ConvertAll(t => t.Next.Next).Count` is `int`,
+       `roamers.Select(p => p.Home.City).Last()` `string`, `trips.Select(t => t.Next.Next).Last()`
+       `Linq.Trip`, `trips.Select(t => t.Next.Start).Last()` `System.DateTime`,
+       `nums.Where(n => n > 100).Average()` `double`, `prices.Skip(3).Max()` `decimal`;
+     - **`??`** by §12.15: through the lifted typer for a primitive `T?` (`noneInt ?? (int)noneInt`
+       is `int`, `noneInt ?? someInt` `int?`), else `A0`/`A`/`B` by identity, a reference or a
+       boxing conversion (`noneText ?? noneText` is `string`, `obj ?? text` `object`);
+     - **a keyword-qualified static** as a type-qualified one (`string.Empty.Substring(5)` is
+       `string`, `int.Parse(s)` `int`).
+     **Still the exception's alone:** a call whose argument nothing types (a lambda whose body
+     the typer does not take, an argument naming something undeclared), an overload set that
+     resolution cannot settle without values, a `void` call, a user-defined operator's result
+     (`testClass == null` throws from `op_Equality`, which is `bool` to C#; operators over
+     program types are not typed here), a generic type's statics, and anything with a
+     conditional whose branches are references. Tests: `nullable_members.rs` (the four rows that
+     said "a follow-up", and `a_throw_is_typed_through_lifts_coalescing_and_keyword_statics`),
+     `built_chains.rs` (`thrown_type`, now a table of the compiler's answers, and the empty
+     `Max`/`Min`/`Average` rows); each fails with the change off (checked).
+   - **(f) `namedVariables` on a throw's reference**, as on any other object's: the
+     exception's rows -- its fields and property rows, and `Static members` where its type has
+     statics -- counted as `describe` counts an object's (`values::thrown_named_count`),
+     without rendering the exception (a throw's row shows the throw, so no `ToString()` runs
+     for it). None where no object is behind the throw.
+   - **(g) An exception an interpretation threw is made in the program, where a call into it
+     is allowed.** The user's decision: "build the object". **Where it is allowed:** exactly
+     where the request's replay makes what it records (`funceval::makes_calls`, set by the
+     session's rounds under `Allow::Run`) -- `always`, and `onRequest` on the user's own
+     request (a `repl` evaluate, a taken offer, the parts of a value asked for). Under `never`
+     there is no replay; under `onRequest` an implicit read (a watch, a hover, a listing)
+     records and names calls but makes none, and the throw is *not* turned into an offer for
+     the object's sake -- the throw is already the answer and needed no call -- so it keeps
+     the shape it had, no object; a breakpoint condition and a logpoint have no replay. That
+     is "never made in the program" honoured: under `never` nothing new exists in the program
+     because of an evaluation. **What is made, by how the interpretation threw:**
+     - `throw` of an exception object the interpreted code built (`throw new
+       InvalidOperationException("getter refused")`; `cil::LastThrow::Built`, kept by the
+       interpreter at its `throw`): the class allocated without a constructor
+       (`NewParameterizedObjectNoConstructor`, the struct-box path, whose allocation of a
+       class is the object itself) and given **exactly the fields the interpreted constructor
+       wrote** -- `_message`, `_HResult`, a parameter name -- strings made first, each one a
+       round of the replay. No constructor runs again in the program, so the made object is
+       the interpretation's object field for field; calling `.ctor(string)` with the message
+       instead would have read a message as a parameter name for `ArgumentNullException`,
+       `ArgumentOutOfRangeException` and `ObjectDisposedException`. Not made (no object) where
+       a field holds what only the interpretation has (an object it built, a lambda).
+     - An exception the interpreter raised in the runtime's place whose runtime text is the
+       type's own default message -- `NullReferenceException`, `DivideByZeroException`,
+       `IndexOutOfRangeException`, `OverflowException` (CoreLib 10.0.13 `Strings.resx`:
+       `Arg_NullReferenceException`, `Arg_DivideByZero`, `Arg_IndexOutOfRangeException`,
+       `Arg_OverflowException`, which the runtime's own raises use): `new T()` made in the
+       program, so its `Message` is what the program's raise would have said.
+     - **Not made, in any mode (recorded gaps):** an `InvalidCastException` the interpreter
+       raised (the runtime's text names both types -- "Unable to cast object of type 'X' to
+       type 'Y'." -- where `new InvalidCastException()` says "Specified cast is not valid."),
+       a lambda body's throw (carried across
+       the delegate by its type alone, `cil::LastThrow::Carried`: its message is not known),
+       and **the engine's own reads** -- a member, an element or a call's receiver through a
+       null, an element past an array's or a list's end, a division by zero or a `MinValue /
+       -1` in the fold, a
+       walked view's indexer, a failed reference cast, a `switch` with no arm (`Error::thrown`
+       outside an interpretation): no interpretation threw them, and building them would mean
+       a second mechanism; each still answers the throw with no object to open.
+     **The closest the runtime permits, and what it is not:** the made exception was never
+     thrown in the program, so it has no stack trace (`StackTrace` reads null, `_stackTrace`
+     is unset) where Visual Studio's -- thrown by a func-eval of the getter -- shows the
+     getter's frames; and like a `[DebuggerTypeProxy]` it is made again, through the replay,
+     each time the answer is read again (an expansion re-evaluates its path), so two
+     expansions are two objects with the same fields. Each is a strong handle the request
+     holds and lets go with the replay (`ReplayGuard`).
+   - Tests (each fails with its change off; checked by turning each off): DAP
+     `throws.rs::a_getter_the_interpreter_runs_alone_opens_to_an_exception_made_in_the_program`
+     ((g): the three modes, the listing, `repl` and `hover`; `_message` is `getter refused`
+     and `Attempted to divide by zero.`; (f) on each), the type in every `throws.rs` test (b),
+     `namedVariables` in `a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open`
+     and `a_property_row_whose_getter_throws_is_a_failed_evaluation_on_the_wire` (f); engine
+     `funceval_rendering::a_property_row_whose_getter_throws_is_answered_as_a_throw` ((g)
+     under `always`, (b), (f)), `funceval::always_runs_the_initializer_and_reports_one_that_throws`
+     ((b), (f)), the types in `basics`, `binder_basics`, `built_chains`, `enumerators`,
+     `lifted` and `null_conditional`; unit `error::tests::a_throws_type_is_the_declared_type_then_the_exceptions`.
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): `MinValue / -1` is the runtime's
+   `OverflowException`.** *What the runtime throws* for `int.MinValue / -1`, `int.MinValue % -1`
+   and `long`'s over operands that are not constants: `System.OverflowException` ("Arithmetic
+   operation resulted in an overflow.") for all four, in `checked` and `unchecked` code alike --
+   measured on linux-x64 .NET 10.0.13 (a scratch program, `[NoInlining]` operands) -- and on
+   arm64 the same by the JIT's own code at v10.0.13 (read, not run: `codegenarm64.cpp`'s
+   `genCodeForDivMod` checks a `-1` divisor and a `MinValue` dividend and jumps to
+   `SCK_ARITH_EXCPN`, which `flowgraph.cpp` maps to `CORINFO_HELP_OVERFLOW`, which
+   `jithelpers.h` binds to `ThrowHelpers.ThrowOverflowException`; arm64 has no remainder
+   instruction, so `morph.cpp`'s `fgMorphModToSubMulDiv` rewrites `%` to `a - (a / b) * b` and
+   the `/` carries the check). ECMA III.3.31 names `ArithmeticException`, the base class; the
+   runtime raises the subclass. *What the compiler does with constants:* `int.MinValue / -1` and
+   `-2147483648 / -1` are CS0220 ("The operation overflows at compile time in checked mode"),
+   `unchecked(...)` folds them to `-2147483648`, and `% -1` folds to `0` in either context, never
+   an error (the .NET 10 compiler, 2026-10-31). *What hexdbg does now:* the interpreter's
+   `div`/`rem` raise `OverflowException` (`cil::interp::int_op32`/`int_op64`; they raised
+   ECMA's `ArithmeticException`, and since `OverflowException` is one of the runtime raises
+   whose text is the type's default, an interpretation that throws it now gets the object made
+   in the program under (g)'s rules); the fold's `/` and `%` raise it where the operands are not
+   both constants (`PrimError::IntegerOverflow`; it wrapped silently, `int.MinValue / -1`
+   answering `-2147483648` and `% -1` answering `0`). Two literal constants keep the fold this
+   evaluator takes for every constant, Roslyn's unchecked one (`-2147483648 / -1` is
+   `-2147483648`, the corpus test's `uncheckedConstant` column), so CS0220 is not reported, the
+   recorded divergence for `2147483647 + 1` (`primitive.rs`'s header). **One edge stays open:**
+   the fold reads `int.MinValue`, a `const` field, as a value and not a constant, so
+   `int.MinValue / -1` throws `OverflowException` where the compiler says CS0220 (and
+   `unchecked(...)` folds); making a `const` field a constant operand would reach further than this
+   (§10.2.11's constant conversions decide a mixed operator's type, and every `const` read
+   would start taking them), so it is left to be decided.
+   Tests: `cil` `division_by_zero_and_min_over_minus_one_are_the_programs_exceptions` (`div`,
+   `rem`, 32 and 64 bits), engine `built_chains::min_value_over_minus_one_is_the_runtimes_overflow`
+   (the fold at the root and in a lambda body, the constants, CoreLib's `Math.DivRem` through
+   the interpreter); each fails with the change off.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —
@@ -1612,6 +1807,44 @@ netcoredbg#239.
    and that was measured, not reasoned: its arguments arrive with pointers followed and boxes
    opened, so the first build asked `IsNullRef` of the *string the entry held*, declined, and
    moved not one row; and `As<T>` on a box would have handed back the box's contents.
+
+   **Decided 2026-10-31 (by the user): two more are admitted, under the same line.**
+   `MemoryMarshal.GetArrayDataReference<T>(T[])` and `Unsafe.Add<T>(ref T, int | nint |
+   nuint)`, built 2026-10-24 by an agent and held for this decision in `wip/spans-2026-10-24/`
+   (taken, ported onto the tree of 2026-10-31 -- the patch no longer applied -- and the folder
+   deleted). **The argument the user accepted**, from that folder's README: both fall *inside*
+   the 2026-09-24 decision's own stated line -- "a question about a value the interpreter
+   already holds in its own representation" -- not outside it. `GetArrayDataReference` is, by
+   the JIT's own expansion (a null check, then element 0's address with the range check
+   cleared), `ldelema` at 0: an element pointer the interpreter already makes. `Unsafe.Add` is
+   answered only where the sum is again a pointer the interpreter represents -- an element
+   pointer moved by whole elements, any pointer moved by zero -- never as an address, which our
+   heap does not have; and a read through a pointer past the end is refused, not thrown. So the
+   list is four (five since the second round, below), and it is **still a list**: every other placeholder stays refused, and each new
+   one is admitted by its own decision with its own argument. Not admitted, by name:
+   `Type.get_TypeHandle` (a decimal's `CompareTo` inside a lambda under `never` -- the user's
+   2026-10-31 decision keeps it refused, no argument having been made for it);
+   `GenericArraySortHelper`'s `Unsafe.AreSame` and `ByteOffset` (on the road of a longer
+   array's sort, read in the source, not measured);
+   `As<TFrom, TTo>(ref TFrom)` (where `ToList()`/`ToArray()` over a `Where` now stop) and
+   `AsPointer`, as before. What it bought: "Built 2026-10-24 (linux-x64): a span over the program's array",
+   section 8 question 10.
+
+   **Decided 2026-10-31, second round (by the user): a fifth, `Unsafe.IsAddressLessThan<T>(ref
+   T, ref T)`, admitted only for two element pointers into the same array.** The argument:
+   it is an index comparison, inside the 2026-09-24 line exactly as `Add` is. The interpreter
+   represents a `ref` into an array element as the array and an index (`ManagedPtr::Element`,
+   or `BuiltElement` for an array the evaluation built), and for two elements of one array the
+   order of their addresses *is* the order of their indices -- one past the last included,
+   which `Add` makes and LINQ's loops end on -- so the answer is a question about two values
+   the interpreter already holds, not an address. Anything else is refused by the
+   placeholder's sentence: two different arrays, a field ref, a local, a string's characters
+   (`_firstChar` is a field pointer; `Add` never moves it by more than zero, so no two of them
+   are ever "provably the same object's element representation"). `IsAddressGreaterThan`,
+   `AreSame` and `ByteOffset` were not decided and stay refused. Where it is asked:
+   `Enumerable.FillIncrementing`'s `while (Unsafe.IsAddressLessThan(ref pos, ref end))`, which
+   every sort after `OrderBy(..)` reaches in `EnumerableSorter.ComputeMap`. What it bought:
+   "Built 2026-10-31, second round", after question (d) in the LINQ intermediates entry.
 
    **And `Environment.CurrentManagedThreadId` (same day, same decision-maker): admitted as a
    named read of debuggee state, not as an intrinsic.** It is program state, so
@@ -2195,7 +2428,8 @@ netcoredbg#239.
    bites. *(Superseded the same day by the user's decision: a writing presentation is made
    under `always` and offered by name under `onRequest`, below.)*
 
-   **The budget** (64 calls a request) now covers a whole listing, where many values can each
+   **The budget** (64 calls a request; the setting `funcEvalCallBudget` since 2026-11-01, 1 to
+   1000, default 64 -- NEXT.md's question 7) now covers a whole listing, where many values can each
    need a call. Past it nothing is truncated silently and nothing shows the wall it stopped
    at: the read runs once more with the table offering what still waits (`ValueTable::
    offer_calls`), so every such row -- a presentation, a property row, an evaluation's result
@@ -2856,6 +3090,96 @@ netcoredbg#239.
    each expansion making it). Both integration tests fail with `expression_value` switched
    off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
 
+   **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
+   program's array -- two more JIT placeholders answered by the interpreter** (`cil`
+   `JitIntrinsic::ArrayDataReference`/`AddElements`, `interp.rs` `past_the_end`;
+   `eval/memory.rs` `jit_intrinsic`). Held in `wip/spans-2026-10-24/` until the user's decision
+   (next to the 2026-09-24 one, section 8 question 8); the patch was made on `361f734` and no
+   longer applied, so it was re-expressed on the tree of 2026-10-31: the two intrinsics sit next
+   to `BuiltType` (the user's 2026-10-25 `GetType()` decision, built 2026-10-26), and
+   `jit_intrinsic` matches owner, name, generic arity and argument count in one table after
+   the `Object.GetType()` check. The wall it removes: `nums.Any`/`All`/`Count`/`First` with a
+   lambda on a `List<int>`, and `toSort.Sort` with one, got past `GetType() == typeof(...)` and
+   stopped at `MemoryMarshal.GetArrayDataReference`, a placeholder returning a managed pointer,
+   which no func-eval hands back; every enclosing frame takes the lambda, so escalation had
+   nothing to make. Since `BuiltType`, a *built* source (`new int[] { 4, 6 }.Sum()`, `Count()`
+   over a `Where`) stopped there too.
+
+   *What.* **`GetArrayDataReference<T>(T[])`** is, by the JIT's own expansion
+   (`importercalls.cpp`, 10.0.13: a null check, then `gtNewArrayIndexAddr(array, 0)` with the
+   range check cleared), `ldelema` at 0 -- a `ManagedPtr::Element` (or `BuiltElement`), which the
+   interpreter already makes; a null array throws the program's `NullReferenceException`.
+   **`Unsafe.Add<T>(ref T, int | nint | nuint)`** is `source + offset * sizeof(T)`
+   (`NI_SRCS_UNSAFE_Add`), answered only where the sum is again a pointer the interpreter
+   represents: an element pointer moved by whole elements (a `ref T` into a `T[]`, or by
+   covariance into an array of `T`-sized elements, so the element size is `sizeof(T)` and the
+   sum is an index), and any pointer moved by zero, which is itself. Refused, with the
+   placeholder's sentence as before: a non-zero offset on anything but an element pointer (a
+   string's `_firstChar`, a local, a field), an index below 0, `Add<T>(void*, int)` (it arrives
+   as a native int), and the non-generic `GetArrayDataReference(Array)` (it has a body). **Past
+   the end**: an empty array's "where element 0 would have been" (CoreLib's own contract: never
+   dereferenced), or `Add` beyond the last element, makes a pointer that compares and moves like
+   any; a read or write through it is undefined in the program and is refused (`past_the_end`),
+   never reported as an `IndexOutOfRangeException` the program would not have thrown -- the
+   interpreter's built-array read through such a pointer used to say exactly that.
+
+   *Measured on 2026-10-31* (every value checked against the .NET 10.0.13 runtime with a scratch
+   program over the corpus values). Under `always`, and under `onRequest` in the REPL (where the
+   request makes the program object's `GetType()`; a watch offers it, the mode's contract):
+   `nums.Any(n => n > 8)` true, `All(n => n > 0)` true, `Count(n => n > 3)` 3, `First(n => n >
+   4)` 5 -- the program's own locals and sharpdbg's values; `words.Any(w => w.Length > 6)` true,
+   `people.Any(p => p.Age > 40)` true; over the appended `Spans` class, `Spans.Empty.Any(n => n
+   > 0)` false, `.All(..)` true, `Spans.NoInts.Count(..)` 0 (made, never read),
+   `Spans.Some.Count(n => n > 5)` 2, `.First(..)` 8, `.Sum()` 27, `.Max()` 15. Over a *built*
+   source, with nothing made in the program: `new int[] { 4, 6 }.Sum()` 10, `.Max()` 6,
+   `nums.Where(n => n > 3).Count()` 3. `toSort.Sort((a, b) =>
+   ...)` reaches the comparison (`ArraySortHelper<T>.Sort`'s `try`), the lambda divides by zero,
+   and the catch rule refuses it (the program wraps it in `InvalidOperationException`,
+   sharpdbg's and the runtime's answer); the list is untouched. **Under `never` and `onRequest`
+   (watch) one row moved**: `String.get_Chars` is `Unsafe.Add(ref _firstChar, index)`, so
+   `people.FindIndex(p => p.Initial == 'C')` (`Name[0]`) answers 2 with no call, where it was
+   offered as a call to `get_Chars`; `youngest.Name[1]` is still the placeholder under `never`
+   (a call under the other two). The next walls, by name: `ToList()`/`ToArray()` over a `Where`
+   at `Unsafe.As` (reinterpretation, refused by the 2026-09-24 line); `OrderBy(..)` then an
+   aggregate at `Unsafe.IsAddressLessThan` (question (d), the LINQ intermediates entry; it
+   answers since 2026-10-31's second round); under
+   `never`, `new int[] { 4, 6 }.Sum()` at `Vector.get_IsHardwareAccelerated`.
+
+   *Found, not fixed (recorded by the 2026-10-24 agent, not re-measured).* With these two
+   switched off, `words.Count(w => w.Length < 3)` answered while `people.Any(...)` stopped at
+   `GetArrayDataReference`: for a `string` element type `TryGetSpan`'s `GetType() ==
+   typeof(TSource[])` and `== typeof(List<TSource>)` both came out **false**, and LINQ took its
+   enumerator path -- a wrong intermediate the final answers do not show (both paths compute
+   the same value). From the code only: `type_identity` keys `System.String` as `ee` when
+   ICorDebug gives `ELEMENT_TYPE_STRING` and as `t<module>:<typedef>` when it gives a `CLASS`,
+   so the same type can compare unequal depending on where it came from. No expression the
+   binder accepts shows it directly; left with a recorded symptom and no test.
+
+   *Measured, difftest* (live, linux-x64, 2026-10-31): `linq` gains 9 rows, appended
+   (`Spans.Empty.Any`/`All`, `Spans.NoInts.Count`, `Spans.Some.Count`/`First`, `new int[] { 4, 6
+   }.Sum()`, and three `OrderBy` rows for question (d)); classes, all fingerprinted
+   (difftest/README.md, "A span over the program's array"): netcoredbg's lambda parse against
+   sharpdbg and against the always arm's answers, `gap` on netcoredbg; its `OmittedArraySize`
+   for `new int[] { .. }`, `gap` on netcoredbg; the onRequest arm's new rows offered,
+   `expected` (the mode's contract); `people.FindIndex(p => p.Initial == 'C')` answered under
+   onRequest, `gap` on netcoredbg; `toSort.Sort` at the catch rule, `gap` on hexdbg. Confirmed
+   green live; `collections`, `views`, `comparer`, `gates`, `usings`, `generics`, `basics`,
+   `members`, `enumerators`, `nc-evalarraysindexers`, `nc-extensionmethods`, `nc-evaluate`,
+   `nc-generic` live: green, nothing moved. (`ToList()` over a `Where` stops in
+   `<PrivateImplementationDetails>.InlineArrayAsSpan`, the inline-array scratch buffer's
+   `Unsafe.As<TBuffer, TElement>`.)
+
+   *Tests.* `cil` +4 (element 0 and `Add` by an `int` and a backwards `nint`, the same pointer
+   `ldelema` makes; null throws; past the end refused on an empty array and after `Add`; `Add`
+   on a local by one and before element 0 is the placeholder's refusal, by zero the local),
+   `tests/funceval_spans.rs` (new, 4: the four rows and `Spans.Some`, `words`, `people`; empty
+   storage made and never read; the sort at the catch rule; a string's first character under
+   `never`), `linq.rs` (the `Initial` row answers, `Name[1]` refused), `built_chains.rs` (two
+   walls moved: `nums.Where(..).Count()` answers, `new int[] { 4, 6 }.Sum()`/`.Max()` answer,
+   `ToList()` over a `Where` named at `Unsafe.As`). Each fails with its half switched off
+   (checked: `Add` off -- three of `funceval_spans`' four; `GetArrayDataReference` off -- three
+   of the four, a different three).
+
    **Built 2026-10-24 (linux-x64): a struct copy's properties, its `ToString`, and a copy
    passed on** (`values::Held`/`HeldField`/`HeldValue`, `StructCopy::ty`/`held`,
    `copy_text`/`copy_properties`/`copy_statics`/`static_named`; `eval/memory.rs`
@@ -3191,7 +3515,8 @@ netcoredbg#239.
    `RuntimeHelpers.GetMethodTable`, a JIT placeholder that cannot be made in the program for a
    receiver the program does not have; `Count()`, `Any()`, `First()` over a `Where` and every
    `ToList`/`ToArray` span the list's array through `MemoryMarshal.GetArrayDataReference`, the
-   placeholder held for the user (`wip/spans-2026-10-24/`). **A question for the user, not
+   placeholder then held for the user (`wip/spans-2026-10-24/`; taken 2026-10-31, section 8
+   question 8). **A question for the user, not
    answered here:** `Object.GetType()` on an object *the interpretation built* is a question
    about a value it holds in its own representation (the 2026-09-24 line), but answering it
    means handing back a type handle where the program would see a `RuntimeType`, and
@@ -3219,7 +3544,8 @@ netcoredbg#239.
    program and call it there, for a user who wants its side effects or the app's own execution
    as the ground truth. The default stays interpreted. `nums.Where(...).Where(...)` stops at
    `ldftn` (predicate combining), `OrderBy(...).Select(...)` at a delegate comparison; both
-   refused by name.
+   refused by name. (Both answer since 2026-10-31's second round: "Built 2026-10-31, second
+   round", after question (d) below.)
 
    *Measured, difftest* (live): `linq` -- 7 always-arm rows moved, two classes triaged
    (`OrderBy(...).First()` answered 1, `gap` on netcoredbg; three refusals whose wall moved to
@@ -3290,6 +3616,8 @@ netcoredbg#239.
    lambda from this expression rather than a delegate the debuggee holds with an object
    reference") -- answering that comparison (an expression lambda is a new delegate, so never
    reference-equal to one the program holds) is a separate decision, not taken here.
+   **Decided by the user 2026-10-31 (question (d)), and built**: "Built 2026-10-31 ... question
+   (d)", after this entry.
    `prices.Where(p => p > 2)` stopped inside the lambda (a decimal parameter was read on its own
    only as a C# primitive) -- **built 2026-10-26**, the next paragraph. The `int?` operators never bind: `maybes.Take(3)` is CS0411 "cannot
    be inferred", where C# infers `int?` from an `int?[]` -- a binder inference defect over a
@@ -3319,6 +3647,193 @@ netcoredbg#239.
    (the old `GetMethodTable` assertion; `people.Select(p => p.Age).Max()` now answers). Each fails
    with its change switched off (checked: `BuiltType` off -- both fail; the static-member match
    off -- the `Max`/`Min` rows fail).
+
+   **Question (d), decided by the user 2026-10-31: a lambda the expression wrote is never the
+   same object as a delegate the program holds.** When CoreLib compares (`ceq`, `cgt.un`,
+   `beq`, `bne.un`) a lambda the evaluator built against a reference the program holds, the
+   answer is "not the same object": the lambda has no object anywhere -- nothing ever puts it in
+   the program's heap -- so no program reference can be it. *Only that*: two program objects
+   are compared as before (by reference), and nothing new is said about two lambdas or a lambda
+   against null (both still refused, "comparing a lambda from this expression ...": neither was
+   asked, and two lambdas are not simply their indices -- a capturing lambda evaluated twice is
+   two delegates in C#, one index here). **A lambda against null was decided 2026-10-31, second round:
+   `false`, it is never null; two lambdas stay refused.**
+
+   **Built 2026-10-31 (linux-x64): question (d)** (`cil/src/interp.rs` `compare_branch`, one
+   arm). *Where it is asked* (measured with `HEXDBG_EVAL_TRACE`): `OrderBy(..)`'s iterator, once
+   enumerated, builds an `EnumerableSorter<TElement, TKey>`, and `ComputeKeys` asks
+   `keySelector == EnumerableHelpers.IdentityFunction<TElement>.Instance` -- the expression's
+   `Lambda(0)` against the program's cached identity delegate, a non-null `Obj`. It answers
+   `false` now, and the key selector runs. *What it unlocks, measured: no final answer on its
+   own.* Past the comparison, `EnumerableSorter.ComputeMap` fills its index map in
+   `Enumerable.FillIncrementing` with `while (Unsafe.IsAddressLessThan(ref pos, ref end))` --
+   a JIT placeholder nobody has admitted -- so every aggregate that sorts moves from the
+   comparison to that placeholder, refused by name: `nums.OrderBy(n => n).Max()`, `.Min()`,
+   `.Sum()`, `.Average()`, `.ElementAt(2)`, `.Count(n => n > 3)`, `.First(n => n > 3)`,
+   `.Sum(n => n * 2)`, `.ToList()`, `.ToArray()`, `.Select(..).Sum()`, `.Where(..).Sum()`,
+   `.Skip(1).First()`, `.Take(2).Sum()`, `.Distinct().Count()`, `.SequenceEqual(nums)`;
+   `nums.OrderBy(n => -n).Max()`, `nums.OrderByDescending(n => n).Sum()`/`.ElementAt(1)`,
+   `nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)`, `words.OrderBy(w => w).ElementAt(2)`,
+   `words.OrderBy(w => w.Length).Max(w => w.Length)`, `people.OrderBy(p => p.Age).Sum(p =>
+   p.Age)`/`.ElementAt(1)`, `prices.OrderBy(p => p).Sum()`, `ratios.OrderBy(r => r).Max()`,
+   `bigs.OrderBy(b => b).Min()`, `maybes.OrderBy(m => m).Max()`, `Spans.Some.OrderBy(n =>
+   n).Max()`. Unchanged, because they never sort (`TryGetFirst`/`TryGetLast`/`TryGetCount`):
+   `nums.OrderBy(n => n).First()` 1, `.Last()` 9, `.Count()` 5, `.Any()` true, `.Contains(7)`
+   true, `.Reverse().First()` 9, `.ThenBy(n => -n).First()` 1, `words.OrderBy(w =>
+   w.Length).First()` "al", `people.OrderBy(p => p.Age).First().Name` "Bo",
+   `prices.OrderBy(p => -p).ElementAt(0)` 10, `dates.OrderBy(d => d).First()` 2024-05-01,
+   `spots.OrderBy(s => s.X).First().Y` 2, `Spans.Empty.OrderBy(n => n).Sum()` 0 and `.Max()` the
+   program's `InvalidOperationException` -- each the .NET 10.0.13 runtime's value. Other walls,
+   not this one's: `nums.Order()` (catch rule in `GenericArraySortHelper.Sort`),
+   `nums.OrderDescending()` (`Unsafe.AsRef`), `maybes.OrderBy(m => m).First()`
+   (`Comparer<T>.Compare` with no IL). Under `never` every chain still stops at its first link
+   (`CurrentManagedThreadId`). No other recorded row named the comparison (all adjudication
+   files searched: only `nums.OrderBy(n => n).Max()` on `linq`).
+
+   *What would unlock the aggregates, measured in a scratch build and not kept.* Answering
+   `IsAddressLessThan` for two element pointers into the same array (an index comparison --
+   arguably inside the 2026-09-24 line, as `Add` was, but no one has decided it) answers the
+   rows whose sort is a quick-select: `nums.OrderBy(n => n).ElementAt(2)` 5, `nums.OrderBy(n =>
+   -n).ElementAt(1)` 7, `nums.OrderByDescending(n => n).ElementAt(1)` 7, `.Skip(1).First()` 3,
+   `.Take(2).Sum()` 4, `nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)` 9,
+   `people.OrderBy(p => p.Age).ElementAt(1).Name` "Ann" (each the runtime's); `Max`/`Min`/`Sum`/
+   `Average`, `ToList`/`ToArray` and the rest then stop at `ldftn` (IL_002f of
+   `EnumerableSorter<TElement, TKey>.QuickSort`, which makes a `Comparison<int>` over one of the
+   sorter's own compare methods -- the sorter being an object the evaluation built -- for
+   `Span<int>.Sort`), an opcode the interpreter does not implement (the same `ldftn` as
+   `Where(..).Where(..)`'s predicate combining). So `OrderBy(..)` then an aggregate needs two
+   more decisions or builds: the `IsAddressLessThan` placeholder, and a delegate made by
+   interpreted code over a built object. **Both decided and built 2026-10-31, second round**
+   (below).
+
+   *Measured, difftest* (live, linux-x64): `linq` gains `nums.OrderBy(n => n).Sum()`,
+   `.ElementAt(2)` and `.Count()`, appended; the always arm's `OrderBy(..).Max()`/`.Sum()`/
+   `.ElementAt(2)` refused at `IsAddressLessThan` where sharpdbg answers 9, 25 and 5, `gap` on
+   hexdbg; `.Count()` 5 against netcoredbg's lambda parse, `gap` on netcoredbg; the onRequest
+   arm's three offered at `CurrentManagedThreadId`, `expected`.
+
+   *Tests.* `cil` `a_lambda_is_never_the_same_object_as_a_program_delegate` (both orders, `ceq`,
+   `cgt.un`, `beq`, `bne.un`; a lambda against null and two lambdas still refused; two program
+   references compared as before), `tests/built_chains.rs`
+   `an_order_by_s_key_selector_is_never_the_program_s_identity_delegate` (seven aggregates under
+   `onRequest` and `always` refused at `IsAddressLessThan`, not at the comparison; the five that
+   never sort answer). Both fail with the arm off.
+
+   **Built 2026-10-31, second round (linux-x64): `OrderBy(..)` then an aggregate, and combined
+   LINQ operators.** Three decisions of the user's, made on the measurement above.
+   *(1) `Unsafe.IsAddressLessThan`*, admitted for two element pointers into the same array (the
+   decision and its argument are next to the other admissions, "Decided 2026-10-31, second
+   round", under the 2026-09-24 decision): `JitIntrinsic::AddressLessThan`, named by
+   `jit_intrinsic` and answered in `invoke_with` as `i < j` for two `ManagedPtr::Element` (or
+   two `BuiltElement`) of one array; anything else falls to the placeholder's sentence.
+   *(2) A delegate made by interpreted code* -- interpreter capability, not a JIT placeholder.
+   `ldftn`/`ldvirtftn` decode (`Instr::LdFtn`/`LdVirtFtn`) and push `Value::Function`, the method
+   and instantiation the token names (`ldvirtftn` dispatches on the object first:
+   `virtual_target` for a program object, `virtual_target_of_type` for a built one; a null
+   receiver is the program's `NullReferenceException`). `newobj` on a constructor
+   `Memory::delegate_type` names (the engine: `.ctor` of a type whose base chain reaches
+   `System.MulticastDelegate`, the test `Invoke` already uses) pops the function pointer and the
+   target and allocates `Built::Delegate { ty, target, function }` **in the interpreter's own
+   heap**, as every object interpreted code builds; a native int it did not push with `ldftn` is
+   refused. `Invoke` on it (`delegate_invoke`) interprets the method: with the target first where
+   the method takes one more argument than `Invoke` (an instance method, or a static closed over
+   its first argument), without it where it takes exactly `Invoke`'s (a static over a null
+   target; an open-instance delegate over a non-null target is refused as not built); a value
+   type's method over a box gets a pointer into the box. Its arguments are passed as they are,
+   not opened as a lambda's are. It is compared **by identity only, which is exactly the CLR's
+   `ceq` on two references**: two `newobj`s are two delegates, one is itself, and none is the
+   expression's lambda (an allocation of this interpretation is never an object that existed
+   before it -- the (d) rule's other half). It has no fields (`_target`, `_methodPtr` are the
+   runtime's layout; a read is refused), `GetType()` answers its delegate type (`BuiltType`),
+   and it **never reaches the program**: a call the interpreter would make there -- a method
+   with no IL, a placeholder run itself -- that would be handed one, or a function pointer, is
+   refused by name before anything is asked ("... a delegate that exists only in this
+   evaluation and is never handed to the program"); an escalated frame already refuses any
+   built object as an argument, and a built result is refused as every built result is.
+   *(3) A lambda against null* answers `false` (`ceq`) / `true` (`cgt.un`): it is never null.
+   Two lambdas stay refused (a capturing lambda evaluated twice is two delegates in C#, one
+   index here). No corpus expression was found that asks it: 30 LINQ and `List<T>` operators
+   with lambdas were probed with a trace on the arm, and none reached it -- the null checks
+   CoreLib makes on a delegate argument are `brtrue`/`brfalse`, which already read a lambda as
+   non-null.
+
+   *What it unlocks, measured* (under `always`, and under `onRequest` in the REPL; every value
+   the .NET 10.0.13 runtime's, from a scratch program over the corpus values, and sharpdbg's on
+   the rows `linq` carries). Past `IsAddressLessThan`, the quick-select operators:
+   `nums.OrderBy(n => n).ElementAt(2)` 5, `nums.OrderBy(n => -n).ElementAt(1)` 7,
+   `nums.OrderByDescending(n => n).ElementAt(1)` 7, `.Skip(1).First()` 3, `.Take(2).Sum()` 4,
+   `nums.OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)` 9, `people.OrderBy(p =>
+   p.Age).ElementAt(1).Name` "Ann". Past `ldftn` (`EnumerableSorter.QuickSort`'s
+   `Comparison<int>` over the sorter's `CompareAnyKeys`, then `Span<int>.Sort` ->
+   `ArraySortHelper<int>.Sort`'s `try`, which no comparison throws in), the full sort:
+   `nums.OrderBy(n => n).Max()` 9, `.Min()` 1, `.Sum()` 25, `.Average()` 5, `.Count(n => n > 3)`
+   3, `.First(n => n > 3)` 5, `.Sum(n => n * 2)` 50, `.Select(n => n * 10).Sum()` 250, `.Where(n
+   => n > 3).Sum()` 21, `.SequenceEqual(nums)` false, `.ToList().Count` 5, `.ToList()[1]` 3,
+   `.ToArray().Length` 5, `.ToArray()[4]` 9, `.Reverse().Sum()` 25, `.Skip(2).Sum()` 21,
+   `.Take(3).Max()` 5, `.TakeLast(2).Sum()` 16, `.Aggregate((a, b) => a * 10 + b)` 13579,
+   `.All(n => n > 0)` true, `.Last(n => n < 9)` 7; `nums.OrderBy(n => -n).Max()` 9,
+   `nums.OrderByDescending(n => n).Sum()` 25, `nums.OrderBy(n => n % 3).ThenBy(n => n).Last()` 5,
+   `.ThenByDescending(n => n).ElementAt(0)` 9, `words.OrderBy(w => w.Length).Max(w => w.Length)`
+   7, `.ElementAt(1)` "bo", `.Last()` "charlie", `words.OrderBy(w => w).First()` "al",
+   `people.OrderBy(p => p.Age).Sum(p => p.Age)` 102, `.Max(p => p.Age)` 41,
+   `people.OrderByDescending(p => p.Age).ElementAt(1).Name` "Ann", `people.OrderBy(p =>
+   p.Name).Last().Age` 41, `people.OrderBy(p => p.Home.City).ThenBy(p => p.Age).First().Name`
+   "Bo", `prices.OrderBy(p => p).Sum()` 13.75, `prices.OrderByDescending(p => p).ElementAt(1)`
+   2.25, `ratios.OrderBy(r => r).Max()` 2.25, `bigs.OrderBy(b => b).Min()` 5,
+   `Spans.Some.OrderBy(n => n).Max()` 15, `dates.OrderBy(d => d).Max()` 2026-01-02,
+   `dates.OrderBy(d => d.Month).ElementAt(1)` 2025-03-09, `spots.OrderBy(s => s.X).Last().Y` 1,
+   `.Sum(s => s.Y)` 10; a key selector that throws, `nums.OrderBy(n => 10 / (n - 5)).Max()`, the
+   program's `DivideByZeroException`. Past `ldftn` in LINQ's `Utilities.CombinePredicates` and
+   `CombineSelectors` (a closure object the evaluation builds over the two lambdas, and a
+   `Func<,>` over its method): `nums.Where(n => n > 2).Where(n => n < 9).Count()` 3, `.Sum()` 15,
+   `.First()` 5, `.Last()` 7, `.Max()` 7, `.Any()` true, `.ElementAt(1)` 3, a third `.Where(n =>
+   n != 5).Sum()` 10, `words.Where(w => w.Length > 2).Where(w => w.Length < 7).Count()` 1,
+   `people.Where(p => p.Age > 30).Where(p => p.Home.City == "Oslo").Count()` 2,
+   `Spans.Some.Where(n => n > 4).Where(n => n < 15).Sum()` 8, `nums.Select(n => n * 2).Select(n
+   => n + 1).Sum()` 55, `.First()` 11, `.Max()` 19, `nums.Where(n => n > 2).Select(n => n *
+   2).Where(n => n > 10).Sum()` 32; and `nums.Where(n => n > 2).Where(n => 10 / (n - 5) >
+   0).Count()` the program's `DivideByZeroException`, raised where the closure delegate is
+   invoked. Under `never` every chain still stops at its first link (`CurrentManagedThreadId`).
+
+   *What stays refused, by name.* `ToList()`/`ToArray()` over a `Where` (`nums.Where(n => n >
+   3).ToList().Count`, `nums.Where(..).Where(..).ToList()`) at `Unsafe.As<TFrom, TTo>(ref
+   TFrom)`, reinterpretation, which the 2026-09-24 line keeps refused and no decision has
+   admitted; `ToList()`/`ToArray()` *as the answer* (`nums.OrderBy(n => n).ToList()`), the built
+   result's refusal as ever; `nums.OrderBy(n => n).Distinct().Count()` at
+   `RuntimeHelpers.GetMethodTable` (the self-calling placeholder, reached with a built object;
+   not traced further); `nums.Order()` (the catch rule in
+   `GenericArraySortHelper.Sort`: an `InvalidCastException` raised inside its `try` -- found,
+   not diagnosed: the runtime sorts the same list without one, so it is likely an interpreter
+   cast the runtime would not fail, and it is refused, not answered); `nums.OrderDescending()`
+   (`Unsafe.AsRef`); `maybes.OrderBy(m => m).Max()` (`Comparer<T>.Compare` with no IL, its
+   argument a struct copy); `words.OrderBy(w => w).ElementAt(2)` ("comparing a string this
+   evaluation built ... with a string this evaluation built": two keys reach a reference
+   comparison as text the evaluation holds rather than as the program's strings -- found, not
+   traced; `First()` "al" never compares two keys by reference);
+   `toSort.Sort((a, b) => ...)` (an element store into the program's list). No delegate the
+   interpreter made has been seen on the road to a program call in the corpus; the refusal is
+   pinned by a `cil` test.
+
+   *Measured, difftest* (live, linux-x64): `linq` gains thirteen rows, appended; five classes,
+   179 fingerprinted entries (`difftest/README.md`, "`OrderBy(..)` then an aggregate, and
+   combined LINQ operators"); four entries pruned whose refusal text this tree cannot produce on
+   any platform (three at `IsAddressLessThan`, one at the older lambda-comparison wall).
+   `collections`, `views` green live; `generics` has one untriaged class not of this change
+   (`noneInt.Value.type`, decision (b)'s declared type).
+
+   *Tests.* `cil`: `is_address_less_than_orders_two_elements_of_one_array_by_index` (one past the
+   last included; two arrays and a local refused), `a_delegate_interpreted_code_makes_is_invoked_by_interpreting_its_method`
+   (closed over a built object; a static over null), `ldvirtftn_takes_the_override_the_built_object_provides`
+   (and a null receiver's throw), `a_delegate_interpreted_code_makes_is_compared_by_identity`
+   (itself, two `newobj`s, against a lambda), `a_delegate_interpreted_code_makes_is_never_handed_to_the_program`
+   (a no-IL method and a placeholder, nothing asked of the program; a field read refused),
+   `a_lambda_is_never_the_same_object_as_a_program_delegate` now with null in both orders and
+   two lambdas (the same index) still refused, and `opcode`'s decode of the two opcodes;
+   `tests/built_chains.rs`: `an_order_by_s_key_selector_is_never_the_program_s_identity_delegate`
+   (the seven quick-select rows) and `a_delegate_interpreted_code_makes_is_invoked_in_the_interpreter`
+   (twenty aggregates and combined operators, the throw, and three walls by name). Each fails
+   with its change off (checked: the engine's `IsAddressLessThan` name off, the engine's
+   `delegate_type` off, the escape check off, the built-against-lambda arm off).
 
    **Built 2026-10-26 (linux-x64): a decimal lambda parameter** (`eval/memory.rs`
    `DebuggeeMemory::lambda_arg`, `invoke_delegate`). *The defect.* The interpreter holds every
@@ -3857,7 +4372,7 @@ netcoredbg#239.
      CS1503 (`Argument 1: cannot convert from 'long' to 'int'`, `'<null>' to 'int'`) and
      CS1501 (`No overload for method 'GetValueOrDefault' takes 2 arguments`). Any other member
      of the parameter is refused by name as before (`m.GetValueOrDefault().ToString()`,
-     `m.Equals(4)`). `maybes.Where(m => m.GetValueOrDefault() > 3).Count()` 2,
+     `m.Equals(4)`) -- **built 2026-10-31** ("Built 2026-10-31 ... the `T?` family", item 2). `maybes.Where(m => m.GetValueOrDefault() > 3).Count()` 2,
      `GetValueOrDefault(9) > 5` 2, `GetValueOrDefault() == 0` 1.
    - **A `T?` passed on to a call taking `T?`.** Three causes. (i) Inference: `unify` had no
      rule for a parameter rendered `!!0?` (`Nullable<T>`), so `Nullable.Compare(someInt,
@@ -3874,7 +4389,8 @@ netcoredbg#239.
      tokens a `ldfld` resolves; the value converted to `U`, or `U`'s zero with `hasValue`
      false). A `Nullable<T>` the program holds already went on as itself. A typed `T?` that
      would reach a reference type (`object`, an interface: a boxing of a nullable) is refused
-     by name, never answered with a CS1503 C# would not give. `Nullable.Compare(someInt,
+     by name, never answered with a CS1503 C# would not give -- **built 2026-10-31** ("Built
+     2026-10-31 ... the `T?` family", item 4). `Nullable.Compare(someInt,
      noneInt)` 1, `(noneInt, someInt)` -1, `(noneInt, null)` 0, `(someInt, 3)` 1,
      `(someInt + 1, someInt)` 1, `((long?)someInt, 9L)` -1, `Nullable.Equals(someInt + 0, 7)`
      true, `(someInt, 3L)` CS1503 `'long' to 'int?'`; `maybes.Where(m => Nullable.Equals(m,
@@ -3883,7 +4399,8 @@ netcoredbg#239.
      `Comparer<int>.Default`, whose type initializer `never` does not run (refused by name) and
      `onRequest` offers.
    Not taken here: a lambda that *returns* a `T?` (`Select(m => m + 1)`), another agent's
-   (`invoke_delegate`/`lambda_arg`). `tests/lifted.rs` +2 tests and +12 rows on `Linq` (now
+   (`invoke_delegate`/`lambda_arg`) -- **built 2026-10-31** ("Built 2026-10-31 ... the `T?`
+   family", item 1). `tests/lifted.rs` +2 tests and +12 rows on `Linq` (now
    five: 19 rows of casts and `GetValueOrDefault` on `Generics` under `never` and `always`,
    11 of passing on, 24 on `Linq` under `onRequest` and `always`), each failing with its
    change switched off (the walk's exclusion: `(long?)someInt`; the parameter's
@@ -4101,6 +4618,18 @@ netcoredbg#239.
    and `n.ToString("D3")` at a string's field address; under `onRequest`/`always` those make the
    call in the program instead, as for any refused call.
 
+   **A standing rule, decided by the user 2026-10-31 (question (h) of 2026-10-26)**:
+   interpreting a framework struct's own methods on a computed primitive (`7.CompareTo(5)`,
+   `n.Equals(9)` inside a lambda) is admitted under "never made in the program" -- the value is
+   the evaluation's, the body is CoreLib's own IL, and nothing is made, run or written in the
+   program, so it is the rule applied, not an exception to it. It is not provisional and needs
+   no further decision per method; what it does *not* cover is unchanged: a body that reaches a
+   JIT placeholder is refused by that placeholder's name (a decimal's `CompareTo` inside a
+   lambda under `never`, `Type.get_TypeHandle`, stays refused -- the user's decision of the
+   same day), and a new intrinsic family still needs its own decision. No code treated it as
+   provisional (`binder.rs` `Receiver::Computed`/`CallThis::Computed`, checked 2026-10-31);
+   this is a record, not a change.
+
    *Checked against the runtime.* Every answer was compiled with the .NET 10 SDK and run, on the
    corpus program's own locals (new: `Spot.Fee`, `Spot.Price`, and `spotIndexPriceOver10`,
    `spotsPriceSum`, `spotIndexPricePattern`, `spotIndexBeyondWide`, `spotsFirstCopy`,
@@ -4187,7 +4716,8 @@ netcoredbg#239.
    every mode, `trips.Select(t => t.Next.Next).First()` is `null`. **A null answer's `type`**
    reads `object`, as a call's null result already does (`people.Find(p => p.Age > 100)`
    reads the same): a null the interpreter returns carries no type, where C#'s static type is
-   `Linq.Trip`. Recorded, not changed here (Visual Studio would show the declared type).
+   `Linq.Trip`. Recorded, not changed here (Visual Studio would show the declared type) --
+   **changed 2026-10-31** ("Built 2026-10-31 ... the `T?` family", item 5).
 
    *2. A struct the program holds, reached through a live parameter* (`t => t.Start`, a
    `DateTime` field of a class element). `lambda_body_object` declined any value type, and the
@@ -4270,6 +4800,187 @@ netcoredbg#239.
    changes no answer (the fold raises the same throw), as said above. `cargo test --release
    --no-fail-fast` **547** green in the full run (none failed, warning-free), on this branch
    (`196f68b` and these commits).
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): the `T?` family.** NEXT.md's item 4, the
+   nullable things still refused by name, in the order asked, and two wrong answers found on
+   the way. **Nothing is made or run in the program for any of it**: a `T?` the evaluation
+   computed becomes a `Nullable<T>` struct copy built in an interpretation of its own
+   (`DebuggeeMemory::nullable_value`, the 2026-10-26 argument path), read-only as the user
+   decided for every copy, and `Nullable<T>`'s own methods are CoreLib's bodies interpreted
+   against it (question (h)'s standing practice, not widened). No JIT placeholder is crossed.
+   Every value and sentence below was compiled and run with the .NET 10 SDK (10.0.402, runtime
+   10.0.13) on a scratch program over the corpus locals (`someInt` 7, `noneInt` null, `maybes`
+   `{4, null, 8}`, `people`, `trips`, `roamers`, `words`).
+
+   *1. A lambda that returns a `T?`* (`binder.rs` `lambda_parameters`, `lambda_body_type_lifted`,
+   `lifted_return_mismatch`; `memory.rs` `LambdaBinding::returns`, `invoke_delegate`; `mod.rs`
+   `evaluate_lambda_body`). Three causes. (i) *Typing*: a lambda's `int?` parameter named no
+   type (`named_type_of("int?")`), so output inference never typed the body and
+   `maybes.Select(m => m + 1)` was CS0411, `Max(m => m + 1)` ambiguous among ten overloads. Now
+   the parameter is the `Nullable<int>` it is (`inferred_type_of`), typed by its declarations
+   (`m.Value` an `int`, `m.ToString()` a `string`), and the body's typer knows a `T?` operand
+   (`lambda_body_type_lifted`, by typing and never by running, as before): the lifted rules the
+   fold applies to values (§12.4.8 arithmetic/bitwise/unary `T?`, comparisons `bool`; §12.15
+   `??`'s `A0`/`A`/`B`; §12.18 with a `T?` branch; a cast to `U?` a `U?`, to `U` a `U`), and a
+   call or member inside an operator typed by its declaration (`m.GetValueOrDefault() + 1`).
+   Betterness then picks `Func<int?, int?>` by identity. (ii) *The delegate's return*: the
+   binding now carries what the delegate returns (read off its `Invoke` once inference fixed it),
+   and a body answering a `T`, a `T?` or `null` to a `U?` return goes back as the `Nullable<U>`
+   the caller's IL reads, the value converted to `U` (§10.6.1). (iii) *A return that does not
+   take it*: a body typed `T?` for a delegate returning `bool` (`maybes.Where(m => m)`,
+   `Array.FindIndex(maybes, m => m + 1)`) is the compiler's CS0029, a numeric target CS0266,
+   asked at bind time of the types. *Not built, refused by name*: a `T?` answer to a delegate
+   returning `object` or an interface (`Select<int?, object>(m => m)`): the interpreter's box is
+   not reachable from `invoke_delegate`, as recorded for a struct (2026-10-26).
+   `maybes.Select(m => m + 1).Sum()` 14 `int?`, `.First()` 5, `.Last()` 9, `Select(m => m *
+   2).Max()` 16, `Select(m => m).Count()` 3, `.ElementAt(1)` null `int?`, `Select(m => -m).Min()`
+   -8, `Select(m => m == null ? 0 : m).Sum()` 12 `int?`, `Select(m => (long?)m).Sum()` 12
+   `long?`, `Select(m => m + 1.5).Sum()` 15 `double?`, `Select(m => m ?? -1).Sum()` 11 `int`,
+   `maybes.Max(m => m + 1)` 9, `Sum(m => m * 2)` 24, `Max(m => m.HasValue ? m : -1)` 8,
+   `Array.ConvertAll(maybes, m => m + 1)[2]` 9, `[1]` null, `ConvertAll(maybes, m => (long?)m *
+   2)[2]` 16 `long?`; CS0029 for the two above.
+
+   *2. Members of a lambda's `T?` parameter* (`memory.rs` `lambda_arg`; `mod.rs`
+   `LambdaLeaves::leaf`). The parameter keeps the `Nullable<T>` copy it was passed beside its
+   lifted reading, and any member but the three answered from the value -- `m.ToString()`,
+   `m.Equals(4)`, `m.GetHashCode()`, `m.Value.CompareTo(5)`, `m.GetValueOrDefault().ToString()`
+   -- is the copy's walk (`binder::evaluate_as_value_from_copy`), `Nullable<T>`'s own body
+   interpreted, a throw raised where the delegate was invoked. The pattern typer and the struct
+   answer keep away from that copy (a `T?` stays the lifted reading's). **A wrong answer next to
+   it, fixed** (`fold.rs`): a guard's skipped side that *threw* was taken as the answer --
+   `m.HasValue && m.Value.CompareTo(5) > 0` threw where C# answers 2 -- because the fold's
+   short-circuit passed over a primitive's evaluation failure and not a leaf's typed throw; and
+   a `?:` folded both branches and threw from the one not taken (`m.HasValue ? m.Value : 0`). A
+   branch or right side that failed *at evaluation* (a throw, a runtime error with no compiler
+   code) is now skipped as C# skips it, by the approximation `Unassigned` already used.
+   `Array.FindIndex(maybes, m => m.ToString() == "")` 1, `== "8"` 2, `m.Equals(8)` 2,
+   `m.Equals(null)` 1, `m.GetHashCode() == 0` 1, `m.HasValue && m.Value.CompareTo(5) > 0` 2, `!
+   m.HasValue || ...` 1, `m.Value.CompareTo(5) > 0` InvalidOperationException;
+   `maybes.Where(m => m.ToString() == "8").Count()` 1, `Where(m => m.Equals(4))` 1, `Select(m =>
+   m.GetHashCode()).Sum()` 12, `Select(m => m.ToString()).ElementAt(1)` `""`, `Select(m =>
+   m.Value.ToString()).First()` "4", `Select(m => m.HasValue ? m.Value : 0).Sum()` 12, `?
+   m.Value.CompareTo(5) : 9` 9.
+
+   *3. A cast to `T?`, or a lifted operator, with a member after it* (`binder.rs` `Root::Folded`,
+   `folded_carried`, `lifted_copy`; `getter.rs` `copy_member`). `((int?)5).HasValue` was refused
+   as a cast to a value type, `(someInt + 1).Value` the Phase 1 catch-all (no chain shape had an
+   operator at its root). A parenthesised operator, conditional, `??` or cast to a primitive or
+   its `T?`, with a member after it, is now a chain root the fold computes -- under the lambda
+   scope, so `(m + 1).HasValue` in a body sees `m` -- and the chain walks on from what it
+   answered: a `T?` as the `Nullable<T>` copy, so its members are `Nullable<T>`'s; anything else
+   as the computed value (`(1 + 2).ToString()` "3", `((long)someInt).ToString()` "7" fall out of
+   it). A `T?` a null-conditional answered (`(child?.i_child).HasValue`) is walked into the same
+   way. A copy's `HasValue` and `Value` are its fields, as CoreLib's getters read them, and
+   `Value` with none is the runtime's InvalidOperationException (interpreting `get_Value` reached
+   `ThrowHelper`'s resource lookup, an unloaded static). **A wrong answer next to it, fixed**
+   (`values.rs` `member`): `noneInt.Value` read the `value` field and answered **0**; the
+   getter throws, and the member walk now raises that throw (a throw from the member walk is no
+   longer a cue to try a getter). `noneInt.Value` and `noneInt.Value.ToString()` throw;
+   `((int?)5).HasValue` true, `.Value` 5, `((long?)someInt).Value` 7 `long`, `((int?)null).Value`
+   throws, `((long?)noneInt).GetValueOrDefault()` 0 `long`, `((int?)5).ToString()` "5",
+   `((int?)null).ToString()` "", `.GetHashCode()` 5, `.Equals(5)` true, `((int?)null).Equals(null)`
+   true, `((decimal?)someInt).Value` 7, `(someInt + 1).Value` 8, `(noneInt + 1).HasValue` false,
+   `(noneInt + 1).ToString()` "", `(someInt + 1).Value.CompareTo(5)` 1, `(noneInt ?? 3).CompareTo(2)`
+   1, `(-someInt).Value` -7.
+
+   *4. Boxing a `T?`* (§10.2.9; `binder.rs` `nullable_held`, `to_stack_boxed`, `typed_arg`,
+   `boxing_targets`, `cast_to`, `conversion_exists`). C# boxes what a `T?` holds: a null, or its
+   `T` -- never the `Nullable<T>` struct (ECMA-335 III.4.1). Four places. A computed `T?`
+   argument to `object` or an interface was refused by name; it now reaches what `T` boxes to,
+   and the box made at the call is the `T`'s (or a null). **A wrong answer, fixed**: a
+   `Nullable<T>` the program holds passed to `object` was boxed as the struct, so
+   `object.Equals(noneInt, null)` and `object.ReferenceEquals(noneInt, null)` answered **false**
+   (C#: true); it now goes the same way. A cast of one (`(object)someInt`) was refused as a
+   struct's box and is now the computed `T?`'s cast (`(object)(someInt + 1)` already was): 7
+   `int`, or null `object`; a `Nullable<T>` copy a call returned likewise. And a cast to an
+   interface (`(IComparable)someInt`) was CS0030: `S?` converts to a reference type exactly where
+   `S` boxes to it. `object.Equals(someInt, 7)` true, `(noneInt, null)` true,
+   `ReferenceEquals(noneInt, null)` true, `(someInt, null)` false, `Equals(someInt + 1, 8)` true,
+   `ReferenceEquals(noneInt + 1, null)` true, `Equals((long?)someInt, 7L)` true, `(..., 7)`
+   false; `(IComparable)noneInt` null; inside a lambda `maybes.Where(m => object.Equals(m,
+   8)).Count()` 1, `ReferenceEquals(m, null)` 1. *Not built*: boxing a `T?` as a lambda's
+   answer (item 1).
+
+   *5. A null answer's `type`* (`binder.rs` `returned`, `as_value`; `fold.rs` the cast arm). The
+   question was what the oracles say, so the rows went into difftest first: sharpdbg types
+   `trips.Select(t => t.Next.Next).First()`'s null `Linq.Trip`, the declared type, and
+   `people.Find(p => p.Age > 100)`'s `System.__Canon` -- the shared generic's canonical type,
+   a sharpdbg defect; netcoredbg evaluates no lambda. Visual Studio shows the declared type. So a
+   null reference an interpreted call returns is now a null of the type the signature declares
+   (`Carried::Typed`): `Linq.Person`, `Linq.Trip`, `Linq.Address`, `string` (`object` stays
+   itself). It is still a null to `==` (`as_value` reads a typed null of a class as null, as it
+   read a `string`'s), a member after it is the program's NullReferenceException (it was a
+   refusal about a computed value), and as an argument it binds by its static type, as C# binds
+   it. `(string)null` is a null `string` (it read `object`; concatenation over it is `""`).
+   `people.Find(p => p.Age > 100)` null `Linq.Person`, `== null` true, `.Name`
+   NullReferenceException; `trips.Select(t => t.Next.Next).First()` null `Linq.Trip`;
+   `roamers.Select(p => p.Home).Last()` null `Linq.Address`; `words.FirstOrDefault(w => w.Length
+   > 50)` null `string`, `?? "none"` "none".
+
+   *Still refused, each by name:* a `T?` answered to a delegate's `object` return (item 1);
+   `OrderBy(..)` then an aggregate (question (d)) and a decimal `CompareTo` in a lambda under
+   `never` (`Type.get_TypeHandle`), both outside this family and untouched; `p.Home != null` in a
+   lambda over a live parameter ("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated
+   only when it comes to a C# primitive"), found while checking the short-circuit fix and not
+   this family's (**built 2026-10-31**, "An object compared with `null`", below).
+
+   *Measured, difftest* (live, linux-x64): `generics` +12 rows and `linq` +11, appended to the
+   `evaluate` lists (no corpus change, no breakpoint moved). sharpdbg agrees with every hexdbg
+   value but three, each sharpdbg's: `object.Equals(noneInt, null)` false (it boxes the struct,
+   the defect fixed here), `(object)someInt`/`(object)noneInt`/`(IComparable)someInt` typed
+   `int?` where hexdbg reads the box's `int` (as for `(object)5`) or the static `object`, and
+   `(string)null` typed `object`; and `people.Find`'s `System.__Canon`. Classes, all
+   fingerprinted (difftest/README.md, "The `T?` family"): netcoredbg's `NullableType not
+   implemented!` (casts to `T?` with a member), `CastExpression not implemented!` (`(object)`,
+   `(IComparable)`, `(string)null`), its CS0019 over `int?` and `int`, `noneInt.Value` "does not
+   exist", `error: 0xADDR` on `object.Equals` with a `T?` (one entry under the sharpdbg pairing
+   for its own wrong `false`, gap on both), the lambda parse per pairing (sharpdbg, always, the
+   onRequest arm's five eager rows), all `gap on netcoredbg`; the onRequest arm's five iterator
+   rows offered at `CurrentManagedThreadId`, `expected` (the mode's contract), their other
+   fields under the same verdict; `maybes.Where(m => m)` (CS0029 on hexdbg, Roslyn's two
+   sentences on sharpdbg), `gap on netcoredbg`.
+
+   *Tests.* `tests/nullable_members.rs` (new, five tests): a member of a computed `T?` (32 rows,
+   `never` and `always`; 5 null-conditional rows on `nc-evaluate`'s corpus), boxing (14 rows, both modes), a `T?` parameter's members (10 rows under
+   `never`/`always`, 10 iterator rows under `onRequest`/`always`), a lambda returning a `T?` (8
+   and 12), a null answer's type (6 in both modes, 5 iterator rows under `always`); binder unit
+   tests for the `Root::Folded` shape (one updated: `((int)x).ToString()` is now a chain). Each
+   row was observed failing on the build before the change it pins (the refusals and the two
+   wrong answers quoted above, and `m.HasValue && m.Value.CompareTo(5) > 0` throwing on the
+   build with every change but the fold's).
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): an object compared with `null`.**
+   `roamers.FindIndex(p => p.Home != null && p.Home.City == "Lima")` was refused: the fold
+   cannot hold an object, so its leaf for `p.Home` refused it outright and the `!=` was never
+   bound -- and at the frame, any operator with a `null` operand handed the whole expression
+   back (`operand_type` had no rule for the literal), so `testClass == null` was the Phase 1
+   catch-all. C#'s rule (§12.4.5, §12.12.7): the candidate operators are the operand types'
+   own user-defined ones -- the `null` literal contributes none, and converts to any reference
+   type -- and only where none applies the predefined reference equality, which needs both
+   operands references or `null`. Now:
+   - **The binder** (`user_operator`): for `==`/`!=` where both operands are references or
+     null and one is null (`null_comparison`: the literal, a typed null of a class, a
+     reference the program holds read from its slot -- a null one keeps its slot's type, a
+     box asks no operators), the candidates are the references' types' `op_Equality` /
+     `op_Inequality`; one that applies is called with the null, as C# calls it
+     (`TestOperators1`'s `operator ==` reads `d2.data` through it, so `testClass == null`,
+     `testClass != null` and `null == testClass` are the program's NullReferenceException, a
+     scratch program on .NET 10.0.13); with none, reference equality answers -- equal exactly
+     when both are null (`reference_equality`). Two non-null references are not compared
+     (identity is not built) and keep their path.
+   - **The lambda's leaves** (`LambdaLeaves`): a leaf that comes to an object the program
+     holds -- the parameter itself, or a member chain from it -- hands back (`NotPrimitive`)
+     rather than refusing, so the fold offers the operator around it to the binder
+     (`Leaves::operator`), as an operator over two locals is; its refusal sentence is kept and
+     is still the answer where nothing takes the operator (`p => p.Home`, `p.Home == p.Home`).
+     A pattern's leaves keep refusing (`objects: false`).
+   Answers, each the program's (a scratch program over the same `roamers`): `p.Home != null &&
+   p.Home.City == "Lima"` -1, `... "Rome"` 0, `p.Home == null` 1, `null == p.Home` 1,
+   `Exists(p => p.Home != null && p.Home.City == "Rome")` true, `p != null` 0, `Exists(p => p ==
+   null)` false, `(p.Home == null ? 1 : 0) == 1` 1; at the frame `roamers[1].Home == null` true.
+   Tests: `built_chains::a_lambda_parameter_s_object_compares_with_null` (`never`, `always`),
+   `operators::comparisons_parentheses_and_operands` (the three `testClass` spellings, which
+   asserted the catch-all); each fails with the change off.
 
 ## 9. Kick-off checklist, 2026-09-11
 

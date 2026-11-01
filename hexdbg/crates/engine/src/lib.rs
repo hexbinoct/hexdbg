@@ -46,6 +46,8 @@ pub use completions::CompletionItem;
 pub use hitcount::HitCondition;
 pub use error::{msg, Error, Result, Thrown};
 pub use launch::{paused_at_startup, program_argv, HeldLaunch, LaunchConfig, OutputChunk};
+#[doc(hidden)]
+pub use launch::{fail_next_start, StartFailure};
 pub use procs::find_process_by_name;
 pub use locations::SourceLocation;
 pub use memory::MemoryRead;
@@ -53,5 +55,5 @@ pub use disasm::Instruction;
 pub use module::{ModuleSummary, SourceSummary};
 pub use session::{DebugEvent, CANCELLED, Engine, EvalContext, ExceptionDetails, ExceptionFilter, ExceptionInfo, GotoTarget, Reply, Request, Scope, StackFrame, StepInTarget, StepKind, StopReason, ThreadSummary};
 pub use symbols::SymbolSettings;
-pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, SettingSource};
+pub use settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings, Preferences, SettingSource, ThrowTypeFormat};
 pub use values::Variable;

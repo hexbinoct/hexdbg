@@ -479,6 +479,17 @@ was the check. The `*.namedVariables` rule is unmatched in eleven one-stop porte
 scenarios, where no variable has children to page; it is left, since a scenario gaining
 an expansion would need it, and its presence blinds nothing that could occur there.
 
+The second, 2026-10-31 (linux-x64 archive only, on `c3edb16`): 46 entries, chosen by hand
+rather than by `--prune`, and only where the corpus itself rules the value out on every
+platform. `linq`: 10 `.breakpoints[0].line` entries for requested/bound lines 127/113,
+172/151, 178/155, 205/176 and 221/188 (the marker is at 242, bound 205, after the
+2026-10-26 corpus growth), and 34 Locals entries at the indexes `toSort`, `bigs`, `ratios`,
+`prices` and `maybes` held before `dates` and `spots` were hoisted ahead of them (42-46, now
+44-48; each had a matched twin with the same pairing and values at the new index).
+`nodeviews`: 2 `.breakpoints[0].line` entries for 137/130 (now 181/172). The other 4955
+entries this archive leaves unmatched are value-keyed and may be live on osx or win; they
+wait for those archives.
+
 ### Checking a triage class before recording it
 
 `CLAUDE.md` says a glob that matches too much **blinds the harness and comes back green**,
@@ -5080,6 +5091,8 @@ each claimed exactly once by `triage_coverage.py`).
     `<>3__start`) where netcoredbg hides every field whose name begins with `<` by design
     (`IsSynthesizedLocalName` in its evaluator). Recorded `gap` on hexdbg, not blessed, and
     raised rather than decided: Visual Studio's answer was not checked (vsdbg's EULA).
+    **Decided 2026-10-31 (hide, as netcoredbg does) and built**: see "The compiler's own
+    fields" below; the two entries are pruned.
   - The rest are the classes every scenario records (breakpoint wording and resolution,
     frame names, sharpdbg's missing paging hints, collection views).
 
@@ -5119,6 +5132,305 @@ value. Triaged from a `--dump` of the live run, one class per cause, fingerprint
   against hexdbg `onRequest` the row is the LINQ chain's offer (the iterator's
   `CurrentManagedThreadId`), the mode's contract, `expected`, and its hint under the same
   recorded note.
+
+### The `T?` family (2026-10-31, linux-x64)
+
+EVALUATOR.md section 8, "Built 2026-10-31 ... the `T?` family": a lambda returning a `T?`,
+members of a `T?` parameter, a member after a cast to `T?` or a lifted operator, boxing a `T?`,
+a null answer's type, and two wrong answers fixed on the way (`noneInt.Value` answered 0;
+`object.Equals(noneInt, null)` answered false). Twelve rows appended to `generics`' `evaluate`
+list and eleven to `linq`'s -- no corpus change, no breakpoint moved -- every value checked on
+the .NET 10 runtime. Triaged from a `--dump` of the live run, one class per cause, fingerprinted
+entries only:
+
+- `generics`, **a member after a cast to `T?`** (`((int?)5).HasValue`, `((long?)someInt).Value`):
+  netcoredbg's `NullableType not implemented!`; `gap on netcoredbg`, every pairing.
+- `generics`, **a cast to `object`/an interface of a `T?` the program holds, and `(string)null`**:
+  netcoredbg's `CastExpression not implemented!`; `gap on netcoredbg`. sharpdbg's values agree
+  (7, null) but it types `(object)someInt`, `(object)noneInt` and `(IComparable)someInt` `int?`
+  where hexdbg reads the box's `int` (as for `(object)5`) or the static `object`, and
+  `(string)null` `object` where C#'s static type is `string`; not diffed (no pairing between
+  the two), recorded here.
+- `generics`, **a member of a lifted operator's `T?`** (`(someInt + 1).Value`, `(noneInt +
+  1).HasValue`, `(noneInt + 1).ToString()`): netcoredbg's CS0019 over `int?` and `int`;
+  `gap on netcoredbg`.
+- `generics`, **`noneInt.Value`**: hexdbg and sharpdbg answer the runtime's
+  InvalidOperationException; netcoredbg "does not exist in the current context" (the ROADMAP 4B
+  finding); `gap on netcoredbg`.
+- `generics`, **a `T?` passed to `object`** (`object.Equals(noneInt, null)`,
+  `object.Equals(someInt + 1, 8)`): netcoredbg's bare `error: 0xADDR`; `gap on netcoredbg`. Under
+  the sharpdbg pairing `object.Equals(noneInt, null)` has its own entry: **sharpdbg answers
+  `false`** (it boxes the `Nullable<int>` struct, the defect hexdbg had), the runtime `true`,
+  `gap` on both -- a sharpdbg defect to report upstream.
+- `linq`, **the lambda parse**: netcoredbg refuses every expression with a lambda (`Parameter not
+  implemented!`); `gap on netcoredbg` against sharpdbg (which agrees with every hexdbg value;
+  `people.Find(p => p.Age > 100)`'s null it types `System.__Canon`, the shared generic's
+  canonical type, where hexdbg reads the declared `Linq.Person`), against the always arm, and
+  against the onRequest arm's five rows that build no iterator.
+- `linq`, **the onRequest arm's five iterator rows**, offered at `CurrentManagedThreadId`:
+  `expected` (the mode's contract), the result under one note and the offer's other fields
+  (success, type, message, `presentationHint` `{"lazy": true}`) under another.
+- `linq`, **`maybes.Where(m => m).Count()`**: the compiler's CS0029 on hexdbg (success false),
+  Roslyn's CS0029 and CS1662 on sharpdbg (success true, `error: ...`); netcoredbg's parse;
+  `gap on netcoredbg`.
+
+### A throw's type reads as Visual Studio's, and an interpreted throw's object (2026-10-31, linux-x64)
+
+The user's decisions (b), (f) and (g) of 2026-10-31 (`hexdbg/EVALUATOR.md` section 8 question
+4, "Built 2026-10-31"): a throw's `type` is `declared {thrown}` where the declared type is
+worked out (vsdbg's `int {System.Exception}` for `Bcd(5,6)`, netcoredbg#239; Roslyn's
+`ResultProvider.GetTypeName`), its reference carries `namedVariables`, and an exception an
+interpretation threw is made in the program where a call is allowed. The whole suite live on
+the change (46 scenarios, 27 minutes, dumped): 37 green, nine with 83 untriaged rows, all under
+a netcoredbg-vs-hexdbg pairing, in four classes, each checked row by row before recording:
+
+- **The type shape** (69 rows: `nc-evalarraysindexers` 36, `nodeviews` 15, `members` 10,
+  `nc-evaluate` 4, `basics` 2, `comparer` 2; `expected`): both arms raised the same exception --
+  the one in hexdbg's braces is netcoredbg's whole type, checked for every row -- and differ only
+  in the shape the user chose (`'System.IndexOutOfRangeException'` against `'int
+  {System.IndexOutOfRangeException}'`, `'VSCodeTestEvalArraysIndexers.MyString
+  {System.ArgumentOutOfRangeException}'` for `listms[5]`). netcoredbg's type is consistent with
+  its own shape (the exception as the value, its `.result`/hint gap beside it).
+- **Rows netcoredbg cannot evaluate** (9: the casts `(string)(object)chain` and
+  `(System.Collections.IList)iterator`, the lambda `roamers.FindIndex(...)`, `sortedInt[25]`,
+  `uninitialized.uninitialized?.test3<string>(...)`; and **`defaultArray[0]`** (2), netcoredbg's
+  `InvalidOperationException` from an interface indexer C# cannot reach): each re-recorded under
+  its own old note and verdict (`gap` on netcoredbg) with a sentence saying the type re-opened
+  it, and the 11 superseded entries pruned.
+- **The made exception's row count** (3, `members`, always arm: 25 against 26, 31 against 32;
+  `gap` on hexdbg): the recorded const-`Static members` class (`graphs`), now visible on these
+  rows because they carry a count at all; the three superseded "no count" entries pruned.
+
+The always arm's `raised.Getters.Refused`/`Quotient` rows now open to an exception made in the
+program, so netcoredbg's reference on them is matched and no row moved for (g) beyond the counts.
+**Live re-run of the nine after recording: all green.** `tests/test_diffing.py`: all controls
+pass. The other stale entries `--stale` lists in these files are value-keyed and may be live on
+osx or win; they were left alone.
+
+**The throw-type walk's gaps, closed (2026-10-31, linux-x64, an agent worktree).** The walk
+behind `declared {thrown}` (`binder::static_type_name`) now types, from declarations alone, a
+member after a parenthesised operator, cast or `?.` group, a `?.` chain ending at a value type
+(lifted to `T?`), `??`, keyword-qualified statics, and a call by the binder's own overload
+resolution and inference over the arguments' static types (generic and LINQ extension methods);
+`hexdbg/EVALUATOR.md` section 8 question 4, "The walk's gaps, closed 2026-10-31". Run live with a
+dump: `basics`, `comparer`, `enumerators`, `generics`, `linq`, `members`, `nodeviews`, and the
+ported `nc-evaluate`, `nc-evalarraysindexers`, `nc-generic`, `nc-extensionmethods` (every
+scenario whose adjudications hold a throw row). Nine rows re-opened, one class, each checked
+against the compiler's `typeof` over the same declarations:
+
+- **Rows netcoredbg cannot evaluate, re-typed** (9 entries: `generics` `noneInt.Value` under both
+  hexdbg arms, now `int {System.InvalidOperationException}`; `linq`'s
+  `trips.ConvertAll(t => t.Next.Next).Count` under both arms `int {..NullReferenceException}`, and
+  under the always arm `nums.Select(n => 10 / (n - n)).First()` `int {..DivideByZeroException}`,
+  `nums.Where(n => n > 100).Average()` `double {..InvalidOperationException}`, `.Max()` `int
+  {..}`, `roamers.Select(p => p.Home.City).Last()` `string {..}`, `trips.Select(t =>
+  t.Next.Next).Last()` `Linq.Trip {..}`): netcoredbg has no type at all (it cannot parse a lambda,
+  or evaluate `Nullable<T>`'s members), so these are not the type-shape class (`expected`, where
+  both arms raised and differ only in shape) but each row's own recorded gap, **re-recorded under
+  its old note and verdict** (`gap` on netcoredbg) with a sentence saying the declared type
+  re-opened it; the 9 superseded fingerprints (the exception-alone types) pruned -- the type is
+  the binder's, platform-independent, so no platform's capture can match them again.
+
+No `expected` entry was needed: no row whose both arms answer a throw changed type. The
+`MinValue / -1` (`OverflowException`) and `== null` (reference equality, or the type's own
+`operator ==`) changes built the same day move no scenario row: no scenario asks either.
+
+**A span over the program's array, and `OrderBy(..)` then an aggregate (2026-10-31).** Two
+decisions of the user's: `MemoryMarshal.GetArrayDataReference` and `Unsafe.Add` answered by the
+interpreter (`wip/spans-2026-10-24/`, ported and taken), and a lambda the expression wrote
+compared with a program delegate answered "not the same object" (question (d)); EVALUATOR.md
+section 8, next to the 2026-09-24 placeholder decision and in the LINQ intermediates entry.
+`linq` gains nine rows, **appended** (the `Spans` class appended to `corpus/Linq` with a module
+initializer, so no breakpoint line moved): `Spans.Empty.Any`/`All`, `Spans.NoInts.Count`,
+`Spans.Some.Count`/`First`, `new int[] { 4, 6 }.Sum()`, `nums.OrderBy(n => n).Sum()`/
+`.ElementAt(2)`/`.Count()`. Triaged from a `--dump` of the live run, one class per cause,
+fingerprinted entries only, then confirmed green live:
+
+- **The lambda parse**, netcoredbg against sharpdbg on the eight new lambda rows (sharpdbg false,
+  true, 0, 2, 8, 25, 5, 5, each the .NET 10.0.13 runtime's), and against the always arm on the
+  rows it now answers -- `nums.Any`/`All`/`Count`/`First` with a lambda (true, true, 3, 5, which
+  stopped at `GetArrayDataReference`), `nums.Where(n => n > 3).Count()` 3, the five `Spans` rows,
+  `nums.OrderBy(n => n).Count()` 5 (which never sorts and answered before): `gap on netcoredbg`.
+- **`new int[] { 4, 6 }.Sum()`**: netcoredbg's `OmittedArraySizeExpression not implemented!`
+  against sharpdbg's and the always arm's 10; `gap on netcoredbg`, per pairing.
+- **The onRequest arm's nine new rows offered** (at `GetMethodTable`, `CurrentManagedThreadId`
+  or `Vector.get_IsHardwareAccelerated`): `expected`, the mode's contract.
+- **`people.FindIndex(p => p.Initial == 'C')` under onRequest** answers 2 with no call
+  (`String.get_Chars` is `Unsafe.Add` moved by zero), where it was offered: `gap on netcoredbg`.
+- **`OrderBy(..).Max()`/`.Sum()`/`.ElementAt(2)` under always**: past the key-selector
+  comparison, refused at `Unsafe.IsAddressLessThan` (`Enumerable.FillIncrementing`), a JIT
+  placeholder nobody has admitted, where sharpdbg answers 9, 25, 5: `gap on hexdbg` (and on
+  netcoredbg).
+- **`toSort.Sort((a, b) => ...)` under always** reaches the comparison and is refused by the
+  catch rule (the program wraps the lambda's division by zero in `InvalidOperationException`,
+  sharpdbg's answer): `gap on hexdbg`.
+
+The entries quoting the walls these rows left (`GetArrayDataReference`, "comparing a lambda
+...", the `String.get_Chars` offer) are stale on this platform and left for a cross-platform
+prune (`--stale` on `linq`: 114 of 1735 entries, most from earlier reorders). Run live the same
+day, green with nothing to triage: `collections`, `views`, `comparer`, `gates`, `usings`,
+`generics`, `basics`, `members`, `enumerators`, `nc-evalarraysindexers`, `nc-extensionmethods`,
+`nc-evaluate`, `nc-generic`.
+
+### The compiler's own fields (2026-10-31, linux-x64)
+
+The user's decision (e) of 2026-10-31: **hide an expansion's compiler-generated `<`-named
+fields, as netcoredbg does**. The question `enumerators` raised (above, "The binder's
+follow-ups"), measured first on all three references and then built.
+
+**What each does**, read from source and measured on a new corpus, `Generated` (an instance
+iterator with a hoisted local, a closure over a parameter, an outer scope's local and `this`,
+a capture-free lambda, an anonymous type, a positional record, auto-properties, a primary
+constructor's captured parameter, a fixed buffer, and a struct a getter makes), through a
+throwaway scenario at depth 3, not committed:
+
+- **netcoredbg** (`InternalWalkMembers`, src/debugger/evaluator.cpp): skips every field whose
+  name begins with `<` or `CS$<` (`IsSynthesizedLocalName`), static or not, and lists
+  properties through their getters. The same walk serves its evaluator's member lookup
+  (`FollowFields`), so a hidden field cannot be reached by name either. The iterator expands
+  to `limit` and the two explicit `Current`s; the closure's display class to `offset` alone;
+  the lambda cache `<>c` is not expandable.
+- **sharpdbg** (`AddFields`, ManagedDebugger_VariableInfo.cs; its `IsCompilerGeneratedFieldName`
+  is netcoredbg's test, credited): Roslyn's `GeneratedNameParser` classifies the name; a
+  hoisted local `<i>5__1` is shown as `i` **on any object's expansion**, every other generated
+  kind is hidden. Its iterator shows `limit`, **`i`** and the two `Current`s (under a `Raw
+  View` node); the display class `offset`.
+- **Visual Studio**, from Roslyn's result provider (MIT source, `TypeHelpers.cs` and
+  `CSharpResultProvider.TryGetGeneratedMemberDisplay` at `main`; not vsdbg): hides every member
+  whose name begins with `<` or contains a `$` (`GeneratedMetadataNames.IsCompilerGenerated`),
+  except a primary constructor's `<seed>P`, displayed as `seed`; all of them are shown in
+  the raw view (`, raw`). Read, not run.
+
+**What hexdbg does now** (`browsable::is_generated_name`, netcoredbg's test verbatim, read by
+`browsable::for_field` as `Never`, so every field walk and the `namedVariables` count agree;
+a struct copy's expansion filters the same names). Per edge case:
+
+- **An iterator or async state machine expanded as a value**: its parameters (`limit`) and its
+  `Current` properties; not `<>1__state`, `<>2__current`, `<>l__initialThreadId`,
+  `<>3__limit`, `<>4__this` or the hoisted `<i>5__1`. Exactly netcoredbg's set.
+- **A closure's display class** (a delegate's `_target`/`Target`): the captured locals of the
+  lambda's own scope (`offset`); not `<>4__this` and not `CS$<>8__locals1`, the link to the
+  enclosing scope's display class. netcoredbg's and sharpdbg's set.
+- **The lambda cache `<>c`**: its statics are `<>9` and the cached delegates; nothing is left,
+  so it is no longer expandable (it offered a `Static members` node). netcoredbg's answer.
+- **Auto-property backing fields `<X>k__BackingField`, records' positional members**: still
+  shown, as the property `X`, read from the field (no getter). netcoredbg shows the same row
+  by running the getter. Unchanged.
+- **Anonymous types**: unchanged; the compiler already marks `<Name>i__Field`
+  `[DebuggerBrowsable(Never)]`, and the properties `Name`, `Count` are listed. All three agree.
+- **A record's `EqualityContract`**: a property, not a `<`-named field, so not this rule's;
+  hexdbg still lists it after the fields, answered `<unavailable>` (a `System.Type` is not
+  rendered), where both oracles list it first and expand the `RuntimeType`. Unchanged.
+- **A primary constructor's `<seed>P`**: already hidden by the compiler's `Never` on a live
+  object (all three arms; "The auto-property trap" above); now also hidden on a **struct copy**,
+  which listed it. Visual Studio would show it as `seed` (above).
+- **A fixed buffer**: the field is the user's `Data`; only its *type* is
+  `<Data>e__FixedBuffer`. Shown, with its `FixedElementField`. All three agree.
+- **Inside the method's own frame** -- an iterator's or async method's `MoveNext`, a lambda's
+  body -- nothing changes: `frames.rs` reads the raw fields and shows `<>4__this` as `this`, a
+  hoisted local by its own name (scoped by the PDB), a display class's captures (outer scopes'
+  included) as locals.
+- **The evaluator**: a `<`-name is not a C# identifier and hexdbg's lexer does not take one, so
+  nothing could be typed to reach a hidden field before or after; getters that read one
+  (`Current` reading `<>2__current`, `anonymous.Name`, `seeded.Doubled`) work as before.
+- **A collection's `Raw View`**: the same walk, so the same rule. CoreLib's collections have
+  no `<`-named fields but auto-property backing fields, which stay.
+
+**What this loses, recorded rather than worked around**, since the decision was "as netcoredbg
+does": an iterator or state machine looked at from *outside* its method no longer shows how far
+it has got (`<>1__state`), its hoisted locals (sharpdbg shows them as `i`; netcoredbg and VS do
+not) or the object it belongs to (`<>4__this`); a display class looked at through a delegate no
+longer reaches the enclosing scope's captures (`step`) or the captured `this` behind
+`CS$<>8__locals1` and `<>4__this` (none of the three references shows them). Each is visible
+from inside the method's own frame. Visual Studio keeps all of it reachable through `, raw`;
+hexdbg has no raw specifier for an object, so here they are not reachable at all.
+
+`hexdbg/crates/engine/tests/generated_names.rs`: five tests on `Generated`, three of which fail
+with the rule off (the iterator's nine rows, the display class's `CS$<>8__locals1`, the copy's
+`<factor>P`); two guard what must stay. `browsable.rs` has a unit test of the name test.
+
+**Triage.** The divergence is gone where it was recorded: `enumerators`' two `gap` entries on
+the iterator's `namedVariables` (hexdbg 7, netcoredbg 3) under both hexdbg pairings no longer
+match and are pruned. The rule is platform-independent (a name test on metadata), so they are
+stale on every platform. In `nc-evaluate`, hexdbg's `_target`/`Target` rows for `lambda2` (a
+capture-free lambda, `Program.<>c`) offered `namedVariables: 1`, a `Static members` node of
+`<>9` and the cached delegates, where netcoredbg offered none; those entries were judged `gap
+on netcoredbg` ("the value is expandable and it does not say so"), a judgement this change
+shows to have been about bookkeeping. hexdbg agrees with netcoredbg now and the fifteen
+entries are pruned: `_target.namedVariables` at stops 9-13 under both hexdbg pairings (ten) and
+`Target.namedVariables` at stops 9-13 under the always pairing (five; under onRequest that row
+is offered lazily and carries no hint). The same rows' `value` and `type` entries are another
+cause (the `nint` initializer) and stay. `lambda1`'s display class (`DisplayClass11_0`, one
+captured local) is unchanged. No platform file (`adjudications/platform/`) has an entry on any
+of these paths. Every other scenario of the whole-suite run is unmoved by the change.
+
+### `OrderBy(..)` then an aggregate, and combined LINQ operators (2026-10-31, second round, linux-x64)
+
+Three decisions of the user's, built (EVALUATOR.md section 8, next to the placeholder
+admissions and in the LINQ intermediates entry): **`Unsafe.IsAddressLessThan` admitted only for
+two element pointers into the same array** (an index comparison, inside the 2026-09-24 line as
+`Unsafe.Add` is); **`ldftn`/`ldvirtftn` and `newobj` of a delegate type** made in the
+interpreter's own heap and invoked by interpreting the method (interpreter capability, not a
+placeholder; never handed to the program); and **a lambda the expression wrote compared with
+null answers `false`** (two lambdas stay refused). `linq` gains thirteen rows, **appended** (no
+corpus change, so no breakpoint line moved): `nums.OrderBy(n => -n).ElementAt(1)`,
+`.Skip(1).First()`, `.Take(2).Sum()`, `OrderBy(n => n % 3).ThenBy(n => n).ElementAt(1)`,
+`people.OrderBy(p => p.Age).ElementAt(1).Name`, `nums.OrderBy(n => n).Average()`,
+`.ToList()[1]`, `people.OrderBy(p => p.Age).Sum(p => p.Age)`, `nums.Where(n => n > 2).Where(n =>
+n < 9).Count()`/`.Sum()`, `nums.Select(n => n * 2).Select(n => n + 1).Sum()`, `nums.Where(n => n >
+2).Where(n => 10 / (n - 5) > 0).Count()` (throws) and `nums.Where(n => n > 3).ToList().Count`
+(stays refused). Triaged from a `--dump` of the live run, one class per cause, fingerprinted
+entries only (179), then confirmed green live:
+
+- **The lambda parse, netcoredbg against sharpdbg** on the thirteen rows (52): sharpdbg answers 7,
+  3, 4, 9, "Ann", 5, 3, 102, 3, 15, 55, `DivideByZeroException` and 3 -- each the .NET 10.0.13
+  runtime's value or throw (a scratch program over the corpus values): `gap on netcoredbg`.
+- **The onRequest arm's thirteen rows offered** at `CurrentManagedThreadId` (65): `expected`, the
+  mode's contract.
+- **The always arm's answers** (56): the eleven new value rows and the three earlier ones that
+  were refused at `IsAddressLessThan` -- `nums.OrderBy(n => n).Max()` 9, `.Sum()` 25,
+  `.ElementAt(2)` 5 -- each the runtime's and sharpdbg's, against netcoredbg's lambda parse:
+  `gap on netcoredbg`.
+- **The combined predicate that throws** (5): the program's `DivideByZeroException` raised where
+  the closure delegate LINQ made is invoked, as sharpdbg and the runtime throw it: `gap on
+  netcoredbg`.
+- **`nums.Where(n => n > 3).ToList().Count`** (1): refused at `Unsafe.As<TFrom, TTo>(ref TFrom)`,
+  the placeholder the 2026-09-24 line keeps refused, where sharpdbg answers 3: `gap on hexdbg`.
+
+**Pruned, four entries**, all `netcoredbg/net10.0 vs hexdbg-always/net10.0` `.message` entries
+whose right value is a refusal this tree can no longer produce on any platform (the row now
+answers, so the path holds no message at all): `037d224f7a0eb3e2`, `09a55b717e893094` and
+`fe5e01812f0d6a1e` (`nums.OrderBy(n => n).Max()`/`.ElementAt(2)`/`.Sum()` at
+`Unsafe.IsAddressLessThan`), and `577cbdb05847b7ee` (`nums.OrderBy(n => n).Max()` at the older
+"comparing a lambda ..." wall, stale since question (d) was built). No entry anywhere recorded
+an `ldftn` wall. `--stale` on `linq` otherwise lists 113 value-keyed entries left for a
+cross-platform prune, as before. Run live after recording: `linq` green; `collections` and
+`views` green; `generics` has **one untriaged class not of this change**: `noneInt.Value.type`
+reads `int {System.InvalidOperationException}` under both hexdbg arms where the recorded entries
+say `'System.InvalidOperationException'` -- decision (b)'s Visual-Studio-style declared type,
+merged before this work; nothing here touches a property getter's throw. Left for whoever
+triages (b).
+
+### The stepping race's other linux-x64 shapes (2026-10-31, linux-x64)
+
+`stepping`'s await-continuation race (the `flaky` entries in `adjudications/stepping.json`)
+had linux-x64 entries only for a pairing split between the inline and the dispatched branch.
+Sixteen runs of one build (`--dump` each; 8 green) found the others, all at `stops[4]`/`[5]`
+(`before_loop`, `foreach_header`) and their steps, nothing elsewhere:
+
+- **Both arms dispatched**, and the counts still differ, because each debugger lists the same
+  pool stack to a different depth: netcoredbg to `WorkerThreadStart` (5 frames, 6 at the step
+  into the lambda), hexdbg one further to `Thread.StartCallback` (6/7), sharpdbg to
+  `StartCallback` and `[Native to Managed Transition]` (7/8). Visible only when the race puts
+  both arms on that branch. (netcoredbg on linux-arm64 lists `StartCallback`; on x64 it does
+  not.)
+- **A third branch, synchronous**: `DelayedAsync`'s task already complete at Main's `await`,
+  so Main ran on inside its first call -- `MoveNext`, `AsyncMethodBuilderCore.Start`, `Main`,
+  `<Main>`: 4 frames, 5 at the step. Seen for netcoredbg/net10.0 (3 runs of 16) and sharpdbg
+  (1); against netcoredbg/net9.0 the names of frames 2 and 3 differ as well.
+
+One cause, one note, 66 fingerprinted `flaky` entries; no rule. Six live re-runs after: green,
+one of them on a recorded shape.
 
 ## Reported upstream
 

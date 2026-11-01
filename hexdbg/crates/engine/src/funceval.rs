@@ -94,6 +94,39 @@ thread_local! {
     /// exactly as before, so none of them can interpret a `ToString` or record a call in
     /// the middle of an evaluation.
     static RENDERING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether what this request's replay records will be made: the session's rounds run
+    /// under `Allow::Run` (`always`, or `onRequest` on the user's request). Under an offer the
+    /// rounds record and name calls but make none; the one reader that must tell the two apart
+    /// is the engine's own allocation of an exception the interpretation threw
+    /// ([`makes_calls`]), which is made only where a call into the program is allowed and is
+    /// never offered in place of the throw it presents.
+    static MAKES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the calls this request's replay records will be made ([`MAKES`]).
+pub(crate) fn makes_calls() -> bool {
+    MAKES.with(|m| m.get())
+}
+
+/// The rest of this request's rounds make nothing (its call budget is spent); the request's
+/// [`MakesCalls`] puts the setting back when it ends.
+pub(crate) fn stop_making_calls() {
+    MAKES.with(|m| m.set(false));
+}
+
+/// Set [`MAKES`] for a request's rounds; dropping it puts back what was there.
+pub(crate) struct MakesCalls(bool);
+
+impl MakesCalls {
+    pub(crate) fn set(on: bool) -> MakesCalls {
+        MakesCalls(MAKES.with(|m| m.replace(on)))
+    }
+}
+
+impl Drop for MakesCalls {
+    fn drop(&mut self) {
+        MAKES.with(|m| m.set(self.0));
+    }
 }
 
 /// What one watch collected: the type initializers its reads wanted, and the calls its

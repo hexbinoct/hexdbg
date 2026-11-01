@@ -275,6 +275,15 @@ impl std::fmt::Debug for StructCopy {
 }
 
 impl StructCopy {
+    /// The fields its expansion lists: all but those the compiler named for itself
+    /// (`browsable::hides_generated`), as a live struct's expansion leaves them out. An
+    /// auto-property's backing field is already under its property's name here. The hidden
+    /// ones stay in `fields`: a getter run against the copy, or a member read of it, still
+    /// reaches them.
+    pub fn shown_fields(&self) -> impl Iterator<Item = &(String, CopyField)> {
+        self.fields.iter().filter(|(name, _)| !browsable::hides_generated(name))
+    }
+
     /// How the copy is shown: its type in braces, as any struct with no presentation is.
     pub fn text(&self) -> String {
         self.display.clone().unwrap_or_else(|| format!("{{{}}}", self.type_name))
@@ -351,7 +360,7 @@ pub fn copy_variable(name: String, copy: &StructCopy, source: Source, modules: &
         }
         return Variable { name, value: text, type_name: copy.type_name.clone(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None };
     }
-    let count =copy.fields.len() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
+    let count = copy.shown_fields().count() + copy_properties(copy, modules).len() + usize::from(static_field_count(&copy.ty, modules) > 0);
     let reference = if count == 0 { 0 } else { table.add(Node::Object { source, frame: None }) };
     let named = (count > 0).then_some(count as u32);
     Variable { name, value: text, type_name: copy.type_name.clone(), reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }
@@ -385,8 +394,7 @@ fn copy_properties(copy: &StructCopy, modules: &Modules) -> Vec<crate::eval::get
 /// has it recorded for the replay (`always`) or is offered by name (`onRequest`).
 pub fn copy_children(copy: &StructCopy, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Vec<Variable> {
     let mut out: Vec<Variable> = copy
-        .fields
-        .iter()
+        .shown_fields()
         .map(|(name, field)| {
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             match field {
@@ -809,8 +817,7 @@ pub(crate) fn describe_nested(
                 });
             }
 
-            let count = instance_child_count(Some(&object), &peeled.ty, modules, 0).unwrap_or(0)
-                + u32::from(static_field_count(&peeled.ty, modules) > 0);
+            let count = object_child_count(&object, &peeled.ty, modules);
             let (value, tname) = displayed(&peeled, tname, modules, frame, stack);
             // A `[DebuggerTypeProxy]` this setting presents (step 4): what the expansion
             // lists depends on whether the proxy is made, which is not known until it is
@@ -836,6 +843,28 @@ pub(crate) fn describe_nested(
         }
         _ => Ok(Described { value: format!("{{{tname}}}"), type_name: tname, expand: Expand::No, named: None, indexed: None }),
     }
+}
+
+/// How many rows an object's own expansion lists -- its fields and property rows
+/// ([`instance_child_count`]) and a `Static members` row where its type has statics -- which
+/// is its `namedVariables`.
+fn object_child_count(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
+    instance_child_count(Some(object), ty, modules, 0).unwrap_or(0) + u32::from(static_field_count(ty, modules) > 0)
+}
+
+/// The `namedVariables` of a throw's reference (the user's decision of 2026-10-31): the
+/// exception object's expansion counted as [`describe`] counts any object's, without
+/// rendering it -- a throw's row shows the throw, not the exception's `ToString()`, so nothing
+/// is run for its presentation. `None` where `describe` promises no count (a collection view
+/// or a `[DebuggerTypeProxy]`, whose expansion is not the object's own), or nothing is listed.
+pub fn thrown_named_count(exception: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<u32> {
+    let peeled = peel(exception).ok()?;
+    if peeled.is_null || backing(&peeled, modules).is_some() || crate::render::has_proxy(&peeled, modules) {
+        return None;
+    }
+    let object = peeled.value.cast::<ICorDebugObjectValue>().ok()?;
+    let count = object_child_count(&object, &peeled.ty, modules);
+    (count > 0).then_some(count)
 }
 
 /// The value text and type name for an object, `[DebuggerDisplay]` applied if the type
@@ -2469,11 +2498,16 @@ fn property_row(
         // what it raised is the row's answer in every mode, as its value would have been.
         Err(crate::Error::Thrown(thrown)) => {
             let full = if listed.is_static { format!("{}.{}", listed.declaring, listed.name) } else { child.text() };
-            let reference = match &thrown.exception {
-                Some(_) if reread => table.add(Node::Object { source: Source::Exception { parent: Box::new(child) }, frame: frame.cloned() }),
-                _ => 0,
+            let (reference, named) = match &thrown.exception {
+                Some(exception) if reread => {
+                    (table.add(Node::Object { source: Source::Exception { parent: Box::new(child) }, frame: frame.cloned() }), thrown_named_count(exception, modules))
+                }
+                _ => (0, None),
             };
-            Variable { name, value: thrown.result_text(&full), type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
+            // Visual Studio's `declared {thrown}`: the property's type, then the exception's
+            // (the user's decision of 2026-10-31; `Thrown::type_text`).
+            let type_name = thrown.type_text(listed.declared_type_name(modules).as_deref());
+            Variable { name, value: thrown.result_text(&full), type_name, reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
         }
         Err(e) => Variable {
             name,
@@ -2896,6 +2930,12 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: 
             let Some(object) = &object else {
                 return Err(Error::null_reference());
             };
+            // `Nullable<T>.Value` is its getter, not its field: with no value it throws the
+            // runtime's InvalidOperationException (CoreLib `Nullable.cs`, `get_Value`), where
+            // the field holds `T`'s zero. Until 2026-10-31 `noneInt.Value` answered that zero.
+            if is_nullable && name == "Value" && f.name == "value" && le_u64(&read_generic(&field_by_name(object, module, token, "hasValue")?)?) == 0 {
+                return Err(Error::no_value());
+            }
             return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
         }
     }
@@ -2982,6 +3022,10 @@ pub fn class_has_accessor(class: &ComPtr<ICorDebugClass>, name: &str, modules: &
 }
 
 /// Every instance field of an object value, base classes included, with its value handle.
+/// The compiler's own fields are included, under their raw names (an auto-property's
+/// backing field under its property's): `frames.rs` reads a state machine's and a display
+/// class's this way, to present `<>4__this` as `this` and a hoisted `<i>5__1` as `i`. The
+/// variables tree's expansion of an object is `object_children`, which hides them.
 pub fn instance_fields(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<Vec<(String, ComPtr<ICorDebugValue>)>> {
     let peeled = peel(v)?;
     if peeled.is_null {

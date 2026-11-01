@@ -99,7 +99,8 @@ fn an_operator_over_a_nullable_local_is_lifted() {
         ("noneInt >= noneInt", Ok(("false", "bool"))),
         ("noneInt / 0", Ok(("null", "int?"))),
         // A throw is answered as one (the throw presentation, 2026-10-26).
-        ("someInt / 0", Ok(("'someInt / 0' threw an exception of type 'System.DivideByZeroException'", "System.DivideByZeroException"))),
+        // Typed `int?` (C#'s lifted `/`) since 2026-10-31, the throw-type walk's lifted rules.
+        ("someInt / 0", Ok(("'someInt / 0' threw an exception of type 'System.DivideByZeroException'", "int? {System.DivideByZeroException}"))),
         // `??` (§12.15): `A0` when the right converts to it, else `B`.
         ("someInt ?? 0", Ok(("7", "int"))),
         ("noneInt ?? 5", Ok(("5", "int"))),
@@ -107,7 +108,7 @@ fn an_operator_over_a_nullable_local_is_lifted() {
         ("noneInt ?? null", Ok(("null", "int?"))),
         // The explicit nullable conversion unwraps, and throws with nothing to unwrap.
         ("(int)someInt", Ok(("7", "int"))),
-        ("(int)noneInt", Ok(("'(int)noneInt' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException"))),
+        ("(int)noneInt", Ok(("'(int)noneInt' threw an exception of type 'System.InvalidOperationException'", "int {System.InvalidOperationException}"))),
         ("default(int?)", Ok(("null", "int?"))),
         ("someInt == default", Ok(("false", "bool"))),
         ("noneInt == default", Ok(("true", "bool"))),
@@ -209,7 +210,8 @@ fn a_nullable_lambda_parameter_is_lifted() {
         // (`cil::Memory::delegate_threw`), so the whole expression threw, as in the program.
         (
             "maybes.Where(m => m.Value > 4).Count()",
-            Ok(("'maybes.Where(m => m.Value > 4).Count()' threw an exception of type 'System.InvalidOperationException'", "System.InvalidOperationException")),
+            // `int`: `Count<int?>` inferred over the static types since 2026-10-31.
+            Ok(("'maybes.Where(m => m.Value > 4).Count()' threw an exception of type 'System.InvalidOperationException'", "int {System.InvalidOperationException}")),
         ),
         // `GetValueOrDefault()` and `GetValueOrDefault(x)` (2026-10-26): the value, else the
         // zero, else `x` converted to `int`; the compiler's CS1503 and CS1501 otherwise.

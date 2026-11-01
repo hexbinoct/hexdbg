@@ -108,6 +108,12 @@ pub enum DebugEvent {
     /// vsdbg's `Exception thrown: 'T' in M.dll`, which the protocol layer writes to the
     /// console when the launch's `logging.exceptions` asks.
     ExceptionThrown { text: String },
+    /// A breakpoint's condition failed to execute, and the stop is taken: the sentence the
+    /// breakpoint says (its `Breakpoint` event, sent first), which is vsdbg's Debug Console
+    /// line (vscode-csharp#2683). The protocol layer writes it to the console when the
+    /// launch's `logging.failedBreakpointConditions` asks (2026-11-01; off by default,
+    /// decision (a)).
+    ConditionFailed { id: u32, text: String },
     /// A .NET process the debuggee started (`children.rs`), when the session was asked to
     /// watch for them (`Request::AutoAttachChildren`): caught at its runtime's startup and
     /// held there until [`crate::ChildProcess::release`], or found already running.
@@ -242,6 +248,11 @@ pub enum Request {
     /// starts (`children.rs`; DAP `autoAttachChildProcesses`). Sent before the `Launch` or
     /// `Attach` it applies to, as `SymbolSettings` is. Off by default.
     AutoAttachChildren(bool),
+    /// The preference settings (`settings::Preferences`): how compiler-generated fields, a
+    /// throw's type, the call budget and the writes that are a matter of policy go. Sent
+    /// before the `Launch` or `Attach` they apply to, as `SymbolSettings` is, and in force
+    /// from then on; the recorded answers when never sent.
+    Preferences(crate::settings::Preferences),
     /// `count` instructions from the `instruction_offset`th around `address + offset` (DAP
     /// `disassemble`, `disasm.rs`): the native code of the methods this stop can name,
     /// decoded, and an invalid row for every byte it cannot.
@@ -480,6 +491,26 @@ pub struct Engine {
     tx: Sender<Msg>,
     cancel: std::sync::Arc<Cancel>,
 }
+
+/// An engine dropped with its session still on ends that session as a `disconnect` would:
+/// a launched program is terminated, an attached one detached. Without it the program
+/// outlived the engine -- the controller thread holds a sender of its own, so it never sees
+/// the engine go -- and one stopped at a breakpoint stayed frozen after this process had
+/// gone, the debugger it waits for dead (measured 2026-10-31: `tests/agent.rs` left an
+/// `Agent.dll` per run, its snapshot test's, which ends stopped). A session already over
+/// answers at once; one that does not answer in [`DROP_WAIT`] is left as it was.
+impl Drop for Engine {
+    fn drop(&mut self) {
+        let (rtx, rrx) = channel();
+        if self.tx.send(Msg::Request(Request::Disconnect { terminate: false }, rtx, 0)).is_ok() {
+            let _ = rrx.recv_timeout(DROP_WAIT);
+        }
+    }
+}
+
+/// How long dropping an [`Engine`] waits for its session to end: `disconnect` pumps for up
+/// to five seconds for the program's exit.
+const DROP_WAIT: Duration = Duration::from_secs(10);
 
 impl Engine {
     /// Load dbgshim and start the controller thread.
@@ -949,16 +980,25 @@ impl Stopped {
     /// threw ...`, as Visual Studio names a row that threw (Roslyn's `ResultProvider`:
     /// `Resources.ExceptionThrown` formatted with the row's full name). For an `evaluate`
     /// the source is the expression itself, so nothing changes there.
+    ///
+    /// The `type` is Visual Studio's, `declared {thrown}` (the user's decision of 2026-10-31,
+    /// `Thrown::type_text`), the declared type worked out from the path's text by declarations
+    /// alone (`eval::static_type_name`), and the exception's type alone where they do not say
+    /// it. The reference carries `namedVariables` as any object's does (the same decision).
     fn thrown_answer(&mut self, name: String, source: Source, thrown: crate::Thrown) -> Variable {
-        let value = thrown.result_text(&source.text());
-        let reference = match &thrown.exception {
-            Some(_) => {
+        let text = source.text();
+        let value = thrown.result_text(&text);
+        let declared = self.frames.get(source.frame()).and_then(|(_, info)| eval::static_type_name(&text, info, &self.process.modules));
+        let type_name = thrown.type_text(declared.as_deref());
+        let (reference, named) = match &thrown.exception {
+            Some(exception) => {
+                let named = values::thrown_named_count(exception, &self.process.modules);
                 let frame = self.frames.get(source.frame()).map(|(_, info)| info.frame.clone());
-                self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame })
+                (self.values.add(Node::Object { source: Source::Exception { parent: Box::new(source) }, frame }), named)
             }
-            None => 0,
+            None => (0, None),
         };
-        Variable { name, value, type_name: thrown.type_name.clone(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
+        Variable { name, value, type_name, reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
     }
 
     /// A source as the *target of a write*. The same as `resolve` for everything but a
@@ -1790,7 +1830,9 @@ impl Controller {
                         // netcoredbg's answer, and vsdbg's: a condition that cannot be
                         // evaluated stops, and the breakpoint says why, rather than the run
                         // silently passing a breakpoint the user set.
-                        self.breakpoint_says(id, format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'."));
+                        let text = format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'.");
+                        self.breakpoint_says(id, text.clone());
+                        self.emit(DebugEvent::ConditionFailed { id, text });
                         stop_ids.push(id);
                         continue;
                     }
@@ -2086,6 +2128,10 @@ impl Controller {
             }
             Request::AutoAttachChildren(on) => {
                 self.watch_children = on;
+                Ok(Reply::Done)
+            }
+            Request::Preferences(preferences) => {
+                crate::settings::set_preferences(preferences);
                 Ok(Reply::Done)
             }
             Request::FuncEvalSettings => match &self.state {
@@ -3274,8 +3320,12 @@ const INIT_ROUNDS: usize = 4;
 /// `SerializationStackTraceString` about ten each (the `StackTrace` constructor, a
 /// `StringBuilder`, three `SR` resource properties, `ShowInStackTrace`, `ToString`) and
 /// `TargetSite`, `Source`, `Data` the rest -- in 357 ms on linux-x64; at 16 the last two rows
-/// stopped mid-way at whatever wall the budget left them on.
-const MAX_CALLS: usize = 64;
+/// stopped mid-way at whatever wall the budget left them on. 64 is the default of the
+/// session's `funcEvalCallBudget` (2026-11-01, question 7; `settings::DEFAULT_CALL_BUDGET`),
+/// which sets it from 1 to 1000.
+fn max_calls() -> usize {
+    crate::settings::preferences(|p| p.call_budget)
+}
 
 /// What an event that arrived during a func-eval meant to it.
 enum DuringEval {
@@ -3632,6 +3682,9 @@ impl Controller {
         }
         let mut rounds = 0;
         let mut made = 0;
+        // What the rounds record is made only under `Run`; the engine's own allocation of an
+        // exception an interpretation threw asks (`funceval::makes_calls`).
+        let _makes = funceval::MakesCalls::set(allow == Allow::Run);
         loop {
             funceval::replay_round();
             let (result, noted, calls) = funceval::watch_all(|| f(s));
@@ -3684,16 +3737,17 @@ impl Controller {
                 }
             }
             let Some(next) = next else { return (result, noted, calls) };
-            if made == MAX_CALLS {
+            if made >= max_calls() {
                 // Past the budget nothing is truncated silently: the read runs once more
                 // with the table offering what still needs a call, so every row (or the
                 // result) that waits is offered by name, and its expansion is a request of
                 // its own with a budget of its own (step 4: a listing can hold many values
                 // that each need one). A string or a box made for a call counts as one.
                 let named = next.named();
-                trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; {named} is not made, and what still needs a call is offered"));
+                trace(|| format!("FuncEval call budget ({}) spent; {named} is not made, and what still needs a call is offered", max_calls()));
                 next.release();
                 s.values.offer_calls = true;
+                funceval::stop_making_calls();
                 funceval::replay_round();
                 let (result, noted, calls) = funceval::watch_all(|| f(s));
                 if let Some(call) = funceval::take_pending() {
@@ -3760,8 +3814,14 @@ impl Controller {
         let written = made.and_then(|handle| {
             let filled = (|| -> Result<()> {
                 let reference = handle.cast::<ICorDebugReferenceValue>()?;
-                let boxed = com_get!(reference, Dereference => ICorDebugValue)?.cast::<ICorDebugBoxValue>()?;
-                let object = com_get!(boxed, GetObject => ICorDebugObjectValue)?;
+                let made = com_get!(reference, Dereference => ICorDebugValue)?;
+                // A struct's box holds the struct; a class's allocation (an exception an
+                // interpretation threw, made in the program: section 8 question 4) is the
+                // object itself.
+                let object = match made.cast::<ICorDebugBoxValue>() {
+                    Ok(boxed) => com_get!(boxed, GetObject => ICorDebugObjectValue)?,
+                    Err(_) => made.cast::<ICorDebugObjectValue>()?,
+                };
                 write_fields(&object, &spec.fields)
             })();
             match filled {

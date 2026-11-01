@@ -330,3 +330,35 @@ public sealed class Person(string name, int age, Address home)
         }
     }
 }
+
+/// <summary>
+/// Appended (built 2026-10-24, taken 2026-10-31), so no line above moves: LINQ's span fast path over empty storage and
+/// over an array. <c>TryGetSpan</c> takes a <c>List</c>'s or an array's elements as a span
+/// built from <c>MemoryMarshal.GetArrayDataReference</c> -- for an empty array "where element
+/// 0 would have been", which is never read -- and <c>Unsafe.Add</c> by the start.
+/// <c>Spans.Empty.Any(n =&gt; n &gt; 0)</c> is false, <c>Spans.Empty.All(...)</c> true,
+/// <c>Spans.NoInts.Count(...)</c> 0, <c>Spans.Some.Count(n =&gt; n &gt; 5)</c> 2 and
+/// <c>Spans.Some.First(n =&gt; n &gt; 5)</c> 8. Initialised by a module initializer, so every
+/// mode reads the same values at the stop; nothing here prints.
+/// </summary>
+public static class Spans
+{
+    public static readonly List<int> Empty = new List<int>();
+    public static readonly int[] NoInts = Array.Empty<int>();
+    public static readonly int[] Some = { 4, 8, 15 };
+
+    /// <summary>Explicit, so the type is not <c>beforefieldinit</c> and <c>Touch</c> runs it.</summary>
+    static Spans()
+    {
+    }
+
+    internal static void Touch()
+    {
+    }
+}
+
+internal static class SpansInitializer
+{
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Initialize() => Spans.Touch();
+}

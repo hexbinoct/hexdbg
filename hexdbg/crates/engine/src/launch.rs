@@ -15,9 +15,10 @@
 use std::ffi::c_void;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use icordebug::callback::{Callback, CallbackHandle, EventSink};
 use icordebug::proc::{pipe_for_child_input, pipe_for_child_output, StdioSwap};
@@ -85,6 +86,8 @@ struct StartupState {
     pid: u32,
     result: Mutex<Option<AttachResult>>,
     ready: Condvar,
+    /// [`fail_next_start`]'s [`StartFailure::Attach`], for this start.
+    fail_attach: bool,
 }
 
 unsafe extern "system" fn startup_callback(cordb: *mut c_void, parameter: *mut c_void, hr: Hresult) {
@@ -97,11 +100,118 @@ unsafe extern "system" fn startup_callback(cordb: *mut c_void, parameter: *mut c
         let sink = state.sink.lock().unwrap().take().ok_or(ComError { hr: icordebug::com::E_FAIL, what: "startup callback ran twice" })?;
         let callback = Callback::new(sink);
         com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
+        if state.fail_attach {
+            // As the collision of two sessions failed it (`StartGate`), after the runtime's
+            // announcement was answered.
+            return Err(ComError { hr: 0x8013_1C08u32 as i32, what: "DebugActiveProcess (failure injected by fail_next_start)" });
+        }
         let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, state.pid, 0)?;
         Ok(Attached { cordebug, process, callback })
     })();
     *state.result.lock().unwrap() = Some(result);
     state.ready.notify_all();
+}
+
+/// One session starting at a time in this process: from before dbgshim makes the session's
+/// ICorDebug until its first managed callback. Measured 2026-10-31 (linux-x64, .NET 10.0.13,
+/// dbgshim 9.0.661903): sessions starting at once in one process collided -- the "two ICorDebug
+/// sessions in one process" of `tests/gates.rs` and the `DebugActiveProcess` failure
+/// `0x80131C08` (`CORDBG_E_TIMEOUT`) of `tests/step_returns.rs` -- in 3 of 4 launches at once,
+/// nearly every run, on an idle box (`tests/inherited.rs`). The cause, read in the source and
+/// seen under strace and gdb:
+///
+/// - dbgshim makes each session's ICorDebug by `LoadLibrary`ing mscordbi (`CreateCoreDbg`),
+///   and its PAL calls a module's `DllMain(DLL_PROCESS_ATTACH)` on *every* `LoadLibrary`, not
+///   the first (`LOADRegisterLibraryDirect`, diagnostics `src/shared/pal/src/loader/module.cpp`):
+///   gdb counts four attaches of `libmscordbi.so` for four sessions.
+/// - mscordbi's `DllMain` attach is not idempotent: it replaces the process-wide
+///   `g_pDbgTransportTarget`, whose list holds the one transport session per debuggee pid
+///   (`di/cordb.cpp`, `di/dbgtransportmanager.cpp`, runtime v10.0.13).
+/// - An attach reads that global three times: in `DbgTransportPipeline::DebugActiveProcess`,
+///   in `BuildPlatformSpecificDataTarget` right after, and in `NewEventChannelForThisPlatform`,
+///   which runs at the first event's dispatch (`ShimProcess::PreDispatchEvent`), after
+///   `DebugActiveProcess` has returned. If another session's `CreateCoreDbg` lands between
+///   two of them, the second finds no transport for the pid and makes another: a second
+///   connection to the debuggee's FIFOs (strace: two transport threads opening one
+///   debuggee's pipes, 5 ms apart, both started by the attaching thread), whose
+///   `SessionRequest` the debuggee's open session takes as a protocol error, shutting its
+///   transport down for good. The attach then waits out `WaitForSessionToOpen(10000)` and
+///   fails `CORDBG_E_TIMEOUT`; at the third read, the first event would never come.
+///
+/// So a session holds this from before its ICorDebug is made until its first callback is
+/// dispatched (by then all three reads are done), and a failed start releases it. A start
+/// whose first callback never comes holds it for [`START_LIMIT`] at most; the next start then
+/// goes ahead.
+///
+/// The children watcher's registrations (`children.rs`) do not take the gate: they cannot
+/// (dbgshim answers them at a moment the child chooses, and the gate would be held from the
+/// registration to an announcement that may never come), and they need not, because they make
+/// no ICorDebug: their library provider refuses mscordbi, so dbgshim never loads it for them
+/// (`DbgShim::register_for_runtime_announcement`). Before that they did, and an announcement
+/// inside a session's start broke it every time (`tests/children.rs`
+/// `a_childs_announcement_inside_a_starting_session_does_not_break_it`). Anything else in this
+/// process that loads mscordbi must go through the gate too.
+struct StartGate {
+    /// The holder's ticket number and since when, if any; the next number to hand out.
+    held: Mutex<(Option<(u64, Instant)>, u64)>,
+    free: Condvar,
+}
+
+static STARTING: StartGate = StartGate { held: Mutex::new((None, 0)), free: Condvar::new() };
+
+/// How long one start may hold [`STARTING`] before the next goes ahead anyway: a launch's
+/// start is well under a second on an idle box and seconds under load.
+const START_LIMIT: Duration = Duration::from_secs(30);
+
+/// A start's hold on [`STARTING`], given up once: at the first callback, on a failure, or
+/// when the last clone is dropped.
+struct StartTicket {
+    number: u64,
+    done: AtomicBool,
+}
+
+impl StartTicket {
+    fn take() -> Arc<StartTicket> {
+        let mut held = STARTING.held.lock().unwrap_or_else(|p| p.into_inner());
+        while let Some((_, since)) = held.0 {
+            let Some(left) = START_LIMIT.checked_sub(since.elapsed()) else {
+                eprintln!("hexdbg: another session has been starting for {}s; starting this one beside it", START_LIMIT.as_secs());
+                break;
+            };
+            held = STARTING.free.wait_timeout(held, left).unwrap_or_else(|p| p.into_inner()).0;
+        }
+        let number = held.1;
+        held.1 += 1;
+        held.0 = Some((number, Instant::now()));
+        Arc::new(StartTicket { number, done: AtomicBool::new(false) })
+    }
+
+    fn release(&self) {
+        if self.done.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let mut held = STARTING.held.lock().unwrap_or_else(|p| p.into_inner());
+        // A start that outlived the limit was passed by: the gate is the later one's now.
+        if matches!(held.0, Some((n, _)) if n == self.number) {
+            held.0 = None;
+            STARTING.free.notify_all();
+        }
+    }
+}
+
+impl Drop for StartTicket {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+/// `sink`, giving up `ticket` at the session's first callback.
+fn released_at_first_event(sink: EventSink, ticket: &Arc<StartTicket>) -> EventSink {
+    let ticket = ticket.clone();
+    Box::new(move |e| {
+        ticket.release();
+        sink(e)
+    })
 }
 
 /// Quote one argument the way `CommandLineToArgvW` (and dbgshim's PAL on Unix) unquotes it.
@@ -192,6 +302,9 @@ fn environment_block(cfg: &LaunchConfig) -> Option<Vec<u8>> {
     Some(block)
 }
 
+/// Held while a launch has this process's standard streams swapped for its child's.
+static LAUNCHING: Mutex<()> = Mutex::new(());
+
 /// Create the process, register for startup, resume, and wait for the attach.
 pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sender<OutputChunk>) -> Result<Attached> {
     if !cfg.program.is_file() {
@@ -207,7 +320,19 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
     let stderr = pipe_for_child_output()?;
 
     let suspended = {
+        // One swap at a time in this process: the standard streams are the process's, not the
+        // thread's. Two launches at once interleaved their swaps -- the second saved the
+        // first's pipes as the streams to restore, so a child got another session's pipes or
+        // none of ours, and the process kept a session's pipes as its own streams afterwards
+        // (measured 2026-10-31, linux-x64: four at once, three programs' output relayed by
+        // another session and one's lost, and the test binary's own verdict written into a
+        // debuggee's pipe; `tests/inherited.rs`). Windows' `SetStdHandle` is as process-wide.
+        // Held only across the create.
+        let _one = LAUNCHING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let _swap = StdioSwap::install(&stdin.read, &stdout.write, &stderr.write)?;
+        // The child's three streams and nothing else of this process's: mscordbi leaves
+        // every earlier session's transport FIFOs open here, inheritable (`inherit_only_stdio`).
+        icordebug::proc::inherit_only_stdio();
         shim.create_process_for_launch(&cmdline, env.as_deref(), cfg.cwd.as_deref())?
     };
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -217,27 +342,162 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
     drop(stdout.write);
     drop(stderr.write);
     let _stdin_keeper = stdin.write;
+    // From here on the process exists, and a failure ends it ([`Undo::Created`]).
     spawn_reader(stdout.read, false, output.clone());
     spawn_reader(stderr.read, true, output);
 
-    wait_for_startup(shim, suspended.pid, sink, || shim.resume_process(&suspended).map_err(Error::from))
+    wait_for_startup(shim, suspended.pid, sink, || shim.resume_process(&suspended).map_err(Error::from), Undo::Created)
 }
 
 /// The program a launcher holds (`HeldLaunch`): register for its runtime's startup, release
 /// it, and wait for the attach -- `launch` without the create. Its stdio is the terminal's.
 pub fn launch_held(shim: &DbgShim, held: &HeldLaunch, sink: EventSink) -> Result<Attached> {
-    wait_for_startup(shim, held.pid, sink, || (held.release)().map_err(|e| Error::Message(format!("the launcher in the terminal could not be released: {e}"))))
+    let release = || (held.release)().map_err(|e| Error::Message(format!("the launcher in the terminal could not be released: {e}")));
+    wait_for_startup(shim, held.pid, sink, release, Undo::Held)
+}
+
+/// What a start that failed leaves behind, and how it is undone: a launch's failure does not
+/// leave its program running, or frozen waiting for a debugger that is not coming. Measured
+/// 2026-10-31 (linux-x64, `tests/launch_failures.rs`, 4 of 4 failing with this off): a launch
+/// that failed after the create left its process behind every time -- suspended for as long
+/// as this process lived, when the registration failed; alive and waiting for good, its
+/// runtime having been told a debugger was coming, when the attach in the startup callback
+/// failed. The same seen unforced: a launch the children watcher's collision failed
+/// (`CORDBG_E_TIMEOUT`, `children.rs`) left its `Child.dll` running half an hour later, its
+/// test process long gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Undo {
+    /// A process this launch created (`launch`): terminated, whether or not it was let go.
+    Created,
+    /// A process a launcher holds for this launch (`launch_held`, the terminal's): terminated
+    /// once released into the program. Before that, the launcher exits by itself when its
+    /// rendezvous closes ("the debugger did not start the program").
+    Held,
+    /// A process someone else started, paused for a diagnostics client (`attach`): once
+    /// resumed, attached to and detached from, so its runtime does not wait for a debugger
+    /// forever (`children::let_go`). Not terminated: it was never this session's.
+    Paused,
+}
+
+impl Undo {
+    fn after_failure(self, pid: u32, went: bool) {
+        match (self, went) {
+            (Undo::Created, _) | (Undo::Held, true) => {
+                crate::session::trace(|| format!("launch: the start failed; terminating {pid}"));
+                terminate(pid);
+            }
+            (Undo::Paused, true) => {
+                crate::session::trace(|| format!("launch: the start failed; letting {pid} go"));
+                if let Some(letting_go) = crate::children::let_go(pid) {
+                    let _ = letting_go.join();
+                }
+            }
+            (Undo::Held | Undo::Paused, false) => {}
+        }
+    }
+}
+
+/// End `pid` (`SIGKILL`; on Windows `TerminateProcess`) and, when it is this process's child,
+/// reap it rather than leave a zombie: a failed launch's process is not the PAL's to reap,
+/// since no session will see it exit.
+#[cfg(unix)]
+fn terminate(pid: u32) {
+    use std::ffi::c_int;
+    extern "C" {
+        fn kill(pid: c_int, sig: c_int) -> c_int;
+    }
+    const SIGKILL: c_int = 9;
+    const WNOHANG: c_int = 1;
+    unsafe {
+        kill(pid as c_int, SIGKILL);
+    }
+    // `waitpid` is this binary's own on Linux (`exitcode.rs`), which forwards to libc's.
+    #[cfg(target_os = "linux")]
+    let wait = crate::exitcode::waitpid;
+    #[cfg(not(target_os = "linux"))]
+    let wait = {
+        extern "C" {
+            fn waitpid(pid: c_int, status: *mut c_int, options: c_int) -> c_int;
+        }
+        waitpid
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let mut status = 0;
+        // `pid` reaped, or -1: not this process's child, or reaped already by another waiter.
+        if unsafe { wait(pid as c_int, &mut status, WNOHANG) } != 0 || Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(windows)]
+fn terminate(pid: u32) {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn OpenProcess(dwDesiredAccess: u32, bInheritHandle: i32, dwProcessId: u32) -> *mut c_void;
+        fn TerminateProcess(hProcess: *mut c_void, uExitCode: u32) -> i32;
+        fn CloseHandle(hObject: *mut c_void) -> i32;
+    }
+    const PROCESS_TERMINATE: u32 = 0x0001;
+    unsafe {
+        let handle = OpenProcess(PROCESS_TERMINATE, 0, pid);
+        if !handle.is_null() {
+            TerminateProcess(handle, 1);
+            CloseHandle(handle);
+        }
+    }
+}
+
+/// Where a test makes the next start in this process fail ([`fail_next_start`]).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartFailure {
+    /// `RegisterForRuntimeStartup`, before the process is let go.
+    Register,
+    /// The attach in the startup callback, after the runtime's announcement was answered.
+    Attach,
+}
+
+static FAIL_NEXT: Mutex<Option<StartFailure>> = Mutex::new(None);
+
+/// Tests only: the next start that registers for a runtime's startup in this process (a
+/// launch, a launch in a terminal, an attach to a paused process) fails at `at`, as a real
+/// failure there would, so its undoing can be seen ([`Undo`]). Process-wide: a test using it
+/// must be the only one starting sessions in its process meanwhile.
+#[doc(hidden)]
+pub fn fail_next_start(at: StartFailure) {
+    *FAIL_NEXT.lock().unwrap_or_else(|p| p.into_inner()) = Some(at);
 }
 
 /// Register for the runtime's startup in `pid`, let the process go, and wait for the
-/// startup callback's attach.
-fn wait_for_startup(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce() -> Result<()>) -> Result<Attached> {
+/// startup callback's attach; on a failure, [`Undo`] what is left.
+fn wait_for_startup(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce() -> Result<()>, undo: Undo) -> Result<Attached> {
+    // dbgshim makes the ICorDebug on its own thread once the runtime starts, after `go`.
+    let ticket = StartTicket::take();
+    let mut went = false;
+    let attached = wait_for_startup_holding(shim, pid, released_at_first_event(sink, &ticket), go, &mut went);
+    if attached.is_err() {
+        // First: undoing a paused process's start is a session start of its own.
+        ticket.release();
+        undo.after_failure(pid, went);
+    }
+    attached
+}
+
+fn wait_for_startup_holding(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce() -> Result<()>, went: &mut bool) -> Result<Attached> {
+    let fail = FAIL_NEXT.lock().unwrap_or_else(|p| p.into_inner()).take();
     let state = Arc::new(StartupState {
         sink: Mutex::new(Some(sink)),
         pid,
         result: Mutex::new(None),
         ready: Condvar::new(),
+        fail_attach: fail == Some(StartFailure::Attach),
     });
+    if fail == Some(StartFailure::Register) {
+        return Err(Error::Message("RegisterForRuntimeStartup failed (failure injected by fail_next_start)".into()));
+    }
     let registration = unsafe {
         shim.register_for_runtime_startup(pid, startup_callback, Arc::as_ptr(&state) as *mut c_void)?
     };
@@ -245,6 +505,7 @@ fn wait_for_startup(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce()
         let _ = shim.unregister_for_runtime_startup(registration);
         return Err(e);
     }
+    *went = true;
 
     let waited = {
         let guard = state.result.lock().unwrap();
@@ -282,17 +543,25 @@ fn wait_for_startup(shim: &DbgShim, pid: u32, sink: EventSink, go: impl FnOnce()
 /// ([`paused_at_startup`], [`resume_runtime`]). Linux only.
 pub fn attach(shim: &DbgShim, pid: u32, sink: EventSink) -> Result<Attached> {
     if let Some(socket) = paused_at_startup(pid) {
-        return wait_for_startup(shim, pid, sink, || resume_runtime(&socket));
+        return wait_for_startup(shim, pid, sink, || resume_runtime(&socket), Undo::Paused);
     }
     let coreclr = icordebug::proc::wait_for_coreclr(pid, Duration::from_secs(20))
         .ok_or_else(|| Error::Message(format!("no .NET runtime found in process {pid} (is it a managed process that is still running?)")))?;
     let version = shim.create_version_string_from_module(pid, &coreclr)?;
-    let cordebug = shim.create_debugging_interface(&version)?;
-    com_call!(cordebug, Initialize)?;
-    let callback = Callback::new(sink);
-    com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
-    let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, pid, 0)?;
-    Ok(Attached { cordebug, process, callback })
+    // `CreateDebuggingInterfaceFromVersion` is dbgshim's `CreateCoreDbg` too ([`StartGate`]).
+    let ticket = StartTicket::take();
+    let attached = (|| -> Result<Attached> {
+        let cordebug = shim.create_debugging_interface(&version)?;
+        com_call!(cordebug, Initialize)?;
+        let callback = Callback::new(released_at_first_event(sink, &ticket));
+        com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
+        let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, pid, 0)?;
+        Ok(Attached { cordebug, process, callback })
+    })();
+    if attached.is_err() {
+        ticket.release();
+    }
+    attached
 }
 
 /// The diagnostics socket of a process paused at startup for a diagnostics client: its

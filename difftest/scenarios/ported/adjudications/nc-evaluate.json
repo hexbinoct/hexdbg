@@ -80,14 +80,6 @@
       "right": "'{Void <Main>b__11_2(System.String)}'",
       "verdict": "gap"
     },
-    "00e36d9962041764": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: the delegate lambda2's Target property, a getter hexdbg interprets. Under onRequest it reached IntPtr.Zero before nint's class initialization had run and was offered lazily; under always that initializer runs, the getter answers the object (type and value now agree with both oracles and leave no row), and hexdbg offers a variablesReference on it (namedVariables 1) where netcoredbg reports none. The same object and the same disagreement as the _target field's row recorded under both hexdbg pairings ('hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not'): Target returns _target. gap on netcoredbg, as that class is.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[7:Target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "00fa2ccd06bb29d4": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'VSCodeTestEvaluate.test_struct1_t'\"",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the parser or binder makes before any value is read, so there is no static read for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
@@ -198,14 +190,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[9].evaluate.child_null?.i_parent.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "01b08230af382093": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: the delegate lambda2's Target property, a getter hexdbg interprets. Under onRequest it reached IntPtr.Zero before nint's class initialization had run and was offered lazily; under always that initializer runs, the getter answers the object (type and value now agree with both oracles and leave no row), and hexdbg offers a variablesReference on it (namedVariables 1) where netcoredbg reports none. The same object and the same disagreement as the _target field's row recorded under both hexdbg pairings ('hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not'): Target returns _target. gap on netcoredbg, as that class is.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[7:Target].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "01be9f673491fac9": {
@@ -1342,14 +1326,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[5:array1].value",
       "right": "'int[5]'",
-      "verdict": "gap"
-    },
-    "10408c6cb8c1c2b2": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: the delegate lambda2's Target property, a getter hexdbg interprets. Under onRequest it reached IntPtr.Zero before nint's class initialization had run and was offered lazily; under always that initializer runs, the getter answers the object (type and value now agree with both oracles and leave no row), and hexdbg offers a variablesReference on it (namedVariables 1) where netcoredbg reports none. The same object and the same disagreement as the _target field's row recorded under both hexdbg pairings ('hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not'): Target returns _target. gap on netcoredbg, as that class is.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[7:Target].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "105af7b1e1fe20a1": {
@@ -3712,14 +3688,6 @@
       "right": "'error: Syntax error; value expected'",
       "verdict": "gap"
     },
-    "2e5e336c523fcc5a": {
-      "left": "<absent>",
-      "note": "hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "2e5f91caade66224": {
       "left": "'{int[5]}'",
       "note": "Value summary rendering, reached through `evaluate` rather than through the variables tree: netcoredbg returns '{int[2, 3]}' for a 2-D array where sharpdbg returns 'int[2, 3]'. Same cause as the value-render class; recorded separately because a watch expression is the surface an agent actually reads.",
@@ -4408,14 +4376,6 @@
       "right": "'Void <Main>b__1(System.String)'",
       "verdict": "gap"
     },
-    "36a4ac48cbc760cd": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "36ae1b61a273a0d6": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -4854,14 +4814,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct | testStruct.type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "3d9a327705d70a35": {
-      "left": "<absent>",
-      "note": "hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "3daa4152ff94dc4b": {
@@ -5494,14 +5446,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
       "right": "'{Void <Main>b__1(System.String)}'",
-      "verdict": "gap"
-    },
-    "459236126f28b591": {
-      "left": "<absent>",
-      "note": "hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "45990f47d885fcda": {
@@ -6646,14 +6590,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[13].evaluate.test_int??test_null.message",
       "right": "\"Operator '??' cannot be applied to operands of type 'int' and 'VSCodeTestEvaluate.coalesce_test_A'\"",
-      "verdict": "gap"
-    },
-    "5713d3abdafbf226": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "5714888f86392744": {
@@ -8727,14 +8663,6 @@
       "path": ".stops[4].evaluate.test_nested_1.test_nested_2.nested_static_i.result",
       "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2' may not have run yet; expand to run it>\"",
       "verdict": "expected"
-    },
-    "714d30d6bbd2f517": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: the delegate lambda2's Target property, a getter hexdbg interprets. Under onRequest it reached IntPtr.Zero before nint's class initialization had run and was offered lazily; under always that initializer runs, the getter answers the object (type and value now agree with both oracles and leave no row), and hexdbg offers a variablesReference on it (namedVariables 1) where netcoredbg reports none. The same object and the same disagreement as the _target field's row recorded under both hexdbg pairings ('hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not'): Target returns _target. gap on netcoredbg, as that class is.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[7:Target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
     },
     "716d25cfda7e644a": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
@@ -12456,14 +12384,6 @@
       "right": "\"'str_null??B_class' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
-    "a0c230f2134c6b43": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: the delegate lambda2's Target property, a getter hexdbg interprets. Under onRequest it reached IntPtr.Zero before nint's class initialization had run and was offered lazily; under always that initializer runs, the getter answers the object (type and value now agree with both oracles and leave no row), and hexdbg offers a variablesReference on it (namedVariables 1) where netcoredbg reports none. The same object and the same disagreement as the _target field's row recorded under both hexdbg pairings ('hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not'): Target returns _target. gap on netcoredbg, as that class is.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[7:Target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "a0c891c6e8e318b1": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26 (the user's decision). Both arms say the expression raised and name the same exception; the other arm marks it a failed evaluation (DAP presentationHint.attributes [\"failedEvaluation\"], vsdbg's answer as measured for netcoredbg#239, EVALUATOR.md section 8 question 4) and netcoredbg sends no presentationHint at all, so a client cannot tell its exception-as-the-value from a value. The recorded netcoredbg#239 gap, now visible in the capture. Gap on netcoredbg.",
@@ -13134,14 +13054,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct ^ 2.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "aae4e6beec19e150": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "ab0a5e1457f3671a": {
@@ -15048,6 +14960,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "c4375561b240f86c": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2.nullMember.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
+    },
     "c43f48518591c6c7": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -15928,14 +15848,6 @@
       "right": "'int?'",
       "verdict": "gap"
     },
-    "d2f30827ae2e868b": {
-      "left": "<absent>",
-      "note": "hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "d36662be3b4306b5": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -15943,6 +15855,14 @@
       "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
       "right": "'Void <Main>b__1(System.String)'",
       "verdict": "gap"
+    },
+    "d3699b6d02b50788": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest1Null.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
     },
     "d38fece201ee923a": {
       "left": "'IntPtr'",
@@ -16856,14 +16776,6 @@
       "right": "'Void <Main>b__11_2(System.String)'",
       "verdict": "gap"
     },
-    "e0edc760516a3937": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "e10c3e1baf2779db": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -17447,6 +17359,14 @@
       "path": ".stops[13].evaluate.test_null??A_class??test_null.message",
       "right": "\"'test_null??A_class??test_null' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "e809f286626f89d8": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest1Null.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
     },
     "e84e9dd7754b11ed": {
       "left": "<absent>",
@@ -18344,14 +18264,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "f3bf2451a240be0b": {
-      "left": "<absent>",
-      "note": "hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "f4099bc31ae5d98d": {
       "left": "10 members; only here: HasSingleTarget (System.Delegate)",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
@@ -18590,14 +18502,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[7:Target].type",
       "right": "''",
-      "verdict": "gap"
-    },
-    "f77c4975e7869857": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg offers a variablesReference on the delegate's _target field and netcoredbg does not. Both arms read the same value; hexdbg additionally reports namedVariables: 1, so a client can expand it and see the captured state, and netcoredbg reports nothing and a client cannot. The mirror image of the InnerException entry recorded on this run, where netcoredbg offers a reference on a null and hexdbg does not -- neither arm is systematically more generous, they differ case by case. Gap on netcoredbg: the value is expandable and it does not say so.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[3:_target].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "f7ca37daf6352e42": {
@@ -18943,6 +18847,14 @@
       "path": ".stops[13].evaluate.test_decimal??A_class.result",
       "right": "\"error: Operator '??' cannot be applied to operands of type 'decimal' and 'coalesce_test_A'\"",
       "verdict": "gap"
+    },
+    "fc11bb5c4ceff82f": {
+      "left": "'System.NullReferenceException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2.nullMember.Calc2().type",
+      "right": "'int {System.NullReferenceException}'",
+      "verdict": "expected"
     },
     "fc12d634b37eba41": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'VSCodeTestEvaluate.coalesce_test_B'\"",

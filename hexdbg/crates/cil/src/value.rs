@@ -128,6 +128,20 @@ pub enum Value {
     /// It is an *intermediate*: nothing built here is ever handed back as a result, and a
     /// store of one into the debuggee is refused like every other store there.
     Built(u32),
+    /// What `ldftn` and `ldvirtftn` push: the method a delegate made by interpreted code will
+    /// call, under the instantiation the token named (after dispatch, for `ldvirtftn`). The
+    /// CLR's stack type is native int, an entry point; this interpreter has none to give, and
+    /// the only thing C# does with one is hand it to a delegate's constructor, which builds the
+    /// delegate in this evaluation's heap ([`crate::Interpreter`], 2026-10-31). Anything else
+    /// -- `calli`, arithmetic, a comparison, a store into the program -- is refused.
+    Function(Box<FunctionPointer>),
+}
+
+/// The method and instantiation a [`Value::Function`] names.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FunctionPointer {
+    pub method: crate::memory::MethodId,
+    pub instantiation: Instantiation,
 }
 
 /// A managed pointer, `&`.
@@ -184,6 +198,7 @@ pub enum ValueKind {
     FieldHandle,
     ByRef,
     Built,
+    Function,
 }
 
 impl ValueKind {
@@ -210,6 +225,7 @@ impl ValueKind {
             ValueKind::FieldHandle => "a field handle",
             ValueKind::ByRef => "a managed pointer",
             ValueKind::Built => "an object this evaluation built rather than one the debuggee holds",
+            ValueKind::Function => "a function pointer from ldftn, which only a delegate's constructor takes",
         }
     }
 }
@@ -229,6 +245,7 @@ impl Value {
             Value::FieldHandle(_) => ValueKind::FieldHandle,
             Value::ByRef(_) => ValueKind::ByRef,
             Value::Built(_) => ValueKind::Built,
+            Value::Function(_) => ValueKind::Function,
         }
     }
 
@@ -316,6 +333,8 @@ impl Value {
             Value::ByRef(_) => true,
             // An allocation is never null.
             Value::Built(_) => true,
+            // `ldftn` never pushes a null entry point.
+            Value::Function(_) => true,
         }
     }
 }

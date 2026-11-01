@@ -216,6 +216,14 @@
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
+    "645aa917608700bf": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dict[7].type",
+      "right": "'string {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
+    },
     "66ceda529c72ad7b": {
       "left": "'System.Collections.Generic.KeyNotFoundException'",
       "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the static read FAILED (CORDBG_E_CLASS_NOT_LOADED / CORDBG_E_STATIC_VAR_NOT_AVAILABLE / E_FAIL), at the expression's own static or one a CoreLib body reached while the interpreter ran it (EqualityComparer<int>.Default under a Dictionary indexer or ContainsKey; System.SR under the KeyNotFoundException message of a missing key; test_nested_3, a type never loaded). hexdbg answers success:true, an empty type, and '<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>' where it used to refuse with the HRESULT's sentence (the gap entries on that refusal stop matching as each archive is re-dumped on this engine). Both rows of a result, .result and .type, are this one cause.",
@@ -559,6 +567,14 @@
       "path": ".stops[1].evaluate.dict[7].presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "e4da2d5d69353d2b": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "The user's decision (b) of 2026-10-31 (EVALUATOR.md section 8 question 4, 'Built 2026-10-31'): a throw's DAP type reads as Visual Studio's, the expression's declared type then the exception's in braces -- vsdbg's own wire answer for Bcd(5,6) is type 'int {System.Exception}' (quoted by netcoredbg's maintainer in netcoredbg#239), and Roslyn's ResultProvider.GetTypeName (read at d53e65c) writes \"{0} {{{1}}}\" of the declared and the runtime type whenever their names differ, the declared type alone when they match and for a pointer. Both arms raised the same exception -- the one in hexdbg's braces is netcoredbg's whole type -- and differ only in the shape the user chose: hexdbg names the expression's declared type first (worked out from declarations without evaluating: a property's getter's return type, a local's slot, an indexer's or a method's return type, binder::static_type_name), netcoredbg the exception alone, consistent with its own result, which is the exception as the value (netcoredbg#239, gap on its .result and hint, recorded beside this). Visual Studio's shape, deliberately; netcoredbg's is not wrong for its own shape. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.dict[7].type",
+      "right": "'string {System.Collections.Generic.KeyNotFoundException}'",
+      "verdict": "expected"
     },
     "e646ea5036bf7c6a": {
       "left": "'System.Collections.Generic.KeyNotFoundException'",

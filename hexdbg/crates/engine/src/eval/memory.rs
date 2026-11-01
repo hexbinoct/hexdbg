@@ -34,7 +34,7 @@ use icordebug::*;
 
 use csharp_expr::ast::Expr;
 
-use super::primitive::CsValue;
+use super::primitive::{CsType, CsValue};
 use crate::frames::FrameInfo;
 use crate::module::{Module, Modules};
 use crate::types;
@@ -158,6 +158,11 @@ pub(super) struct LambdaBinding {
     /// The text the body's spans index into -- the whole expression the user typed, because
     /// that is what the spans were cut from.
     pub source: String,
+    /// What the delegate it was passed as returns, as C# spells it once inference has fixed
+    /// it (`int?` for `Select(m => m + 1)` over an `int?[]`), read off the delegate's `Invoke`;
+    /// `None` where that could not be read. A `U?` is what makes a `T?` answer -- or a `T` one --
+    /// go back as the `Nullable<U>` the program's code reads (2026-10-31).
+    pub returns: Option<String>,
 }
 
 impl<'a> DebuggeeMemory<'a> {
@@ -823,8 +828,13 @@ impl<'a> DebuggeeMemory<'a> {
                 // a field from the copy, a property's getter interpreted against it
                 // (`getter::copy_member`), and passed on to a call or an operator as a copy. It
                 // is read-only, as every copy is; nothing is made in the program for it.
+                // A `T?` keeps its copy beside the lifted reading (2026-10-31): the operators take
+                // the value, and any member but `HasValue`/`Value`/`GetValueOrDefault` --
+                // `m.ToString()`, `m.Equals(4)`, `m.Value.CompareTo(5)` -- is `Nullable<T>`'s
+                // own, interpreted against the copy as any struct copy's is.
                 let copy = match (&value, other) {
                     (None, Value::Struct { .. }) if !named.as_deref().is_some_and(|n| n.ends_with('?')) => self.struct_copy(other).ok().flatten(),
+                    (Some(_), Value::Struct { .. }) => self.struct_copy(other).ok().flatten().filter(|c| c.nullable),
                     _ => None,
                 };
                 super::LambdaArg {
@@ -1369,6 +1379,22 @@ impl Memory for DebuggeeMemory<'_> {
     /// generic arity is what tells `As<T>(object)` from `As<TFrom, TTo>(ref TFrom)`, which
     /// reinterprets storage and stays refused. `AsPointer` is not here and never asked for:
     /// our heap has no addresses to give.
+    ///
+    /// **And two more, built 2026-10-24 and admitted by the user 2026-10-31, under the same line**: `MemoryMarshal.
+    /// GetArrayDataReference<T>(T[])` is `ldelema` at 0 (an element pointer the interpreter
+    /// already makes), and `Unsafe.Add<T>(ref T, ...)` moves an element pointer by whole
+    /// elements to another element pointer. Both are what `Span<T>` and LINQ's span fast path
+    /// are made of (`new Span<T>(array, start, length)`, `span[i]`), and both are answered
+    /// only where the result is a pointer the interpreter represents exactly; the arity
+    /// tells the generic `GetArrayDataReference` from the `(Array)` overload, which has a
+    /// body. `Add<T>(void*, int)` shares `Add`'s arity, and reaches the interpreter with a
+    /// native int, not a managed pointer, so it is never answered.
+    ///
+    /// **And `Unsafe.IsAddressLessThan<T>(ref T, ref T)`, admitted by the user 2026-10-31 (the
+    /// second round), only for two element pointers into the same array**: an index
+    /// comparison, inside the 2026-09-24 line as `Add` is. Every sort after `OrderBy(..)` asks
+    /// it first, in `Enumerable.FillIncrementing`. Anything else the interpreter refuses with
+    /// the placeholder's sentence.
     fn jit_intrinsic(&mut self, method: MethodId) -> R<Option<JitIntrinsic>> {
         let (module, token) = self.method_module(method)?;
         let props = module.metadata.method_props(token)?;
@@ -1380,12 +1406,13 @@ impl Memory for DebuggeeMemory<'_> {
         if owner.as_deref() == Some("System.Object") && props.name == "GetType" && types::method_param_types(&module.metadata, &props.signature, &[], &[]).is_empty() {
             return Ok(Some(JitIntrinsic::BuiltType));
         }
-        if owner.as_deref() != Some("System.Runtime.CompilerServices.Unsafe") {
-            return Ok(None);
-        }
-        Ok(match (props.name.as_str(), types::method_generic_arity(&props.signature)) {
-            ("IsNullRef", 1) => Some(JitIntrinsic::IsNullRef),
-            ("As", 1) => Some(JitIntrinsic::AsObject),
+        let arity = types::method_generic_arity(&props.signature);
+        Ok(match (owner.as_deref(), props.name.as_str(), arity, types::method_arg_count(&props.signature)) {
+            (Some("System.Runtime.CompilerServices.Unsafe"), "IsNullRef", 1, _) => Some(JitIntrinsic::IsNullRef),
+            (Some("System.Runtime.CompilerServices.Unsafe"), "As", 1, _) => Some(JitIntrinsic::AsObject),
+            (Some("System.Runtime.CompilerServices.Unsafe"), "Add", 1, Some(2)) => Some(JitIntrinsic::AddElements),
+            (Some("System.Runtime.CompilerServices.Unsafe"), "IsAddressLessThan", 1, Some(2)) => Some(JitIntrinsic::AddressLessThan),
+            (Some("System.Runtime.InteropServices.MemoryMarshal"), "GetArrayDataReference", 1, Some(1)) => Some(JitIntrinsic::ArrayDataReference),
             _ => None,
         })
     }
@@ -1601,11 +1628,11 @@ impl Memory for DebuggeeMemory<'_> {
         // Taken out of the table up front: reading each argument needs `&mut self`, and a
         // lambda's AST is a handful of nodes, so cloning is cheaper than the alternative of
         // splitting the table out of `DebuggeeMemory`.
-        let (names, body, source) = {
+        let (names, body, source, returns) = {
             let binding = self.lambdas.get(index as usize).ok_or_else(|| {
                 MemoryError("the evaluation used a lambda handle it was never given".into())
             })?;
-            (binding.parameters.clone(), binding.body.clone(), binding.source.clone())
+            (binding.parameters.clone(), binding.body.clone(), binding.source.clone(), binding.returns.clone())
         };
         // Arity is checked here rather than during overload resolution, because here is
         // where both numbers are known: the delegate's own signature said how many values
@@ -1660,7 +1687,7 @@ impl Memory for DebuggeeMemory<'_> {
             }
             None => {}
         }
-        let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules).map_err(|e| {
+        let answer = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules).map_err(|e| {
             // A throw in the body (`m.Value` with no value, `n / 0`) is the program's
             // exception, raised by the interpreter where the delegate was invoked.
             if let crate::Error::Thrown(t) = &e {
@@ -1668,6 +1695,40 @@ impl Memory for DebuggeeMemory<'_> {
             }
             MemoryError(e.to_string())
         })?;
+        // A delegate that returns `U?` of a C# primitive `U` (`Func<int?, int?>`, 2026-10-31):
+        // what goes back is the `Nullable<U>` its caller's IL reads -- the answer converted to
+        // `U` as C# converts a lambda's return (§10.6.1: a `T` or a `T?` to `U?`), or none.
+        let nullable_return = returns
+            .as_deref()
+            .and_then(|r| r.strip_suffix('?'))
+            .and_then(super::binder::cs_type)
+            .filter(|u| !matches!(u, CsType::String | CsType::Null));
+        if let (Some(u), Some(spelt)) = (nullable_return, returns.as_deref()) {
+            let held = if answer.is_null() {
+                None
+            } else {
+                let v = super::primitive::convert(&answer.value, u).map_err(|e| MemoryError(e.message()))?;
+                Some(match &v {
+                    CsValue::Decimal(d) => self.decimal_value(d)?,
+                    other => super::binder::cs_value_to_stack_public(other)
+                        .ok_or_else(|| MemoryError(format!("this lambda answered a '{}', which the interpreter's stack does not hold", other.ty().name())))?,
+                })
+            };
+            let ty = super::binder::inferred_type_public(spelt, self.modules)
+                .ok_or_else(|| MemoryError(format!("the type '{spelt}' this lambda returns is not loaded")))?;
+            return self.nullable_value(&ty, held);
+        }
+        // A `T?` answer to a delegate that returns anything else: an `object` or an interface
+        // would box it, which a lambda's answer does not get here (as for a struct, recorded);
+        // the binder has already refused a return it does not convert to (CS0029/CS0266).
+        if answer.lifted {
+            return Err(MemoryError(format!(
+                "this lambda answers a '{}' where its delegate returns '{}', and boxing a lambda's answer is not built",
+                answer.type_name(),
+                returns.as_deref().unwrap_or("a type that could not be read")
+            )));
+        }
+        let value = answer.value;
         // A decimal answer goes back as the struct the delegate's `decimal` return is,
         // the layout the program's own decimals have (`prices.Select(p => p * 2)`).
         if let CsValue::Decimal(d) = &value {
@@ -1834,7 +1895,8 @@ impl Memory for DebuggeeMemory<'_> {
     ///
     /// Declined, so the `newobj` keeps its old refusal, where metadata is not the whole
     /// shape: a `string` (its characters are not a field), a delegate (its target and method
-    /// are bound by the runtime from an `ldftn` this interpreter does not make), and anything
+    /// are bound by the runtime from an `ldftn`; [`Memory::delegate_type`] makes one in the
+    /// interpreter's own representation instead), and anything
     /// abstract or an interface, which valid IL never constructs.
     fn object_layout(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<(TypeId, Vec<(FieldId, Value)>)>> {
         let (module, token) = self.method_module(ctor)?;
@@ -1873,6 +1935,21 @@ impl Memory for DebuggeeMemory<'_> {
             }
         }
         Ok(Some((self.intern_type(ty), fields)))
+    }
+
+    /// A delegate type's constructor (2026-10-31): `Func<T, bool>::.ctor(object, native int)`,
+    /// whose body the runtime provides. The type is the instantiated delegate, so `GetType()`
+    /// and `isinst` on the delegate the interpreter makes answer as for the program's.
+    fn delegate_type(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<TypeId>> {
+        let (module, token) = self.method_module(ctor)?;
+        let props = module.metadata.method_props(token)?;
+        if props.name != ".ctor" || !derives_from_delegate(module, props.class) {
+            return Ok(None);
+        }
+        let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.class)?;
+        let (class_inst, _) = self.instantiation_types(inst)?;
+        let ty = super::instantiate::instantiate(&class, &class_inst, self.modules)?;
+        Ok(Some(self.intern_type(ty)))
     }
 
     /// `T[]` for `newarr T`, built by the app domain the way a `T[]` in an expression is.
@@ -2087,6 +2164,115 @@ impl DebuggeeMemory<'_> {
         Ok(())
     }
 
+    /// The exception an interpretation threw, made in the program (`EVALUATOR.md` section 8
+    /// question 4; the user's decision (g) of 2026-10-31: "build the object"), so the throw's
+    /// answer opens to a real exception as Visual Studio's does. **Only where a call into the
+    /// program is allowed** -- the request's rounds make what they record
+    /// (`funceval::makes_calls`: `always`, or `onRequest` on the user's request); under `never`,
+    /// under an offer, in a breakpoint condition or a logpoint, nothing is made and the throw
+    /// keeps no object, as before. Made through the request's replay like every other thing
+    /// it makes, one a round, so this answers `None` on the rounds before it is made:
+    ///
+    /// - **An exception the interpreted code constructed and threw** (`throw new
+    ///   InvalidOperationException("getter refused")`, `cil::LastThrow::Built`): allocated
+    ///   without a constructor and given exactly the fields the interpreted constructor wrote
+    ///   (the struct-box path, `funceval::BoxSpec`, whose allocation of a class is the object),
+    ///   strings made first. No constructor is run again in the program, so the object is the
+    ///   one the interpretation built, field for field -- the message, the `HResult`, a
+    ///   parameter name -- where calling `.ctor(string)` would have read a parameter name as
+    ///   a message for half the framework's argument exceptions. Refused (no object) where a
+    ///   field holds something only the interpretation has: an object it built, a lambda.
+    /// - **An exception the interpreter raised in the runtime's place** with the runtime's
+    ///   fixed text (a null dereference, a division by zero, an index past an array's end, a
+    ///   checked overflow, `MinValue / -1`): the type's parameterless constructor, made in the
+    ///   program, whose message is the runtime's own for that raise (CoreLib 10.0.13, `Strings.resx`:
+    ///   `Arg_NullReferenceException`, `Arg_DivideByZero`, `Arg_IndexOutOfRangeException`,
+    ///   `Arg_OverflowException`). Not for one whose runtime text depends on the values (an
+    ///   `InvalidCastException` names both types; the parameterless one says "Specified cast is
+    ///   not valid."): a made object would say something the program would not. (`MinValue /
+    ///   -1` raised ECMA's `ArithmeticException` until 2026-10-31; it raises the runtime's
+    ///   `OverflowException` now, and is made like the others.)
+    /// - **A lambda body's throw**, carried across the delegate by its type alone
+    ///   (`cil::LastThrow::Carried`): its message is not known, so nothing is made.
+    ///
+    /// What the made object cannot have is the throw's stack trace: it was never thrown in the
+    /// program, so `StackTrace` reads null where Visual Studio's func-eval would show the frames
+    /// the getter ran.
+    ///
+    /// `funcEvalMakeExceptions: false` (2026-11-01; default true) makes none, ever: no call
+    /// and no allocation is made for one, and the throw keeps no object, as under `never`.
+    pub(crate) fn exception_in_program(&mut self, interpreter: &cil::Interpreter, type_name: &str) -> Option<ComPtr<ICorDebugValue>> {
+        if !crate::funceval::makes_calls() || !crate::funceval::replaying() || !crate::settings::preferences(|p| p.make_exceptions) {
+            return None;
+        }
+        match interpreter.last_throw(type_name) {
+            Some(cil::LastThrow::Built { exception, .. }) => self.built_exception(interpreter, exception),
+            Some(cil::LastThrow::Carried { .. }) => None,
+            None if RUNTIME_TEXT.contains(&type_name) => self.default_exception(type_name),
+            None => None,
+        }
+    }
+
+    /// [`exception_in_program`](Self::exception_in_program) for an exception object the
+    /// interpretation built: its class allocated and its fields written, through the request's
+    /// box pool.
+    fn built_exception(&mut self, interpreter: &cil::Interpreter, exception: &Value) -> Option<ComPtr<ICorDebugValue>> {
+        let fields = interpreter.built_fields(exception)?.to_vec();
+        let ty = self.type_at(interpreter.built_type(exception)?).ok()?;
+        let name = types::type_name(&ty, self.modules).ok()?;
+        let mut missing = None;
+        let mut parts = Vec::with_capacity(fields.len());
+        for (field, value) in &fields {
+            let token = self.field_at(*field).ok()?.token;
+            match self.struct_key(value, &mut missing) {
+                Ok(Ok(part)) => parts.push(format!("{token:#x}={part}")),
+                _ => return None,
+            }
+        }
+        // Keyed apart from a struct's box: the same type and fields are the same exception.
+        let key = format!("thrown {name} {{ {} }}", parts.join(", "));
+        if let Some(text) = missing {
+            crate::funceval::want_string(&text);
+            return None;
+        }
+        if let Some(handle) = crate::funceval::made_box(&key) {
+            return handle.cast::<ICorDebugValue>().ok();
+        }
+        let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+        let type_args = types::type_parameters(&ty).ok()?;
+        let fields = self.field_writes(&fields).ok()?;
+        crate::funceval::want_box(crate::funceval::BoxSpec { key, class, type_args, fields });
+        None
+    }
+
+    /// [`exception_in_program`](Self::exception_in_program) for an exception the interpreter
+    /// raised in the runtime's place: `new T()` made in the program.
+    fn default_exception(&mut self, type_name: &str) -> Option<ComPtr<ICorDebugValue>> {
+        let (module_idx, module, td) = self.modules.find_type(type_name)?;
+        let ctor = module.metadata.enum_methods(td).ok()?.into_iter().find(|md| {
+            module.metadata.method_props(*md).is_ok_and(|p| p.name == ".ctor" && p.attrs & MD_STATIC == 0 && types::method_arg_count(&p.signature) == Some(1))
+        })?;
+        let function = module.function(ctor).ok()?;
+        let name = format!("{type_name}..ctor");
+        let key = (module_idx, ctor);
+        let call = || {
+            Ok(crate::funceval::Call {
+                key,
+                name: name.clone(),
+                function: function.clone(),
+                type_args: Vec::new(),
+                args: Vec::new(),
+                pins: Vec::new(),
+                escalation: None,
+                new_object: true,
+            })
+        };
+        match crate::funceval::engine_call(key, 0, &name, call) {
+            crate::funceval::EngineCall::Made(crate::funceval::Answer::Object(handle)) => handle.cast::<ICorDebugValue>().ok(),
+            _ => None,
+        }
+    }
+
     /// Whether a struct copy can be boxed in the program for a call, and how it stands: its
     /// fields must be numbers, nulls, objects the program holds, strings (made first) or
     /// struct copies of the same kind -- anything the interpretation alone made, or a
@@ -2140,6 +2326,7 @@ impl DebuggeeMemory<'_> {
             }
             Value::Built(_) => return Ok(Err("a field of it is an object this evaluation built, which exists nowhere in the program".into())),
             Value::Lambda(_) => return Ok(Err("a field of it is a lambda written in the expression".into())),
+            Value::Function(_) => return Ok(Err("a field of it is a function pointer from this evaluation's ldftn".into())),
             Value::ByRef(_) => return Ok(Err("a field of it is a managed pointer the evaluation holds".into())),
             Value::TypeHandle(_) | Value::FieldHandle(_) => return Ok(Err("a field of it is a runtime handle the evaluation holds".into())),
         }))
@@ -2406,6 +2593,9 @@ impl DebuggeeMemory<'_> {
                 // (`constrained.`, III.2.1), and so does this: the copy is boxed in the
                 // program, as step 5 boxes a copy the interpretation holds.
                 Value::Obj(r) if self.takes_object(method, param, inst)? && self.in_place(*r)? => {
+                    if !crate::settings::preferences(|p| p.box_struct_copies) {
+                        return Ok(Err(format!("{what} is a struct the program holds, passed where an object is taken, and boxing a copy of it in the program is turned off (funcEvalBoxStructCopies)")));
+                    }
                     let live = self.handle(*r)?;
                     let copy = self.to_stack(&live)?;
                     match self.plan_box(&copy)? {
@@ -2452,6 +2642,11 @@ impl DebuggeeMemory<'_> {
                     if param.is_some_and(|p| !matches!(p.et, ELEMENT_TYPE_VALUETYPE | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR)) {
                         return Ok(Err(format!("{what} is a copy of a struct the evaluation holds, and the parameter it is passed to does not take one")));
                     }
+                    // `funcEvalBoxStructCopies: false` (2026-11-01, question 3; default true):
+                    // nothing is boxed in the program for a copy, and the call is refused.
+                    if !crate::settings::preferences(|p| p.box_struct_copies) {
+                        return Ok(Err(format!("{what} is a copy of a struct the evaluation holds, not a value in the program, and boxing it there is turned off (funcEvalBoxStructCopies)")));
+                    }
                     match self.plan_box(arg)? {
                         Ok(BoxPlan::Ready { key, handle }) => Planned::Boxed { key, handle },
                         Ok(BoxPlan::String(text)) => Planned::String(text),
@@ -2461,6 +2656,9 @@ impl DebuggeeMemory<'_> {
                 }
                 Value::Lambda(_) => {
                     return Ok(Err(format!("{what} is a lambda written in the expression, which has no delegate in the program")));
+                }
+                Value::Function(_) => {
+                    return Ok(Err(format!("{what} is a function pointer from this evaluation's ldftn, which the program has no entry point for")));
                 }
                 Value::TypeHandle(_) | Value::FieldHandle(_) => {
                     return Ok(Err(format!("{what} is a runtime handle the evaluation holds, not a value in the program")));
@@ -2841,6 +3039,7 @@ impl DebuggeeMemory<'_> {
                 Value::TypeHandle(t) => values::HeldValue::Type(self.type_at(*t).map_err(|e| e.to_string())?),
                 Value::Built(_) => return Err("a field holds an object this evaluation built, which exists nowhere in the program".into()),
                 Value::Lambda(_) => return Err("a field holds a lambda written in the expression".into()),
+                Value::Function(_) => return Err("a field holds a function pointer from this evaluation's ldftn".into()),
                 Value::ByRef(_) => return Err("a field holds a managed pointer the evaluation holds".into()),
                 Value::FieldHandle(_) => return Err("a field holds a runtime handle the evaluation holds".into()),
             };
@@ -2924,6 +3123,7 @@ impl DebuggeeMemory<'_> {
             }
             Value::Built(_) => CopyField::Unavailable("an object this evaluation built, which exists nowhere in the program".into()),
             Value::Lambda(_) => CopyField::Unavailable("a lambda written in the expression".into()),
+            Value::Function(_) => CopyField::Unavailable("a function pointer from this evaluation's ldftn".into()),
             Value::ByRef(_) => CopyField::Unavailable("a managed pointer the evaluation holds".into()),
             Value::TypeHandle(_) | Value::FieldHandle(_) => CopyField::Unavailable("a runtime handle the evaluation holds".into()),
         })
@@ -3854,6 +4054,11 @@ fn type_identity(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> R<String> {
 
 /// `mdVirtual` and `mdNewSlot` (corhdr.h `CorMethodAttr`; `mdFinal` is 0x0020).
 const MD_STATIC: u32 = 0x0010;
+
+/// The exceptions the interpreter raises in the runtime's place whose runtime text is the
+/// type's own default message, so `new T()` made in the program is the exception the program
+/// would have raised ([`DebuggeeMemory::exception_in_program`]).
+const RUNTIME_TEXT: [&str; 4] = ["System.NullReferenceException", "System.DivideByZeroException", "System.IndexOutOfRangeException", "System.OverflowException"];
 const MD_VIRTUAL: u32 = 0x0040;
 const MD_NEWSLOT: u32 = 0x0100;
 

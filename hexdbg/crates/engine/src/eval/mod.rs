@@ -130,8 +130,13 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
 /// interpreter threw it on at the call -- and absent where the interpreter raised it itself.
 /// A throw whose type cannot be named at all stays a refusal: "threw an exception of type
 /// ''" would answer nothing.
+///
+/// An exception the interpretation threw itself is made in the program where a call into it
+/// is allowed (the user's decision (g) of 2026-10-31,
+/// `DebuggeeMemory::exception_in_program`), so the answer opens to it as to the program's own.
 pub(super) fn interpreter_threw(
-    memory: &memory::DebuggeeMemory<'_>,
+    memory: &mut memory::DebuggeeMemory<'_>,
+    interpreter: &cil::Interpreter,
     exception: cil::Ref,
     type_name: Option<String>,
     sentence: String,
@@ -140,7 +145,10 @@ pub(super) fn interpreter_threw(
     let live = memory.value_of(exception).cloned();
     let type_name = type_name.or_else(|| live.as_ref().and_then(|v| values::describe(v, modules, None).ok()).map(|d| d.type_name));
     match type_name {
-        Some(type_name) => Error::thrown(type_name, sentence, live),
+        Some(type_name) => {
+            let live = live.or_else(|| memory.exception_in_program(interpreter, &type_name));
+            Error::thrown(type_name, sentence, live)
+        }
         None => Error::Message(sentence),
     }
 }
@@ -234,6 +242,16 @@ pub fn evaluate_target(expr: &str, frame: &FrameInfo, modules: &Modules) -> Resu
     evaluate(expr, frame, modules)
 }
 
+/// The static type of `expr` in C#'s spelling, worked out from declarations without
+/// evaluating it (`binder::static_type_name`), for a throw's `type`: Visual Studio reads one
+/// as `declared {thrown}` (`EVALUATOR.md` section 8 question 4, decided 2026-10-31). `None`
+/// where the declarations do not say it.
+pub fn static_type_name(expr: &str, frame: &FrameInfo, modules: &Modules) -> Option<String> {
+    let parsed = parse(expr);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else { return None };
+    binder::static_type_name(tree, expr, frame, modules)
+}
+
 /// The property a `setExpression` assigns through its setter (section 8 question 10, step
 /// 5): `obj.Name`, `Type.Name`, or a bare `Name` of `this` or of the frame's own type --
 /// where no local or field of that name answers first. `None` for anything else, which is
@@ -285,6 +303,24 @@ pub fn string_literal(text: &str) -> Option<String> {
         (Some(ExprKind::Literal(Literal::String(s))), true) => Some(s.clone()),
         _ => None,
     }
+}
+
+/// A whole expression that is one simple assignment, `target = value`, as the target's text
+/// and the value's: what `enableDebugConsoleAssignment` (2026-11-01, question 9) routes from
+/// the Debug Console to `setExpression`'s path. `None` for anything else -- a compound
+/// assignment (`x += 1`), a chain (`a = b = 5`), an assignment inside a larger expression
+/// (`(x = 5) + 1`, a lambda's body), and text that does not parse -- which is evaluated as
+/// before.
+pub fn top_level_assignment(text: &str) -> Option<(String, String)> {
+    let parsed = parse(text);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else { return None };
+    let ExprKind::Assign { target, op: None, value } = &tree.kind else { return None };
+    if matches!(value.kind, ExprKind::Assign { .. }) {
+        return None;
+    }
+    let slice = |e: &Expr| text.get(e.span.start as usize..e.span.end as usize).map(|s| s.trim().to_string());
+    let (target, value) = (slice(target)?, slice(value)?);
+    (!target.is_empty() && !value.is_empty()).then_some((target, value))
 }
 
 /// `A.B.C` as its names, for an expression that is only identifiers and member accesses.
@@ -498,10 +534,15 @@ fn evaluate_chain_reporting(
     modules: &Modules,
 ) -> Result<(ComPtr<ICorDebugValue>, Option<UninitialisedStatic>)> {
     let (name, mut steps) = phase1_chain(tree, expr)?;
+    // Read once, for the interface check and the walk alike (2026-11-01: reading them twice
+    // was a tenth of a millisecond of every chain's evaluate).
+    let locals = frames::locals(frame, modules);
     // A member of a value whose static type is an interface declaring it is the interface's
     // (`iterator.Current` on an `IEnumerator`), which the binder binds (2026-10-25).
-    if let Some(answer) = binder::through_interface(tree, expr, frame, modules) {
-        return answer.map(|value| (value, None));
+    if let Ok(locals) = &locals {
+        if let Some(answer) = binder::through_interface(tree, expr, locals, frame, modules) {
+            return answer.map(|value| (value, None));
+        }
     }
     // A display's scope: `Count` is `this.Count`, walked as that is.
     if let Some(this) = implicit_this(&name, frame, modules) {
@@ -509,7 +550,7 @@ fn evaluate_chain_reporting(
         return walk_steps(this, steps, None, expr, frame, modules);
     }
 
-    let locals = frames::locals(frame, modules)?;
+    let locals = locals?;
     let mut skip = 0usize;
     let mut uninitialised: Option<UninitialisedStatic> = None;
     let current = match locals.iter().find(|(n, _)| *n == name) {
@@ -631,6 +672,9 @@ fn walk_steps(
                 // cannot reach — a computed property — reaches the getter.
                 current = match values::member(&current, &member, modules, raw_frame) {
                     Ok(v) => v,
+                    // The member threw, as the program's read would (`noneInt.Value`): the
+                    // throw is the answer, not a cue to try a getter (2026-10-31).
+                    Err(thrown @ Error::Thrown(_)) => return Err(thrown),
                     Err(no_field) => match getter::read_instance(&current, &member, modules, raw_frame) {
                         Some(Ok(v)) => v,
                         // A computed result -- a string the getter built, a number, a
@@ -784,6 +828,36 @@ pub(super) struct LambdaArg {
 struct LambdaLeaves<'a> {
     inner: DebuggeeLeaves<'a>,
     bindings: &'a [LambdaArg],
+    /// Whether a leaf that comes to an **object** the program holds -- `p`, `p.Home` -- hands
+    /// back (`NotPrimitive`) rather than refusing (2026-10-31), so that an operator over it is
+    /// offered to the binder as an operator over two locals is ([`Leaves::operator`]): `p.Home
+    /// != null` is reference equality, or the type's own `operator ==` where it declares one.
+    /// The refusal it would have been is kept in `object_refusal`, and is the answer where
+    /// nothing takes the operator. Off for a pattern's leaves, which keep their sentences.
+    objects: bool,
+    object_refusal: Option<String>,
+}
+
+impl<'a> LambdaLeaves<'a> {
+    fn new(inner: DebuggeeLeaves<'a>, bindings: &'a [LambdaArg], objects: bool) -> Self {
+        LambdaLeaves { inner, bindings, objects, object_refusal: None }
+    }
+
+    /// A leaf that came to an object: handed back with its sentence kept where `objects` is
+    /// on, refused with it otherwise.
+    fn object(&mut self, sentence: String) -> FoldResult {
+        if self.objects {
+            self.object_refusal = Some(sentence);
+            return Err(FoldError::NotPrimitive);
+        }
+        Err(FoldError::Leaf(sentence))
+    }
+
+    /// What a fold that handed back is refused as: the object leaf's sentence, where one
+    /// handed it back.
+    fn refusal(&self) -> Option<Error> {
+        self.object_refusal.clone().map(Error::Message)
+    }
 }
 
 impl Leaves for LambdaLeaves<'_> {
@@ -805,12 +879,15 @@ impl Leaves for LambdaLeaves<'_> {
                     }
                     // Never a constant, for `DebuggeeLeaves`' own reason: it came out of a
                     // running program, so no implicit constant conversion applies to it.
+                    let sentence = format!(
+                        "'{name}' is this lambda's parameter and holds a '{}', which is read through its members ({name}.Field) and on its own only as a C# primitive",
+                        arg.type_name
+                    );
                     return match &arg.value {
                         Some(value) => Ok(Operand::live(value.clone())),
-                        None => Err(FoldError::Leaf(format!(
-                            "'{name}' is this lambda's parameter and holds a '{}', which is read through its members ({name}.Field) and on its own only as a C# primitive",
-                            arg.type_name
-                        ))),
+                        // An object the program holds: `p != null` is an operator over it.
+                        None if arg.live.is_some() => self.object(sentence),
+                        None => Err(FoldError::Leaf(sentence)),
                     };
                 }
             }
@@ -837,10 +914,23 @@ impl Leaves for LambdaLeaves<'_> {
                         Ok(operand.unlifted())
                     }
                 }
-                _ => Err(FoldError::Leaf(format!(
-                    "'{text}' is not evaluated: '{root}' is this lambda's parameter and holds a '{}', of which only the value, HasValue, Value and GetValueOrDefault are read",
-                    arg.type_name
-                ))),
+                // Anything else is `Nullable<T>`'s own member, read from the copy the
+                // parameter also holds (2026-10-31): `m.ToString()`, `m.Equals(4)`,
+                // `m.GetHashCode()` interpreted against it, `m.Value.CompareTo(5)` walked on
+                // from its `Value`. Nothing is made or run in the program.
+                _ => match &arg.copy {
+                    Some(copy) => match binder::evaluate_as_value_from_copy(copy, root, expr, self.inner.text, self.inner.frame, self.inner.modules) {
+                        Some(Ok(value)) => Ok(Operand::live(value)),
+                        Some(Err(e)) => Err(leaf_failed(e)),
+                        None => Err(FoldError::Leaf(format!(
+                            "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
+                        ))),
+                    },
+                    None => Err(FoldError::Leaf(format!(
+                        "'{text}' is not evaluated: '{root}' is this lambda's parameter and holds a '{}', of which only the value, HasValue, Value and GetValueOrDefault are read",
+                        arg.type_name
+                    ))),
+                },
             };
         }
         let frame = self.inner.frame;
@@ -888,7 +978,11 @@ impl Leaves for LambdaLeaves<'_> {
         match evaluate_chain_from(live, expr, self.inner.text, frame, modules) {
             Ok(value) => match primitive_of(&value, modules, frame) {
                 Some(read) => Ok(read_operand(read)),
-                None => Err(FoldError::Leaf(not_a_primitive(text, &value, frame, modules))),
+                // `p.Home`: an object, whose `!= null` is the binder's operator (2026-10-31).
+                None => {
+                    let sentence = not_a_primitive(text, &value, frame, modules);
+                    self.object(sentence)
+                }
             },
             // `p.Name.Length` on a string is synthesized, as the chain walk does for a local.
             Err(Error::Synthetic { value, type_name }) => {
@@ -903,7 +997,13 @@ impl Leaves for LambdaLeaves<'_> {
     /// reads `s` through the lambda scope, as `evaluate_lambda_body` does for a body that is
     /// the operator alone.
     fn operator(&mut self, expr: &Expr) -> FoldResult {
-        self.inner.operator(expr)
+        let answer = self.inner.operator(expr);
+        // The operator took the object a leaf handed back: that leaf's refusal is not the
+        // expression's any more.
+        if answer.is_ok() {
+            self.object_refusal = None;
+        }
+        answer
     }
 }
 
@@ -1074,7 +1174,7 @@ impl LambdaScope {
 /// the caller evaluates it against the frame as before. The binder tries a chain rooted
 /// at a parameter first, because that keeps a live value live; this is the rest.
 pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Result<Operand> {
-    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: visible };
+    let mut leaves = LambdaLeaves::new(DebuggeeLeaves { text, frame, modules }, visible, true);
     match fold::fold(expr, &mut leaves) {
         // A `T?` is handed on as one (`Operand::lifted`), and the caller types it `T?`
         // (2026-10-26).
@@ -1082,7 +1182,7 @@ pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], f
         Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
         Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
-        Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
+        Err(fold::FoldError::NotPrimitive) => Err(leaves.refusal().unwrap_or_else(|| Error::Unsupported(String::new()))),
     }
 }
 
@@ -1093,28 +1193,25 @@ pub(super) fn evaluate_lambda_body(
     bindings: &[LambdaArg],
     frame: &FrameInfo,
     modules: &Modules,
-) -> Result<CsValue> {
+) -> Result<Operand> {
     let _scope = LambdaScope::enter(text, bindings);
     let visible = LambdaScope::visible(text);
-    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &visible };
+    let mut leaves = LambdaLeaves::new(DebuggeeLeaves { text, frame, modules }, &visible, true);
     match fold::fold(body, &mut leaves) {
-        // A `T?` answer would go back to the program's code as a `Nullable<T>`, which is not
-        // built: refused by name rather than handed back as the bare `T` (2026-10-26).
-        Ok(operand) if operand.lifted => Err(Error::Unsupported(format!(
-            "this lambda answers a '{}', and handing a nullable back to the program's code is not built yet",
-            operand.type_name()
-        ))),
-        Ok(operand) => Ok(operand.value),
+        // A `T?` answer is handed back as the lifted operand it is (2026-10-31; refused by name
+        // until then): `invoke_delegate` makes it the `Nullable<U>` the delegate returns.
+        Ok(operand) => Ok(operand),
         Err(fold::FoldError::Prim(e)) => Err(e.into()),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
         Err(fold::FoldError::Thrown(t)) => Err(Error::Thrown(t)),
         // An operator over a parameter held as a struct copy -- `d > dates[0]` -- is the one
         // its type declares, bound and run as for two locals (2026-10-26).
+        // So is one over an object a parameter reaches (`p.Home != null`, 2026-10-31).
         Err(fold::FoldError::NotPrimitive) => match binder::operator_as_value(body, text, frame, modules) {
-            Some(Ok(value)) => Ok(value),
-            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(not_folded(body, &visible)),
+            Some(Ok(value)) => Ok(Operand::live(value)),
+            Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(leaves.refusal().unwrap_or_else(|| not_folded(body, &visible))),
             Some(Err(e)) => Err(e),
-            None => Err(not_folded(body, &visible)),
+            None => Err(leaves.refusal().unwrap_or_else(|| not_folded(body, &visible))),
         },
     }
 }
@@ -1154,10 +1251,11 @@ pub(super) fn lambda_body_struct(body: &Expr, text: &str, bindings: &[LambdaArg]
         if !type_args.is_empty() {
             return None;
         }
-        return bindings.iter().position(|a| &a.name == name && a.copy.is_some()).map(LambdaStruct::Parameter);
+        // A `T?` parameter's copy is not this: its reading is the lifted one (2026-10-31).
+        return bindings.iter().position(|a| &a.name == name && a.copy.as_ref().is_some_and(|c| !c.nullable)).map(LambdaStruct::Parameter);
     }
     let root = chain_root(inner)?;
-    let copy = bindings.iter().find(|a| a.name == root)?.copy.as_ref()?;
+    let copy = bindings.iter().find(|a| a.name == root)?.copy.as_ref().filter(|c| !c.nullable)?;
     let _scope = LambdaScope::enter(text, bindings);
     binder::struct_from_copy(copy, root, inner, text, frame, modules).map(LambdaStruct::Copy)
 }
@@ -1958,6 +2056,19 @@ mod tests {
 
     fn member(name: &str) -> Step {
         Step::Member(name.to_string())
+    }
+
+    /// What `enableDebugConsoleAssignment` routes to `setExpression`: one simple assignment,
+    /// split into its two sides as written; nothing else.
+    #[test]
+    fn a_top_level_simple_assignment_is_split_and_nothing_else_is() {
+        let split = |t: &str| top_level_assignment(t).map(|(a, b)| (a, b));
+        assert_eq!(split("x = 5"), Some(("x".into(), "5".into())));
+        assert_eq!(split("  obj.Name   =  \"a = b\" "), Some(("obj.Name".into(), "\"a = b\"".into())));
+        assert_eq!(split("numbers[1] = numbers[0] + 2"), Some(("numbers[1]".into(), "numbers[0] + 2".into())));
+        for other in ["x == 5", "x += 1", "a = b = 5", "(x = 5) + 1", "f(x = 5)", "n => n = 1", "x =", "x", "x = = 5"] {
+            assert_eq!(split(other), None, "{other}");
+        }
     }
 
     #[test]

@@ -1,5 +1,139 @@
 # Resume here
 
+## Cloud session, 2026-10-31 (linux-x64) -- start here
+
+Branch `ccr-6fc780fe-o4thdq`, off `main` at `c3edb16` (PR #4 merged). Coordinator plus agents in
+worktrees, at most three at a time (the 2026-10-25 OOM).
+
+**Decided by the user 2026-10-31** (the questions of 2026-10-26 below):
+- **(d) yes**: `ceq` of a lambda the expression wrote against a program delegate answers `false`
+  (it can never be the same object), which unlocks aggregates after `OrderBy(..)`.
+- **(e) hide** an iterator's compiler-generated `<`-named fields, as netcoredbg does.
+- **(a) no** console line for a failed condition (the breakpoint's message stays the only place).
+- **(b) yes**: a throw's `type` reads as VS's, `int {System.Exception}`, where the declared type is
+  known.
+- **(c)** not chosen: `wip/throws-2026-10-25/` stays for now.
+- **(f) yes**: `namedVariables` on a throw's reference.
+- **(g) build the object**: a getter the interpreter runs alone that throws gets a real exception
+  object in the program, where the eval policy allows a call into it (not under `never`).
+- **(h) yes, a standing rule**: interpreting a framework struct's own methods on a computed
+  primitive is admitted under "never made in the program".
+- **`wip/spans-2026-10-24/`: take it** (`GetArrayDataReference`, `Unsafe.Add`). The patch no
+  longer applies cleanly to `c3edb16` (conflicts in `cil/src/memory.rs`, `cil/tests/interpret.rs`,
+  `engine/src/eval/memory.rs`), so it is ported, not `git am`ed.
+- **Decimal `CompareTo` under `never` (`Type.get_TypeHandle`) stays refused**: placeholders are
+  admitted one at a time with an argument, and none was made for this one.
+
+**Decided by the user 2026-10-31, second round** (questions the first wave raised):
+- **Admit `Unsafe.IsAddressLessThan`**, only for two element pointers into the same array,
+  answered as an index comparison (the next wall after (d) for every sorting operator).
+- **A lambda the expression wrote compared with null answers `false`**; two such lambdas compared
+  with each other stay refused (a capturing lambda evaluated twice is two delegates).
+- **Throws from the engine's own reads** (member through a null, index past the end, failed cast)
+  **stay a recorded gap**: no exception object is made for them (unlike (g)).
+- **Upstream reports: drafted, not filed** -- the user files them.
+
+**Built and merged so far today** (each agent's tests fail with its change off; every re-opened
+difftest row triaged per class, fingerprinted):
+- **run11** on `c3edb16`: whole suite **46 of 46** (`nc-nojmcasyncstepping` re-run alone: sharpdbg's
+  first-step 30 s timeout under load, the README's recorded class). **Stale prune, 46 entries**
+  (linq 44, nodeviews 2), only those the corpus rules out on *every* platform (breakpoint lines
+  and local indexes that no longer exist); **4,955 entries stale on linux-x64 only are left** for a
+  prune with the osx and win archives beside it (`python -m difftest.stale`). The linux-x64 archive
+  is `difftest/captures-linux-x64.zip` (gitignored; carry it).
+- **vscode-smoke `pretest` builds the `Terminal` corpus** (a fresh checkout failed `terminal` and
+  `nodebug`: 223/227).
+- **Process hygiene** (`2728592`). **The "two ICorDebug sessions in one process collide" cause is
+  found**: dbgshim's PAL calls mscordbi's `DllMain(DLL_PROCESS_ATTACH)` on every `LoadLibrary`, each
+  replacing the process-wide `g_pDbgTransportTarget`; an attach reads it three times (the third at
+  the first event), so a session starting in between connects a second transport to the same
+  debuggee, which drops it, and the attach waits out **`0x80131C08` = `CORDBG_E_TIMEOUT`**. Fixed by
+  a process-wide start gate (`launch.rs` `StartGate`); 4 launches at once failed 3 of 4 before.
+  Also: concurrent launches swapped each other's stdio (output to the wrong session; fixed, a
+  mutex); a debuggee no longer inherits earlier sessions' `clr-debug-pipe-*` FIFOs (marked
+  close-on-exec before create; **not** the collision's cause; mscordbi still leaks 2 fds per session
+  on Unix, a runtime bug); dropping an `Engine` ends its session (no orphaned debuggees); difftest's
+  corpus builds take the same flock as the tests; `rerun-if-changed` in both build scripts.
+- **The `T?` family** (`a0ef389`): a lambda returning `T?`, `Nullable<T>`'s own members on a lambda
+  parameter, a cast to `T?` then a member, boxing a computed `T?` (null or the `T`), a null answer
+  typed by its declaration. Wrong answers fixed: `noneInt.Value` was 0; `object.Equals(noneInt,
+  null)` was false; `&&`/`?:` took a throwing side they never evaluate.
+- **The throw shape** (`a483337`): (b) `declared {thrown}`, (f) `namedVariables`, (g) an exception
+  made in the program for an interpreter-alone throw where a call is allowed (fields copied from
+  the interpreted constructor; no stack trace, rebuilt each read).
+- **`wip/spans` ported, (d) built, (h) recorded** (`fdb0c98`). `wip/spans-2026-10-24/` is deleted.
+  (d) alone unlocks nothing: sorting then stops at `Unsafe.IsAddressLessThan` (round two above).
+- **(e) the compiler's own `<`-named fields hidden** (`d9520a2`), netcoredbg's test word for word;
+  what it loses from outside a method (an iterator's state, hoisted locals) is in difftest/README.md.
+- `cargo test --release` on the integrated tree before (e): **572 of 572**.
+
+**Wave 3 (merged, pushed):**
+- **`OrderBy(..)` then any aggregate** (`5a70650`): `Unsafe.IsAddressLessThan` admitted (two element
+  pointers into one array, by index); **`ldftn`/`ldvirtftn` and delegate construction inside the
+  interpreter** (a delegate in the interpreter's heap, invoked by interpreting its method, refused by
+  name if it would reach a call made in the program), so `OrderBy(..).Max()/Sum()/Average()/
+  ElementAt()`, `Where(..).Where(..)` and `Select(..).Select(..)` answer the runtime's values; a
+  lambda against null is `false`. Still refused: `Where(..).ToList()` at `Unsafe.As`.
+- **The throw-type walk** (`5b03b50`, `binder::expression_static_type`): C#'s static type through
+  lifted operators, `?.` groups (lifted to `T?`), `??`, keyword statics and calls typed by the
+  binder's own overload resolution and inference. **Wrong answers fixed:** `int.MinValue / -1` and
+  `% -1` threw `ArithmeticException` (the runtime: `OverflowException`, x64 measured, arm64 from the
+  JIT source), and over constants the fold wrapped silently; `p.Home != null` in a lambda over a
+  live parameter is answered (reference equality or the type's own `operator ==`).
+- **Robustness round two** (`ccf2cce`): **the children watcher loads no mscordbi** (registers through
+  `RegisterForRuntimeStartup3` with a library provider that refuses it), so a child's announcement
+  can no longer break a session starting beside it (forced test: 6 of 6 failed before); **a failed
+  start undoes what it made** (`launch.rs` `Undo`, `tests/launch_failures.rs`, a doc-hidden one-shot
+  hook `engine::fail_next_start`); the `stepping` race's linux-x64 shapes recorded `flaky` (66
+  fingerprinted entries, 16 runs, three shapes incl. a synchronous branch); **eleven test files no
+  longer serialise** their sessions (each 20 of 20 under load; full `cargo test` 195 s -> 142 s;
+  ~20 other files keep the same lock, not measured; macOS not re-measured, where `gates.rs` crashed
+  2026-09-25). **Upstream drafts, not filed:** `difftest/upstream-drafts-2026-10-31.md` -- the
+  runtime's `twowaypipe.cpp` (no `O_CLOEXEC`, `Disconnect` never closes); **the PAL `DllMain` bug is
+  fixed on dotnet/diagnostics main (#6059) but in no released dbgshim** (9.0.661903, 10.0.750501), so
+  that draft asks for a servicing release; two sharpdbg defects. dbgshim 10.x packages now exist on
+  NuGet (the `shim.rs` comment saying otherwise is stale; untried).
+
+**Wave 4 (merged, pushed):**
+- **Nine preference settings** (`430af1f`, the user's request of 2026-11-01), each defaulting to the
+  recorded decision, in launch/attach and the per-user settings file (launch wins key by key):
+  `showCompilerGeneratedMembers` (false), `throwTypeFormat` (`declaredAndThrown` | `thrown`),
+  `funcEvalMakeExceptions` (true), `funcEvalCallBudget` (64), `funcEvalBoxStructCopies` (true),
+  `enableSetElementWrites` (true), `enableDebugConsoleAssignment` (false), `enableWriteMemory`
+  (true), `logging.failedBreakpointConditions` (false). CONFIGURATION.md names the question each
+  answers. Open: the names are the agent's; a non-boolean `logging.*` now refuses the launch (was a
+  silent default); `funcEvalBoxStructCopies: false` also refuses boxing an in-place struct where an
+  object is taken; vscode-smoke covers the defaults only.
+- **The evaluate latency regression, found and fixed** (`909f2d1`): `632dd34` (2026-10-26, member
+  lookup by the static type) ran an interface check before every chain walk that decoded every
+  earlier local's type to find one slot. `chain.Next.Name` A/B: 0.30 ms (`c7215c9`), 0.63
+  (`5816c05`), 0.335 fixed. `bench_adapters.py --hexdbg A=PATH --hexdbg B=PATH --rounds --reps` is
+  the A/B mode.
+
+**State on `f483377`:** `cargo test --release` **610 of 610**; vscode-smoke **239/239**; **run13
+(linux-x64, whole suite) 46 of 46, nothing to triage**; `test_diffing` all controls pass.
+COMPARISON.md re-measured after the fix: **hexdbg ahead on every efficiency row** (first stop 56 ms
+vs 135 / 686; `chain.Next.Name` 0.29 ms vs 0.81 / 3.42; 28 MB after 10,000 conditional hits vs
+279 / 295).
+
+**Next, in order:**
+1. The user's answers on wave 4's open points (setting names; `logging.*` strictness; the box
+   refusal's scope); a smoke check for one non-default setting (the `capabilities` withdrawal).
+2. The Mac (and Windows when it comes): pull, `cargo build --release`, `cargo test`, vscode-smoke,
+   the whole suite -- expect today's rows to need platform shapes; the `stepping` race's osx shapes;
+   re-measure the removed test serialisation there (the `gates.rs` crash was macOS).
+3. The three-platform stale prune: `linq` 114 stale of 1,910 here and 4,955 linux-only entries
+   suite-wide (difftest README "Stale adjudications"); needs the osx and win archives beside
+   `captures-linux-x64.zip`.
+4. Still refused by name: `Where(..).ToList()`/`ToArray()` (`Unsafe.As`, a placeholder: the user's
+   call); two lambdas compared; decimal `CompareTo` under `never` (`Type.get_TypeHandle`, decided
+   refused); a `T?` returned to an `object`/interface delegate; throws from the engine's own reads
+   carry no object (decided: a gap).
+5. Open questions, each with a recorded default: a raw view for objects (VS's `, raw`) now that
+   `<` fields are hidden; question 14 stage 2 (a "Results View" for a chain that ends at a built
+   object); a committed `Generated` difftest scenario; the agent surface's defaults (question 8);
+   LICENSE and the Open VSX namespace (question 13).
+
 ## Cloud session, 2026-10-26 (linux-x64) -- start here
 
 Branch `ccr-dd15b025-18p34d` (off `main` at `796e76d`, the Mac branch merged as PR #3), all

@@ -162,6 +162,23 @@
                 "minimum": 1,
                 "description": "How long one such call may run before it is aborted, in milliseconds."
               },
+              "funcEvalCallBudget": {
+                "type": "integer",
+                "default": 64,
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "How many calls one request (an evaluation, an expansion) makes in the program; past it, what still needs a call is offered by name."
+              },
+              "funcEvalMakeExceptions": {
+                "type": "boolean",
+                "default": true,
+                "description": "Where a call into the program is allowed, make an exception object in the program for a throw the debugger's interpreter ran alone, so the answer can be expanded. Off: nothing is ever made for one, and the throw has no object."
+              },
+              "funcEvalBoxStructCopies": {
+                "type": "boolean",
+                "default": true,
+                "description": "Box a copy of a struct in the program to pass it to a call that takes it. Off: such a call is refused, and nothing is boxed."
+              },
               "sourceFileMap": {
                 "type": "object",
                 "additionalProperties": {
@@ -174,7 +191,8 @@
                 "type": "object",
                 "default": {
                   "exceptions": true,
-                  "moduleLoad": false
+                  "moduleLoad": false,
+                  "failedBreakpointConditions": false
                 },
                 "properties": {
                   "exceptions": {
@@ -186,6 +204,11 @@
                     "type": "boolean",
                     "default": false,
                     "description": "A console line for every module loaded."
+                  },
+                  "failedBreakpointConditions": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "A console line, as vsdbg writes one, when a breakpoint's condition fails to execute (the breakpoint says it either way)."
                   }
                 },
                 "additionalProperties": false,
@@ -237,6 +260,39 @@
                 "type": "boolean",
                 "default": false,
                 "description": "Debug the .NET processes the program starts, each in a child session (Linux)."
+              },
+              "showCompilerGeneratedMembers": {
+                "type": "boolean",
+                "default": false,
+                "description": "List the fields the compiler named for itself (an iterator's <>1__state, a hoisted <i>5__1, a closure's CS$<>8__locals1) when a value is expanded, under their own names. Hidden by default, as netcoredbg hides them."
+              },
+              "throwTypeFormat": {
+                "type": "string",
+                "enum": [
+                  "declaredAndThrown",
+                  "thrown"
+                ],
+                "default": "declaredAndThrown",
+                "enumDescriptions": [
+                  "Visual Studio's: the expression's declared type, then the exception's, int {System.DivideByZeroException}.",
+                  "The exception's type alone: System.DivideByZeroException."
+                ],
+                "description": "How the type of a value whose evaluation threw is written."
+              },
+              "enableSetElementWrites": {
+                "type": "boolean",
+                "default": true,
+                "description": "Allow setting an element of a SortedSet<T> or HashSet<T> through its view (the write does not re-sort or re-hash it). Off: refused, as an immutable set's elements are."
+              },
+              "enableDebugConsoleAssignment": {
+                "type": "boolean",
+                "default": false,
+                "description": "An assignment typed in the Debug Console (x = 5) sets the value, exactly as setting it in the Variables pane does. Never for a watch or a hover."
+              },
+              "enableWriteMemory": {
+                "type": "boolean",
+                "default": true,
+                "description": "Offer writing memory (inside a primitive value this stop has shown). Off: the capability is withdrawn and a write is refused."
               },
               "pipeTransport": {
                 "type": "object",
@@ -336,6 +392,23 @@
                 "minimum": 1,
                 "description": "How long one such call may run before it is aborted, in milliseconds."
               },
+              "funcEvalCallBudget": {
+                "type": "integer",
+                "default": 64,
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "How many calls one request (an evaluation, an expansion) makes in the program; past it, what still needs a call is offered by name."
+              },
+              "funcEvalMakeExceptions": {
+                "type": "boolean",
+                "default": true,
+                "description": "Where a call into the program is allowed, make an exception object in the program for a throw the debugger's interpreter ran alone, so the answer can be expanded. Off: nothing is ever made for one, and the throw has no object."
+              },
+              "funcEvalBoxStructCopies": {
+                "type": "boolean",
+                "default": true,
+                "description": "Box a copy of a struct in the program to pass it to a call that takes it. Off: such a call is refused, and nothing is boxed."
+              },
               "sourceFileMap": {
                 "type": "object",
                 "additionalProperties": {
@@ -348,7 +421,8 @@
                 "type": "object",
                 "default": {
                   "exceptions": true,
-                  "moduleLoad": false
+                  "moduleLoad": false,
+                  "failedBreakpointConditions": false
                 },
                 "properties": {
                   "exceptions": {
@@ -360,6 +434,11 @@
                     "type": "boolean",
                     "default": false,
                     "description": "A console line for every module loaded."
+                  },
+                  "failedBreakpointConditions": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "A console line, as vsdbg writes one, when a breakpoint's condition fails to execute (the breakpoint says it either way)."
                   }
                 },
                 "additionalProperties": false,
@@ -411,6 +490,39 @@
                 "type": "boolean",
                 "default": false,
                 "description": "Debug the .NET processes the program starts, each in a child session (Linux)."
+              },
+              "showCompilerGeneratedMembers": {
+                "type": "boolean",
+                "default": false,
+                "description": "List the fields the compiler named for itself (an iterator's <>1__state, a hoisted <i>5__1, a closure's CS$<>8__locals1) when a value is expanded, under their own names. Hidden by default, as netcoredbg hides them."
+              },
+              "throwTypeFormat": {
+                "type": "string",
+                "enum": [
+                  "declaredAndThrown",
+                  "thrown"
+                ],
+                "default": "declaredAndThrown",
+                "enumDescriptions": [
+                  "Visual Studio's: the expression's declared type, then the exception's, int {System.DivideByZeroException}.",
+                  "The exception's type alone: System.DivideByZeroException."
+                ],
+                "description": "How the type of a value whose evaluation threw is written."
+              },
+              "enableSetElementWrites": {
+                "type": "boolean",
+                "default": true,
+                "description": "Allow setting an element of a SortedSet<T> or HashSet<T> through its view (the write does not re-sort or re-hash it). Off: refused, as an immutable set's elements are."
+              },
+              "enableDebugConsoleAssignment": {
+                "type": "boolean",
+                "default": false,
+                "description": "An assignment typed in the Debug Console (x = 5) sets the value, exactly as setting it in the Variables pane does. Never for a watch or a hover."
+              },
+              "enableWriteMemory": {
+                "type": "boolean",
+                "default": true,
+                "description": "Offer writing memory (inside a primitive value this stop has shown). Off: the capability is withdrawn and a write is refused."
               },
               "pipeTransport": {
                 "type": "object",

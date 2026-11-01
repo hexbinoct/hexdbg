@@ -8,7 +8,8 @@
 //!
 //! ```text
 //! watcher thread, every POLL:  the debuggee's process tree (`/proc/<pid>/task/*/children`)
-//!   a new descendant  -> RegisterForRuntimeStartup(pid)   (dbgshim; nothing attaches)
+//!   a new descendant  -> RegisterForRuntimeStartup3(pid)  (dbgshim; nothing attaches, and no
+//!                         ICorDebug is made: its library provider refuses mscordbi)
 //!   its runtime starts -> the callback: DebugEvent::ChildProcess, and the callback *blocks*
 //!                         -- the runtime waits in PAL_NotifyRuntimeStarted for it to return,
 //!                         after its debugger transport is up and before any managed code
@@ -177,12 +178,20 @@ impl Hold {
 
 /// dbgshim's startup callback for a child: announce it and hold its runtime until released.
 /// `parameter` is an `Arc<Hold>`'s pointer the watcher keeps alive until the registration is
-/// gone. `cordb` is the ICorDebug dbgshim made for the child; it is not used here (the
-/// child's debugger makes its own), and dbgshim releases its reference after the call. A
-/// failed `hr` (dbgshim could not make that ICorDebug) still answered the runtime's
-/// announcement, so a child still alive is announced all the same: its own debugger makes
-/// its own ICorDebug, and an abandoned one is let go.
-unsafe extern "system" fn child_runtime_started(_cordb: *mut c_void, parameter: *mut c_void, hr: Hresult) {
+/// gone.
+///
+/// No ICorDebug is made for the child here: the registration's library provider refuses
+/// mscordbi (`DbgShim::register_for_runtime_announcement`), so `cordb` is null and `hr`
+/// failed on every announcement -- the child's own debugger makes its own ICorDebug, and an
+/// abandoned one is let go through a session of its own. With no provider, dbgshim
+/// `LoadLibrary`'d mscordbi here to make an ICorDebug this callback never used, at a moment
+/// the child chose; mscordbi's `DllMain` attach, run again on every `LoadLibrary`, replaced
+/// the transport target a session starting in this process was reading, and that session's
+/// attach failed `CORDBG_E_TIMEOUT` (`launch.rs`, `StartGate`; measured 2026-10-31,
+/// linux-x64, `tests/children.rs` `a_childs_announcement_inside_a_starting_session_does_not_break_it`).
+/// A failed `hr` answered the runtime's announcement all the same, so a child still alive
+/// is announced; one gone is not (dbgshim's error path for a process that went away).
+unsafe extern "system" fn child_runtime_started(cordb: *mut c_void, parameter: *mut c_void, hr: Hresult) {
     let raw = parameter as *const Hold;
     Arc::increment_strong_count(raw);
     let hold = Arc::from_raw(raw);
@@ -197,7 +206,7 @@ unsafe extern "system" fn child_runtime_started(_cordb: *mut c_void, parameter: 
         *phase = Phase::Held;
         hold.announced.store(true, Ordering::SeqCst);
     }
-    crate::session::trace(|| format!("children: {} announced its runtime's startup; held", hold.pid));
+    crate::session::trace(|| format!("children: {} announced its runtime's startup (hr 0x{:08X}, ICorDebug {}); held", hold.pid, hr as u32, if cordb.is_null() { "none" } else { "made" }));
     let child = ChildProcess { pid: hold.pid, command_line: command_line(hold.pid), at_startup: true, hold: Some(hold.clone()) };
     let _ = hold.events.lock().unwrap().send(DebugEvent::ChildProcess(child));
     let mut phase = hold.phase.lock().unwrap();
@@ -219,7 +228,8 @@ unsafe extern "system" fn child_runtime_started(_cordb: *mut c_void, parameter: 
 /// never announced (`ChildProcess::abandon`). Through a session of its own, on its own
 /// thread: the callback that calls this returns first, so the runtime can answer the attach.
 /// Its controller thread stays, idle, for the rest of the process: one per abandoned child.
-fn let_go(pid: u32) -> Option<std::thread::JoinHandle<()>> {
+/// Also how a failed attach to a process paused at startup lets it go (`launch.rs`, `Undo`).
+pub(crate) fn let_go(pid: u32) -> Option<std::thread::JoinHandle<()>> {
     std::thread::Builder::new().name("hexdbg-child-let-go".into()).spawn(move || {
         use crate::session::{Engine, Request};
         let Ok((engine, events)) = Engine::start() else { return };
@@ -318,9 +328,11 @@ fn run(root: u32, shim: DbgShim, events: Sender<DebugEvent>, stop: Arc<AtomicBoo
                 let _ = events.send(DebugEvent::ChildProcess(ChildProcess { pid, command_line: command_line(pid), at_startup: false, hold: None }));
                 continue;
             }
-            let registration = unsafe { shim.register_for_runtime_startup(pid, child_runtime_started, Arc::as_ptr(&hold) as *mut c_void) };
+            // Announced with no ICorDebug made for it, so dbgshim never loads mscordbi on this
+            // registration's account ([`child_runtime_started`]).
+            let registration = unsafe { shim.register_for_runtime_announcement(pid, child_runtime_started, Arc::as_ptr(&hold) as *mut c_void) };
             if let Err(e) = &registration {
-                crate::session::trace(|| format!("children: RegisterForRuntimeStartup({pid}) failed: {e}"));
+                crate::session::trace(|| format!("children: RegisterForRuntimeStartup3({pid}) failed: {e}"));
             }
             tracked.insert(pid, Tracked { hold, registration: registration.ok(), runtime_seen: None, runtime_looked: None, given: false });
         }
