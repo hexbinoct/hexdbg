@@ -1745,6 +1745,57 @@ fn is_address_less_than_orders_two_elements_of_one_array_by_index() {
     assert!(arena.call_outs.is_empty());
 }
 
+/// `Vector.IsHardwareAccelerated` (the user's request of 2026-11-01): asked by the runtime's
+/// own code it is `false`, the JIT's answer under `DOTNET_EnableHWIntrinsic=0`, so the
+/// framework takes its scalar branch and nothing is offered to the program. Asked by code
+/// that is not the runtime's, or by the expression itself, it is the program's answer, made
+/// as every self-calling placeholder is.
+#[test]
+fn is_hardware_accelerated_is_false_only_for_the_runtime_s_own_code() {
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A00_00F5), Resolved::Method(MethodId(6)));
+    let mut getter = body(vec![0x14, 0x7A], 0);
+    getter.placeholder = Some("the IL body of 'Vector.get_IsHardwareAccelerated' is a placeholder".to_string());
+    arena.define(MethodId(6), getter.clone());
+    arena.jit_intrinsics.insert(MethodId(6), JitIntrinsic::NotHardwareAccelerated);
+    // call get_IsHardwareAccelerated; ret
+    let mut il = Vec::new();
+    tok(&mut il, &[0x28], 0x0A00_00F5);
+    il.push(0x2A);
+
+    // The caller (method 1, `run`'s entry) is the runtime's own: false, nothing made.
+    arena.runtime_methods.insert(MethodId(1));
+    assert_eq!(run(&mut arena, body(il.clone(), 0), vec![]), Ok(Some(Value::I32(0))));
+    assert!(arena.placeholder_calls.is_empty());
+
+    // The same call from code that is not: the program answers.
+    arena.runtime_methods.clear();
+    arena.placeholder_results.push(Made::Returned(Some(Value::I32(1))));
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(1))));
+    assert_eq!(arena.placeholder_calls.len(), 1);
+
+    // Asked directly, with no caller at all -- even with every method marked the runtime's.
+    arena.runtime_methods.insert(MethodId(1));
+    arena.placeholder_results.push(Made::Returned(Some(Value::I32(1))));
+    assert_eq!(run(&mut arena, getter, vec![]), Ok(Some(Value::I32(1))));
+    assert_eq!(arena.placeholder_calls.len(), 2);
+
+    // CoreLib's own shape, `get => IsHardwareAccelerated;`, asked straight from the
+    // expression: the getter is its own caller, and the runtime's code, and still not the
+    // asker -- found live (it answered `false` where the program says `true`).
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A00_00F6), Resolved::Method(MethodId(1)));
+    arena.jit_intrinsics.insert(MethodId(1), JitIntrinsic::NotHardwareAccelerated);
+    arena.runtime_methods.insert(MethodId(1));
+    arena.placeholder_results.push(Made::Returned(Some(Value::I32(1))));
+    let mut calls_itself = Vec::new();
+    tok(&mut calls_itself, &[0x28], 0x0A00_00F6);
+    calls_itself.push(0x2A);
+    assert_eq!(run(&mut arena, body(calls_itself, 0), vec![]), Ok(Some(Value::I32(1))));
+    assert_eq!(arena.placeholder_calls.len(), 1);
+    assert!(arena.call_outs.is_empty());
+}
+
 // ---------------------------------------------------- delegates interpreted code makes
 //
 // `ldftn`/`ldvirtftn` and `newobj` of a delegate type (2026-10-31): the delegate is made in the

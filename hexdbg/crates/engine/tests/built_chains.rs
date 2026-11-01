@@ -380,6 +380,27 @@ fn a_delegate_interpreted_code_makes_is_invoked_in_the_interpreter() {
     }
 }
 
+/// `Vector.IsHardwareAccelerated` asked by the runtime's own code is `false` (the user's
+/// request of 2026-11-01): `Enumerable.FillIncrementing`, which every `OrderBy(..)` reaches,
+/// takes its vector branch from `Vector<int>.Count` elements -- 4 on arm64, 8 on x64 with
+/// AVX2 -- and that branch is made of placeholders (`Vector<T>.Indices`, `Unsafe.SkipInit`).
+/// So `nums` (five) answered on linux-x64 and was refused on the Mac (the sorting rows of the
+/// two tests above are this test on arm64). The scalar branch is the framework's own IL, the one
+/// it runs under `DOTNET_EnableHWIntrinsic=0` (measured on the Mac, 2026-11-01: the same
+/// answers either way). **On x64 nothing here reaches the vector branch**: the corpus has no
+/// program list of eight, and the spellings that make one (`new[] {..ten..}`,
+/// `nums.Concat(nums)`) stop first at `RuntimeHelpers.GetMethodTable` on the object the
+/// evaluation built -- `cil`'s `is_hardware_accelerated_is_false_only_for_the_runtime_s_own_code`
+/// is the platform-free check. Asked in the expression itself the question is the program's,
+/// and the program's answer stands: `true` on both arm64 and x64.
+#[test]
+fn the_user_s_hardware_question_is_the_program_s() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(mode, &[("System.Numerics.Vector.IsHardwareAccelerated", "true", "bool")]);
+    }
+}
+
 /// A lambda the expression wrote whose body throws is answered as a throw (2026-10-26,
 /// `EVALUATOR.md` section 8 question 4): the body's `DivideByZeroException` is raised where
 /// the delegate was invoked (`cil::Memory::delegate_threw`, the lifted branch's mechanism),

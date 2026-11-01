@@ -1846,6 +1846,31 @@ netcoredbg#239.
    every sort after `OrderBy(..)` reaches in `EnumerableSorter.ComputeMap`. What it bought:
    "Built 2026-10-31, second round", after question (d) in the LINQ intermediates entry.
 
+   **Asked for by the user 2026-11-01 ("can't we fix it"), on the Mac: `Vector.IsHardwareAccelerated`
+   and `Vector64/128/256/512.IsHardwareAccelerated` answer `false` when the runtime's own code
+   asks** (`JitIntrinsic::NotHardwareAccelerated`). Found because the Mac refused what linux-x64
+   answered: `FillIncrementing` -- the `IsAddressLessThan` loop above -- takes a vector branch
+   first when the list has `Vector<int>.Count` elements, 4 on arm64 and 8 on x64 with AVX2, and
+   that branch is made of placeholders (`Vector<T>.Indices` reaches `Unsafe.SkipInit`, then
+   `StoreUnsafe` and `As<TFrom, TTo>`). The corpus's `nums` has five, so every `OrderBy(..)`
+   aggregate answered on x64 and was refused on arm64 -- and from the source, any list of eight
+   would be refused on x64 too. **The argument:** each getter's IL calls itself and the JIT
+   answers it; the JIT answers `false` under `DOTNET_EnableHWIntrinsic=0`, a supported runtime
+   configuration, so the framework's every vector branch has a scalar branch written to give the
+   same answer, and the interpreter takes that one -- the program's own IL, not a reimplemented
+   intrinsic (measured on the Mac: a 10-element sort's `Max`, `ElementAt(2)` and `Sum` are the
+   same with and without it). Admitting `SkipInit` instead would only have moved the wall to the
+   next placeholder in the branch. **Scoped to the runtime's own code** (`Memory::runtime_code`:
+   a module beside `System.Private.CoreLib` that is not the user's): asked by the user's
+   expression or the user's method the value is observable, and there the program's answer
+   stands, `true`, as before. The getter is its own caller (`get => IsHardwareAccelerated;`), so
+   the asker is the nearest frame that is not the getter -- a live test found the first version
+   answering `false` to `Vector.IsHardwareAccelerated` typed in the REPL. The `Isa.IsSupported`
+   family (`Sse2`, `AdvSimd`, ...) is **not** answered: an ISA branch can end in
+   `PlatformNotSupportedException` where a scalar one does not, which would be a wrong answer,
+   not a refusal. Not reached live on x64: the corpus has no program list of eight, and a list
+   the expression builds stops first at `GetMethodTable` (`cil` tests the mechanism).
+
    **And `Environment.CurrentManagedThreadId` (same day, same decision-maker): admitted as a
    named read of debuggee state, not as an intrinsic.** It is program state, so
    `eval::intrinsic`'s rule excludes it and still does; `call_out` answers this one FCall by

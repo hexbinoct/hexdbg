@@ -38,6 +38,8 @@ pub struct Arena {
     pub array_data: HashMap<FieldId, Vec<Value>>,
     /// Which methods stand for the admitted JIT placeholders, for `jit_intrinsic`.
     pub jit_intrinsics: HashMap<MethodId, JitIntrinsic>,
+    /// Which methods count as the runtime's own code, for `runtime_code`.
+    pub runtime_methods: std::collections::HashSet<MethodId>,
     /// Boxed values by reference, for `unbox.any`.
     boxed: HashMap<Ref, Value>,
     /// `Nullable<T>` -> `T`, for the one boxing whose answer depends on the value.
@@ -348,6 +350,10 @@ impl Memory for Arena {
 
     fn jit_intrinsic(&mut self, method: MethodId) -> Result<Option<JitIntrinsic>, ArenaError> {
         Ok(self.jit_intrinsics.get(&method).copied())
+    }
+
+    fn runtime_code(&mut self, method: MethodId) -> Result<bool, ArenaError> {
+        Ok(self.runtime_methods.contains(&method))
     }
 
     /// The arena's string length field is whichever `FieldId` a test declares.

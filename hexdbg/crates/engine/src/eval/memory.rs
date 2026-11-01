@@ -1413,8 +1413,35 @@ impl Memory for DebuggeeMemory<'_> {
             (Some("System.Runtime.CompilerServices.Unsafe"), "Add", 1, Some(2)) => Some(JitIntrinsic::AddElements),
             (Some("System.Runtime.CompilerServices.Unsafe"), "IsAddressLessThan", 1, Some(2)) => Some(JitIntrinsic::AddressLessThan),
             (Some("System.Runtime.InteropServices.MemoryMarshal"), "GetArrayDataReference", 1, Some(1)) => Some(JitIntrinsic::ArrayDataReference),
+            (
+                Some(
+                    "System.Numerics.Vector"
+                    | "System.Runtime.Intrinsics.Vector64"
+                    | "System.Runtime.Intrinsics.Vector128"
+                    | "System.Runtime.Intrinsics.Vector256"
+                    | "System.Runtime.Intrinsics.Vector512",
+                ),
+                "get_IsHardwareAccelerated",
+                0,
+                Some(0),
+            ) => Some(JitIntrinsic::NotHardwareAccelerated),
             _ => None,
         })
+    }
+
+    /// The runtime's own code, for `IsHardwareAccelerated` (`cil::JitIntrinsic::
+    /// NotHardwareAccelerated`): a module loaded from the directory `System.Private.CoreLib`
+    /// was, that is not the user's code. The shared framework's directory for a framework-
+    /// dependent app; for a self-contained one the app's own directory, where the second test
+    /// keeps the app's assemblies (symbols beside them) out. A package's assembly is neither.
+    fn runtime_code(&mut self, method: MethodId) -> R<bool> {
+        let (module, _) = self.method_module(method)?;
+        if module.is_user_code() {
+            return Ok(false);
+        }
+        let directory = |path: &str| std::path::Path::new(path).parent().map(std::path::Path::to_path_buf);
+        let corelib = self.modules.iter().find(|(_, m)| m.name.eq_ignore_ascii_case("System.Private.CoreLib.dll")).and_then(|(_, m)| directory(&m.path));
+        Ok(corelib.is_some() && corelib == directory(&module.path))
     }
 
     /// A method with no IL body: an internal call, an FCall, a P/Invoke. Refused, as it

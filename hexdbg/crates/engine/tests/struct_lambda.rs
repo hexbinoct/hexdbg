@@ -36,7 +36,9 @@ impl Stop {
                 program: dll.clone(),
                 args: vec![],
                 cwd: Some(dll.parent().unwrap().to_path_buf()),
-                env: vec![],
+                // `DateTime` answers in the debuggee's culture: the Linux boxes run invariant, the Mac its
+                // own (`02/01/2026 12:00:00\u{202f}AM`); the rows below are the invariant culture's.
+                env: vec![("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT".into(), "1".into())],
                 stop_at_entry: false,
                 just_my_code: true,
                 step_filtering: true,
@@ -207,7 +209,7 @@ fn an_operator_over_a_copy_nests_inside_logical_operators() {
 /// iterator the evaluation built as the value its delegate returns, and what the chain ends
 /// at is shown as a copy, read-only as every copy is (2026-10-26; refused by name until then).
 /// Each builds a `Select` iterator, so it answers under `onRequest` and `always`. .NET 10's
-/// answers (`DateTime` in the invariant culture the corpus runs under).
+/// answers (`DateTime` in the invariant culture the launch pins).
 #[test]
 fn a_lambda_answers_a_struct_as_the_copy_it_holds() {
     let table: &[(&str, &str, &str)] = &[
@@ -293,7 +295,7 @@ fn a_method_of_a_computed_primitive_runs_its_corelib_body() {
 /// refused and the program's `trips[0].Start` is what it was. Until then each row was refused
 /// "'t.Start' is a 'System.DateTime', and a lambda's body is evaluated only when it comes to a C#
 /// primitive". .NET 10's answers (the corpus's `tripsFirstStart`, `tripsLastStart`, and a
-/// scratch program, 10.0.13), `DateTime` in the invariant culture the corpus runs under.
+/// scratch program, 10.0.13), `DateTime` in the invariant culture the launch pins.
 #[test]
 fn a_lambda_answers_a_struct_the_program_holds_through_a_live_parameter() {
     let table: &[(&str, &str, &str)] = &[

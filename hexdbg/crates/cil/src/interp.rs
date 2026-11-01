@@ -2522,6 +2522,16 @@ impl Interpreter {
                     (ManagedPtr::BuiltElement { array: a, index: i }, ManagedPtr::BuiltElement { array: b, index: j }) if a == b => Some(Value::I32(i32::from(i < j))),
                     _ => None,
                 },
+                // The scalar branch, for the runtime's own code only (the user's request of
+                // 2026-11-01): asked by the user's expression or the user's method, the
+                // program's answer stands, made below as before. The asker is the nearest frame
+                // that is not the getter: its IL calls itself, so asked straight from the
+                // expression the getter is its own caller -- CoreLib's -- and that is not a
+                // question the framework asked.
+                (JitIntrinsic::NotHardwareAccelerated, []) => match self.frames.iter().rev().map(|frame| frame.method).find(|asker| *asker != method) {
+                    Some(asker) if has_caller && memory.runtime_code(asker).map_err(ExecError::Memory)? => Some(Value::I32(0)),
+                    _ => None,
+                },
                 _ => None,
             };
             if answer.is_some() {

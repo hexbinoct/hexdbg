@@ -103,6 +103,21 @@ pub enum JitIntrinsic {
     /// `Enumerable.FillIncrementing`'s `while (Unsafe.IsAddressLessThan(ref pos, ref end))`
     /// is the first one met, by every sort after `OrderBy(..)`.
     AddressLessThan,
+    /// `Vector.IsHardwareAccelerated` and `Vector64/128/256/512.IsHardwareAccelerated`
+    /// (asked for by the user 2026-11-01, "can't we fix it", `EVALUATOR.md` section 8):
+    /// answered **`false`, and only when the code asking is the runtime's own**
+    /// ([`Memory::runtime_code`]). Each getter's IL calls itself; the JIT answers it for the
+    /// hardware, and answers `false` under `DOTNET_EnableHWIntrinsic=0`, a supported
+    /// configuration -- so every accelerated branch in the shared framework has a scalar
+    /// branch that must give the same answer, and the interpreter takes that one: the
+    /// program's own IL, nothing reimplemented. The accelerated branches are made of
+    /// placeholders the interpreter refuses (`Vector<T>.Indices` reaches `Unsafe.SkipInit`).
+    /// Measured cause: `Enumerable.FillIncrementing`, which every `OrderBy(..)` reaches,
+    /// takes the vector branch when the list has `Vector<int>.Count` elements -- 4 on arm64,
+    /// 8 on x64 with AVX2 -- so a 5-element sort answered on linux-x64 and was refused on
+    /// the Mac. Asked from anywhere else (the user's expression, the user's method) it is
+    /// not answered here: there the value is observable, and the program's answer stands.
+    NotHardwareAccelerated,
 }
 
 /// What a call the implementation made for the interpreter ([`Memory::call_out`],
@@ -537,6 +552,14 @@ pub trait Memory {
     /// opened, which is exactly what these two must not see.
     fn jit_intrinsic(&mut self, _method: MethodId) -> Result<Option<JitIntrinsic>, Self::Error> {
         Ok(None)
+    }
+
+    /// Whether `method` belongs to the runtime's own assemblies (the shared framework), whose
+    /// accelerated branches are written to answer as their scalar ones do
+    /// ([`JitIntrinsic::NotHardwareAccelerated`]). No by default: nothing is assumed of code
+    /// the implementation cannot place.
+    fn runtime_code(&mut self, _method: MethodId) -> Result<bool, Self::Error> {
+        Ok(false)
     }
 
     /// The fallback: a real func-eval. A method with no IL to interpret -- an internal
