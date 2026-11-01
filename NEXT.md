@@ -1,5 +1,73 @@
 # Resume here
 
+## Mac session, 2026-11-01 (osx-arm64) -- start here
+
+On `main` (the user's choice: committed straight to main). Item 2 of the cloud list below, done.
+
+**State on `6421f64`, the Mac:** `cargo test --release` **603 of 603** (601 + 2 new; the 9 Linux-gated
+tests do not run here); vscode-smoke **239/239** (before the fix, which does not touch the DAP
+surface); **whole suite 46 of 46** on the fixed engine; `test_diffing` all controls pass.
+`captures-osx-arm64.zip` re-packed from that run (46 scenarios, 2026-11-01); the 10-25 generation
+kept as `captures-osx-arm64-2026-10-25.zip`. `captures-linux-x64.zip` from the cloud verified (46,
+taken 2026-11-01) but it **predates `f49151a`**: re-dump linux-x64 before any crossdiff or prune
+(its `new int[] { 4, 6 }.Sum()` row is still the lazy offer the fix removed).
+
+**Found on the Mac and fixed (`f49151a`, the user: "can't we fix it"):** `OrderBy(..)` then any
+aggregate was refused on arm64 at `Unsafe.SkipInit`, answered on x64. `FillIncrementing` takes a
+vector branch from `Vector<int>.Count` elements -- 4 on arm64 (measured), 8 on x64 with AVX2 --
+and `nums` has five. Now `Vector*.IsHardwareAccelerated` asked by the **runtime's own code** is
+answered `false` (the JIT's answer under `DOTNET_EnableHWIntrinsic=0`; measured identical answers
+either way), so CoreLib takes its scalar IL; asked by the user it stays the program's `true`.
+EVALUATOR.md section 8 has the argument. Side effect, an improvement: `new int[] { 4, 6 }.Sum()`
+answers on a watch read under `onRequest` with no call into the program. **Not covered live on
+x64** (no corpus list of eight; the built-array spellings stop first at `GetMethodTable`).
+Also: `struct_lambda` pins invariant culture (it failed on the Mac's ICU culture).
+
+**Triaged (`6421f64`):** linq 8 (Mac-culture DateTime twins), members 1 (sharpdbg's dyld text),
+linq 2 (the newly answered `Sum()`), all `gap`, fingerprinted.
+
+**Jellyfin, the first real-application measurement** (`difftest/tools/bench_project.py`, written by
+an agent today; Jellyfin `a46fa4559d`, net10.0, Debug; hexdbg as of `f49151a`; results and every
+DAP message were kept in that session's scratchpad, not the repo). hexdbg had **no hang, crash,
+timeout or unverified breakpoint**, and stepped to the same lines as both oracles:
+
+| | hexdbg | netcoredbg | sharpdbg |
+|---|---:|---:|---:|
+| launch to first stop, ms | 694 | 707 | 856 |
+| step over + top frame, ms | 8.6-10.6 | 7.2 | 5.2 |
+| curl to controller stop, ms | 36 | 226 | 9 |
+| `stackTrace` full (85 frames), ms | 0.18 | 0.75 | 2.23 |
+| `variables` `this._appHost` (33), ms | 20 | 68 | 970 |
+| field/getter chain evaluate, ms | 0.5-0.7 | 34-40 | 33-34 |
+| evaluate needing a call in the program, ms | 116-133 | 36-45 | 33-36 |
+| adapter RSS peak, MB | 108 | 132 | 394 |
+
+**Next, in order:**
+1. **Inherited ASP.NET members are refused (the Jellyfin run's main finding, confirmed in its DAP
+   log):** `Request`, `HttpContext`, `ModelState`, `User`, ... -- every property of
+   `ControllerBase` -- in every mode and context: `The name 'Request' does not exist in the
+   current context`; `this.Request` says `does not contain a field named 'Request' (properties and
+   methods are not evaluated in Phase 1)`, an old path's sentence. Both oracles answer. Members
+   inherited across Jellyfin's own assemblies work, and the same members reached through a field
+   (`_controllerContext.HttpContext.Request.Path.Value`) work: the walk up to a base type in the
+   shared ASP.NET framework is the suspect. Every controller in every ASP.NET app hits this.
+2. `Request.Headers.Any()` refused as ambiguous between three **internal** EF Core
+   `EnumerableExtensions.Any` copies from namespaces the file does not import (C# considers only
+   imported, accessible extensions; both oracles answer `true`). `Headers.Where(h => ...)` on an
+   `IHeaderDictionary` fails inference (sharpdbg: 1).
+3. Speed on the real app: a call made in the program costs hexdbg ~3x the oracles (116-133 ms vs
+   35-45); a step ~8 ms vs 4-6. The corpus did not show either.
+4. The `Isa.IsSupported` family (`AdvSimd.Arm64.IsSupported` is what `Headers.Count`'s watch read
+   offers to call -- not something the user asked for). `f49151a` left it out on a worry about
+   `PlatformNotSupportedException` branches; but `EnableHWIntrinsic=0` turns those off too and the
+   framework must still work, so the same argument may cover them. The user's call, then measure.
+5. Disagreement not judged: `_appHost._allConcreteTypes.Length` with `_appHost` declared as an
+   interface -- hexdbg answers through the runtime type (1030), both oracles refuse (C# would).
+6. Oracle defects seen (sharpdbg: `TypeLoadException` on `HttpContext.Request.Headers.Count`; a
+   debuggee death after `ReadVirtual` 0x80131C49 in one of four sessions) -- upstream drafts.
+7. Then the cloud list below from item 3 (the three-platform prune needs linux-x64 re-dumped on
+   this commit and a current Windows archive).
+
 ## Cloud session, 2026-10-31 (linux-x64) -- start here
 
 Branch `ccr-6fc780fe-o4thdq`, off `main` at `c3edb16` (PR #4 merged). Coordinator plus agents in
