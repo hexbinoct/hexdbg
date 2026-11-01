@@ -232,6 +232,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "03ddda41397baafa": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).Last().result",
+      "right": "'{14/02/2026 12:00:00\\u202fAM}'",
+      "verdict": "gap"
+    },
     "04154239a0bc91b1": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify. Same class as the entries already recorded against asynciter.",
@@ -1190,6 +1198,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.OrderBy(n => n).Average().success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "151ba230d551587f": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).First().result",
+      "right": "'{01/06/2025 12:00:00\\u202fAM}'",
       "verdict": "gap"
     },
     "1579001633bb50b9": {
@@ -6144,6 +6160,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "6392efcf3ebad278": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
+      "right": "'02/01/2026 12:00:00\\u202fAM'",
+      "verdict": "gap"
+    },
     "639f52457c1596ca": {
       "left": "<absent>",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), rows appended 2026-10-31, second round (OrderBy(..) then a quick-select or a full sort, Where(..).Where(..), Select(..).Select(..), a combined predicate that throws, Where(..).ToList().Count). EVALUATOR.md section 8 question 10, func-eval's second slice: in this mode an implicit read -- an evaluate in context 'watch', how the harness asks every row -- never runs program code, so every one of these is OFFERED as a lazy node naming the call it needs made in the program: Environment.CurrentManagedThreadId, which every LINQ iterator's base constructor stores (success, an empty type, presentationHint.lazy). The REPL, or expanding the node, makes the call and the rest is interpreted (tests/built_chains.rs answers them under onRequest in the REPL). The mode's contract: expected.",
@@ -6382,6 +6406,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "69511bf15c9beee9": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).First().result",
+      "right": "'01/06/2025 12:00:00\\u202fAM'",
       "verdict": "gap"
     },
     "696c38310d970291": {
@@ -7742,6 +7774,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.spots.FindIndex(s => s.Price > 10).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "7f297e1f6b6fae67": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).Last().result",
+      "right": "'14/02/2026 12:00:00\\u202fAM'",
       "verdict": "gap"
     },
     "7f3e7e4c21c592fe": {
@@ -9392,6 +9432,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "9b28c7da76b96783": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start.AddDays(1)).First().result",
+      "right": "'{02/06/2025 12:00:00\\u202fAM}'",
+      "verdict": "gap"
+    },
     "9b3300c1ff3c6717": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-19, when the second slice's calls -- JIT placeholders, methods with no IL body -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest. Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here was not an offer), so the mode leaves it as it was. The onRequest pairing's note for the same row: Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -10808,6 +10856,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "b25921ea969a6d14": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
+      "right": "'{02/01/2026 12:00:00\\u202fAM}'",
+      "verdict": "gap"
+    },
     "b28cdeaa9e3776ae": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. Rows appended 2026-10-31 (second round: Unsafe.IsAddressLessThan admitted for two element pointers into one array, and delegates made by interpreted code over ldftn): OrderBy(..) then a quick-select (nums.OrderBy(n => -n).ElementAt(1), .Skip(1).First(), .Take(2).Sum(), OrderBy(n % 3).ThenBy(n).ElementAt(1), people.OrderBy(p => p.Age).ElementAt(1).Name), OrderBy(..) then a full sort (.Average(), .ToList()[1], people.OrderBy(p => p.Age).Sum(p => p.Age)), a combined predicate or selector (Where(..).Where(..).Count() / .Sum(), Select(..).Select(..).Sum(), and Where(..).Where(n => 10 / (n - 5) > 0).Count(), which throws), and Where(n => n > 3).ToList().Count. sharpdbg answers 7, 3, 4, 9, \"Ann\", 5, 3, 102, 3, 15, 55, DivideByZeroException ('error: Evaluation threw System.DivideByZeroException', failedEvaluation) and 3 -- each the .NET 10.0.13 runtime's value or throw, checked with a scratch program over the corpus values. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException 'Parameter not implemented!'). gap on netcoredbg.",
@@ -11734,6 +11790,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dates.FindIndex(d => d.Year == 2025).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "c198606290358821": {
+      "left": "<absent>",
+      "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start.AddDays(1)).First().result",
+      "right": "'02/06/2025 12:00:00\\u202fAM'",
       "verdict": "gap"
     },
     "c19c4309877c8004": {
@@ -13424,6 +13488,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "defbed93f1daad37": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): new int[] { 4, 6 }.Sum() is now ANSWERED on an implicit read, 10, int -- the runtime's, sharpdbg's and the always arm's (entries 2525326ef79f0b54, 1314d6e888655d7b). Until 2026-11-01 it was offered as a lazy node because Sum's span path asks Vector.IsHardwareAccelerated, a self-calling placeholder only a call made in the program answered (entry 8a0f6692924ff595, now stale). Since the user's request of 2026-11-01 (EVALUATOR.md section 8, JitIntrinsic::NotHardwareAccelerated) the runtime's own code asking it is answered false inside the interpreter, so CoreLib takes its scalar branch -- the IL it runs under DOTNET_EnableHWIntrinsic=0 -- and nothing is made in the program. netcoredbg cannot parse an omitted array size or a lambda. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.new int[] { 4, 6 }.Sum().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "df0348cb041eb074": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always): the seven answered, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for A LAMBDA BODY THROUGH A NULL and A LAMBDA ANSWERING A STRUCT THROUGH A LIVE PARAMETER (EVALUATOR.md section 8, 'Built 2026-10-26 ... a lambda through a null, and a struct through a live parameter'): roamers.FindIndex(p => p.Home.City == \"Lima\"), roamers.Select(p => p.Home.City).Last(), trips.Select(t => t.Next.Next).Last() and trips.ConvertAll(t => t.Next.Next).Count answered as the program's NullReferenceException, a typed throw raised where the delegate is invoked (cil::Memory::delegate_threw; failedEvaluation, type the exception's); trips.Select(t => t.Start).First() {06/01/2025 00:00:00}, .Last() {02/14/2026 00:00:00} and trips.Select(t => t.Start.AddDays(1)).First() {06/02/2025 00:00:00}, each a read-only copy of a struct the program holds (System.DateTime). Each is the .NET 10 runtime's, from the corpus's own locals (roamersIndexLima ... tripsFirstNextDay). Gap on netcoredbg.",
@@ -14886,6 +14958,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.nums.Min().message",
       "right": "\"'nums.Min()' is not evaluated: comparing a an object reference with a a type handle\"",
+      "verdict": "gap"
+    },
+    "f9176098490b282f": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest): new int[] { 4, 6 }.Sum() is now ANSWERED on an implicit read, 10, int -- the runtime's, sharpdbg's and the always arm's (entries 2525326ef79f0b54, 1314d6e888655d7b). Until 2026-11-01 it was offered as a lazy node because Sum's span path asks Vector.IsHardwareAccelerated, a self-calling placeholder only a call made in the program answered (entry 8a0f6692924ff595, now stale). Since the user's request of 2026-11-01 (EVALUATOR.md section 8, JitIntrinsic::NotHardwareAccelerated) the runtime's own code asking it is answered false inside the interpreter, so CoreLib takes its scalar branch -- the IL it runs under DOTNET_EnableHWIntrinsic=0 -- and nothing is made in the program. netcoredbg cannot parse an omitted array size or a lambda. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.new int[] { 4, 6 }.Sum().result",
+      "right": "'10'",
       "verdict": "gap"
     },
     "f918f866dbbd574e": {
