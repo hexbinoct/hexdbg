@@ -3187,7 +3187,12 @@ netcoredbg#239.
    import scopes are already read for type names; applying them here would make a file that
    does not import `System.Linq` lose LINQ in the debugger, as it does in C#. That is a
    change in what users can type, and is the user's to decide; it was not needed for any
-   answer found.
+   answer found. **Decided by the user 2026-11-01: yes, as C# does** (not built yet; NEXT.md's
+   handoff block). Roslyn's expression evaluator, which Visual Studio and vsdbg use for C#,
+   does the same: `CompilationContext.cs` (dotnet/roslyn, `src/ExpressionEvaluator/CSharp`,
+   MIT, read 2026-11-01) walks the frame's namespace chain and adds each scope's `using`s from
+   the method's PDB import records (`WithUsingNamespacesAndTypesBinder`), and with no import
+   records it binds against the containing namespaces alone.
 
    (4) **The stale read, a wrong answer.** With (1)-(3), `Request.Headers.Last().Key`
    answered **`null`** (the program's answer `"User-Agent"`) and
@@ -3234,7 +3239,23 @@ netcoredbg#239.
    `Skip(2).First().Key` `"User-Agent"`). *To answer them,* a replay would answer the
    remembered reads, holding each object read as a strong handle so a collection cannot move
    it, and stop answering at the first changed key -- the user's to decide (a handle a read is
-   the cost). *Tests:* `corpus/Extensions`
+   the cost). *What Visual Studio does* (the user asked, 2026-11-01; public sources only,
+   vsdbg is never decompiled): it compiles the expression to IL with Roslyn (Concord's
+   `IDkmClrExpressionCompiler.CompileExpression`) and runs it with an IL interpreter, making
+   calls in the program where it does not interpret. The `nse` specifier is documented as
+   "Evaluates the expression with 'No side effects'. If the expression can't be interpreted
+   and can only be resolved by an evaluation (such as a function call), you will see an
+   error instead" (Microsoft Learn, "Format specifiers in C#"). Its result flags include
+   `SideEffect`, `ILInterpreter` and `UnflushedSideEffects` (Roslyn's copy of
+   `DkmEvaluationResultFlags`), and a compiled expression marked `PotentialSideEffect` is
+   not evaluated "automatically ... without user interaction" (ConcordExtensibilitySamples
+   wiki, "CLR Expression Evaluators"): the Watch window's refresh icon. **Not in the public
+   record:** whether the interpreter steps into `Enumerable.Last` or makes it whole as one
+   call, and whether anything is re-run. A measurement settles what it answers (NEXT.md's
+   handoff block: `countdown.Last()` in Visual Studio). A third option follows from how a
+   debugger that makes calls works: on a stale read, make the frame that took the
+   *collection* whole in the program (`Enumerable.Last(headers)`). That answers `Last()`;
+   a lambda the expression wrote still cannot be passed in. *Tests:* `corpus/Extensions`
    (new, the engine's only) and `tests/extension_calls.rs`: LINQ over a dictionary, an
    accessible non-generic `Any` beside LINQ's, System.Reflection.Metadata loaded, and
    `Countdown`, a program-held enumerator that writes to itself (`Last()` would answer 0

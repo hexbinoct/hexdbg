@@ -1,5 +1,68 @@
 # Resume here
 
+## Handoff to the next cloud session (written on the Mac, 2026-11-01) -- start here
+
+`main` at `70d0353` + this note, pushed. The user commits straight to `main`. The Mac section
+below has the full state; this block is the to-do list, in order.
+
+1. **Build decision 2a(i), decided by the user 2026-11-01 ("yes, like C#"): extension methods
+   only from imported namespaces.** `binder.rs` `extension_candidates` scans every `[Extension]`
+   class in every module, now filtered by accessibility only. Add C#'s rule (§12.8.10.3): a
+   candidate's namespace must be the frame's namespace or one enclosing it, or imported by a
+   `using`/`global using` in force at the frame; a `using static` type's extensions count as
+   well. The PDB import scopes are already read for type names (`eval/mod.rs` `type_prefix`,
+   "the `using` directives in force at the frame (the PDB's import scopes, innermost first)"),
+   so reuse them. **Roslyn's expression evaluator does exactly this**, which means Visual
+   Studio and vsdbg do too (read 2026-11-01, MIT source):
+   `src/ExpressionEvaluator/CSharp/Source/ExpressionCompiler/CompilationContext.cs` walks the
+   frame's namespace chain and, for each, wraps the binder in
+   `WithUsingNamespacesAndTypesBinder.Create(imports.Usings, ..)` built from the method's
+   `ImportRecordGroups`. With no import records (no PDB info) it binds against the containing
+   namespaces only; follow that. Check first: the corpus's `using` lines and `ImplicitUsings`
+   (the suite will show any LINQ row a file no longer imports, and those would be `expected`:
+   C# refuses them too), and `corpus/Extensions`'s `Untyped` (the betterness test needs it in
+   scope). Record it in EVALUATOR.md's Jellyfin entry, where the "Not done" sentence is.
+2. **Decision 2a(ii) is still open: the user asked what Visual Studio does.** What the public
+   record shows is in EVALUATOR.md's Jellyfin entry, "What Visual Studio does" (2026-11-01; vsdbg
+   is never decompiled). In short: VS compiles the expression to IL with Roslyn, has an IL
+   interpreter (`, nse` restricts it to that), and otherwise **makes calls in the program**,
+   marking the result as a side effect so the Watch window does not re-run it by itself. The
+   record does not say whether VS's interpreter steps into `Enumerable.Last` or makes it whole,
+   nor whether it re-runs anything. **A measurement settles what it answers.** Ask the user to
+   run it in Visual Studio 2022 on Windows (as they measured type initializers on 2026-10-04)
+   or VS Code's C# extension: `corpus/Extensions` at `// BREAK: main`, Watch
+   `countdown.Last()` (one real call answers `1`, and a second evaluation then throws "Sequence
+   contains no elements" because the ticker is the program's own), then
+   `countdown.Last(), nse`. Then the options, the user to choose:
+   - (ii-a) as recorded: a replay answers its remembered reads, holding a strong handle per
+     object read and stopping at the first changed key.
+   - **(ii-b), recommended:** on a stale read, **make the frame that owns the enumerator whole
+     in the program**: `Enumerable.Last(headers)` as one call, which is what a debugger that
+     makes calls does. Its arguments are program values, so the escalation path can carry it.
+     It answers `Headers.Last().Key` as `"User-Agent"`. A lambda the expression wrote cannot
+     be passed into the program, so `Headers.Where(h => ..).Count()` stays refused. Check first
+     why the Jellyfin entry says "no outer frame is offered" (an outer frame that takes the
+     *advanced enumerator* would run against the advanced state; one that takes the
+     *collection* would not).
+   - (ii-c) keep refusing.
+3. **Speed on the real app** (Mac list item 3): a call made in the program costs ~3x the
+   oracles (116-133 ms vs 35-45), and a step costs ~8 ms vs 4-6. Part of it is the replay
+   itself (an expression with n calls runs n+1 times; EVALUATOR.md section 8, "replay, not
+   re-entry"). Measure with `difftest/tools/bench_project.py` on Jellyfin before and after.
+   A cloud box needs Jellyfin cloned (`a46fa4559d`) and built; the docstring of
+   `bench_project.py` has the command lines.
+4. Mac list items 4-6, unchanged: the `Isa.IsSupported` family (the user's call), the
+   `_allConcreteTypes` interface disagreement (C# refuses; hexdbg answers through the runtime
+   type), sharpdbg upstream drafts.
+5. **Platform archives**:
+   - `captures-osx-arm64.zip` is `a9f4a9f`'s. It was not re-packed on `70d0353`; the Mac
+     re-dumps it next time it has a session.
+   - `captures-linux-x64.zip` predates `f49151a`. Re-dump linux-x64 on the current `main`; the
+     user can also do this through Docker on their Windows laptop (x86-64).
+   - A current Windows archive is still needed.
+   - crossdiff pair order: osx before linux, win before osx. The three-platform prune needs all
+     three archives on one engine.
+
 ## Mac session, 2026-11-01 (osx-arm64) -- start here
 
 On `main` (the user's choice: committed straight to main). Item 2 of the cloud list below, done.
@@ -87,7 +150,8 @@ any walk past the first header that reads each one (`Headers.Where(..).Count()`)
    `EnumerableExtensions.Any` copies from namespaces the file does not import (C# considers only
    imported, accessible extensions; both oracles answer `true`). `Headers.Where(h => ...)` on an
    `IHeaderDictionary` fails inference (sharpdbg: 1).
-2a. **Two decisions for the user**, both written up in EVALUATOR.md's entry: (i) extension
+2a. **Two decisions for the user** -- (i) **decided 2026-11-01: yes, like C#**, to build; (ii)
+   researched, still open (both in the handoff block at the top). As first written, in EVALUATOR.md's entry: (i) extension
    methods only from **imported namespaces** (C#'s rule; the PDB's import scopes are already
    read) -- a file without `using System.Linq` would then lose LINQ in the debugger, as in C#;
    (ii) let a replay **answer** its remembered reads, holding each object read as a strong
