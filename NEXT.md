@@ -42,9 +42,17 @@ timeout or unverified breakpoint**, and stepped to the same lines as both oracle
 | evaluate needing a call in the program, ms | 116-133 | 36-45 | 33-36 |
 | adapter RSS peak, MB | 108 | 132 | 394 |
 
+**Done the same day (`a9f4a9f`): item 1 below, fixed** -- a property inherited from a base in
+another assembly (`find_on_type`, `GetBase`) and a bare property name in any frame
+(`implicit_this`); two wrong answers found on the way and fixed (`Code.ToString()` and, older,
+`Seven.ToString()` answered the bare value, the call dropped). `corpus/BaseTypes` and
+`inherited_members.rs`; `cargo test` **606 of 606**, whole suite **46 of 46** (one `threads` race
+row in the run before, `flaky`). Jellyfin re-measured on `a9f4a9f`, clean in both runs: the
+`ControllerBase` rows answer, and the table is now **COMPARISON.md "On a real application:
+Jellyfin"** (README points there). `captures-osx-arm64.zip` re-packed on `a9f4a9f`.
+
 **Next, in order:**
-1. **Inherited ASP.NET members are refused (the Jellyfin run's main finding, confirmed in its DAP
-   log):** `Request`, `HttpContext`, `ModelState`, `User`, ... -- every property of
+1. ~~**Inherited ASP.NET members are refused**~~ (fixed, above). The finding as it was: `Request`, `HttpContext`, `ModelState`, `User`, ... -- every property of
    `ControllerBase` -- in every mode and context: `The name 'Request' does not exist in the
    current context`; `this.Request` says `does not contain a field named 'Request' (properties and
    methods are not evaluated in Phase 1)`, an old path's sentence. Both oracles answer. Members

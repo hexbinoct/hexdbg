@@ -1,4 +1,4 @@
-# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured 2026-11-01)
+# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured and Jellyfin measured 2026-11-01)
 
 Measured, not recalled. Efficiency and the advertised protocol surface come from
 `difftest/tools/bench_adapters.py` (rerun it; the first launch on a cold machine is slower for
@@ -45,6 +45,66 @@ sharpdbg's memory grows with the hits, hexdbg's does not. The cold first launch 
 (hexdbg), 190 (netcoredbg), 2,402 (sharpdbg). netcoredbg refuses `text.Length` and
 `numbers.Length * 2 + 1` ("The name 'text.Length' does not exist in the current context").
 
+## On a real application: Jellyfin (2026-11-01)
+
+The numbers above are small corpus programs. This is the same three debuggers on
+[Jellyfin](https://github.com/jellyfin/jellyfin) (`a46fa4559d`, master of 2026-11-01): an
+ASP.NET Core media server with EF Core on SQLite, about 30 projects, 239 modules loaded by the
+time it serves, async throughout. Debug build, net10.0, on macOS arm64 (.NET 10.0.11); hexdbg at
+`a9f4a9f`, the oracles at the pins above. Measured by `difftest/tools/bench_project.py` (rerun it:
+`python3 difftest/tools/bench_project.py --jellyfin DIR --out-dir DIR`; its docstring says how):
+launch to a breakpoint in `Program.StartApp`, ten async step-overs there, startup under the
+debugger, breakpoints set in five cold files across five assemblies, then a `curl` to
+`/System/Info/Public` stopping in `SystemController.GetPublicSystemInfo`, 85 frames deep. Two runs,
+arm order reversed between them; the second shown (the first agreed within a few percent).
+
+| | hexdbg | netcoredbg | sharpdbg |
+|---|---:|---:|---:|
+| launch to first stop, ms | **692** | 710 | 877 |
+| step over + top frame in an async method, ms (median of 10) | 8.7 | 7.5 | **4.7** |
+| startup to serving, under the debugger, s | 5.2 | 5.2 | **4.4** |
+| `setBreakpoints` in 5 cold files, 5 assemblies, ms / verified | **1.0** / 5 of 5 | 1.1 / 5 of 5 | 2.6 / 5 of 5 |
+| request to the controller stop, ms | 43 | 233 | **11** |
+| `stackTrace`, full depth, ms (frames) | **0.18** (85) | 0.76 (65) | 2.23 (88) |
+| `stackTrace`, 20 levels, ms | **0.08** | 0.38 | 0.27 |
+| `threads`, ms (18 threads) | 0.96 | 1.06 | **0.19** |
+| `scopes` + Locals, ms | 0.36 | **0.31** | 0.40 |
+| expand the controller (`this`, 20 members), ms | **19** | 22 | 510 |
+| expand its application host (33 members), ms | **19** | 64 | 942 |
+| expand a 7-member service, ms | 1.9 | **0.6** | 42 |
+| evaluate a field/property chain (`_appHost.HttpPort`, `.ApplicationVersion.Major`, ...), ms | **0.56-0.70** | 33-36 | 33-35 |
+| `_controllerContext.HttpContext.Request.Path.Value`, ms | **7.0** | 42 | 35 |
+| an evaluate that runs code in the program (REPL): `Request.Path.Value`, ms | 49 | 38 | **34** |
+| ... `HttpContext.Request.Headers.Count`, ms | 115 | **42** | threw `TypeLoadException` |
+| ... a property that calls the OS (`FriendlyName`), ms | 116 | 34 | **33** |
+| adapter memory at the first stop / peak, MB | **41** / **109** | 57 / 131 | 89 / 400 |
+| `disconnect`, terminating the debuggee, ms | 74 | 48 | **32** |
+
+**Agreement.** All three stepped to the same ten lines, verified every breakpoint, and every value
+two of them answered was the same. No arm hung, crashed or timed out in either run. netcoredbg
+lists 65 frames to the others' 85-88 (it drops the async-builder frames); sharpdbg throws
+`TypeLoadException` on `HttpContext.Request.Headers.Count`, which the other two answer `3`.
+Under its default `funcEval: onRequest`, hexdbg's *watch* never runs code in the program: an
+expression that needs a call is offered as a lazy row naming the call, and the REPL (or expanding
+the row) makes it. That is the contract, and why the watch column is not in this table.
+
+**Found here, and fixed before these numbers were taken** (`a9f4a9f`): every property an ASP.NET
+controller inherits from `ControllerBase` -- `Request`, `HttpContext`, `ModelState`, `User` -- was
+refused, because the property search stopped at a base class in another assembly; and a bare
+property name was not looked up in a method's frame at all. Both now answer (`Request` renders
+through ASP.NET's own `[DebuggerDisplay]`, `GET http://.../System/Info/Public HTTP/1.1`).
+**Still refused where an oracle answers:** `Request.Headers.Any()` (hexdbg sees three internal
+EF Core `Any` extensions as ambiguous, where C# considers only imported ones; both oracles answer
+`true`) and `Request.Headers.Where(h => ...).Count()` (type inference through an interface;
+sharpdbg answers `1`, netcoredbg cannot parse a lambda).
+
+**What it says.** hexdbg is fastest wherever it can read or interpret instead of running code:
+stacks 4-12 times faster, object expansion up to 50 times faster than sharpdbg, a field or getter
+chain about 50 times faster than either oracle, and the least memory. It is **behind** where code
+has to run in the program -- an evaluate that makes a call costs it about three times the
+oracles' -- and on async stepping (8.7 ms a step against 4.7-7.5), neither of which the corpus
+showed. One application, one machine, a Debug build: read it as a first real-world data point.
+
 ## Protocol surface (what each advertises in `initialize`)
 
 hexdbg **29** capabilities (unchanged 2026-11-01), netcoredbg **10**, sharpdbg **8**. All three: conditional and function
@@ -80,17 +140,19 @@ unadvertised one is not offered even where the code may exist.
 **Ahead** on the protocol surface (three times the advertised capabilities), on presentation
 (display attributes and collection views without running code), on what an expression can say
 (lambdas, LINQ, patterns -- answered without side effects in the program), on control (set next
-statement, restart frame, step-in targets, instruction stepping), and on every efficiency row
-measured: a first stop in under half netcoredbg's time and a twelfth of sharpdbg's; round trips 1.4
+statement, restart frame, step-in targets, instruction stepping), and on every corpus efficiency
+row measured: a first stop in under half netcoredbg's time and a twelfth of sharpdbg's; round trips 1.4
 to 4.5 times faster than netcoredbg's and 1.7 to 38 times faster than sharpdbg's; under half netcoredbg's
 memory at the first stop and a tenth after 10,000 conditional hits, an eighth of sharpdbg's.
 
 **Behind** on hot reload (netcoredbg has it), on mixed native debugging and other protocols
-(netcoredbg), on maturity and real-world use (both), and on platform reach as tested: tonight's
-work ran on linux-x64 only. Within the evaluator, sharpdbg -- running the real compiler and
+(netcoredbg), on maturity and real-world use (both), and -- on Jellyfin, not on the corpus -- on
+evaluates that run code in the program (about three times the oracles' cost) and on async
+stepping. Platform reach as tested: linux-x64, macOS arm64 (since 2026-11-01) and Windows x64 (the
+difftest suite), not the efficiency table above, which is linux-x64. Within the evaluator, sharpdbg -- running the real compiler and
 the program's own code -- can answer some shapes hexdbg refuses (`ToList()` over a `Where`,
 `typeof`), at the price of running code in the program for each.
 
-**Not measured here:** large real-world applications (big stacks, many threads, many modules),
-attach to a long-running service, macOS and Windows, and agreement itself -- which is what
+**Not measured here:** real applications beyond Jellyfin (one, above), attach to a long-running
+service, the efficiency table on macOS and Windows, and agreement itself -- which is what
 `difftest` measures, scenario by scenario, and records in `difftest/README.md`.
