@@ -86,7 +86,18 @@ impl Thrown {
     /// runtime type whenever the two names differ, a nullable declared type included when the
     /// evaluation threw, and the declared type alone for a pointer. Where the declared type is
     /// not known, the exception's alone, as before.
+    ///
+    /// The session's `throwTypeFormat: "thrown"` (2026-11-01) writes the exception's type
+    /// alone wherever: [`Thrown::type_text_as`].
     pub fn type_text(&self, declared: Option<&str>) -> String {
+        self.type_text_as(crate::settings::preferences(|p| p.throw_type_format), declared)
+    }
+
+    /// [`Thrown::type_text`] in the format given.
+    pub fn type_text_as(&self, format: crate::settings::ThrowTypeFormat, declared: Option<&str>) -> String {
+        if format == crate::settings::ThrowTypeFormat::Thrown {
+            return self.type_name.clone();
+        }
         match declared {
             Some(declared) if !declared.is_empty() && declared != self.type_name && !declared.ends_with('*') => format!("{declared} {{{}}}", self.type_name),
             Some(declared) if !declared.is_empty() => declared.to_string(),
@@ -159,5 +170,16 @@ mod tests {
         assert_eq!(e.type_text(Some("int*")), "int*");
         assert_eq!(e.type_text(None), "System.Exception");
         assert_eq!(e.type_text(Some("")), "System.Exception");
+    }
+
+    /// `throwTypeFormat: "thrown"`: the exception's type alone, whatever is declared.
+    #[test]
+    fn the_thrown_format_is_the_exceptions_type_alone() {
+        use crate::settings::ThrowTypeFormat;
+        let e = thrown("System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::Thrown, Some("int")), "System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::Thrown, Some("int*")), "System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::Thrown, None), "System.DivideByZeroException");
+        assert_eq!(e.type_text_as(ThrowTypeFormat::DeclaredAndThrown, Some("int")), "int {System.DivideByZeroException}");
     }
 }

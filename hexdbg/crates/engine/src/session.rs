@@ -108,6 +108,12 @@ pub enum DebugEvent {
     /// vsdbg's `Exception thrown: 'T' in M.dll`, which the protocol layer writes to the
     /// console when the launch's `logging.exceptions` asks.
     ExceptionThrown { text: String },
+    /// A breakpoint's condition failed to execute, and the stop is taken: the sentence the
+    /// breakpoint says (its `Breakpoint` event, sent first), which is vsdbg's Debug Console
+    /// line (vscode-csharp#2683). The protocol layer writes it to the console when the
+    /// launch's `logging.failedBreakpointConditions` asks (2026-11-01; off by default,
+    /// decision (a)).
+    ConditionFailed { id: u32, text: String },
     /// A .NET process the debuggee started (`children.rs`), when the session was asked to
     /// watch for them (`Request::AutoAttachChildren`): caught at its runtime's startup and
     /// held there until [`crate::ChildProcess::release`], or found already running.
@@ -242,6 +248,11 @@ pub enum Request {
     /// starts (`children.rs`; DAP `autoAttachChildProcesses`). Sent before the `Launch` or
     /// `Attach` it applies to, as `SymbolSettings` is. Off by default.
     AutoAttachChildren(bool),
+    /// The preference settings (`settings::Preferences`): how compiler-generated fields, a
+    /// throw's type, the call budget and the writes that are a matter of policy go. Sent
+    /// before the `Launch` or `Attach` they apply to, as `SymbolSettings` is, and in force
+    /// from then on; the recorded answers when never sent.
+    Preferences(crate::settings::Preferences),
     /// `count` instructions from the `instruction_offset`th around `address + offset` (DAP
     /// `disassemble`, `disasm.rs`): the native code of the methods this stop can name,
     /// decoded, and an invalid row for every byte it cannot.
@@ -1819,7 +1830,9 @@ impl Controller {
                         // netcoredbg's answer, and vsdbg's: a condition that cannot be
                         // evaluated stops, and the breakpoint says why, rather than the run
                         // silently passing a breakpoint the user set.
-                        self.breakpoint_says(id, format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'."));
+                        let text = format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'.");
+                        self.breakpoint_says(id, text.clone());
+                        self.emit(DebugEvent::ConditionFailed { id, text });
                         stop_ids.push(id);
                         continue;
                     }
@@ -2115,6 +2128,10 @@ impl Controller {
             }
             Request::AutoAttachChildren(on) => {
                 self.watch_children = on;
+                Ok(Reply::Done)
+            }
+            Request::Preferences(preferences) => {
+                crate::settings::set_preferences(preferences);
                 Ok(Reply::Done)
             }
             Request::FuncEvalSettings => match &self.state {
@@ -3303,8 +3320,12 @@ const INIT_ROUNDS: usize = 4;
 /// `SerializationStackTraceString` about ten each (the `StackTrace` constructor, a
 /// `StringBuilder`, three `SR` resource properties, `ShowInStackTrace`, `ToString`) and
 /// `TargetSite`, `Source`, `Data` the rest -- in 357 ms on linux-x64; at 16 the last two rows
-/// stopped mid-way at whatever wall the budget left them on.
-const MAX_CALLS: usize = 64;
+/// stopped mid-way at whatever wall the budget left them on. 64 is the default of the
+/// session's `funcEvalCallBudget` (2026-11-01, question 7; `settings::DEFAULT_CALL_BUDGET`),
+/// which sets it from 1 to 1000.
+fn max_calls() -> usize {
+    crate::settings::preferences(|p| p.call_budget)
+}
 
 /// What an event that arrived during a func-eval meant to it.
 enum DuringEval {
@@ -3716,14 +3737,14 @@ impl Controller {
                 }
             }
             let Some(next) = next else { return (result, noted, calls) };
-            if made == MAX_CALLS {
+            if made >= max_calls() {
                 // Past the budget nothing is truncated silently: the read runs once more
                 // with the table offering what still needs a call, so every row (or the
                 // result) that waits is offered by name, and its expansion is a request of
                 // its own with a budget of its own (step 4: a listing can hold many values
                 // that each need one). A string or a box made for a call counts as one.
                 let named = next.named();
-                trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; {named} is not made, and what still needs a call is offered"));
+                trace(|| format!("FuncEval call budget ({}) spent; {named} is not made, and what still needs a call is offered", max_calls()));
                 next.release();
                 s.values.offer_calls = true;
                 funceval::stop_making_calls();

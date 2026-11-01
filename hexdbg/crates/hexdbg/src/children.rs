@@ -41,6 +41,14 @@ pub const INHERITED: &[&str] = &[
     "sourceFileMap",
     "logging",
     "autoAttachChildProcesses",
+    "showCompilerGeneratedMembers",
+    "throwTypeFormat",
+    "funcEvalMakeExceptions",
+    "funcEvalCallBudget",
+    "funcEvalBoxStructCopies",
+    "enableSetElementWrites",
+    "enableDebugConsoleAssignment",
+    "enableWriteMemory",
 ];
 
 /// The configuration key that carries the rendezvous from the parent's adapter to the

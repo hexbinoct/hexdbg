@@ -276,12 +276,12 @@ impl std::fmt::Debug for StructCopy {
 
 impl StructCopy {
     /// The fields its expansion lists: all but those the compiler named for itself
-    /// (`browsable::is_generated_name`), as a live struct's expansion leaves them out. An
+    /// (`browsable::hides_generated`), as a live struct's expansion leaves them out. An
     /// auto-property's backing field is already under its property's name here. The hidden
     /// ones stay in `fields`: a getter run against the copy, or a member read of it, still
     /// reaches them.
     pub fn shown_fields(&self) -> impl Iterator<Item = &(String, CopyField)> {
-        self.fields.iter().filter(|(name, _)| !browsable::is_generated_name(name))
+        self.fields.iter().filter(|(name, _)| !browsable::hides_generated(name))
     }
 
     /// How the copy is shown: its type in braces, as any struct with no presentation is.

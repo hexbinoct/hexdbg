@@ -305,6 +305,24 @@ pub fn string_literal(text: &str) -> Option<String> {
     }
 }
 
+/// A whole expression that is one simple assignment, `target = value`, as the target's text
+/// and the value's: what `enableDebugConsoleAssignment` (2026-11-01, question 9) routes from
+/// the Debug Console to `setExpression`'s path. `None` for anything else -- a compound
+/// assignment (`x += 1`), a chain (`a = b = 5`), an assignment inside a larger expression
+/// (`(x = 5) + 1`, a lambda's body), and text that does not parse -- which is evaluated as
+/// before.
+pub fn top_level_assignment(text: &str) -> Option<(String, String)> {
+    let parsed = parse(text);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else { return None };
+    let ExprKind::Assign { target, op: None, value } = &tree.kind else { return None };
+    if matches!(value.kind, ExprKind::Assign { .. }) {
+        return None;
+    }
+    let slice = |e: &Expr| text.get(e.span.start as usize..e.span.end as usize).map(|s| s.trim().to_string());
+    let (target, value) = (slice(target)?, slice(value)?);
+    (!target.is_empty() && !value.is_empty()).then_some((target, value))
+}
+
 /// `A.B.C` as its names, for an expression that is only identifiers and member accesses.
 fn dotted_names(expr: &Expr) -> Option<Vec<String>> {
     match &expr.kind {
@@ -2033,6 +2051,19 @@ mod tests {
 
     fn member(name: &str) -> Step {
         Step::Member(name.to_string())
+    }
+
+    /// What `enableDebugConsoleAssignment` routes to `setExpression`: one simple assignment,
+    /// split into its two sides as written; nothing else.
+    #[test]
+    fn a_top_level_simple_assignment_is_split_and_nothing_else_is() {
+        let split = |t: &str| top_level_assignment(t).map(|(a, b)| (a, b));
+        assert_eq!(split("x = 5"), Some(("x".into(), "5".into())));
+        assert_eq!(split("  obj.Name   =  \"a = b\" "), Some(("obj.Name".into(), "\"a = b\"".into())));
+        assert_eq!(split("numbers[1] = numbers[0] + 2"), Some(("numbers[1]".into(), "numbers[0] + 2".into())));
+        for other in ["x == 5", "x += 1", "a = b = 5", "(x = 5) + 1", "f(x = 5)", "n => n = 1", "x =", "x", "x = = 5"] {
+            assert_eq!(split(other), None, "{other}");
+        }
     }
 
     #[test]

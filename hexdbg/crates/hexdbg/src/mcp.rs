@@ -411,6 +411,9 @@ impl Session {
         let engine = Arc::new(engine);
         self.engine = Some(engine.clone());
         self.breakpoints.clear();
+        // The settings file's preferences, as a DAP session's with nothing in its
+        // configuration (CONFIGURATION.md, "The settings file").
+        engine.request(Request::Preferences(engine::Preferences::for_session(&Value::Null)?))?;
         engine.request(Request::Launch(cfg))?;
         engine.request(Request::ConfigurationDone)?;
         let mode = match engine.request(Request::FuncEvalSettings)? {
