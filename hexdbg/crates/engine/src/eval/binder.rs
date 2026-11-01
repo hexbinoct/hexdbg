@@ -692,8 +692,9 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
             }));
         }
         Root::Name { name, type_args } => {
-            // A display's scope: `Items.Count`, `Count.ToString()` are `this.Items...`.
-            if let Some(this) = super::implicit_this(name, frame, modules).filter(|_| type_args.is_empty()) {
+            // `Items.Count`, `Count.ToString()` are `this.Items...` where no local is named so:
+            // in a display's scope, and in any frame with a `this` (2026-11-01).
+            if let Some(this) = super::implicit_this(name, Some(&locals), frame, modules).filter(|_| type_args.is_empty()) {
                 let mut links = chain.links;
                 links.insert(0, Link::Member { name: name.clone(), type_args: Vec::new(), null_conditional: false });
                 return continue_chain(Carried::Live(this), links, None, source, frame, modules);
@@ -714,6 +715,23 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                     // (C# §12.8.7: member lookup is on the static type; 2026-10-25).
                     let declared = if type_args.is_empty() { name_declared_type(name, source, frame, modules) } else { None };
                     return continue_chain_typed(Carried::Live(read.value), declared, chain.links, origin, source, frame, modules, None);
+                }
+                // A computed value the name read -- a static property of the frame's class
+                // whose getter computes (`Seven`), a `using static` constant -- with links after
+                // it: carried on through them, as the member walk carries one, never taken for
+                // the whole answer. Until 2026-11-01 it went down the not-found path carrying
+                // the value and came back as the answer: `Seven.ToString()` answered 7 (int).
+                Err(Error::Synthetic { value, type_name }) if !chain.links.is_empty() => {
+                    let parsed = if type_name == "string" { super::string_literal(&value).map(CsValue::String) } else { super::parse_primitive(&value, &type_name) };
+                    return match parsed {
+                        Some(cs) => continue_chain(Carried::Computed(cs), chain.links, None, source, frame, modules),
+                        None => Err(Error::Unsupported(format!(
+                            "'{name}' is a computed '{type_name}', and what follows it is read only from a live value"
+                        ))),
+                    };
+                }
+                Err(Error::Copy(copy)) if !chain.links.is_empty() => {
+                    return continue_chain(Carried::Copy(copy), chain.links, None, source, frame, modules);
                 }
                 Err(not_found) => {
                     return through_type(&chain, name, type_args, None, not_found, source, frame, modules);

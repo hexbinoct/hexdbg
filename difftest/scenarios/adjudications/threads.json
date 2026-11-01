@@ -280,6 +280,14 @@
       "right": "'<No Name>'",
       "verdict": "gap"
     },
+    "f5bb93f32cdc2c63": {
+      "left": "'<No name>'",
+      "note": "The debuggee's thread count at both_waiting is not deterministic (the recorded race, entries 528a15354ed0fd81 and f9ccd37affd8989b): the runtime sometimes has one more unnamed managed thread alive, which shifts every name after it. This run (osx-arm64, 2026-11-01) both oracles listed an unnamed thread at index 1, so the row shows only their fallback-name spellings ('<No name>' against '<No Name>', the wording entry cce09c3d445fc8e7 records at index 0) -- a value pair the race had not produced before. flaky.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names[1]",
+      "right": "'<No Name>'",
+      "verdict": "flaky"
+    },
     "f9ccd37affd8989b": {
       "left": "'worker-named'",
       "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive, which shifts every name after it by one. This run pairs netcoredbg's 'worker-named' against sharpdbg's '<No Name>' -- a value combination the same race had not produced before, on top of the extra frameless runtime thread sharpdbg always lists (recorded separately as a gap on .stops[0].threads.names). Entries are value-keyed, so each combination the race produces arrives as its own row; that is the cost of fingerprinting and it is the right cost, because a real change in either arm's naming still shows up instead of hiding behind a rule. Same race as the entries already recorded against this path under other value pairs. Debugger-side behaviour is not what differs here, so flaky rather than gap.",

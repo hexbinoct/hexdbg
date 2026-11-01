@@ -76,6 +76,33 @@ fn find_on_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules, 
     }
 }
 
+/// The property a live type (or any base of it) declares under `name`, walking the runtime's
+/// own type chain (`ICorDebugType::GetBase`, [`values::hierarchy`]) with each level's own
+/// arguments -- so a base in another assembly (a TypeRef, which [`find_on_class`]'s metadata
+/// walk stops at) and a generic base (a TypeSpec) are searched like any other, as the field
+/// walk always searched them. Found 2026-11-01 on Jellyfin: every `ControllerBase` property
+/// (`Request`, `HttpContext`, `ModelState`) was refused inside a controller. Every lookup that
+/// has the receiver's type asks this; [`find_on_class`] stays for a class named without one (a
+/// static through a type name). `hierarchy` walks a class or a struct; a string or a
+/// primitive (`ELEMENT_TYPE_STRING`, `I4`, ...) is its class's, found as before -- the first
+/// version of this missed `String.Length` on a string a getter returned.
+fn find_on_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Option<Found> {
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).ok()?;
+    if et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE {
+        let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+        return find_on_class(&class, name, modules, &types::type_parameters(ty).ok()?);
+    }
+    for (t, _, module_idx, td) in values::hierarchy(ty, modules).ok()? {
+        let module = modules.get(module_idx)?;
+        let inst = types::type_parameters(&t).ok()?;
+        if let Some(found) = find_on_type_def(module, module_idx, td, name, &inst) {
+            return Some(found);
+        }
+    }
+    None
+}
+
 fn find_on_type_def(module: &Module, module_idx: usize, td: u32, name: &str, inst: &[ComPtr<ICorDebugType>]) -> Option<Found> {
     for pd in module.metadata.enum_properties(td).ok()? {
         let Ok(property) = module.metadata.property_props(pd) else { continue };
@@ -129,9 +156,7 @@ pub fn read_static_of_type(
     modules: &Modules,
     frame: Option<&ComPtr<ICorDebugFrame>>,
 ) -> Option<Result<ComPtr<ICorDebugValue>>> {
-    let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
-    let inst = types::type_parameters(ty).ok()?;
-    let found = find_on_class(&class, name, modules, &inst)?;
+    let found = find_on_type(ty, name, modules)?;
     if !found.is_static {
         return None;
     }
@@ -148,13 +173,12 @@ pub fn read_instance(
     let peeled = values::peel(value).ok()?;
     // An array's properties are `System.Array`'s (`Rank`, `LongLength`, `IsFixedSize`, ...):
     // the array type has no class of its own to ask (2026-10-25).
-    let (class, inst) = if super::memory::is_array(&peeled.ty) {
+    let found = if super::memory::is_array(&peeled.ty) {
         let array = super::binder::class_type_public(&peeled.ty, modules).ok()?;
-        (com_get!(array, GetClass => ICorDebugClass).ok()?, Vec::new())
+        find_on_class(&com_get!(array, GetClass => ICorDebugClass).ok()?, name, modules, &[])?
     } else {
-        (com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?, types::type_parameters(&peeled.ty).ok()?)
+        find_on_type(&peeled.ty, name, modules)?
     };
-    let found = find_on_class(&class, name, modules, &inst)?;
     if found.is_static {
         // A static property named through an instance is not C#, and the existing message
         // is better than pretending it worked.
@@ -197,9 +221,7 @@ pub fn read_row(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, f
 /// that finds one. A display's scope asks it to read a simple name as `this.Name`.
 pub fn has_instance_property(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> bool {
     let Ok(peeled) = values::peel(value) else { return false };
-    let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return false };
-    let Ok(inst) = types::type_parameters(&peeled.ty) else { return false };
-    find_on_class(&class, name, modules, &inst).is_some_and(|found| !found.is_static)
+    find_on_type(&peeled.ty, name, modules).is_some_and(|found| !found.is_static)
 }
 
 /// Interpret the getter and render what it left on the stack.
@@ -301,9 +323,7 @@ pub(crate) fn copy_member(copy: &values::StructCopy, name: &str, modules: &Modul
 
 /// The instance property `name` of a copy's type, found as [`read_instance`] finds one.
 fn copy_property(copy: &values::StructCopy, name: &str, modules: &Modules) -> Option<Found> {
-    let class = com_get!(copy.ty, GetClass => ICorDebugClass).ok()?;
-    let inst = types::type_parameters(&copy.ty).ok()?;
-    find_on_class(&class, name, modules, &inst).filter(|f| !f.is_static)
+    find_on_type(&copy.ty, name, modules).filter(|f| !f.is_static)
 }
 
 /// What an interpreted method answered: a value the program holds, or one this evaluation

@@ -3077,7 +3077,8 @@ netcoredbg#239.
 
    *Not done.* A member path that runs through a computed value (`{Full.Length}`) still
    abandons (the path walk is unchanged; it is not an expression by shape). A property a
-   generic base declares is not read by a simple name, as `this.Count` is not. A specifier
+   generic base declares is not read by a simple name, as `this.Count` is not (**both read
+   since 2026-11-01**, the entry below). A specifier
    after a space (`{GetDisplayType(), nq}`, a string the framework scan met) is not split
    off, so the fragment is not a path and does not parse: abandoned, as before.
 
@@ -3114,6 +3115,45 @@ netcoredbg#239.
    word for word and `onRequest` interprets what it can and offers the two that need a call,
    each expansion making it). Both integration tests fail with `expression_value` switched
    off (the fragment refused as before): `{FuncEval.Indexed}` where `first 4, last 6, b`.
+
+   **Built 2026-11-01 (osx-arm64), found on Jellyfin: a property inherited from a base in
+   another assembly, and a bare property name in any frame** (`getter.rs` `find_on_type`;
+   `eval/mod.rs` `implicit_this`, `resolve_bare_identifier`; `binder.rs` the name root).
+   The first real-application run (`difftest/tools/bench_project.py`) stopped in an ASP.NET
+   controller and every `ControllerBase` property -- `Request`, `HttpContext`, `ModelState`,
+   `User` -- was refused in every mode, where both oracles answer: bare, "The name 'Request'
+   does not exist in the current context"; through `this` or a local, "does not contain a
+   field named 'Request' (properties and methods are not evaluated in Phase 1)". *Two causes.*
+   (1) `find_on_class` walked the metadata's `extends` only while it named a TypeDef of the same
+   module; a base in another assembly is a TypeRef and a generic base a TypeSpec, and the walk
+   stopped at either (the field walk, `values::hierarchy`, follows `ICorDebugType::GetBase` and
+   never had the problem; `read_row` already fell back to it, which is why expanding the row
+   worked). Every lookup with the receiver's type now walks `find_on_type` -- `GetBase`, each
+   level's own arguments; a string or a primitive is its class's, as before (a first version
+   missed `String.Length` on a getter's string). (2) In a frame, a simple name was looked up
+   as a local, a field of `this`, a static -- **never as an instance property of `this`**, not
+   even one the class declares itself ("'Code' is not evaluated: it is a property or method,
+   and those are Phase 3"); only a display's scope had `implicit_this`. Now any frame with a
+   `this` has it, after C#'s first step (a local -- pattern variables and the debugger's
+   pseudo-locals included -- wins): the name is walked as `this.Name`, so a computed answer
+   carries on through the links after it. *A wrong answer on the way, fixed before it
+   landed:* reading the bare property inside `resolve_bare_identifier` returned the getter's
+   computed `int` as the whole answer -- `Code.ToString()` answered `7` (int) and
+   `HResult.ToString().Length` `-2146233079`, the call dropped, the class the 2026-10-24
+   `after_computed` fix recorded. `resolve_bare_identifier` keeps the read only for an operand
+   (`HResult + 1`), which no chain reaches. **And the static route, measured: the same wrong
+   answer, older** -- a bare computed static of the frame's class followed by a *call*
+   (`Seven.ToString()`, `Seven => 3 + 4`) answered `7` (int): the 2026-10-24 fix carried a
+   *member* after it (`Computed.Length`), but the binder's name root sent the computed value
+   down the not-found path, which returned it as the answer. The binder now carries it on
+   (`Carried::Computed`, a struct copy as `Carried::Copy`) or refuses by name when it cannot;
+   `Seven.ToString()` answers `"7"`, `Seven.ToString().Length` 1. *Tests:* `corpus/BaseTypes` (new, the engine's
+   only: `Failure : InvalidOperationException`, a TypeRef through System.Runtime; `Names :
+   List<string>`, a TypeSpec) and `tests/inherited_members.rs`, three tests under `never`,
+   `onRequest` and `always`, watch and REPL, every value the program's own; each failed before
+   with Jellyfin's sentences word for word, and the `Seven` rows with the dropped call. `cargo test` 603 -> **606**. *Not done:* an
+   inherited **static** property named bare from a derived class in another assembly
+   (`read_static` still walks `find_on_class`, having no type); not met.
 
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`

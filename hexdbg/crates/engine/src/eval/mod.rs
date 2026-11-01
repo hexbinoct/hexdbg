@@ -544,8 +544,9 @@ fn evaluate_chain_reporting(
             return answer.map(|value| (value, None));
         }
     }
-    // A display's scope: `Count` is `this.Count`, walked as that is.
-    if let Some(this) = implicit_this(&name, frame, modules) {
+    // `Count` that is no local and no field is `this.Count`, walked as that is: in a
+    // display's scope, and in any frame with a `this` (2026-11-01).
+    if let Some(this) = implicit_this(&name, locals.as_ref().ok().map(Vec::as_slice), frame, modules) {
         steps.insert(0, Step::Member(name));
         return walk_steps(this, steps, None, expr, frame, modules);
     }
@@ -1983,18 +1984,31 @@ fn type_static(chain: &[String], expr: &str, frame: &FrameInfo, modules: &Module
     Err(Error::Message(format!("'{type_name}' does not contain a definition for '{member}'")))
 }
 
-/// In a display's scope (`frames::TypeScope`), the value a simple name is implicitly read
-/// from: `Count`, where the type has an instance property of that name and no field, is
-/// `this.Count`, and is walked exactly as that spelling is (the getter found as
-/// `getter::read_instance` finds it). `None` everywhere else -- in every frame of a stack,
-/// and for a field, a static or a type name, which resolve in a display's scope as they do
-/// in a frame.
-pub(super) fn implicit_this(name: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugValue>> {
-    let scope = frame.scope.as_ref()?;
-    if values::member(&scope.this, name, modules, Some(&frame.frame)).is_ok() {
+/// The value a simple name is implicitly read from: `Count`, where `this` has an instance
+/// property of that name (declared or inherited) and no field, is `this.Count`, and is walked
+/// exactly as that spelling is (the getter found as `getter::read_instance` finds it) -- so a
+/// computed answer followed by more links (`Code.ToString()`) goes on through them. In a
+/// display's scope (`frames::TypeScope`), and since 2026-11-01 in every frame with a `this`,
+/// after C#'s first step: a local -- a pattern variable and the debugger's own pseudo-locals
+/// included, all in `locals` -- of that name wins. Until then a frame's bare property was
+/// refused ("it is a property or method, and those are Phase 3"), and an inherited one --
+/// `Request` inside an ASP.NET controller, found on Jellyfin -- said the name did not exist.
+/// `None` for a field, a static or a type name, which resolve as they always did.
+pub(super) fn implicit_this(name: &str, locals: Option<&[(String, ComPtr<ICorDebugValue>)]>, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugValue>> {
+    let this = match &frame.scope {
+        Some(scope) => scope.this.clone(),
+        None => {
+            let locals = locals?;
+            if name == "this" || locals.iter().any(|(n, _)| n == name) {
+                return None;
+            }
+            locals.iter().find(|(n, _)| n == "this").map(|(_, v)| v.clone())?
+        }
+    };
+    if values::member(&this, name, modules, Some(&frame.frame)).is_ok() {
         return None;
     }
-    getter::has_instance_property(&scope.this, name, modules).then(|| scope.this.clone())
+    getter::has_instance_property(&this, name, modules).then_some(this)
 }
 
 /// An identifier that is not a local: a member of `this` (an instance field, or a static
@@ -2004,6 +2018,14 @@ pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICor
     if let Some((_, this)) = locals.iter().find(|(n, _)| n == "this") {
         if let Ok(v) = values::member(this, name, modules, Some(&frame.frame)) {
             return Ok(Resolved { value: v, may_be_uninitialised: None });
+        }
+        // An instance property of `this`, declared or inherited, for a caller that wants the
+        // value alone (an operand: `HResult + 1`). A chain never gets here with one: the
+        // binder and the chain walk rewrite it as `this.Name` first (`implicit_this`), which
+        // is what carries a computed answer on through the links after it -- returned from
+        // here, an `Error::Synthetic` would be taken for the whole answer and drop them.
+        if let Some(read) = getter::read_instance(this, name, modules, Some(&frame.frame)) {
+            return read.map(|value| Resolved { value, may_be_uninitialised: None });
         }
     }
     if let Some(class) = frame.declaring_class() {
