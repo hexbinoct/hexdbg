@@ -1048,6 +1048,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "11113c27867c914f": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), row appended 2026-10-31 (second round): a combined predicate whose second lambda throws. LINQ's Utilities.CombinePredicates makes a closure delegate over the two lambdas (ldftn, then newobj Func<int, bool>), which the interpreter now makes in its own heap and invokes by interpreting the closure's method; at n = 5 the second lambda divides by zero, and the throw crosses the delegate boundary as the program's DivideByZeroException (EVALUATOR.md section 8 question 4): success, \"'...' threw an exception of type 'System.DivideByZeroException'\", failedEvaluation. The .NET 10.0.13 runtime throws DivideByZeroException there, and sharpdbg reports the same throw. netcoredbg cannot parse a lambda: gap on netcoredbg. Re-opened 2026-11-01 by the throw-type walk's inference (merged beside this row): Count() is typed int, so the throw's type reads Visual Studio's declared {thrown}, 'int {System.DivideByZeroException}' (the user's decision (b) of 2026-10-31); the cause and the verdict are unchanged.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 2).Where(n => 10 / (n - 5) > 0).Count().type",
+      "right": "'int {System.DivideByZeroException}'",
+      "verdict": "gap"
+    },
     "1113466d60e9a825": {
       "left": "False",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
@@ -3438,14 +3446,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.spots.Where(s => s.X > 3).Sum(s => s.Y).success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "3551aab76922f745": {
-      "left": "<absent>",
-      "note": "hexdbg-always/net10.0 (funcEval always), row appended 2026-10-31 (second round): a combined predicate whose second lambda throws. LINQ's Utilities.CombinePredicates makes a closure delegate over the two lambdas (ldftn, then newobj Func<int, bool>), which the interpreter now makes in its own heap and invokes by interpreting the closure's method; at n = 5 the second lambda divides by zero, and the throw crosses the delegate boundary as the program's DivideByZeroException (EVALUATOR.md section 8 question 4): success, \"'...' threw an exception of type 'System.DivideByZeroException'\", failedEvaluation. The .NET 10.0.13 runtime throws DivideByZeroException there, and sharpdbg reports the same throw. netcoredbg cannot parse a lambda: gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 2).Where(n => 10 / (n - 5) > 0).Count().type",
-      "right": "'System.DivideByZeroException'",
       "verdict": "gap"
     },
     "35a51ac4c0a44b18": {
