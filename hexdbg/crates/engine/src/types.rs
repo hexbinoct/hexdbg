@@ -460,6 +460,70 @@ pub(crate) fn compressed_at(data: &[u8], pos: &mut usize) -> Option<u32> {
     }
 }
 
+/// Steps `pos` past one type in a signature blob (II.23.2.12), reading nothing but its bytes:
+/// no metadata, nothing instantiated. `None` where the blob ends inside the type or a byte
+/// cannot start one.
+///
+/// For a caller after the *n*th type of a list -- a local's slot, a parameter -- that needs
+/// none of the types before it. Decoding those through `instantiate::type_from_sig` builds an
+/// `ICorDebugType` for each (`List<string>` is a class lookup in CoreLib and an instantiation
+/// over the debugger API), only to throw it away: for corpus Basics' `chain`, three locals in,
+/// that was most of the cost of typing its root (2026-11-01, `bench_adapters.py --hexdbg`).
+pub(crate) fn skip_type(data: &[u8], pos: &mut usize) -> Option<()> {
+    let et = u32::from(*data.get(*pos)?);
+    *pos += 1;
+    if keyword(et).is_some() {
+        return Some(());
+    }
+    match et {
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE | ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+            compressed_at(data, pos)?;
+        }
+        ELEMENT_TYPE_GENERICINST => {
+            data.get(*pos)?; // CLASS or VALUETYPE
+            *pos += 1;
+            compressed_at(data, pos)?;
+            for _ in 0..compressed_at(data, pos)? {
+                skip_type(data, pos)?;
+            }
+        }
+        ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_BYREF | ELEMENT_TYPE_PTR | ELEMENT_TYPE_PINNED => skip_type(data, pos)?,
+        ELEMENT_TYPE_ARRAY => {
+            skip_type(data, pos)?;
+            compressed_at(data, pos)?; // rank
+            for _ in 0..compressed_at(data, pos)? {
+                compressed_at(data, pos)?; // a size
+            }
+            for _ in 0..compressed_at(data, pos)? {
+                compressed_at(data, pos)?; // a lower bound
+            }
+        }
+        ELEMENT_TYPE_CMOD_REQD | ELEMENT_TYPE_CMOD_OPT => {
+            compressed_at(data, pos)?;
+            skip_type(data, pos)?;
+        }
+        // A method signature (II.23.2.1): calling convention, arity if generic, count, return
+        // type, parameters -- a vararg one with a SENTINEL before its optional part.
+        ELEMENT_TYPE_FNPTR => {
+            let conv = *data.get(*pos)?;
+            *pos += 1;
+            if conv & 0x10 != 0 {
+                compressed_at(data, pos)?;
+            }
+            let count = compressed_at(data, pos)?;
+            skip_type(data, pos)?;
+            for _ in 0..count {
+                if u32::from(*data.get(*pos)?) == ELEMENT_TYPE_SENTINEL {
+                    *pos += 1;
+                }
+                skip_type(data, pos)?;
+            }
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
 /// Whether a MethodDef signature's return type is `void`.
 pub fn returns_void(signature: &[u8]) -> bool {
     let Some(conv) = signature.first().copied() else { return false };
@@ -539,6 +603,41 @@ mod tests {
         // arguments. Reading it as one would take `T f<T>(int)` for a two-argument call.
         assert_eq!(method_arg_count(&[0x30, 0x01, 0x01, 0x1e, 0x08]), Some(2));
         assert_eq!(method_arg_count(&[]), None);
+    }
+
+    /// Each blob is one type and then a marker byte (0x7f, which no type starts with): the
+    /// skip must stop exactly on the marker. Hand-built from II.23.2.12, as above.
+    #[test]
+    fn a_type_is_skipped_to_its_last_byte_and_no_further() {
+        let skipped = |blob: &[u8]| {
+            let mut pos = 0;
+            skip_type(blob, &mut pos).map(|()| pos)
+        };
+        let cases: &[(&str, &[u8])] = &[
+            ("int", &[0x08, 0x7f]),
+            ("string", &[0x0e, 0x7f]),
+            ("a class by TypeRef 0x01000012 (coded 0x49)", &[0x12, 0x49, 0x7f]),
+            ("a class by a two-byte coded token", &[0x12, 0x81, 0x00, 0x7f]),
+            ("List<string>", &[0x15, 0x12, 0x49, 0x01, 0x0e, 0x7f]),
+            ("Dictionary<string, int>", &[0x15, 0x12, 0x4d, 0x02, 0x0e, 0x08, 0x7f]),
+            ("List<KeyValuePair<string, int[]>>", &[0x15, 0x12, 0x49, 0x01, 0x15, 0x11, 0x51, 0x02, 0x0e, 0x1d, 0x08, 0x7f]),
+            ("int[]", &[0x1d, 0x08, 0x7f]),
+            ("int[,] with sizes 2, 3 and lower bounds 0, 0", &[0x14, 0x08, 0x02, 0x02, 0x02, 0x03, 0x02, 0x00, 0x00, 0x7f]),
+            ("ref !0", &[0x10, 0x13, 0x00, 0x7f]),
+            ("!!1*", &[0x0f, 0x1e, 0x01, 0x7f]),
+            ("pinned byte&", &[0x45, 0x10, 0x05, 0x7f]),
+            ("modreq(IsVolatile) int", &[0x1f, 0x49, 0x08, 0x7f]),
+            ("delegate*<int, string, void>", &[0x1b, 0x00, 0x02, 0x01, 0x08, 0x0e, 0x7f]),
+            ("a vararg delegate*<void>(int, ..., long)", &[0x1b, 0x05, 0x02, 0x01, 0x08, 0x41, 0x0a, 0x7f]),
+        ];
+        for (what, blob) in cases {
+            assert_eq!(skipped(blob), Some(blob.len() - 1), "{what}");
+        }
+        // Truncated inside a type, or a byte no type starts with: refused, never read past.
+        assert_eq!(skipped(&[0x15, 0x12, 0x49, 0x02, 0x0e]), None);
+        assert_eq!(skipped(&[0x1d]), None);
+        assert_eq!(skipped(&[0x7f]), None);
+        assert_eq!(skipped(&[]), None);
     }
 
     #[test]

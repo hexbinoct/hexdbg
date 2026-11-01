@@ -318,8 +318,9 @@ pub(super) fn declared_slot_type(name: &str, frame: &FrameInfo, modules: &Module
             if slot >= count {
                 return None;
             }
+            // Stepped over, not decoded: the slots before this one are not asked about.
             for _ in 0..slot {
-                read(&blob, &mut pos)?;
+                types::skip_type(&blob, &mut pos)?;
             }
             unref(read(&blob, &mut pos)?)
         };
@@ -343,13 +344,9 @@ pub(super) fn declared_slot_type(name: &str, frame: &FrameInfo, modules: &Module
     if seq > count {
         return None;
     }
-    if u32::from(*sig.get(pos)?) == ELEMENT_TYPE_VOID {
-        pos += 1;
-    } else {
-        read(&sig, &mut pos)?;
-    }
-    for _ in 1..seq {
-        read(&sig, &mut pos)?;
+    // The return type and the parameters before this one, stepped over as the slots are.
+    for _ in 0..seq {
+        types::skip_type(&sig, &mut pos)?;
     }
     unref(read(&sig, &mut pos)?)
 }
