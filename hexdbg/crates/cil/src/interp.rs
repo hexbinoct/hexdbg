@@ -248,7 +248,6 @@ const OVERFLOW: &str = "System.OverflowException";
 const NULL_REFERENCE: &str = "System.NullReferenceException";
 const INVALID_CAST: &str = "System.InvalidCastException";
 const DIVIDE_BY_ZERO: &str = "System.DivideByZeroException";
-const ARITHMETIC: &str = "System.ArithmeticException";
 
 /// A read or write through an element pointer outside its array. `ldelema` never makes one
 /// (it throws first); `MemoryMarshal.GetArrayDataReference` on an empty array and
@@ -3200,11 +3199,15 @@ fn int_op32<E>(a: i32, b: i32, op: &str) -> Exec<i32, E> {
             if b == 0 {
                 return Err(thrown(DIVIDE_BY_ZERO));
             }
-            // III.3.31: `int.MinValue / -1` has no representable answer and raises
-            // ArithmeticException -- `wrapping_div` would have quietly answered MinValue.
+            // III.3.31/3.55: `int.MinValue / -1` (and `% -1`) has no representable answer and
+            // raises -- `wrapping_div` would have quietly answered MinValue. ECMA names
+            // ArithmeticException; the runtime raises its subclass OverflowException, for `rem`
+            // as for `div`, on x64 (the `idiv` fault) and on arm64 (the JIT's own check,
+            // `SCK_ARITH_EXCPN` -> `CORINFO_HELP_OVERFLOW`; `%` is morphed to `/` first):
+            // measured on linux-x64 .NET 10.0.13 and read in the JIT at v10.0.13 (2026-10-31).
             // `div.un`/`rem.un` read the same bits as unsigned, where the pair is ordinary.
             if matches!(op, "div" | "rem") && a == i32::MIN && b == -1 {
-                return Err(thrown(ARITHMETIC));
+                return Err(thrown(OVERFLOW));
             }
             match op {
                 "div" => a.wrapping_div(b),
@@ -3228,7 +3231,7 @@ fn int_op64<E>(a: i64, b: i64, op: &str) -> Exec<i64, E> {
                 return Err(thrown(DIVIDE_BY_ZERO));
             }
             if matches!(op, "div" | "rem") && a == i64::MIN && b == -1 {
-                return Err(thrown(ARITHMETIC));
+                return Err(thrown(OVERFLOW));
             }
             match op {
                 "div" => a.wrapping_div(b),

@@ -99,11 +99,12 @@ fn a_member_of_a_computed_nullable_is_nullables_own() {
     let throws = [
         threw("noneInt.Value", "int", "System.InvalidOperationException"),
         threw("noneInt.Value.ToString()", "string", "System.InvalidOperationException"),
-        // `int` in C#; the throw-type walk (`binder::static_type_name`) does not yet follow a cast
-        // to `T?` and then a member, so the exception names itself (a follow-up, NEXT.md).
-        threw("((int?)null).Value", "", "System.InvalidOperationException"),
-        // `int` in C#; nor a lifted operator and then a member (the same follow-up).
-        threw("(noneInt + 1).Value", "", "System.InvalidOperationException"),
+        // `int` in C# (a scratch program's `typeof`, 2026-10-31): the throw-type walk
+        // (`binder::static_type_name`) types the cast to `T?`, then the member (it named the
+        // exception alone until 2026-10-31).
+        threw("((int?)null).Value", "int", "System.InvalidOperationException"),
+        // `int`: `noneInt + 1` is an `int?` by the lifted rules, and its `Value` an `int`.
+        threw("(noneInt + 1).Value", "int", "System.InvalidOperationException"),
     ];
     let rows: &[(&str, Result<(&str, &str), &str>)] = &[
         // The wrong answer: the `value` field's zero, where `get_Value` throws.
@@ -145,9 +146,9 @@ fn a_member_of_a_computed_nullable_is_nullables_own() {
         Stop::at("Generics", "generics", mode).check(rows, mode);
     }
     // A `T?` a null-conditional answered, walked into the same way: its member was "not read".
-    // `int` in C#; a parenthesised `?.` group is not typed by the throw-type walk (recorded in
-    // EVALUATOR.md with the throw shape), so the exception names itself.
-    let none = threw("(child_null?.i_child).Value", "", "System.InvalidOperationException");
+    // `int` in C#: the parenthesised `?.` group is an `int?` (§12.8.8), and its `Value` an
+    // `int` (the throw-type walk types the group since 2026-10-31).
+    let none = threw("(child_null?.i_child).Value", "int", "System.InvalidOperationException");
     let conditional: &[(&str, Result<(&str, &str), &str>)] = &[
         ("(child?.i_child).HasValue", Ok(("true", "bool"))),
         ("(child?.i_child).Value", Ok(("402", "int"))),
@@ -156,6 +157,36 @@ fn a_member_of_a_computed_nullable_is_nullables_own() {
         ("(child_null?.i_child).Value", Ok((&none.0, &none.1))),
     ];
     Stop::at("ported/VSCodeTestEvaluate", "BREAK6", "never").check(conditional, "never");
+}
+
+/// The throw-type walk's shapes built 2026-10-31 beyond the four rows above: a `?.` chain that
+/// ends at a value type is that type's `T?` (C# §12.8.8, `a?.Count` is an `int?`; the walk
+/// did not lift it, and named the exception alone rather than guess), and a `??` is typed by
+/// §12.15 -- a `T?` left with a `T` right is a `T`, two `T?` a `T?`, two `string`s a
+/// `string` -- at the root and as a parenthesised receiver; a keyword-qualified static is
+/// typed as a type-qualified one (`string.Empty.Substring(5)` a `string`). Each declared type
+/// is the C# compiler's, from a scratch program's `typeof` over the same declarations (.NET
+/// SDK 10.0.402, 2026-10-31); each row named the exception alone before.
+#[test]
+fn a_throw_is_typed_through_lifts_coalescing_and_keyword_statics() {
+    let generics = [
+        threw("noneInt ?? (int)noneInt", "int", "System.InvalidOperationException"),
+        threw("(noneInt ?? noneInt).Value", "int", "System.InvalidOperationException"),
+        threw("(noneText ?? noneText).Length", "int", "System.NullReferenceException"),
+        threw("string.Empty.Substring(5)", "string", "System.ArgumentOutOfRangeException"),
+    ];
+    let exprs = ["noneInt ?? (int)noneInt", "(noneInt ?? noneInt).Value", "(noneText ?? noneText).Length", "string.Empty.Substring(5)"];
+    let rows: Vec<(&str, Result<(&str, &str), &str>)> = exprs.iter().zip(&generics).map(|(e, (v, t))| (*e, Ok((v.as_str(), t.as_str())))).collect();
+    Stop::at("Generics", "generics", "always").check(&rows, "always");
+
+    let members = [
+        threw("raised?.Getters.Refused", "int?", "System.InvalidOperationException"),
+        threw("raised?.Getters.Quotient", "int?", "System.DivideByZeroException"),
+        threw("(raised?.Getters.Quotient).Value", "int", "System.DivideByZeroException"),
+    ];
+    let exprs = ["raised?.Getters.Refused", "raised?.Getters.Quotient", "(raised?.Getters.Quotient).Value"];
+    let rows: Vec<(&str, Result<(&str, &str), &str>)> = exprs.iter().zip(&members).map(|(e, (v, t))| (*e, Ok((v.as_str(), t.as_str())))).collect();
+    Stop::at("Members", "members", "always").check(&rows, "always");
 }
 
 /// A `T?` reaching a reference type is a boxing conversion (§10.2.9), and C# boxes what it
@@ -196,9 +227,9 @@ fn a_nullable_boxes_to_its_value_or_to_null() {
 /// iterator, so `never` answers; `Where`/`Select` are asked under `onRequest` and `always`.
 #[test]
 fn a_nullable_lambda_parameter_has_nullables_members() {
-    // `int` in C#; a generic method is not typed by the throw-type walk even where its return
-    // type names no type parameter, so the exception names itself (a follow-up, NEXT.md).
-    let throws = threw("Array.FindIndex(maybes, m => m.Value.CompareTo(5) > 0)", "", "System.InvalidOperationException");
+    // `int` in C#: a generic method whose return type names no type parameter is typed by the
+    // throw-type walk since 2026-10-31.
+    let throws = threw("Array.FindIndex(maybes, m => m.Value.CompareTo(5) > 0)", "int", "System.InvalidOperationException");
     let direct: &[(&str, Result<(&str, &str), &str>)] = &[
         ("Array.FindIndex(maybes, m => m.ToString() == \"\")", Ok(("1", "int"))),
         ("Array.FindIndex(maybes, m => m.ToString() == \"8\")", Ok(("2", "int"))),

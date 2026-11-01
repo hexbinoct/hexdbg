@@ -194,8 +194,14 @@ fn comparisons_parentheses_and_operands() {
     }
     // An operand the evaluator cannot read is reported as itself, not as the operator.
     assert_eq!(s.answer("testClass + not_var"), Err("The name 'not_var' does not exist in the current context".to_string()));
-    // Reference equality against `null` is not a user-defined operator's to answer here:
-    // the expression keeps the sentence it had.
-    let e = s.answer("testClass == null").unwrap_err();
-    assert!(e.contains("Phase 1 supports"), "{e}");
+    // Against `null`, the class's own `operator ==(TestOperators1, TestOperators1)` applies (the
+    // `null` converts to the class) and C# calls it, so its `d2.data` reads through the null:
+    // the program's NullReferenceException, from all three spellings (a scratch program on .NET
+    // 10.0.13, 2026-10-31). Until then the `null` operand handed the whole expression back to
+    // the Phase 1 catch-all; reference equality, which the class's operator hides, is not it.
+    for expression in ["testClass == null", "testClass != null", "null == testClass"] {
+        let v = s.eval(expression).unwrap_or_else(|e| panic!("{expression}: {e}"));
+        assert_eq!(v.value, format!("'{expression}' threw an exception of type 'System.NullReferenceException'"), "{expression}");
+        assert_eq!(v.thrown.as_deref(), Some("System.NullReferenceException"), "{expression}");
+    }
 }

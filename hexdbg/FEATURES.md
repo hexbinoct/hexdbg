@@ -125,7 +125,10 @@ decimal member `s.Price > 10`, its type's own operator in `d > dates[0]`, also i
 (`spots.Select(s => s).First()`, `dates.Select(d => d.AddDays(1))`, the result a read-only copy),
 or a struct the program holds through a class element (`trips.Select(t => t.Start).First()`,
 `t => t.Start.AddDays(1)`, again a read-only copy; nothing written back), a lambda that answers
-null (`trips.Select(t => t.Next.Next).First()`),
+null (`trips.Select(t => t.Next.Next).First()`), an object compared with `null` -- in a lambda
+(`roamers.FindIndex(p => p.Home != null && p.Home.City == "Lima")`) and at the frame -- by
+reference, or by the type's own `operator ==` where it declares one, called with the null as C#
+calls it,
 methods of a number the evaluation computed (`nums.Select(n => n.CompareTo(5)).Sum()`,
 `n.Equals(9)`, `n.GetHashCode()`, `7.CompareTo(5)`, CoreLib's own body interpreted -- a standing
 rule since 2026-10-31), type arguments inferred from an array (`Array.FindIndex(prices, p
@@ -148,7 +151,8 @@ elements beyond a program array's (`stackalloc`), and `ToList()`/`ToArray()` ove
 list and slice patterns; `typeof`; unboxing and casts to a struct or an enum (`(int)o`); boxing a
 struct by a cast.
 
-An expression that throws -- a null dereference, an index past the end, a division by zero, an
+An expression that throws -- a null dereference, an index past the end, a division by zero,
+`int.MinValue / -1` or `% -1` (the runtime's `OverflowException`, since 2026-10-31), an
 invalid cast, a `switch` with no matching arm, a call that throws, a lambda the expression wrote
 whose body throws (`nums.Select(n => 10 / (n - n)).First()`) or reads through a null
 (`trips.ConvertAll(t => t.Next.Next).Count`, `NullReferenceException`), a type initializer that throws (the
@@ -157,8 +161,9 @@ taken) -- is answered as Visual Studio
 answers it, not refused: `'names[9]' threw an exception of type
 'System.ArgumentOutOfRangeException'`, typed as Visual Studio types it -- the expression's
 declared type, then the exception's, `string {System.ArgumentOutOfRangeException}` (decided
-2026-10-31; the exception's type alone where the declared type is not worked out, as for a LINQ
-extension method) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
+2026-10-31; worked out from declarations, never by evaluating: members and calls, a generic or a
+LINQ extension method by the binder's own overload resolution and inference, `T?` lifting through
+`?.` and operators, `??`; the exception's type alone where declarations do not say) -- and DAP's `presentationHint.attributes: ["failedEvaluation"]`; where the
 program holds the exception (a call made in it threw), it expands to the exception object, with
 `namedVariables` as any object has. A logpoint hole that throws prints the
 same text in its braces. A breakpoint condition that throws stops, as a condition that cannot be
@@ -178,8 +183,8 @@ decided 2026-10-31): the exception the getter built, field for field, or for a n
 dereference, a division by zero, an index past an array's end or an overflow the type's own `new
 T()`, whose message is the runtime's. Limits: under `never`, a watch, a hover or a listing under
 `onRequest`, a breakpoint condition or a logpoint, nothing is made and there is no object to open;
-an invalid cast, `int.MinValue / -1`, a lambda body's throw and the engine's own reads (a member
-through a null, an element past a list's end) have none in any mode; a made exception has no stack
+an invalid cast, a lambda body's throw and the engine's own reads (a member through a null, an
+element past a list's end, `int.MinValue / -1` folded) have none in any mode; a made exception has no stack
 trace (it was never thrown in the program), where Visual Studio's would show the getter's frames.
 
 ## Launching and attaching

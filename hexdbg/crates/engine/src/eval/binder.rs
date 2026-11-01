@@ -2772,7 +2772,7 @@ fn lambda_body_type_lifted(
     let go = |e: &Expr| lambda_body_type_lifted(e, params, leaf);
     let converts = |from: CsType, to: CsType| from == to || primitive::implicit_numeric_conversion(from, to);
     match &body.kind {
-        ExprKind::Paren(inner) => go(inner),
+        ExprKind::Paren(inner) | ExprKind::Checked(inner) | ExprKind::Unchecked(inner) => go(inner),
         ExprKind::Literal(lit) => primitive::literal(lit).ok().map(|v| (v.ty(), false, Some(v))),
         ExprKind::Ident { name, type_args } if type_args.is_empty() => match params.iter().find(|(n, _)| n == name) {
             Some((_, t)) => Some((*t, false, None)),
@@ -4190,10 +4190,29 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
         };
         return if applies { None } else { Some(Err(op.none_applies(&args))) };
     }
+    // `x == null`, `x != null` with `x` a reference (2026-10-31): the `null` contributes no
+    // operator of its own, so the candidates are the reference's type's (§12.4.5) -- a user
+    // `operator ==` that applies is called with the null, as C# calls it -- and where none
+    // applies, the predefined reference equality (§12.12.7), answered here.
+    let null_compare = match op {
+        Overloadable::Binary(csharp_expr::ast::BinaryOp::Equal | csharp_expr::ast::BinaryOp::NotEqual) => null_comparison(&args, modules),
+        _ => None,
+    };
     let mut user_types: Vec<ComPtr<ICorDebugType>> = Vec::new();
-    for arg in &args {
+    for (i, arg) in args.iter().enumerate() {
+        if let Some(references) = &null_compare {
+            if let Some(ty) = references[i].ty.as_ref().filter(|t| declares_operators(t, modules)) {
+                user_types.push(ty.clone());
+            }
+            continue;
+        }
         if let Some(ty) = operand_type(arg, modules)? {
             user_types.push(ty);
+        }
+    }
+    if user_types.is_empty() {
+        if let Some(references) = &null_compare {
+            return Some(Ok(reference_equality(op, references)));
         }
     }
     // Every operand a C# primitive, though the fold refused the expression: one of them is
@@ -4228,6 +4247,9 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
         }
     }
     if candidates.is_empty() {
+        if let Some(references) = &null_compare {
+            return Some(Ok(reference_equality(op, references)));
+        }
         return predefined(op, args, &lead, source, frame, modules);
     }
 
@@ -4252,6 +4274,69 @@ fn user_operator(tree: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
     let row = conversions.swap_remove(best);
     let candidate = &candidates[best];
     Some(run_operator(candidate, args, row, name, &lead, source, frame, modules))
+}
+
+/// An operand of `x == null` as reference equality sees it: whether it is null, and the type
+/// whose operators are asked (none for the `null` literal, which has no type).
+struct NullOperand {
+    null: bool,
+    ty: Option<ComPtr<ICorDebugType>>,
+}
+
+/// Both operands of `==`/`!=` as references, where at least one is null (2026-10-31): the
+/// `null` literal, a typed null of a class (a call's, a `?.`'s), or a reference the program
+/// holds -- null or not, read from its slot, so a boxed value is a reference too and a null
+/// one keeps its slot's type. `None` for anything else -- a value type, a `T?`, two non-null
+/// references (identity is not compared here) -- which keeps the path it had.
+fn null_comparison(args: &[Arg], modules: &Modules) -> Option<Vec<NullOperand>> {
+    let operand = |arg: &Arg| -> Option<NullOperand> {
+        match &arg.value {
+            Carried::Computed(CsValue::Null) => Some(NullOperand { null: true, ty: None }),
+            Carried::Typed { value: None, type_name } if !type_name.ends_with('?') && cs_type(type_name).is_none() => {
+                Some(NullOperand { null: true, ty: named_type_of(type_name, modules) })
+            }
+            Carried::Live(v) => {
+                let et = values::element_type(v).ok()?;
+                if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+                    return None;
+                }
+                let peeled = values::peel(v).ok()?;
+                // A box's operators are not asked: its static type is a reference type
+                // (`object`, an interface), which declares none.
+                let ty = is_reference(&peeled.ty).then_some(peeled.ty);
+                Some(NullOperand { null: peeled.is_null, ty })
+            }
+            _ => None,
+        }
+    };
+    let operands: Vec<NullOperand> = args.iter().map(operand).collect::<Option<_>>()?;
+    operands.iter().any(|o| o.null).then_some(operands)
+}
+
+/// Whether `ty` is a class or struct of the program's own whose user-defined operators are
+/// asked, by [`operand_type`]'s rule: not an enum, `object`, `string`, `Nullable<T>` or a
+/// delegate.
+fn declares_operators(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> bool {
+    let mut et = 0u32;
+    if com_call!(ty, GetType, &mut et).is_err() || (et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE) {
+        return false;
+    }
+    let Ok(class) = com_get!(ty, GetClass => ICorDebugClass) else { return false };
+    let Ok((module, td)) = modules.for_class(&class) else { return false };
+    if values::is_enum(module, td).unwrap_or(true) {
+        return false;
+    }
+    let Ok(full) = module.metadata.type_def_full_name(td) else { return false };
+    let excluded = ["System.Object", "System.String", "System.Nullable`1", "System.Delegate", "System.MulticastDelegate"];
+    !excluded.contains(&full.as_str()) && !base_type_names_of_type(ty, modules).iter().any(|b| b == "System.Delegate" || b == "System.MulticastDelegate")
+}
+
+/// C#'s predefined reference equality (§12.12.7) where one operand is null: equal exactly when
+/// both are.
+fn reference_equality(op: Overloadable, operands: &[NullOperand]) -> Carried {
+    let equal = operands.iter().all(|o| o.null);
+    let not = matches!(op, Overloadable::Binary(csharp_expr::ast::BinaryOp::NotEqual));
+    Carried::Computed(CsValue::Bool(equal != not))
 }
 
 /// The chosen operator, run: each operand converted to its parameter -- by `op_Implicit` in
@@ -5278,34 +5363,90 @@ pub(super) fn declared_type(expr: &Expr, source: &str, frame: &FrameInfo, module
     Some(ty)
 }
 
-/// The static type of `expr` as far as declarations say it, for the one surface that names
-/// a static type an evaluation never reached: a throw's DAP `type`, which Visual Studio reads
-/// `declared {thrown}` (`EVALUATOR.md` section 8 question 4, the user's decision of
-/// 2026-10-31). [`declared_type`], and the two roots it leaves out that a throw meets most:
-/// a bare call of the frame's class (`method_with_exc()`, vsdbg's own `Bcd(5,6)`) and a
-/// type-qualified static (`Probes.FiveAsLong`), each followed link by link as `declared_type`
-/// follows a local's; and an operator over primitives typed by C#'s rules
-/// ([`expression_type`]) where its operands are. `None` for anything else -- an extension
-/// method (LINQ), a lambda, a generic call whose type arguments are inferred -- where the
-/// throw is named by the exception's type alone rather than by a guess.
+/// The static type of `expr` as C# works it out from declarations, for the one surface that
+/// names a static type an evaluation never reached: a throw's DAP `type`, which Visual Studio
+/// reads `declared {thrown}` (`EVALUATOR.md` section 8 question 4, the user's decision of
+/// 2026-10-31). **Nothing is evaluated**: every type comes from a declaration (a local's or
+/// parameter's slot, a field, a getter's or a method's return type), a cast's target, a
+/// literal, or C#'s operator rules over those ([`expression_static_type`]). `None` where
+/// declarations do not say -- a lambda, an argument nothing types, an overload set the binder
+/// could not choose from without values -- and the throw is named by the exception's type
+/// alone rather than by a guess.
 pub(super) fn static_type_name(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<String> {
-    if let Some(ty) = static_type(expr, source, frame, modules) {
-        // `a?.Count` is an `int?` (C# §12.8.8: a value type a null-conditional chain answers
-        // is lifted), which the link-by-link walk does not lift: not guessed.
-        let mut et = 0u32;
-        com_call!(ty, GetType, &mut et).ok()?;
-        let reference = matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_STRING | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY);
-        if null_conditional(expr) && !reference {
+    let ty = expression_static_type(expr, source, frame, modules)?;
+    types::type_name(&ty, modules).ok()
+}
+
+/// [`static_type_name`]'s type (2026-10-31, the throw-type walk's gaps closed):
+///
+/// - a chain ([`chain_static_type`]): rooted at a local, a parameter, a member of the frame's
+///   class, a literal, a cast, a bare call of the frame's class, a type-qualified or a
+///   keyword-qualified static (`Probes.FiveAsLong`, `int.Parse(s)`), **a parenthesised
+///   operator or cast** (`(noneInt + 1).Value`, `((int?)null).Value`: the operator's type,
+///   then the members) and **a parenthesised `?.` group** (`(child_null?.i_child).Value`: the
+///   group's lifted type, then the members), each link by its declaration -- a call by the
+///   binder's own overload resolution and type inference run on argument types worked out the
+///   same way ([`static_call_type`]), which types a generic method (`Array.FindIndex(maybes,
+///   ..)`, `ConvertAll`) and an extension method (`Select(..).Last()`) without running either;
+/// - **lifted at the end where the chain's own spine has a `?.` or `?[`** and it answers a
+///   non-nullable value type (C# §12.8.8: `a?.Count` is an `int?`);
+/// - an operator over C# primitives or their `T?`, by the lifted rules
+///   ([`lambda_body_type_lifted`], §12.4.7, §12.4.8, §12.15, §12.18): `noneInt + 1` is `int?`;
+/// - a `??` over references or a non-primitive `T?` by §12.15 ([`coalesce_static_type`]).
+fn expression_static_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    match &expr.kind {
+        ExprKind::Paren(inner) | ExprKind::Checked(inner) | ExprKind::Unchecked(inner) => {
+            return expression_static_type(inner, source, frame, modules)
+        }
+        ExprKind::Lambda { .. } => return None,
+        _ => {}
+    }
+    if let Some(ty) = chain_static_type(expr, source, frame, modules) {
+        if conditional_spine(expr) && !is_reference(&ty) && nullable_underlying(&ty, modules).is_none() {
+            return nullable_of(&ty, modules);
+        }
+        return Some(ty);
+    }
+    if let Some((ty, lifted)) = operator_static_type(expr, source, frame, modules) {
+        if ty == CsType::Null {
             return None;
         }
-        return types::type_name(&ty, modules).ok();
+        return inferred_type_of(&spelt_type(ty, lifted), modules);
     }
-    operator_type(expr, source, frame, modules).map(|(ty, _)| ty).filter(|ty| *ty != CsType::Null).map(|ty| ty.name().to_string())
+    if let ExprKind::Coalesce { left, right } = &expr.kind {
+        return coalesce_static_type(left, right, source, frame, modules);
+    }
+    None
+}
+
+/// `System.Nullable<T>` over `ty`.
+fn nullable_of(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let (_, module, td) = modules.find_type("System.Nullable`1")?;
+    let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
+    instantiate::instantiate(&class, &[ty.clone()], modules).ok()
+}
+
+/// C#'s type for an operator over C# primitives and their `T?`: the lifted typer
+/// ([`lambda_body_type_lifted`]) with every operand that is not a literal typed by
+/// [`expression_static_type`]; then, for a shape the lifted typer does not take (a
+/// conditional whose condition it cannot type), [`operator_type`]'s unlifted rules.
+fn operator_static_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<(CsType, bool)> {
+    if !matches!(
+        &expr.kind,
+        ExprKind::Literal(_) | ExprKind::Unary { .. } | ExprKind::Binary { .. } | ExprKind::Conditional { .. } | ExprKind::Coalesce { .. } | ExprKind::Cast { .. }
+    ) {
+        return None;
+    }
+    let leaf = |e: &Expr| lifted_cs_type(&types::type_name(&expression_static_type(e, source, frame, modules)?, modules).ok()?);
+    if let Some((ty, lifted, _)) = lambda_body_type_lifted(expr, &[], &leaf) {
+        return Some((ty, lifted));
+    }
+    operator_type(expr, source, frame, modules).map(|(ty, _)| (ty, false))
 }
 
 /// C#'s type for an operator over primitives (§12.4.7's numeric promotion, by
 /// `primitive::unary_type`/`binary_type`), with a constant where the operand is one, an
-/// operand typed by its declaration ([`static_type`]) otherwise.
+/// operand typed by its declaration ([`expression_static_type`]) otherwise.
 fn operator_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<(CsType, Option<CsValue>)> {
     let typed = |e: &Expr| operator_type(e, source, frame, modules);
     match &expr.kind {
@@ -5332,54 +5473,102 @@ fn operator_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules
             let (b, _) = typed(when_false)?;
             (a == b).then_some((a, None))
         }
+        // `expression_static_type`'s own next step, not a leaf of this one.
+        ExprKind::Coalesce { .. } => None,
         _ => {
-            let ty = static_type(expr, source, frame, modules)?;
+            let ty = expression_static_type(expr, source, frame, modules)?;
             Some((cs_type(&types::type_name(&ty, modules).ok()?)?, None))
         }
     }
 }
 
-/// Whether a chain short-circuits anywhere along it (`?.`, `?[`).
-fn null_conditional(expr: &Expr) -> bool {
+/// `a ?? b` by C# §12.15 where the lifted typer did not take it -- a reference `A`, or a `T?`
+/// of a type that is no C# primitive: with `A0` the underlying type of a nullable `A`, the
+/// result is `A0` where `b` converts to `A0`, else `A` where `b` converts to `A`, else `B`
+/// where `a` converts to `B`. A conversion is identity, a reference conversion to a base or
+/// an interface, a boxing one, or the `null` literal to a reference or nullable `A`. `None`
+/// for anything else (a non-nullable value type `A` is CS0019).
+fn coalesce_static_type(left: &Expr, right: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let a = expression_static_type(left, source, frame, modules)?;
+    let a0 = nullable_underlying(&a, modules);
+    if !is_reference(&a) && a0.is_none() {
+        return None;
+    }
+    if matches!(&unparenthesised_expr(right).kind, ExprKind::Literal(Literal::Null)) {
+        return Some(a);
+    }
+    let b = expression_static_type(right, source, frame, modules)?;
+    let name = |t: &ComPtr<ICorDebugType>| types::type_name(t, modules).ok();
+    let converts = |from: &ComPtr<ICorDebugType>, to: &ComPtr<ICorDebugType>| {
+        let Some(to) = name(to) else { return false };
+        name(from).as_ref() == Some(&to) || if is_reference(from) { base_type_names_of_type(from, modules) } else { boxing_targets(from, modules) }.contains(&to)
+    };
+    if let Some(a0) = &a0 {
+        if converts(&b, a0) {
+            return Some(a0.clone());
+        }
+    }
+    if converts(&b, &a) {
+        return Some(a);
+    }
+    let from_a = a0.as_ref().unwrap_or(&a);
+    converts(from_a, &b).then_some(b)
+}
+
+/// `expr` without its parentheses.
+fn unparenthesised_expr(expr: &Expr) -> &Expr {
     match &expr.kind {
-        ExprKind::Member { receiver, null_conditional, .. } => *null_conditional || self::null_conditional(receiver),
-        ExprKind::Index { receiver, null_conditional, .. } => *null_conditional || self::null_conditional(receiver),
-        ExprKind::Invoke { callee, .. } => self::null_conditional(callee),
-        ExprKind::Paren(inner) => self::null_conditional(inner),
-        _ => false,
+        ExprKind::Paren(inner) => unparenthesised_expr(inner),
+        _ => expr,
     }
 }
 
-/// [`static_type_name`]'s typed half: [`declared_type`], then a bare call's and a
-/// type-qualified static's declared types.
-fn static_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
-    if let Some(ty) = declared_type(expr, source, frame, modules) {
-        return Some(ty);
-    }
-    if let ExprKind::Paren(inner) = &expr.kind {
-        return static_type(inner, source, frame, modules);
-    }
+/// How a call names its receiver, for [`static_call_type`]: through a value (an instance
+/// method, else an extension method), through a type (a static method), or bare inside the
+/// frame's class (either).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StaticCall {
+    Instance,
+    Static,
+    Bare,
+}
+
+/// A chain's static type ([`expression_static_type`]'s chain half), its root by declarations
+/// and every link after it by [`static_link_type`].
+fn chain_static_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
     let mut links = Vec::new();
     let root = walk(expr, &mut links)?;
     links.reverse();
-    // The one return type every overload of this arity agrees on, as `static_step` asks it.
-    let returned = |ty: &ComPtr<ICorDebugType>, name: &str, argc: usize, want_static: bool| -> Option<ComPtr<ICorDebugType>> {
-        let all = candidates_on_type(ty, name, modules);
-        let fitting: Vec<&Candidate> = all.iter().filter(|c| c.shape.len() == argc && c.method_arity == 0 && (!want_static || c.is_static)).collect();
-        if fitting.is_empty() {
-            return None;
-        }
-        one_return_type(&fitting, &[], "", name, argc, modules).ok().flatten()
-    };
     let (mut ty, rest) = match &root {
+        Root::Literal(lit) => {
+            let value = primitive::literal(lit).ok()?;
+            (instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok()?, &links[..])
+        }
+        // A cast's type is its target (2026-10-25).
+        Root::Cast { ty, .. } => (instantiate::type_from_ast(ty, frame, modules).ok()?, &links[..]),
+        // `(noneInt + 1).Value`, `((int?)null).Value`, `(child_null?.i_child).Value`: what the
+        // parentheses hold, typed as a whole -- an operator's, a cast's or a `?.` group's own
+        // (lifted) type -- then the members after them (2026-10-31).
+        Root::Folded(inner) | Root::Group(inner) => (expression_static_type(inner, source, frame, modules)?, &links[..]),
+        Root::Name { name, type_args } if type_args.is_empty() && name_declared_type(name, source, frame, modules).is_some() => {
+            (name_declared_type(name, source, frame, modules)?, &links[..])
+        }
         // `Calc1()`: a method of the frame's class or of one enclosing it.
-        Root::BareCall { name, type_args, args, .. } if type_args.is_empty() => {
-            let ty = enclosing_types(frame, modules).iter().find_map(|t| returned(t, name, args.len(), false))?;
-            (ty, &links[..])
+        Root::BareCall { name, type_args, args, .. } => {
+            // The nearest type that declares the name is the one C# binds in (§12.8.4).
+            let enclosing = enclosing_types(frame, modules);
+            let owner = enclosing.iter().find(|t| !candidates_on_type(t, name, modules).is_empty())?;
+            (static_call_type(owner, StaticCall::Bare, name, type_args, args, source, frame, modules)?, &links[..])
+        }
+        // `int.Parse(s)`, `string.Empty.Length`: a keyword names one framework type.
+        Root::Keyword(keyword) => {
+            let owner = named_type_of(keyword, modules)?;
+            let (first, rest) = links.split_first()?;
+            (static_member_type(&owner, first, source, frame, modules)?, rest)
         }
         // `Type.Member...`, `Ns.Type.Member...`: a name no local, parameter or member of an
         // enclosing type answers, read as a type and then its static member.
-        Root::Name { name, type_args } if type_args.is_empty() && name_declared_type(name, source, frame, modules).is_none() => {
+        Root::Name { name, type_args } if type_args.is_empty() => {
             let mut names = vec![name.clone()];
             for link in &links {
                 match link {
@@ -5400,19 +5589,144 @@ fn static_type(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) 
             }
             let class = com_get!(m.raw, GetClassFromToken => ICorDebugClass, td).ok()?;
             let owner = instantiate::instantiate(&class, &[], modules).ok()?;
-            let member = match &links[next - 1] {
-                Link::Member { name, .. } => declared_member_type(&owner, name, modules)?,
-                Link::Call { name, type_args, args, .. } if type_args.is_empty() => returned(&owner, name, args.len(), true)?,
-                _ => return None,
-            };
-            (member, &links[next..])
+            (static_member_type(&owner, &links[next - 1], source, frame, modules)?, &links[next..])
         }
         _ => return None,
     };
     for link in rest {
-        ty = static_step(&ty, link, source, frame, modules).ok()??;
+        ty = static_link_type(&ty, link, source, frame, modules)?;
     }
     Some(ty)
+}
+
+/// A static member of `owner` named by `link`: a field's or a getter's declared type, or a
+/// static call's return type ([`static_call_type`]).
+fn static_member_type(owner: &ComPtr<ICorDebugType>, link: &Link, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    match link {
+        Link::Member { name, type_args, .. } if type_args.is_empty() => declared_member_type(owner, name, modules),
+        Link::Call { name, type_args, args, .. } => static_call_type(owner, StaticCall::Static, name, type_args, args, source, frame, modules),
+        _ => None,
+    }
+}
+
+/// One link after a typed receiver: [`static_step`]'s answer for a member or an index, and
+/// for a call [`static_call_type`]. `None` for a call that returns nothing (`void`), which has
+/// no type for a throw to be declared as.
+fn static_link_type(ty: &ComPtr<ICorDebugType>, link: &Link, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    match link {
+        Link::Call { name, type_args, args, .. } => static_call_type(ty, StaticCall::Instance, name, type_args, args, source, frame, modules),
+        other => static_step(ty, other, source, frame, modules).ok().flatten(),
+    }
+}
+
+/// The return type of a call by declarations alone, never by running it.
+///
+/// First the shortcut that needs no argument's type: where every overload of this arity
+/// (with the type arguments written, if any) declares one return type that names none of the
+/// method's own type parameters, that is the type whichever applies (`Array.FindIndex<T>(T[],
+/// Predicate<T>)` is an `int`; `List<T>.Exists` a `bool`). Otherwise **the binder's own
+/// overload resolution and type inference** ([`resolve_overload`], [`bind`]) over arguments
+/// typed by their declarations ([`static_argument`]) -- the same code that binds the call for
+/// evaluation, which reads only each argument's type, its bases and whether it is a constant,
+/// and types a lambda by typing its body (`lambda_result_type`), never by running it -- and
+/// the chosen method's return type under the type arguments it inferred:
+/// `trips.ConvertAll(t => t.Next.Next)` is a `List<Linq.Trip>`, `roamers.Select(p =>
+/// p.Home.City)` an `IEnumerable<string>` whose `Last()` is a `string`. Through a value, the
+/// type's own methods first and then, where none applies, its extension methods with the
+/// receiver as their first argument (§12.8.10.3), as the evaluation binds them. `None` where
+/// an argument has no static type here, where resolution does not settle, and for `void`.
+#[allow(clippy::too_many_arguments)]
+fn static_call_type(
+    owner: &ComPtr<ICorDebugType>,
+    how: StaticCall,
+    name: &str,
+    type_args: &[TypeRef],
+    args: &[Expr],
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Option<ComPtr<ICorDebugType>> {
+    let classed = class_type(owner, modules).ok()?;
+    let own: Vec<Candidate> = candidates_on_type(&classed, name, modules)
+        .into_iter()
+        .filter(|c| match how {
+            StaticCall::Instance => !c.is_static,
+            StaticCall::Static => c.is_static,
+            StaticCall::Bare => true,
+        })
+        .collect();
+    let mut explicit: Vec<(String, ComPtr<ICorDebugType>)> = Vec::with_capacity(type_args.len());
+    for written in type_args {
+        let built = instantiate::type_from_ast(written, frame, modules).ok()?;
+        explicit.push((types::type_name(&built, modules).ok()?, built));
+    }
+    let method_inst: Vec<ComPtr<ICorDebugType>> = explicit.iter().map(|(_, t)| t.clone()).collect();
+    let fitting: Vec<&Candidate> = own
+        .iter()
+        .filter(|c| c.shape.len() == args.len() && (type_args.is_empty() || c.method_arity == type_args.len()))
+        .collect();
+    if !fitting.is_empty() {
+        match one_return_type(&fitting, &method_inst, "", name, args.len(), modules) {
+            Ok(Some(ty)) => return Some(ty),
+            Ok(None) => return None,
+            // Overloads that disagree, or a return type naming a type parameter not written:
+            // which one, and under what, is resolution's question.
+            Err(_) => {}
+        }
+    }
+    let typed: Vec<Arg> = args.iter().map(|a| static_argument(a, source, frame, modules)).collect::<Option<_>>()?;
+    if !own.is_empty() {
+        if let Ok(bound) = resolve_overload(&own, &explicit, &typed, name, "", modules) {
+            return return_type(bound.candidate, &bound.method_args, modules).ok().flatten();
+        }
+    }
+    if how != StaticCall::Instance {
+        return None;
+    }
+    let extensions = extension_candidates(name, modules);
+    if extensions.is_empty() {
+        return None;
+    }
+    let mut with_receiver = Vec::with_capacity(typed.len() + 1);
+    with_receiver.push(static_type_arg(owner, modules));
+    with_receiver.extend(typed);
+    let bound = resolve_overload(&extensions, &explicit, &with_receiver, name, "", modules).ok()?;
+    return_type(bound.candidate, &bound.method_args, modules).ok().flatten()
+}
+
+/// An argument as overload resolution sees it, **typed and not evaluated**: a lambda as the
+/// lambda it is ([`Carried::Lambda`], typed by its body once its parameters are fixed), a
+/// constant expression of literals by its value (which §10.2.11's constant conversions need:
+/// `F(1)` reaches a `byte` parameter), and anything else by its static type
+/// ([`expression_static_type`]) with what that type converts to. `None` where nothing types it.
+fn static_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Arg> {
+    if let ExprKind::Lambda { parameters, body } = &expr.kind {
+        return Some(Arg {
+            type_name: "lambda expression".to_string(),
+            assignable_to: Vec::new(),
+            ty: None,
+            value: Carried::Lambda(LambdaArg { parameters: parameters.iter().map(|p| p.name.clone()).collect(), body: (**body).clone() }),
+            constant: false,
+        });
+    }
+    if is_constant(expr) {
+        if let Ok(operand) = fold::fold(expr, &mut fold::ConstantsOnly) {
+            if !operand.lifted {
+                return Some(computed_argument(operand.value, operand.constant, modules));
+            }
+        }
+    }
+    let ty = expression_static_type(expr, source, frame, modules)?;
+    Some(static_type_arg(&ty, modules))
+}
+
+/// A static type as an argument: its name, and what it converts to -- its bases and
+/// interfaces for a reference, its boxing targets for a value type ([`boxing_targets`]).
+/// Its value is a typed placeholder that nothing in resolution reads.
+fn static_type_arg(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Arg {
+    let type_name = types::type_name(ty, modules).unwrap_or_default();
+    let assignable_to = if is_reference(ty) { base_type_names_of_type(ty, modules) } else { boxing_targets(ty, modules) };
+    Arg { type_name: type_name.clone(), assignable_to, ty: Some(ty.clone()), value: Carried::Typed { value: None, type_name }, constant: false }
 }
 
 /// [`declared_type`] for a chain whose root is already typed: `s.Price` from a lambda

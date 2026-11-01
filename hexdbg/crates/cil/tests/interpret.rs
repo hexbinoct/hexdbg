@@ -950,7 +950,10 @@ fn dereferencing_null_is_the_programs_exception_whichever_opcode_reaches_it() {
 
 /// Division by zero is the program's exception too, and `int.MinValue / -1` has no
 /// representable answer: both were a refusal, and the second wrapped to `MinValue` silently
-/// where the program raises.
+/// where the program raises. What it raises is `OverflowException` -- for `rem` as for `div`,
+/// at 32 bits and at 64 -- on linux-x64 .NET 10.0.13 (a scratch program, checked and unchecked
+/// alike) and on arm64 by the JIT's own check (`SCK_ARITH_EXCPN`, `CORINFO_HELP_OVERFLOW`,
+/// JIT source at v10.0.13); until 2026-10-31 this raised ECMA's `ArithmeticException`.
 #[test]
 fn division_by_zero_and_min_over_minus_one_are_the_programs_exceptions() {
     // ldc.i4.1; ldc.i4.0; div; ret
@@ -964,7 +967,25 @@ fn division_by_zero_and_min_over_minus_one_are_the_programs_exceptions() {
     il.extend_from_slice(&[0x15, 0x5B, 0x2A]);
     let mut arena = Arena::new();
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
-    assert_eq!(err, "the evaluation threw System.ArithmeticException");
+    assert_eq!(err, "the evaluation threw System.OverflowException");
+
+    // ldc.i4 i32::MIN; ldc.i4.m1; rem; ret -- the remainder raises too, it does not answer 0.
+    let mut il = vec![0x20];
+    il.extend_from_slice(&i32::MIN.to_le_bytes());
+    il.extend_from_slice(&[0x15, 0x5D, 0x2A]);
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.OverflowException");
+
+    // ldc.i8 i64::MIN; ldc.i4.m1; conv.i8; div / rem; ret
+    for op in [0x5Bu8, 0x5D] {
+        let mut il = vec![0x21];
+        il.extend_from_slice(&i64::MIN.to_le_bytes());
+        il.extend_from_slice(&[0x15, 0x6A, op, 0x2A]);
+        let mut arena = Arena::new();
+        let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+        assert_eq!(err, "the evaluation threw System.OverflowException", "opcode {op:#x}");
+    }
 
     // `div.un` reads the same bits as unsigned, where the pair is ordinary: 0x80000000 / 1.
     let mut il = vec![0x20];

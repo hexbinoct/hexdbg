@@ -238,11 +238,19 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
         stop.check(mode, table);
         // ... and `Max`/`Min`/`Average` throw, as the program's own code does (the corpus's
         // `emptyMax`), answered as a throw (section 8 question 4), not refused.
-        for expression in ["nums.Where(n => n > 100).Max()", "nums.Where(n => n > 100).Min()", "nums.Where(n => n > 100).Average()", "ratios.Where(r => r > 100).Max()", "prices.Skip(3).Max()"] {
+        // Typed `declared {thrown}` since 2026-10-31 (the binder's inference over static types;
+        // `Average` of `int`s is a `double`, as the compiler's `typeof` says).
+        for (expression, declared) in [
+            ("nums.Where(n => n > 100).Max()", "int"),
+            ("nums.Where(n => n > 100).Min()", "int"),
+            ("nums.Where(n => n > 100).Average()", "double"),
+            ("ratios.Where(r => r > 100).Max()", "double"),
+            ("prices.Skip(3).Max()", "decimal"),
+        ] {
             let threw = "System.InvalidOperationException";
             assert_eq!(
                 stop.answer(expression),
-                Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())),
+                Ok((format!("'{expression}' threw an exception of type '{threw}'"), format!("{declared} {{{threw}}}"))),
                 "{expression} under {mode}"
             );
         }
@@ -260,23 +268,28 @@ fn sum_max_min_and_average_over_an_iterator_ask_its_type_in_the_interpreter() {
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
 }
 
-/// A throw's `type` (the user's decision of 2026-10-31): Visual Studio's `declared {thrown}`
-/// where the declared type is worked out from declarations -- an instance method of `List<T>`
-/// (`FindIndex` returns `int`, `Exists` `bool`) -- and the exception's alone for a LINQ
-/// extension method or a generic method whose type arguments are inferred (`ConvertAll`),
-/// whose result type is not worked out without binding.
+/// A throw's `type` (the user's decision of 2026-10-31): Visual Studio's `declared {thrown}`,
+/// the declared type worked out from declarations alone (`binder::static_type_name`). Since
+/// 2026-10-31 that includes a generic method whose type arguments the binder infers
+/// (`ConvertAll`) and a LINQ extension method (`Select(..).Last()`), typed by the binder's own
+/// overload resolution and inference over the arguments' static types, never by running them;
+/// until then those named the exception alone. Each declared type is the C# compiler's, from a
+/// scratch program's `typeof` over the same declarations (.NET SDK 10.0.402, 2026-10-31).
 fn thrown_type(expression: &str, threw: &str) -> String {
-    let declared = if expression.contains(".FindIndex(") {
-        Some("int")
-    } else if expression.contains(".Exists(") {
-        Some("bool")
-    } else {
-        None
+    let declared = match expression {
+        "people.FindIndex(p => 1 / (p.Age - p.Age) == 0)"
+        | "nums.Select(n => 10 / (n - n)).First()"
+        | "roamers.FindIndex(p => p.Home.City == \"Lima\")"
+        | "trips.FindIndex(t => t.Next.Next.Name == \"x\")"
+        | "trips.ConvertAll(t => t.Next.Next).Count"
+        | "roamers.ConvertAll(p => p.Home.City).Count" => "int",
+        "people.Exists(p => p.Age % (p.Age - p.Age) == 0)" | "roamers.Exists(p => p.Home.City == \"Lima\")" => "bool",
+        "roamers.Select(p => p.Home.City).Last()" | "trips.Select(t => t.Next.Name).Last()" => "string",
+        "trips.Select(t => t.Next.Next).Last()" => "Linq.Trip",
+        "trips.Select(t => t.Next.Start).Last()" | "trips.Select(t => t.Next.Start.AddDays(1)).Last()" => "System.DateTime",
+        other => panic!("no declared type recorded for {other}"),
     };
-    match declared {
-        Some(d) => format!("{d} {{{threw}}}"),
-        None => threw.to_string(),
-    }
+    format!("{declared} {{{threw}}}")
 }
 
 /// `OrderBy(..)` then an aggregate (decided by the user 2026-10-31, `EVALUATOR.md` section 8
@@ -397,6 +410,43 @@ fn a_lambda_whose_body_throws_is_answered_as_a_throw() {
     }
 }
 
+/// `MinValue / -1` and `MinValue % -1` (2026-10-31): the runtime raises `OverflowException`
+/// for both, checked or unchecked, at 32 and 64 bits -- measured on linux-x64 .NET 10.0.13 (a
+/// scratch program over non-constant operands), and on arm64 by the JIT's own check
+/// (`SCK_ARITH_EXCPN` -> `CORINFO_HELP_OVERFLOW`, a `%` morphed to a `/` first; JIT source at
+/// v10.0.13). Until then the fold wrapped silently (`int.MinValue / -1` answered
+/// -2147483648 and `% -1` answered 0) and the interpreter raised ECMA's
+/// `ArithmeticException`. Two literal constants are the compiler's fold, which this evaluator
+/// takes unchecked as it takes every constant (`-2147483648 / -1` is -2147483648, the corpus
+/// test's `uncheckedConstant`; Roslyn's checked default is CS0220 for `/`, and `0` for `%`).
+#[test]
+fn min_value_over_minus_one_is_the_runtimes_overflow() {
+    let threw = "System.OverflowException";
+    for mode in ["never", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        // The fold, at the root and in a lambda body over a parameter.
+        for (expression, declared) in [
+            ("int.MinValue / -1", "int"),
+            ("int.MinValue % -1", "int"),
+            ("long.MinValue / -1", "long"),
+            ("long.MinValue % -1L", "long"),
+            ("nums.FindIndex(n => int.MinValue / (n - n - 1) == 0)", "int"),
+            ("nums.FindIndex(n => int.MinValue % (n - n - 1) == 0)", "int"),
+            ("nums.Exists(n => long.MinValue / (n - n - 1) == 0)", "bool"),
+        ] {
+            let v = stop.eval(expression).unwrap_or_else(|e| panic!("{expression} under {mode} was refused: {e}"));
+            assert_eq!(v.value, format!("'{expression}' threw an exception of type '{threw}'"), "{expression} under {mode}");
+            assert_eq!((v.type_name.as_str(), v.thrown.as_deref()), (format!("{declared} {{{threw}}}").as_str(), Some(threw)), "{expression} under {mode}");
+        }
+        // Two constants: folded unchecked, as before.
+        stop.check(mode, &[("-2147483648 / -1", "-2147483648", "int"), ("-2147483648 % -1", "0", "int"), ("-9223372036854775808 / -1L", "-9223372036854775808", "long")]);
+        // The interpreter's `div` and `rem`, in CoreLib's own `Math.DivRem(int, int)`.
+        let v = stop.eval("Math.DivRem(int.MinValue, -1)").unwrap_or_else(|e| panic!("Math.DivRem under {mode} was refused: {e}"));
+        assert_eq!(v.value, format!("'Math.DivRem(int.MinValue, -1)' threw an exception of type '{threw}'"), "{mode}");
+        assert_eq!(v.thrown.as_deref(), Some(threw), "{mode}");
+    }
+}
+
 /// A lambda body that is a member chain **through a null** (2026-10-26, corpus `roamers` and
 /// `trips`, whose second element has no `Home` / `Next`): the program's
 /// `NullReferenceException`, raised where the delegate was invoked (`delegate_threw`), and a
@@ -445,6 +495,41 @@ fn a_lambda_body_through_a_null_is_answered_as_a_throw() {
             let ty = thrown_type(expression, threw);
             assert_eq!((v.type_name.as_str(), v.thrown.as_deref(), v.lazy, v.reference), (ty.as_str(), Some(threw), false, 0), "{expression} under {mode}");
         }
+    }
+}
+
+/// An object a lambda's live parameter reaches, compared with `null` (2026-10-31): C#'s
+/// reference equality (§12.12.7), `Linq.Address` and `Linq.Person` declaring no `operator ==`,
+/// so `p.Home != null` guards the `p.Home.City` after it. Until then the fold refused the
+/// object outright ("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated only when
+/// it comes to a C# primitive") and the guard was never reached. The object's leaf now hands
+/// the operator to the binder, as an operator over two locals is; with no operator of the
+/// type's own the comparison is the reference's null check (a class that declares `==` is
+/// `operators.rs`' `testClass == null`, its operator called with the null). Every value is the
+/// program's, from a scratch program on .NET 10.0.13 over the same list (2026-10-31); a
+/// comparison of two non-null objects still keeps the refusal, by the same sentence.
+#[test]
+fn a_lambda_parameter_s_object_compares_with_null() {
+    for mode in ["never", "always"] {
+        let stop = Stop::at("Linq", "linq", mode);
+        stop.check(
+            mode,
+            &[
+                ("roamers.FindIndex(p => p.Home != null && p.Home.City == \"Lima\")", "-1", "int"),
+                ("roamers.FindIndex(p => p.Home != null && p.Home.City == \"Rome\")", "0", "int"),
+                ("roamers.FindIndex(p => p.Home == null)", "1", "int"),
+                ("roamers.FindIndex(p => null == p.Home)", "1", "int"),
+                ("roamers.Exists(p => p.Home != null && p.Home.City == \"Rome\")", "true", "bool"),
+                ("roamers.FindIndex(p => p != null)", "0", "int"),
+                ("roamers.Exists(p => p == null)", "false", "bool"),
+                ("roamers.FindIndex(p => (p.Home == null ? 1 : 0) == 1)", "1", "int"),
+                // At the frame, a null and a non-null reference the program holds.
+                ("roamers[1].Home == null", "true", "bool"),
+                ("roamers[0].Home != null", "true", "bool"),
+            ],
+        );
+        let err = stop.answer("roamers.FindIndex(p => p.Home == p.Home)").unwrap_err();
+        assert!(err.contains("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated only when it comes to a C# primitive"), "{mode}: {err}");
     }
 }
 

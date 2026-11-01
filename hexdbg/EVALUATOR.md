@@ -1202,7 +1202,8 @@ netcoredbg#239.
    refused a null array and threw on a bad index, and division by zero refused while
    `int.MinValue / -1` wrapped silently to `MinValue`. Now: **a dereference of null, a
    division by zero, and `MinValue / -1` are all throws**
-   (`NullReferenceException`, `DivideByZeroException`, `ArithmeticException`), because in
+   (`NullReferenceException`, `DivideByZeroException`, `ArithmeticException` -- since
+   2026-10-31 `OverflowException`, the runtime's own, below), because in
    every one of them the program did the thing and the runtime would have raised. A refusal
    stays what it was: we will not (section 8 question 1's `stfld`) or cannot (an opcode not
    built, a budget) — a statement about this evaluator, never about the program. The one
@@ -1465,10 +1466,10 @@ netcoredbg#239.
      vsdbg's `Bcd(5,6)`) and a type-qualified static (`Probes.FiveAsLong`, `Calls.Throws()`,
      `Ns.Type.Member`) -- and an operator over primitives by C#'s promotion rules
      (`numbers[0] / total` is `int`). **Where it is not known, the exception's type alone**,
-     as before, rather than a guess: a LINQ extension method (`nums.Select(...).First()`), a
-     generic method whose type arguments are inferred (`ConvertAll`), a lambda, a `?? `, a
-     parenthesised `?.` group, and a null-conditional chain whose last link is a value type
-     (C# lifts `a?.Count` to `int?`; the link walk does not, so it is not said). On the wire:
+     as before, rather than a guess. *Until the follow-up below* that was: a LINQ extension
+     method (`nums.Select(...).First()`), a generic method whose type arguments are inferred
+     (`ConvertAll`), a `??`, a parenthesised `?.` group, a null-conditional chain whose last
+     link is a value type, and a member after a cast to `T?` or a lifted operator. On the wire:
      `'Probes.FiveAsLong' threw ...` is `long {System.InvalidCastException}`,
      `'raised.Getters.Refused' threw ...` is `int {System.InvalidOperationException}`,
      `'(string)(object)chain' threw ...` is `string {System.InvalidCastException}`. Both
@@ -1476,6 +1477,52 @@ netcoredbg#239.
      same where it types one), so every throw row whose declared type is known diverges from
      them by design; difftest records those per class as `expected` (the user's decision,
      Visual Studio's shape), each note citing this paragraph.
+
+     **The walk's gaps, closed 2026-10-31 (linux-x64, an agent worktree).** `binder::
+     expression_static_type` replaces the old two-step (`declared_type`, then two roots, then
+     operators); still nothing evaluated -- every type is a declaration's, a cast's, a
+     literal's, or C#'s rule over those. What it adds, each checked against the C# compiler (a
+     scratch program's `typeof(X)` from `T<X>(Func<X> f)` over the corpus's declarations, .NET
+     SDK 10.0.402):
+     - **a parenthesised operator or cast with a member after it** (`Root::Folded`): the
+       operator's type by the lifted rules (`lambda_body_type_lifted`, the typer lambda
+       inference already used, with every non-literal operand typed by this walk) --
+       `((int?)null).Value` is `int`, `(noneInt + 1).Value` is `int` (`noneInt + 1` is `int?`);
+     - **a parenthesised `?.` group** (`Root::Group`): the group's own type, lifted --
+       `(child_null?.i_child).Value` is `int` (the group is `int?`, §12.8.8);
+     - **a `?.` chain ending at a value type** is that type's `T?` (§12.8.8, the lift at the
+       end of a chain whose own spine has a `?.`/`?[`, never through parentheses):
+       `raised?.Getters.Refused` is `int? {System.InvalidOperationException}`, `nums?.Count`
+       `int?`;
+     - **a call by the binder's own overload resolution and inference** (`static_call_type`):
+       first, where every overload of the arity declares one return type naming no method type
+       parameter, that type (`Array.FindIndex(maybes, ..)` is `int`, `list.Exists(..)` `bool`);
+       otherwise `resolve_overload`/`bind` -- the code that binds the call for evaluation --
+       over arguments typed by this walk (`static_argument`: a lambda as itself, a literal
+       constant by its value, anything else by its static type and what that converts to), and
+       the chosen method's return type under the type arguments it inferred, the receiver's
+       extension methods where none of its own applies. **Reused, not re-implemented, because
+       it runs without evaluating anything:** resolution reads an argument's type name, its
+       bases and interfaces, and whether it is a constant; inference unifies those names and
+       types a lambda by typing its body (`lambda_result_type`, by declarations); nothing in
+       either reads a value. So `trips.ConvertAll(t => t.Next.Next).Count` is `int`,
+       `roamers.Select(p => p.Home.City).Last()` `string`, `trips.Select(t => t.Next.Next).Last()`
+       `Linq.Trip`, `trips.Select(t => t.Next.Start).Last()` `System.DateTime`,
+       `nums.Where(n => n > 100).Average()` `double`, `prices.Skip(3).Max()` `decimal`;
+     - **`??`** by §12.15: through the lifted typer for a primitive `T?` (`noneInt ?? (int)noneInt`
+       is `int`, `noneInt ?? someInt` `int?`), else `A0`/`A`/`B` by identity, a reference or a
+       boxing conversion (`noneText ?? noneText` is `string`, `obj ?? text` `object`);
+     - **a keyword-qualified static** as a type-qualified one (`string.Empty.Substring(5)` is
+       `string`, `int.Parse(s)` `int`).
+     **Still the exception's alone:** a call whose argument nothing types (a lambda whose body
+     the typer does not take, an argument naming something undeclared), an overload set that
+     resolution cannot settle without values, a `void` call, a user-defined operator's result
+     (`testClass == null` throws from `op_Equality`, which is `bool` to C#; operators over
+     program types are not typed here), a generic type's statics, and anything with a
+     conditional whose branches are references. Tests: `nullable_members.rs` (the four rows that
+     said "a follow-up", and `a_throw_is_typed_through_lifts_coalescing_and_keyword_statics`),
+     `built_chains.rs` (`thrown_type`, now a table of the compiler's answers, and the empty
+     `Max`/`Min`/`Average` rows); each fails with the change off (checked).
    - **(f) `namedVariables` on a throw's reference**, as on any other object's: the
      exception's rows -- its fields and property rows, and `Static members` where its type has
      statics -- counted as `describe` counts an object's (`values::thrown_named_count`),
@@ -1512,11 +1559,11 @@ netcoredbg#239.
      - **Not made, in any mode (recorded gaps):** an `InvalidCastException` the interpreter
        raised (the runtime's text names both types -- "Unable to cast object of type 'X' to
        type 'Y'." -- where `new InvalidCastException()` says "Specified cast is not valid."),
-       an `ArithmeticException` (`int.MinValue / -1`; the runtime raises an
-       `OverflowException` there, a separate question), a lambda body's throw (carried across
+       a lambda body's throw (carried across
        the delegate by its type alone, `cil::LastThrow::Carried`: its message is not known),
        and **the engine's own reads** -- a member, an element or a call's receiver through a
-       null, an element past an array's or a list's end, a division by zero in the fold, a
+       null, an element past an array's or a list's end, a division by zero or a `MinValue /
+       -1` in the fold, a
        walked view's indexer, a failed reference cast, a `switch` with no arm (`Error::thrown`
        outside an interpretation): no interpretation threw them, and building them would mean
        a second mechanism; each still answers the throw with no object to open.
@@ -1537,6 +1584,40 @@ netcoredbg#239.
      under `always`, (b), (f)), `funceval::always_runs_the_initializer_and_reports_one_that_throws`
      ((b), (f)), the types in `basics`, `binder_basics`, `built_chains`, `enumerators`,
      `lifted` and `null_conditional`; unit `error::tests::a_throws_type_is_the_declared_type_then_the_exceptions`.
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): `MinValue / -1` is the runtime's
+   `OverflowException`.** *What the runtime throws* for `int.MinValue / -1`, `int.MinValue % -1`
+   and `long`'s over operands that are not constants: `System.OverflowException` ("Arithmetic
+   operation resulted in an overflow.") for all four, in `checked` and `unchecked` code alike --
+   measured on linux-x64 .NET 10.0.13 (a scratch program, `[NoInlining]` operands) -- and on
+   arm64 the same by the JIT's own code at v10.0.13 (read, not run: `codegenarm64.cpp`'s
+   `genCodeForDivMod` checks a `-1` divisor and a `MinValue` dividend and jumps to
+   `SCK_ARITH_EXCPN`, which `flowgraph.cpp` maps to `CORINFO_HELP_OVERFLOW`, which
+   `jithelpers.h` binds to `ThrowHelpers.ThrowOverflowException`; arm64 has no remainder
+   instruction, so `morph.cpp`'s `fgMorphModToSubMulDiv` rewrites `%` to `a - (a / b) * b` and
+   the `/` carries the check). ECMA III.3.31 names `ArithmeticException`, the base class; the
+   runtime raises the subclass. *What the compiler does with constants:* `int.MinValue / -1` and
+   `-2147483648 / -1` are CS0220 ("The operation overflows at compile time in checked mode"),
+   `unchecked(...)` folds them to `-2147483648`, and `% -1` folds to `0` in either context, never
+   an error (the .NET 10 compiler, 2026-10-31). *What hexdbg does now:* the interpreter's
+   `div`/`rem` raise `OverflowException` (`cil::interp::int_op32`/`int_op64`; they raised
+   ECMA's `ArithmeticException`, and since `OverflowException` is one of the runtime raises
+   whose text is the type's default, an interpretation that throws it now gets the object made
+   in the program under (g)'s rules); the fold's `/` and `%` raise it where the operands are not
+   both constants (`PrimError::IntegerOverflow`; it wrapped silently, `int.MinValue / -1`
+   answering `-2147483648` and `% -1` answering `0`). Two literal constants keep the fold this
+   evaluator takes for every constant, Roslyn's unchecked one (`-2147483648 / -1` is
+   `-2147483648`, the corpus test's `uncheckedConstant` column), so CS0220 is not reported, the
+   recorded divergence for `2147483647 + 1` (`primitive.rs`'s header). **One edge stays open:**
+   the fold reads `int.MinValue`, a `const` field, as a value and not a constant, so
+   `int.MinValue / -1` throws `OverflowException` where the compiler says CS0220 (and
+   `unchecked(...)` folds); making a `const` field a constant operand would reach further than this
+   (§10.2.11's constant conversions decide a mixed operator's type, and every `const` read
+   would start taking them), so it is left to be decided.
+   Tests: `cil` `division_by_zero_and_min_over_minus_one_are_the_programs_exceptions` (`div`,
+   `rem`, 32 and 64 bits), engine `built_chains::min_value_over_minus_one_is_the_runtimes_overflow`
+   (the fold at the root and in a lambda body, the constants, CoreLib's `Math.DivRem` through
+   the interpreter); each fails with the change off.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —
@@ -4831,7 +4912,7 @@ netcoredbg#239.
    `never` (`Type.get_TypeHandle`), both outside this family and untouched; `p.Home != null` in a
    lambda over a live parameter ("'p.Home' is a 'Linq.Address', and a lambda's body is evaluated
    only when it comes to a C# primitive"), found while checking the short-circuit fix and not
-   this family's.
+   this family's (**built 2026-10-31**, "An object compared with `null`", below).
 
    *Measured, difftest* (live, linux-x64): `generics` +12 rows and `linq` +11, appended to the
    `evaluate` lists (no corpus change, no breakpoint moved). sharpdbg agrees with every hexdbg
@@ -4857,6 +4938,39 @@ netcoredbg#239.
    row was observed failing on the build before the change it pins (the refusals and the two
    wrong answers quoted above, and `m.HasValue && m.Value.CompareTo(5) > 0` throwing on the
    build with every change but the fold's).
+
+   **Built 2026-10-31 (linux-x64, an agent worktree): an object compared with `null`.**
+   `roamers.FindIndex(p => p.Home != null && p.Home.City == "Lima")` was refused: the fold
+   cannot hold an object, so its leaf for `p.Home` refused it outright and the `!=` was never
+   bound -- and at the frame, any operator with a `null` operand handed the whole expression
+   back (`operand_type` had no rule for the literal), so `testClass == null` was the Phase 1
+   catch-all. C#'s rule (§12.4.5, §12.12.7): the candidate operators are the operand types'
+   own user-defined ones -- the `null` literal contributes none, and converts to any reference
+   type -- and only where none applies the predefined reference equality, which needs both
+   operands references or `null`. Now:
+   - **The binder** (`user_operator`): for `==`/`!=` where both operands are references or
+     null and one is null (`null_comparison`: the literal, a typed null of a class, a
+     reference the program holds read from its slot -- a null one keeps its slot's type, a
+     box asks no operators), the candidates are the references' types' `op_Equality` /
+     `op_Inequality`; one that applies is called with the null, as C# calls it
+     (`TestOperators1`'s `operator ==` reads `d2.data` through it, so `testClass == null`,
+     `testClass != null` and `null == testClass` are the program's NullReferenceException, a
+     scratch program on .NET 10.0.13); with none, reference equality answers -- equal exactly
+     when both are null (`reference_equality`). Two non-null references are not compared
+     (identity is not built) and keep their path.
+   - **The lambda's leaves** (`LambdaLeaves`): a leaf that comes to an object the program
+     holds -- the parameter itself, or a member chain from it -- hands back (`NotPrimitive`)
+     rather than refusing, so the fold offers the operator around it to the binder
+     (`Leaves::operator`), as an operator over two locals is; its refusal sentence is kept and
+     is still the answer where nothing takes the operator (`p => p.Home`, `p.Home == p.Home`).
+     A pattern's leaves keep refusing (`objects: false`).
+   Answers, each the program's (a scratch program over the same `roamers`): `p.Home != null &&
+   p.Home.City == "Lima"` -1, `... "Rome"` 0, `p.Home == null` 1, `null == p.Home` 1,
+   `Exists(p => p.Home != null && p.Home.City == "Rome")` true, `p != null` 0, `Exists(p => p ==
+   null)` false, `(p.Home == null ? 1 : 0) == 1` 1; at the frame `roamers[1].Home == null` true.
+   Tests: `built_chains::a_lambda_parameter_s_object_compares_with_null` (`never`, `always`),
+   `operators::comparisons_parentheses_and_operands` (the three `testClass` spellings, which
+   asserted the catch-all); each fails with the change off.
 
 ## 9. Kick-off checklist, 2026-09-11
 

@@ -5207,6 +5207,34 @@ program, so netcoredbg's reference on them is matched and no row moved for (g) b
 pass. The other stale entries `--stale` lists in these files are value-keyed and may be live on
 osx or win; they were left alone.
 
+**The throw-type walk's gaps, closed (2026-10-31, linux-x64, an agent worktree).** The walk
+behind `declared {thrown}` (`binder::static_type_name`) now types, from declarations alone, a
+member after a parenthesised operator, cast or `?.` group, a `?.` chain ending at a value type
+(lifted to `T?`), `??`, keyword-qualified statics, and a call by the binder's own overload
+resolution and inference over the arguments' static types (generic and LINQ extension methods);
+`hexdbg/EVALUATOR.md` section 8 question 4, "The walk's gaps, closed 2026-10-31". Run live with a
+dump: `basics`, `comparer`, `enumerators`, `generics`, `linq`, `members`, `nodeviews`, and the
+ported `nc-evaluate`, `nc-evalarraysindexers`, `nc-generic`, `nc-extensionmethods` (every
+scenario whose adjudications hold a throw row). Nine rows re-opened, one class, each checked
+against the compiler's `typeof` over the same declarations:
+
+- **Rows netcoredbg cannot evaluate, re-typed** (9 entries: `generics` `noneInt.Value` under both
+  hexdbg arms, now `int {System.InvalidOperationException}`; `linq`'s
+  `trips.ConvertAll(t => t.Next.Next).Count` under both arms `int {..NullReferenceException}`, and
+  under the always arm `nums.Select(n => 10 / (n - n)).First()` `int {..DivideByZeroException}`,
+  `nums.Where(n => n > 100).Average()` `double {..InvalidOperationException}`, `.Max()` `int
+  {..}`, `roamers.Select(p => p.Home.City).Last()` `string {..}`, `trips.Select(t =>
+  t.Next.Next).Last()` `Linq.Trip {..}`): netcoredbg has no type at all (it cannot parse a lambda,
+  or evaluate `Nullable<T>`'s members), so these are not the type-shape class (`expected`, where
+  both arms raised and differ only in shape) but each row's own recorded gap, **re-recorded under
+  its old note and verdict** (`gap` on netcoredbg) with a sentence saying the declared type
+  re-opened it; the 9 superseded fingerprints (the exception-alone types) pruned -- the type is
+  the binder's, platform-independent, so no platform's capture can match them again.
+
+No `expected` entry was needed: no row whose both arms answer a throw changed type. The
+`MinValue / -1` (`OverflowException`) and `== null` (reference equality, or the type's own
+`operator ==`) changes built the same day move no scenario row: no scenario asks either.
+
 **A span over the program's array, and `OrderBy(..)` then an aggregate (2026-10-31).** Two
 decisions of the user's: `MemoryMarshal.GetArrayDataReference` and `Unsafe.Add` answered by the
 interpreter (`wip/spans-2026-10-24/`, ported and taken), and a lambda the expression wrote
