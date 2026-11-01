@@ -23,7 +23,10 @@ use engine::{DebugEvent, Engine, LaunchConfig, LineBreakpoint, Reply, Request, S
 
 const PORT: u16 = 28461;
 
-/// One debuggee at a time (`gates.rs` says why), and one server on the port.
+/// One server on the port at a time: the corpus PDB names `127.0.0.1:28461`, so two tests
+/// cannot each bind it. (It was also "one debuggee at a time" for two ICorDebug sessions
+/// colliding; that cause is gone (`gates.rs`, 2026-10-31), but this one is not, so the lock
+/// stays. Not measured unserialised: the second bind would fail by construction.)
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {

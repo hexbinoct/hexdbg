@@ -12,24 +12,15 @@
 mod common;
 
 use std::sync::mpsc::Receiver;
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use common::{built, marker_line, repo_root, wait_stopped};
 use engine::{DebugEvent, Engine, Error, EvalContext, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, StopReason, Variable};
 
-/// One debuggee at a time (`gates.rs`, 2026-09-25).
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 struct Stop {
     engine: Engine,
     events: Receiver<DebugEvent>,
     frame_id: u32,
-    _one: MutexGuard<'static, ()>,
 }
 
 impl Stop {
@@ -38,7 +29,6 @@ impl Stop {
     }
 
     fn with(project: &str, marker: &str, mode: &str, condition: Option<&str>) -> Stop {
-        let one = serial();
         let dll = built(project);
         let source = repo_root().join("difftest/corpus").join(project).join("Program.cs");
         let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
@@ -61,7 +51,7 @@ impl Stop {
         };
         assert!(statuses.iter().all(|s| s.verified), "{statuses:?}");
         engine.request(Request::ConfigurationDone).unwrap();
-        let mut stop = Stop { engine, events, frame_id: 0, _one: one };
+        let mut stop = Stop { engine, events, frame_id: 0 };
         if condition.is_none() {
             let (_, thread_id) = wait_stopped(&stop.events, Duration::from_secs(60));
             stop.frame_id = stop.top_frame(thread_id);

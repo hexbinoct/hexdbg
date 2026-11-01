@@ -5383,6 +5383,27 @@ say `'System.InvalidOperationException'` -- decision (b)'s Visual-Studio-style d
 merged before this work; nothing here touches a property getter's throw. Left for whoever
 triages (b).
 
+### The stepping race's other linux-x64 shapes (2026-10-31, linux-x64)
+
+`stepping`'s await-continuation race (the `flaky` entries in `adjudications/stepping.json`)
+had linux-x64 entries only for a pairing split between the inline and the dispatched branch.
+Sixteen runs of one build (`--dump` each; 8 green) found the others, all at `stops[4]`/`[5]`
+(`before_loop`, `foreach_header`) and their steps, nothing elsewhere:
+
+- **Both arms dispatched**, and the counts still differ, because each debugger lists the same
+  pool stack to a different depth: netcoredbg to `WorkerThreadStart` (5 frames, 6 at the step
+  into the lambda), hexdbg one further to `Thread.StartCallback` (6/7), sharpdbg to
+  `StartCallback` and `[Native to Managed Transition]` (7/8). Visible only when the race puts
+  both arms on that branch. (netcoredbg on linux-arm64 lists `StartCallback`; on x64 it does
+  not.)
+- **A third branch, synchronous**: `DelayedAsync`'s task already complete at Main's `await`,
+  so Main ran on inside its first call -- `MoveNext`, `AsyncMethodBuilderCore.Start`, `Main`,
+  `<Main>`: 4 frames, 5 at the step. Seen for netcoredbg/net10.0 (3 runs of 16) and sharpdbg
+  (1); against netcoredbg/net9.0 the names of frames 2 and 3 differ as well.
+
+One cause, one note, 66 fingerprinted `flaky` entries; no rule. Six live re-runs after: green,
+one of them on a recorded shape.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

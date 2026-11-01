@@ -10,17 +10,12 @@
 mod common;
 
 use std::sync::mpsc::Receiver;
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use common::{built, marker_line, repo_root, variables, wait_stopped};
 use engine::{Cell, DebugEvent, Engine, EvalContext, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, StopReason, TraceEnd, TraceSpec, TraceTable, Variable};
 
 const WAIT: Duration = Duration::from_secs(60);
-
-/// One debuggee at a time: several ICorDebug instances in one test process crash it
-/// (`gates.rs`, 2026-09-25, not re-derived here).
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 fn source() -> String {
     repo_root().join("difftest/corpus/Agent/Program.cs").to_string_lossy().into_owned()
@@ -32,8 +27,7 @@ fn line(name: &str) -> u32 {
 
 /// `corpus/Agent` launched under `mode`, configured, with breakpoints on the marked lines,
 /// stopped at entry when `markers` is empty and otherwise at the first breakpoint.
-fn launch(mode: &str, markers: &[&str]) -> (Engine, Receiver<DebugEvent>, u32, MutexGuard<'static, ()>) {
-    let one = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+fn launch(mode: &str, markers: &[&str]) -> (Engine, Receiver<DebugEvent>, u32) {
     let dll = built("Agent");
     let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
     engine
@@ -56,7 +50,7 @@ fn launch(mode: &str, markers: &[&str]) -> (Engine, Receiver<DebugEvent>, u32, M
     engine.request(Request::ConfigurationDone).unwrap();
     let (reason, thread_id) = wait_stopped(&events, WAIT);
     assert!(matches!(reason, StopReason::Entry | StopReason::Breakpoint(_)), "{reason:?}");
-    (engine, events, thread_id, one)
+    (engine, events, thread_id)
 }
 
 fn snapshot(engine: &Engine, frames: usize, depth: usize, budget: usize) -> String {
@@ -137,7 +131,7 @@ fn lines_at(text: &str, indent: usize) -> usize {
 
 #[test]
 fn a_snapshot_is_the_variables_tree_to_a_depth_and_a_budget() {
-    let (engine, _events, thread_id, _one) = launch("onRequest", &["snapshot"]);
+    let (engine, _events, thread_id) = launch("onRequest", &["snapshot"]);
 
     // Depth 0: the locals, each row as the tree has it, the ones with children marked.
     let flat = snapshot(&engine, 2, 0, 8000);
@@ -183,7 +177,7 @@ fn a_snapshot_is_the_variables_tree_to_a_depth_and_a_budget() {
 #[test]
 fn a_trace_collects_a_row_per_hit_with_refusals_as_cells() {
     // `never`: every cell is read with nothing run in the program (`log_point`'s path).
-    let (engine, events, _, _one) = launch("never", &[]);
+    let (engine, events, _) = launch("never", &[]);
     let table = trace(&engine, &["order.Id", "order.Total", "discount", "nosuch"], 100, None);
     assert_eq!(table.end, TraceEnd::Exited(0), "the program ran to its end: {table:?}");
     assert_eq!(table.line, line("trace"));
@@ -210,7 +204,7 @@ fn a_trace_collects_a_row_per_hit_with_refusals_as_cells() {
 #[test]
 fn a_trace_ends_at_max_hits_stopped_and_honours_its_condition() {
     // `onRequest`: the cells are read on the logpoint's path with calls.
-    let (engine, events, _, _one) = launch("onRequest", &[]);
+    let (engine, events, _) = launch("onRequest", &[]);
 
     // A condition that cannot be evaluated stops at the first hit and says why; no row.
     let failed = trace(&engine, &["order.Id"], 10, Some("nosuch > 1"));
