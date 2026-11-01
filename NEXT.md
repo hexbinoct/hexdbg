@@ -67,6 +67,64 @@ difftest row triaged per class, fingerprinted):
   what it loses from outside a method (an iterator's state, hoisted locals) is in difftest/README.md.
 - `cargo test --release` on the integrated tree before (e): **572 of 572**.
 
+**Wave 3 (merged, pushed):**
+- **`OrderBy(..)` then any aggregate** (`5a70650`): `Unsafe.IsAddressLessThan` admitted (two element
+  pointers into one array, by index); **`ldftn`/`ldvirtftn` and delegate construction inside the
+  interpreter** (a delegate in the interpreter's heap, invoked by interpreting its method, refused by
+  name if it would reach a call made in the program), so `OrderBy(..).Max()/Sum()/Average()/
+  ElementAt()`, `Where(..).Where(..)` and `Select(..).Select(..)` answer the runtime's values; a
+  lambda against null is `false`. Still refused: `Where(..).ToList()` at `Unsafe.As`.
+- **The throw-type walk** (`5b03b50`, `binder::expression_static_type`): C#'s static type through
+  lifted operators, `?.` groups (lifted to `T?`), `??`, keyword statics and calls typed by the
+  binder's own overload resolution and inference. **Wrong answers fixed:** `int.MinValue / -1` and
+  `% -1` threw `ArithmeticException` (the runtime: `OverflowException`, x64 measured, arm64 from the
+  JIT source), and over constants the fold wrapped silently; `p.Home != null` in a lambda over a
+  live parameter is answered (reference equality or the type's own `operator ==`).
+- **Robustness round two** (`ccf2cce`): **the children watcher loads no mscordbi** (registers through
+  `RegisterForRuntimeStartup3` with a library provider that refuses it), so a child's announcement
+  can no longer break a session starting beside it (forced test: 6 of 6 failed before); **a failed
+  start undoes what it made** (`launch.rs` `Undo`, `tests/launch_failures.rs`, a doc-hidden one-shot
+  hook `engine::fail_next_start`); the `stepping` race's linux-x64 shapes recorded `flaky` (66
+  fingerprinted entries, 16 runs, three shapes incl. a synchronous branch); **eleven test files no
+  longer serialise** their sessions (each 20 of 20 under load; full `cargo test` 195 s -> 142 s;
+  ~20 other files keep the same lock, not measured; macOS not re-measured, where `gates.rs` crashed
+  2026-09-25). **Upstream drafts, not filed:** `difftest/upstream-drafts-2026-10-31.md` -- the
+  runtime's `twowaypipe.cpp` (no `O_CLOEXEC`, `Disconnect` never closes); **the PAL `DllMain` bug is
+  fixed on dotnet/diagnostics main (#6059) but in no released dbgshim** (9.0.661903, 10.0.750501), so
+  that draft asks for a servicing release; two sharpdbg defects. dbgshim 10.x packages now exist on
+  NuGet (the `shim.rs` comment saying otherwise is stale; untried).
+
+**State on `46cbb31`:** `cargo test --release` **593 of 593** (one expectation crossed between two
+branches and fixed at the merge, `built_chains`); vscode-smoke **239/239**; **run12 (linux-x64,
+whole suite) 46 of 46** after one row triaged (the same crossing, `linq`); `test_diffing` all
+controls pass. COMPARISON.md's efficiency table re-measured: hexdbg still ahead on every row but
+`chain.Next.Name` (0.96 ms vs netcoredbg's 0.84); **hexdbg's evaluate rows read slower than on
+2026-10-25**, by about the run-to-run noise -- an agent is bisecting it.
+
+**The user asked 2026-11-01 for settings for the preference questions** ("one developer wants them
+one way and the other wants it different"): each becomes a launch/attach setting defaulting to the
+recorded decision (compiler-generated members, the throw type's format, the made exception object,
+a failed condition's console line, `writeMemory`, the call budget, struct-copy boxing, writes into
+set elements, assignment in the Debug Console). Correctness questions stay decisions. An agent is
+building them.
+
+**Next, in order:**
+1. Merge the settings agent and the latency bisect; whole suite, smoke, the extension's test.
+2. The Mac (and Windows when it comes): pull, `cargo build --release`, `cargo test`, vscode-smoke,
+   the whole suite -- expect today's rows to need platform shapes; the `stepping` race's osx shapes;
+   re-measure the removed test serialisation there (the `gates.rs` crash was macOS).
+3. The three-platform stale prune: `linq` 114 stale of 1,910 here and 4,955 linux-only entries
+   suite-wide (difftest README "Stale adjudications"); needs the osx and win archives beside
+   `captures-linux-x64.zip`.
+4. Still refused by name: `Where(..).ToList()`/`ToArray()` (`Unsafe.As`, a placeholder: the user's
+   call); two lambdas compared; decimal `CompareTo` under `never` (`Type.get_TypeHandle`, decided
+   refused); a `T?` returned to an `object`/interface delegate; throws from the engine's own reads
+   carry no object (decided: a gap).
+5. Open questions, each with a recorded default: a raw view for objects (VS's `, raw`) now that
+   `<` fields are hidden; question 14 stage 2 (a "Results View" for a chain that ends at a built
+   object); a committed `Generated` difftest scenario; the agent surface's defaults (question 8);
+   LICENSE and the Open VSX namespace (question 13).
+
 ## Cloud session, 2026-10-26 (linux-x64) -- start here
 
 Branch `ccr-dd15b025-18p34d` (off `main` at `796e76d`, the Mac branch merged as PR #3), all
