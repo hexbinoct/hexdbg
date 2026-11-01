@@ -362,10 +362,11 @@ fn a_delegate_interpreted_code_makes_is_invoked_in_the_interpreter() {
                 ("nums.Select(n => n * 2).Select(n => n + 1).Sum()", "55", "int"),
             ],
         );
-        // A lambda that throws inside the combined predicate is the program's throw.
+        // A lambda that throws inside the combined predicate is the program's throw; its type
+        // reads `declared {thrown}`, `Count()` being `int` by the binder's inference.
         let expression = "nums.Where(n => n > 2).Where(n => 10 / (n - 5) > 0).Count()";
         let threw = "System.DivideByZeroException";
-        assert_eq!(stop.answer(expression), Ok((format!("'{expression}' threw an exception of type '{threw}'"), threw.to_string())), "{mode}");
+        assert_eq!(stop.answer(expression), Ok((format!("'{expression}' threw an exception of type '{threw}'"), format!("int {{{threw}}}"))), "{mode}");
         // Not these walls: each stops at its own, by name.
         for (expression, wall) in [
             ("nums.Where(n => n > 3).ToList()", "'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"),
