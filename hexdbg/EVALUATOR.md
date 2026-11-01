@@ -3255,7 +3255,8 @@ netcoredbg#239.
    handoff block: `countdown.Last()` in Visual Studio). A third option follows from how a
    debugger that makes calls works: on a stale read, make the frame that took the
    *collection* whole in the program (`Enumerable.Last(headers)`). That answers `Last()`;
-   a lambda the expression wrote still cannot be passed in. *Tests:* `corpus/Extensions`
+   a lambda the expression wrote still cannot be passed in. **Decided by the user
+   2026-11-01: this one** (not built yet; NEXT.md's handoff block). *Tests:* `corpus/Extensions`
    (new, the engine's only) and `tests/extension_calls.rs`: LINQ over a dictionary, an
    accessible non-generic `Any` beside LINQ's, System.Reflection.Metadata loaded, and
    `Countdown`, a program-held enumerator that writes to itself (`Last()` would answer 0

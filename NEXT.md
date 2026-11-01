@@ -22,7 +22,9 @@ below has the full state; this block is the to-do list, in order.
    (the suite will show any LINQ row a file no longer imports, and those would be `expected`:
    C# refuses them too), and `corpus/Extensions`'s `Untyped` (the betterness test needs it in
    scope). Record it in EVALUATOR.md's Jellyfin entry, where the "Not done" sentence is.
-2. **Decision 2a(ii) is still open: the user asked what Visual Studio does.** What the public
+2. **Decision 2a(ii), decided by the user 2026-11-01: (ii-b), build it** -- on a stale read,
+   make the frame that took the collection whole in the program. The research behind it,
+   kept: the user asked what Visual Studio does. What the public
    record shows is in EVALUATOR.md's Jellyfin entry, "What Visual Studio does" (2026-11-01; vsdbg
    is never decompiled). In short: VS compiles the expression to IL with Roslyn, has an IL
    interpreter (`, nse` restricts it to that), and otherwise **makes calls in the program**,
@@ -36,7 +38,7 @@ below has the full state; this block is the to-do list, in order.
    `countdown.Last(), nse`. Then the options, the user to choose:
    - (ii-a) as recorded: a replay answers its remembered reads, holding a strong handle per
      object read and stopping at the first changed key.
-   - **(ii-b), recommended:** on a stale read, **make the frame that owns the enumerator whole
+   - **(ii-b), chosen:** on a stale read, **make the frame that owns the enumerator whole
      in the program**: `Enumerable.Last(headers)` as one call, which is what a debugger that
      makes calls does. Its arguments are program values, so the escalation path can carry it.
      It answers `Headers.Last().Key` as `"User-Agent"`. A lambda the expression wrote cannot
@@ -45,6 +47,11 @@ below has the full state; this block is the to-do list, in order.
      *advanced enumerator* would run against the advanced state; one that takes the
      *collection* would not).
    - (ii-c) keep refusing.
+   The Visual Studio measurement is still worth having (it says whether VS answers `1`), but
+   it does not block building (ii-b). Build it after item 1; a stale read that (ii-b) cannot
+   carry (the frame takes the advanced enumerator, or a lambda the expression wrote) stays
+   refused with today's sentence. Test: `countdown.Last()` answers `1` on a fresh stop (one
+   real `Last` in the program), and `Headers.Last().Key` on Jellyfin answers `"User-Agent"`.
 3. **Speed on the real app** (Mac list item 3): a call made in the program costs ~3x the
    oracles (116-133 ms vs 35-45), and a step costs ~8 ms vs 4-6. Part of it is the replay
    itself (an expression with n calls runs n+1 times; EVALUATOR.md section 8, "replay, not
@@ -151,7 +158,8 @@ any walk past the first header that reads each one (`Headers.Where(..).Count()`)
    imported, accessible extensions; both oracles answer `true`). `Headers.Where(h => ...)` on an
    `IHeaderDictionary` fails inference (sharpdbg: 1).
 2a. **Two decisions for the user** -- (i) **decided 2026-11-01: yes, like C#**, to build; (ii)
-   researched, still open (both in the handoff block at the top). As first written, in EVALUATOR.md's entry: (i) extension
+   **decided 2026-11-01: (ii-b)**, make the frame that took the collection whole (both in
+   the handoff block at the top). As first written, in EVALUATOR.md's entry: (i) extension
    methods only from **imported namespaces** (C#'s rule; the PDB's import scopes are already
    read) -- a file without `using System.Linq` would then lose LINQ in the debugger, as in C#;
    (ii) let a replay **answer** its remembered reads, holding each object read as a strong
