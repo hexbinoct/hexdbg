@@ -328,6 +328,8 @@ pub enum PrimError {
     NullOperand { op: &'static str },
     /// CS0030.
     NoConversion { from: CsType, to: CsType },
+    /// CS0173: a `?:` whose branches convert neither way (`true ? 1 : "x"`).
+    NoConditionalType { left: CsType, right: CsType },
     /// C# answers this with a **lifted** operator over a nullable type — `3 + null` is
     /// `int?`. Not an error, and not something the primitive subset has: the caller hands
     /// the expression back rather than inventing a value for it.
@@ -364,6 +366,7 @@ impl PrimError {
             PrimError::NoUnaryOperator { .. } => "CS0023",
             PrimError::NullOperand { .. } => "CS8310",
             PrimError::NoConversion { .. } => "CS0030",
+            PrimError::NoConditionalType { .. } => "CS0173",
             PrimError::Lifted
             | PrimError::DivideByZero
             | PrimError::Overflow
@@ -394,6 +397,12 @@ impl PrimError {
             PrimError::NoConversion { from, to } => {
                 format!("Cannot convert type '{}' to '{}'", from.name(), to.name())
             }
+            // The compiler's sentence, as the lifted `?:` already says it (`fold.rs`).
+            PrimError::NoConditionalType { left, right } => format!(
+                "Type of conditional expression cannot be determined because there is no implicit conversion between '{}' and '{}'",
+                left.name(),
+                right.name()
+            ),
             PrimError::Lifted => "the operator is lifted to a nullable type".to_string(),
             PrimError::DivideByZero => "Attempted to divide by zero".to_string(),
             PrimError::Overflow => "Value was either too large or too small for a Decimal".to_string(),
@@ -652,6 +661,20 @@ fn convert_to(value: &CsValue, target: CsType) -> PrimResult<CsValue> {
             value
                 .as_i128()
                 .and_then(|v| i32::try_from(v).ok())
+                .ok_or(PrimError::NoConversion { from: value.ty(), to: target })?,
+        )),
+        // The widenings below `int` (2026-11-02): `byte`/`sbyte` to `short`, `byte`/`char` to
+        // `ushort`. Binary promotion never asks for them; `?:` and overload resolution do.
+        CsType::Short => Ok(CsValue::Short(
+            value
+                .as_i128()
+                .and_then(|v| i16::try_from(v).ok())
+                .ok_or(PrimError::NoConversion { from: value.ty(), to: target })?,
+        )),
+        CsType::UShort => Ok(CsValue::UShort(
+            value
+                .as_i128()
+                .and_then(|v| u16::try_from(v).ok())
                 .ok_or(PrimError::NoConversion { from: value.ty(), to: target })?,
         )),
         other => Err(PrimError::NoConversion { from: value.ty(), to: other }),
@@ -1420,9 +1443,33 @@ pub fn conditional_type(left: &Operand, right: &Operand) -> PrimResult<CsType> {
     if rt == CsType::Null {
         return if lt == CsType::String { Ok(lt) } else { Err(PrimError::Lifted) };
     }
-    // Both numeric: the promoted type is the one each converts to, and it is the answer
-    // C# gives whenever exactly one direction of conversion exists.
-    binary_numeric_type("?:", lt, rt)
+    branch_type(lt, left.constant.then_some(&left.value), rt, right.constant.then_some(&right.value))
+        .ok_or(PrimError::NoConditionalType { left: lt, right: rt })
+}
+
+/// C#'s type for `c ? x : y` over two primitive branches of different types (section 12.18, as
+/// Roslyn's `BestTypeInferrer` applies it; each row checked against the .NET 10 compiler,
+/// 2026-11-02): each branch's type is a candidate, kept where **both** branches convert to it
+/// -- by an implicit numeric conversion, or, for a constant (`left_constant`), C#'s constant
+/// conversion (`5` fits a `uint`, `1` a `ulong`); of two kept, the one the other converts to.
+/// `None` is CS0173. So `(byte)1 : (short)2` is `short`, `'a' : (ushort)4` `ushort`, `5 : 6u`
+/// `uint`, `8UL : 1` `ulong`, `(byte)1 : 2` and `2 : (byte)1` `int`, and `(sbyte)1 : (byte)2`
+/// no type -- where this used to promote both as a binary operator would (`int`, `int`,
+/// `long`, refused, ...) until 2026-11-02.
+pub fn branch_type(lt: CsType, left_constant: Option<&CsValue>, rt: CsType, right_constant: Option<&CsValue>) -> Option<CsType> {
+    if lt == rt {
+        return Some(lt);
+    }
+    let converts = |ty: CsType, constant: Option<&CsValue>, to: CsType| {
+        implicit_numeric_conversion(ty, to) || constant.is_some_and(|v| constant_converts(v, to))
+    };
+    let kept = |to: CsType| converts(lt, left_constant, to) && converts(rt, right_constant, to);
+    match (kept(lt), kept(rt)) {
+        (true, true) => Some(if implicit_numeric_conversion(lt, rt) { rt } else { lt }),
+        (true, false) => Some(lt),
+        (false, true) => Some(rt),
+        (false, false) => None,
+    }
 }
 
 // Accessors used once both operands are known to be at the promoted type. They cannot fail
@@ -1491,16 +1538,17 @@ mod tests {
     /// C# §10.2.3 between two types of one width: unsigned to signed is explicit (`uint` to
     /// `int`, `byte` to `sbyte`, `ushort` to `short`, `ulong` to `long`), as is `char` to
     /// `short`. Overload resolution asks this, and `1u + testClass` bound `operator +(int, T)`
-    /// while the first four said yes. (`char` to `ushort`, the one implicit pair of one width,
-    /// is still answered no, as are some widenings below `int` -- `byte` to `short`:
-    /// `convert_to` has no such arms, the fold promoting to `int` first. Not this fix's.)
+    /// while the first four said yes. `char` to `ushort`, the one implicit pair of one width,
+    /// and the widenings below `int` (`byte` to `short`) were answered no until 2026-11-02:
+    /// `convert_to` had no such arms, the fold promoting to `int` first -- and `?:` then typed
+    /// `(byte)1 : (short)2` as `int` where C# says `short`.
     #[test]
     fn one_width_unsigned_does_not_reach_signed() {
         use CsType::*;
-        for (from, to) in [(UInt, Int), (Byte, SByte), (UShort, Short), (ULong, Long), (Char, Short), (Int, UInt), (SByte, Byte)] {
+        for (from, to) in [(UInt, Int), (Byte, SByte), (UShort, Short), (ULong, Long), (Char, Short), (Int, UInt), (SByte, Byte), (SByte, UShort), (Short, UShort), (Short, Char), (Byte, Char)] {
             assert!(!implicit_numeric_conversion(from, to), "{from:?} -> {to:?}");
         }
-        for (from, to) in [(UInt, Long), (Int, Long), (UInt, ULong), (Int, Double)] {
+        for (from, to) in [(UInt, Long), (Int, Long), (UInt, ULong), (Int, Double), (Byte, Short), (SByte, Short), (Byte, UShort), (Char, UShort)] {
             assert!(implicit_numeric_conversion(from, to), "{from:?} -> {to:?}");
         }
     }

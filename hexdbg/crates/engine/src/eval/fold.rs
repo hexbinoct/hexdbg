@@ -630,6 +630,33 @@ mod tests {
         fold(tree, &mut Nullables).map(|o| ((!o.is_null()).then(|| o.value.clone()), o.type_name()))
     }
 
+    /// `?:` over two primitive branches is typed as Roslyn types it (section 12.18), each row
+    /// compiled with the .NET 10 SDK (2026-11-02): the branch type both convert to, a constant
+    /// taking its constant conversion, the better of two; CS0173 where neither. Until then the
+    /// branches were promoted as a binary operator's operands (`int` for the first four).
+    #[test]
+    fn a_conditional_takes_the_branch_type_both_convert_to() {
+        let typed = [
+            ("true ? (byte)1 : (short)2", CsType::Short),
+            ("true ? (sbyte)1 : (short)2", CsType::Short),
+            ("true ? (byte)1 : (ushort)4", CsType::UShort),
+            ("true ? 'a' : (ushort)4", CsType::UShort),
+            ("true ? 5 : 6u", CsType::UInt),
+            ("true ? 2 : (byte)1", CsType::Int),
+            ("true ? (byte)1 : 2", CsType::Int),
+            ("true ? 8UL : 1", CsType::ULong),
+            ("true ? 6u : 7L", CsType::Long),
+            ("true ? 1 : 2.5", CsType::Double),
+            ("false ? 1 : 'b'", CsType::Int),
+        ];
+        for (text, ty) in typed {
+            assert_eq!(constant(text).map(|v| v.ty()), Ok(ty), "{text}");
+        }
+        for text in ["true ? (sbyte)1 : (ushort)2", "true ? (sbyte)1 : (byte)2", "true ? -1 : 6u", "true ? 1.5f : 2m", "true ? true : 1"] {
+            assert!(matches!(constant(text), Err(FoldError::Prim(e)) if e.code() == Some("CS0173")), "{text}");
+        }
+    }
+
     #[test]
     fn bool_nullable_and_and_or_are_three_valued() {
         let b = |v: Option<bool>| (v.map(CsValue::Bool), "bool?".to_string());

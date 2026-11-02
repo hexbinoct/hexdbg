@@ -3114,16 +3114,7 @@ fn lambda_body_type_lifted(
             }
             // §12.18: the type one branch converts to implicitly, a constant branch taken at
             // the other's type where it fits.
-            let ty = if a == b {
-                a
-            } else if ac.as_ref().is_some_and(|v| primitive::constant_converts(v, b)) || primitive::implicit_numeric_conversion(a, b) {
-                b
-            } else if bc.as_ref().is_some_and(|v| primitive::constant_converts(v, a)) || primitive::implicit_numeric_conversion(b, a) {
-                a
-            } else {
-                return None;
-            };
-            Some((ty, false, None))
+            Some((primitive::branch_type(a, ac.as_ref(), b, bc.as_ref())?, false, None))
         }
         // `a ?? b` with a `T?` `a` (§12.15); any other `??` is not typed here.
         ExprKind::Coalesce { left, right } => {

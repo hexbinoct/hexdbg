@@ -3511,6 +3511,28 @@ netcoredbg#239.
    short-circuit operators; `?:`'s CS0173 sentence for `int` against `string` is the fold's
    older "Operator '?:' cannot be applied ..." (unchanged).
 
+   **Built 2026-11-02 (linux-x64): `?:` over two primitive branches is typed as C# types it,
+   and the widenings below `int` exist** (`eval/primitive.rs` `branch_type`, `convert_to`;
+   `fold.rs` and the binder's lambda-body typer both call `branch_type`). Found writing the
+   entry above: `?:` took the *binary promotion* of its two branch types, so `true ? (byte)1 :
+   (short)2` answered `int` (C#: `short`), `'a' : (ushort)4` `int` (`ushort`), `5 : 6u` `long`
+   (`uint`), `8UL : 1` was refused (`ulong`), `(sbyte)1 : (byte)2` answered `int` (CS0173), and
+   the refusal said "Operator '?:' cannot be applied ..." where the compiler says CS0173's
+   sentence (as the lifted `?:` already did). Now Roslyn's rule (`BestTypeInferrer`, section
+   12.18): each branch's type is a candidate, kept where both branches convert to it -- an
+   implicit numeric conversion, or a constant's constant conversion -- and of two kept, the one
+   the other converts to; none is CS0173. Every row was compiled with the .NET 10 SDK on this
+   box (with `var`, so no target type hides a CS0173). Under it, a gap in the conversion table
+   itself: `implicit_numeric_conversion` asked `convert_to`, which had no arm below `int`
+   (binary promotion never needs one), so `byte`/`sbyte` -> `short` and `byte`/`char` ->
+   `ushort` -- all implicit in C# (section 10.2.3) -- read as no conversion; its own test said so
+   ("not this fix's", 2026-10-24). Both arms added; the same table answers overload
+   resolution, where a `byte` argument now reaches a `short` parameter, as in C#. *Tests:*
+   `fold.rs` `a_conditional_takes_the_branch_type_both_convert_to` (11 typed rows, 5 CS0173),
+   `primitive.rs` `one_width_unsigned_does_not_reach_signed` extended (4 widenings yes, 4 more
+   pairs no). The two `?:` typers (the fold's and the binder's) were near-copies with different
+   bugs (`2 : (byte)1` was `byte` in the binder's); now one function.
+
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`
    `JitIntrinsic::ArrayDataReference`/`AddElements`, `interp.rs` `past_the_end`;
