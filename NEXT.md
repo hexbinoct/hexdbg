@@ -126,7 +126,7 @@ user from the session, carry it).
   (`Reads` 0 -> 1); `||`/`?:` shapes were then refused as stale reads. Now read under
   `funceval::not_evaluated` (no call made, recorded or offered) and typed from declarations
   where it would need one. `cargo test` **622 of 622**; whole suite 46/46 on the first build of
-  it (final tree: see the state line below once re-run).
+  it, and **46/46 on the final tree (`c1cabfd`'s code), `test_diffing` all controls pass**.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
