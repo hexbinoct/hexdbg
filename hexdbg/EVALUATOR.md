@@ -3375,8 +3375,14 @@ netcoredbg#239.
    `HttpContext.Request.Headers.Count` 42.1 -> 13.0 [9.8, throws], `Request.Headers.Any()`
    105.9 -> 16.2 [an exception, 6.6], `Request.Headers.First().Key` 117 -> 18.8 [refused,
    11.3], `Environment.MachineName` 24.9 -> 5.4 [refused, 4.9]. *Left:* the frames
-   re-walked after every call (~17% now, nearly all the runtime's unwind, which any frame
-   access pays: describing a frame whose method and offset have not changed is now skipped); the virtual-dispatch walk's own
+   re-walked after every call (~17% now, nearly all the runtime's: measured with a throwaway
+   trace, the **first** frame access after a `Continue` costs ~1.3 ms on this stop --
+   `GetActiveFrame` alone -- and a whole 46-frame walk right after it 0.27 ms, so a partial
+   re-walk saves nothing; describing a frame whose method and offset have not changed is now
+   skipped). An oracle that makes one getter never touches a frame again; a replay's next round
+   does. Removing it would mean rounds that read the frame's values from handles kept across the
+   call instead of from the frame -- `frames::locals` is read at eight sites, statics and the
+   thread through the frame, struct locals in place -- a redesign, ~1.3 ms a call, not started; the virtual-dispatch walk's own
    work (`override_on_type`, ~20%); and the replay itself, which interprets an expression with
    n calls n+1 times -- `_appHost.HttpPort` interprets deep into `Microsoft.Extensions.
    Configuration` twice before making the getter whole, where an oracle makes it at once. And
