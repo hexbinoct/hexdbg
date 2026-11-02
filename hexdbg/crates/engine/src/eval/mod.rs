@@ -997,6 +997,17 @@ impl Leaves for LambdaLeaves<'_> {
     /// `s > spots[0] && s.X > 3` (2026-10-26): the frame's resolver binds it, and the binder
     /// reads `s` through the lambda scope, as `evaluate_lambda_body` does for a body that is
     /// the operator alone.
+    /// An operand C# does not evaluate, typed from declarations by the frame's typer -- only
+    /// where it names none of this lambda's parameters, which that typer would look up in the
+    /// frame instead (2026-11-02).
+    fn static_operand(&mut self, expr: &Expr) -> Option<Operand> {
+        let names: Vec<&str> = self.bindings.iter().map(|a| a.name.as_str()).collect();
+        if mentions(expr, &names).is_some() {
+            return None;
+        }
+        self.inner.static_operand(expr)
+    }
+
     fn operator(&mut self, expr: &Expr) -> FoldResult {
         let answer = self.inner.operator(expr);
         // The operator took the object a leaf handed back: that leaf's refusal is not the
@@ -1399,7 +1410,8 @@ impl Leaves for DebuggeeLeaves<'_> {
             // chain hands back, so the whole expression keeps one refusal sentence rather
             // than acquiring a confusing one about its operand.
             return match binder::evaluate_as_value(expr, self.text, self.frame, self.modules) {
-                Some(Ok(value)) => Ok(Operand::live(value)),
+                Some(Ok(binder::Leaf::Value(value))) => Ok(Operand::live(value)),
+                Some(Ok(binder::Leaf::Nullable(copy))) => lifted_of_copy(&copy).ok_or(FoldError::NotPrimitive),
                 Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
                 Some(Err(e)) => Err(leaf_failed(e)),
                 None => Err(FoldError::NotPrimitive),
@@ -1426,6 +1438,22 @@ impl Leaves for DebuggeeLeaves<'_> {
     /// ([`binder::operator_as_value`]), and its answer an operand when it is a C# primitive.
     /// A throw is the whole expression's; an answer that is no primitive (a struct the
     /// operator built) hands back, as does a shape the binder does not take.
+    /// The operand C# does not evaluate, by its declared type (`binder::static_type_name`):
+    /// a `T?` with no value, a null `string`, a `T`'s zero -- never a constant, so it takes
+    /// no constant conversion it would not have had.
+    fn static_operand(&mut self, expr: &Expr) -> Option<Operand> {
+        let name = binder::static_type_name(expr, self.text, self.frame, self.modules)?;
+        if let Some(inner) = name.strip_suffix('?') {
+            let ty = binder::cs_type(inner).filter(|t| !matches!(t, CsType::String | CsType::Null))?;
+            return Some(Operand::nullable(None, ty));
+        }
+        match binder::cs_type(&name)? {
+            CsType::String => Some(Operand::null_string()),
+            CsType::Null => None,
+            other => names::zero_of(other).map(Operand::live),
+        }
+    }
+
     fn operator(&mut self, expr: &Expr) -> FoldResult {
         match binder::operator_as_value(expr, self.text, self.frame, self.modules) {
             Some(Ok(value)) => Ok(read_operand(value)),
@@ -1468,6 +1496,24 @@ fn lifted_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInf
         return Some(Operand::nullable(None, underlying));
     }
     Some(Operand::nullable(Some(parse_primitive(&described.value, underlying.name())?), underlying))
+}
+
+/// A `Nullable<T>` a call returned (a copy, `values::StructCopy::nullable`), of a C# primitive
+/// `T`, as the lifted operand it is: `ledger.Peek(2)` the `int?` 27, `ledger.Peek(5)` an
+/// `int?` with no value. `None` for any other `T` (an enum's, a struct's).
+fn lifted_of_copy(copy: &values::StructCopy) -> Option<Operand> {
+    let underlying = binder::cs_type(copy.type_name.strip_suffix('?')?)?;
+    if underlying == CsType::String {
+        return None;
+    }
+    match copy.field("hasValue") {
+        Err(Error::Synthetic { value, .. }) if value == "false" => Some(Operand::nullable(None, underlying)),
+        Err(Error::Synthetic { value, .. }) if value == "true" => match copy.field("value") {
+            Err(Error::Synthetic { value, .. }) => Some(Operand::nullable(Some(parse_primitive(&value, underlying.name())?), underlying)),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// `x.GetValueOrDefault()` and `x.GetValueOrDefault(y)` where `x` is the identifier `root` and

@@ -168,6 +168,25 @@ pub(crate) fn watch_all<T>(f: impl FnOnce() -> T) -> (T, Vec<Pending>, Vec<Strin
     (out, noted.inits, noted.calls)
 }
 
+/// Run `f` over an operand C# does **not evaluate** -- the right of a `&&` or `||` that
+/// short-circuits, the branch of a `?:` not taken, the right of a `??` whose left has a value
+/// (2026-11-02) -- which the fold still reads, for its type alone. No call is made, recorded
+/// or offered inside it ([`replaying`] answers false, so a call the interpretation cannot
+/// make is refused as under `never`), and what it notes (an initializer, a call) is
+/// dropped: it is nobody's request. Until then such an operand was evaluated like any other,
+/// and a call it needed was made: `ledger.Reads > 100 && ledger.Best().Value > 0` ran `Best`
+/// in the program, which C# never would.
+pub(crate) fn not_evaluated<T>(f: impl FnOnce() -> T) -> T {
+    let calls = CALLS.with(|c| c.replace(0));
+    WATCHES.with(|w| w.borrow_mut().push(Notes::default()));
+    let out = f();
+    WATCHES.with(|w| {
+        w.borrow_mut().pop();
+    });
+    CALLS.with(|c| c.set(calls));
+    out
+}
+
 /// Whether anything is listening; a read that would have to do work to know whether it
 /// has something to note asks first.
 pub(crate) fn watching() -> bool {

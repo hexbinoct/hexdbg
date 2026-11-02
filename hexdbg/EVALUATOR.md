@@ -3468,6 +3468,48 @@ netcoredbg#239.
    is refused as CS0019 ("Operator '??' cannot be applied to operands of type 'int?' and
    'int'") whether the call is interpreted (a plain `int? Plain() => null`, measured) or made
    -- `binder.rs` `coalesce_rule` does not see a call's result as a `T?`, where C# allows it.
+   (Fixed the same day, the next entry.)
+
+   **Built 2026-11-02 (linux-x64): a `T?` a call returns is an operand, and an operand C# does
+   not evaluate makes no call** (`eval/binder.rs` `side_of_arg`, `evaluate_as_value` ->
+   `Leaf`; `eval/mod.rs` `lifted_of_copy`, `DebuggeeLeaves::static_operand`; `eval/fold.rs`
+   `skipped`; `funceval::not_evaluated`). Two bugs, the second found while checking the first.
+   **(1)** A call that returns `int?` hands the walk a copy of the `Nullable<int>`
+   (`Carried::Copy`, `nullable`). `side_of_arg` read that copy -- or, with no value, the null it
+   showed as -- as a non-nullable `int` (or the `null` literal), so `??` refused it as CS0019;
+   and with that fixed, the fold refused it as it refuses every struct copy, so no operator took
+   one (`ledger.Peek(2) + 1`, `== 27`, `-x`, `?:`). Now `side_of_arg` asks the operand's type
+   name first, and the fold's call leaf takes a `Nullable` copy as the lifted operand a local
+   `int?` always was (`lifted_of`, 2026-10-26), so the lifted rules (section 12.4.8, 12.15) answer it.
+   **(2)** The fold evaluated **the operand C# skips** -- the right of a `&&`/`||` that
+   short-circuits, the `?:` branch not taken, the right of a `??` whose left has a value --
+   for its type, like any other; a call it needed was then made in the program. Measured on
+   `corpus/Extensions` `Ledger` (getters behind a `lock`, made; `Reads` counts them), under
+   `always`: `ledger.Reads > 100 && ledger.Best().Value > 0` answered `false` and left `Reads`
+   at 1 (C#: 0); `ledger.Reads < 100 || ledger.Best().Value > 0`, and both `?:` shapes, were
+   refused with the stale-read sentence -- `Best` made, then `Reads` read again as changed;
+   `ledger.Peek(2) ?? ledger.Best().Value` made `Best` for nothing. (The binder's own `??` path
+   was already lazy; the fold's, which the lifted `??` takes, was not.) Now such an operand is
+   read under `funceval::not_evaluated`: no call is made, recorded or offered in it (`replaying`
+   answers false, so a call the interpretation cannot make is refused as under `never`), and
+   what it notes is dropped. Where it then fails for want of a call, its type comes from
+   declarations (`static_type_name`, the throw-type walk's typer of 2026-10-31) and it stands
+   as a placeholder of that type -- a `T?` with no value, a null `string`, a `T`'s zero, never
+   a constant -- which only ever types the whole: `ledger.Reads < 100 ? 1 : ledger.Found()` is
+   `1` as an `int?`, `ledger.Reads < 100 || ledger.Best().Key` is CS0019 against `string`.
+   Everything the interpreter can read with no call is read exactly as before, so no answer
+   that needed no call changes. Also, the CS0019 for a `&&`/`||` that short-circuits names a
+   null `string` operand `string`, not `<null>` (`Operand::ty`). *Tests:*
+   `tests/extension_calls.rs`
+   `a_nullable_a_call_returns_is_an_operand_and_a_skipped_operand_makes_no_call`, every row
+   C#'s; each of its `??`/operator rows and its `Reads` counts failed before (measured by
+   probe). `cargo test --release` **622 of 622**. *Not covered:* a lambda body's skipped
+   operand that names the lambda's parameter is not typed from declarations (the frame's typer
+   would look the name up in the frame): it is read with no call made, and refused where it
+   needed one; one that names none is typed as at the root (`LambdaLeaves::static_operand`);
+   the binder's user-defined operators (`operator_as_value`) are not
+   short-circuit operators; `?:`'s CS0173 sentence for `int` against `string` is the fold's
+   older "Operator '?:' cannot be applied ..." (unchanged).
 
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`

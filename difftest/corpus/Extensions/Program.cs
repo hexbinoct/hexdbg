@@ -138,6 +138,10 @@ public sealed class Ledger
 
     public int Reads => _reads;
 
+    /// <summary>An <c>int?</c> with no lock: interpreted, not made -- beside
+    /// <see cref="Found"/> and <see cref="Missing"/>, which are made, for <c>??</c>.</summary>
+    public int? Peek(int i) => i < _scores.Length ? _scores[i] : null;
+
     public KeyValuePair<string, int> Best()
     {
         lock (_gate)

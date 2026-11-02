@@ -67,6 +67,26 @@ pub trait Leaves {
     fn operator(&mut self, _expr: &Expr) -> FoldResult {
         Err(FoldError::NotPrimitive)
     }
+
+    /// An operand of `expr`'s static type, from declarations alone -- nothing evaluated -- for
+    /// an operand C# does not evaluate that could not be read without a call ([`skipped`]):
+    /// the fold needs only its type. `None` where declarations do not say.
+    fn static_operand(&mut self, _expr: &Expr) -> Option<Operand> {
+        None
+    }
+}
+
+/// An operand C# does **not evaluate** (2026-11-02): the right of a `&&`/`||` that
+/// short-circuits, the `?:` branch not taken, the right of a `??` whose left has a value. The
+/// fold still reads it, for its type -- `true ? 1 : 2m` is a decimal -- but with no call made
+/// in the program ([`crate::funceval::not_evaluated`]); where it then fails because a call
+/// was wanted, its type comes from declarations ([`Leaves::static_operand`]) and it answers a
+/// placeholder of that type, which is never the answer. Anything else fails as before.
+fn skipped(expr: &Expr, leaves: &mut dyn Leaves, read: fn(&Expr, &mut dyn Leaves) -> FoldResult) -> FoldResult {
+    match crate::funceval::not_evaluated(|| read(expr, leaves)) {
+        Err(FoldError::Leaf(why)) => leaves.static_operand(expr).ok_or(FoldError::Leaf(why)),
+        other => other,
+    }
 }
 
 /// An operand of an operator, folded; where it is itself an operator the fold hands back,
@@ -159,7 +179,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             let a = operand(left, leaves)?;
             let short_circuits = matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr)
                 && a.value == CsValue::Bool(*op == BinaryOp::LogicalOr);
-            let b = operand(right, leaves);
+            let b = if short_circuits { skipped(right, leaves, operand) } else { operand(right, leaves) };
             // `&&` and `||` are not lifted (§12.4.8 lists neither): over a `bool?` they are
             // CS0019, whichever side it is on and however little the right side is needed.
             if matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr) && (a.lifted || matches!(&b, Ok(r) if r.lifted)) {
@@ -192,7 +212,8 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                     Err(other) => return Err(other.clone()),
                 };
                 if !right_is_bool {
-                    let right_ty = b.map(|v| v.value.ty()).unwrap_or(CsType::Null);
+                    // The operand's type, so a `string` that holds null is named `string`.
+                    let right_ty = b.map(|v| v.ty()).unwrap_or(CsType::Null);
                     return Err(FoldError::Prim(PrimError::NoBinaryOperator {
                         op: op.text(),
                         left: a.value.ty(),
@@ -232,7 +253,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 Err(FoldError::Prim(e)) => e.code().is_none(),
                 _ => false,
             };
-            let (yes, no) = (fold(when_true, leaves), fold(when_false, leaves));
+            let (yes, no) = if taken { (fold(when_true, leaves), skipped(when_false, leaves, fold)) } else { (skipped(when_true, leaves, fold), fold(when_false, leaves)) };
             if !taken && unassigned(&yes) {
                 return no;
             }
@@ -255,7 +276,8 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
 
         ExprKind::Coalesce { left, right } => {
             let a = fold(left, leaves)?;
-            let b = fold(right, leaves)?;
+            // `b` is evaluated only when `a` is null (§12.15).
+            let b = if a.is_null() { fold(right, leaves)? } else { skipped(right, leaves, fold)? };
             if a.lifted || b.lifted {
                 return lifted_coalesce(&a, &b);
             }

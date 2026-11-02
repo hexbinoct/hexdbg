@@ -360,9 +360,22 @@ pub fn evaluate_as_value(
     source: &str,
     frame: &FrameInfo,
     modules: &Modules,
-) -> Option<Result<CsValue>> {
+) -> Option<Result<Leaf>> {
     let chain = chain_of(tree)?;
-    Some(as_value(walk_chain(chain, source, frame, modules), frame, modules))
+    Some(match walk_chain(chain, source, frame, modules) {
+        // A call that returns `T?` hands back a copy of the `Nullable<T>`, which the fold
+        // takes as the lifted operand it is (`ledger.Peek(2) ?? 5`, `ledger.Peek(2) + 1`;
+        // 2026-11-02 -- refused until then, as every copy is below).
+        Ok(Carried::Copy(copy)) if copy.nullable => Ok(Leaf::Nullable(copy)),
+        walked => as_value(walked, frame, modules).map(Leaf::Value),
+    })
+}
+
+/// What [`evaluate_as_value`] hands the fold: a C# primitive, or a `Nullable<T>` a call
+/// returned, as a copy, for the fold to read as a lifted operand.
+pub enum Leaf {
+    Value(CsValue),
+    Nullable(values::StructCopy),
 }
 
 /// A walked chain as a C# value, for a fold that wants an operand. A live value that is
@@ -4854,6 +4867,10 @@ struct Side {
 /// An evaluated operand's type. `None` for one with no value at all.
 fn side_of_arg(arg: &Arg, modules: &Modules, frame: &FrameInfo) -> Option<Side> {
     let nullability = match &arg.value {
+        // A `T?` first, whatever carries it: a call that returns `int?` comes back as the `T`
+        // or a null (`ledger.Peek(2) ?? 5`), which read as a non-nullable `int` or the `null`
+        // literal here, and CS0019 (found 2026-11-02; a local `int?` was never affected).
+        Carried::Computed(_) | Carried::Copy(_) | Carried::Live(_) if arg.type_name.ends_with('?') => Nullability::Nullable,
         Carried::Computed(CsValue::Null) => Nullability::Literal,
         Carried::Computed(CsValue::String(_)) => Nullability::Reference,
         Carried::Computed(_) | Carried::Copy(_) => Nullability::Value,

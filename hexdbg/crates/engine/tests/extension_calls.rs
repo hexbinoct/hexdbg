@@ -258,3 +258,53 @@ fn a_struct_a_call_made_in_the_program_returns_is_answered() {
     assert_eq!(stop.eval("ledger.Reads", EvalContext::Repl), Ok(("0".into(), "int".into())));
     assert_eq!(stop.eval("tally.Enumerations", EvalContext::Repl), Ok(("0".into(), "int".into())));
 }
+
+/// **A `T?` a call returns, as an operand; and operands C# does not evaluate** (2026-11-02).
+/// A call that returns `int?` hands back a copy of the `Nullable<int>`, which the fold refused
+/// as it refuses every struct copy, and `??` refused first as CS0019 -- the operand read as a
+/// non-nullable `int` (or the `null` literal); now it is the lifted operand it is, as a local
+/// `int?` always was (`lifted.rs`). `Peek` is interpreted; `Found` and `Missing` take a lock,
+/// so they are made. And the operand C# skips -- the right of a `&&`/`||` that short-circuits,
+/// the `?:` branch not taken, the right of a `??` whose left has a value -- was evaluated for
+/// its type like any other, so a call it needed was made in the program: `ledger.Reads > 100
+/// && ledger.Best().Value > 0` ran `Best` (`Reads` 0 -> 1), and the next read of `Reads` in the
+/// same expression went stale. Now it is read with no call made, and typed from declarations
+/// where it needs one. Every answer here is C#'s, checked against the .NET 10 compiler's rules.
+#[test]
+fn a_nullable_a_call_returns_is_an_operand_and_a_skipped_operand_makes_no_call() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at_main(mode);
+        let eval = |expression: &str| stop.eval(expression, EvalContext::Repl);
+        let typed = |v: &str, t: &str| Ok((v.to_string(), t.to_string()));
+        assert_eq!(eval("ledger.Peek(2) ?? 5"), typed("27", "int"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(5) ?? 5"), typed("5", "int"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(5) ?? null"), typed("null", "int?"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(5) ?? 2L"), typed("2", "long"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(2) + 1"), typed("28", "int?"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(5) + 1"), typed("null", "int?"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(5) == null"), typed("true", "bool"), "under {mode}");
+        assert_eq!(eval("(ledger.Peek(5) ?? 3).CompareTo(2)"), typed("1", "int"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(2) ?? \"x\""), Err("Operator '??' cannot be applied to operands of type 'int?' and 'string'".into()), "under {mode}");
+        assert_eq!(eval("ledger.Found() ?? 5"), typed("27", "int"), "under {mode}");
+        assert_eq!(eval("ledger.Missing() ?? 2L"), typed("2", "long"), "under {mode}");
+        assert_eq!(eval("ledger.Reads"), typed("2", "int"), "one call each, under {mode}");
+        // Not evaluated, so not made: `Reads` does not move, and no read goes stale.
+        assert_eq!(eval("ledger.Reads > 100 && ledger.Best().Value > 0"), typed("false", "bool"), "under {mode}");
+        assert_eq!(eval("ledger.Reads < 100 || ledger.Best().Value > 0"), typed("true", "bool"), "under {mode}");
+        assert_eq!(eval("ledger.Reads < 100 ? 1 : ledger.Best().Value"), typed("1", "int"), "under {mode}");
+        assert_eq!(eval("ledger.Reads > 100 ? ledger.Best().Value : 2"), typed("2", "int"), "under {mode}");
+        assert_eq!(eval("ledger.Peek(2) ?? ledger.Best().Value"), typed("27", "int"), "under {mode}");
+        // The skipped operand still types the whole, as C# types it: `int` and `int?` meet as
+        // `int?`, and a `string` meets `int` nowhere.
+        assert_eq!(eval("ledger.Reads < 100 ? 1 : ledger.Found()"), typed("1", "int?"), "under {mode}");
+        assert_eq!(eval("ledger.Reads < 100 || ledger.Best().Key"), Err("Operator '||' cannot be applied to operands of type 'bool' and 'string'".into()), "under {mode}");
+        assert_eq!(eval("ledger.Reads"), typed("2", "int"), "nothing made, under {mode}");
+        // Evaluated when it is needed, and made.
+        assert_eq!(eval("ledger.Peek(5) ?? ledger.Best().Value"), typed("42", "int"), "under {mode}");
+        assert_eq!(eval("ledger.Reads"), typed("3", "int"), "under {mode}");
+    }
+    // A watch under `onRequest`: nothing to offer where nothing is evaluated.
+    let stop = Stop::at_main("onRequest");
+    assert_eq!(stop.eval("ledger.Reads > 100 && ledger.Best().Value > 0", EvalContext::Watch), Ok(("false".into(), "bool".into())));
+    assert_eq!(stop.eval("ledger.Reads", EvalContext::Repl), Ok(("0".into(), "int".into())));
+}
