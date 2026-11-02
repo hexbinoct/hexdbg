@@ -3687,8 +3687,10 @@ impl Controller {
         let _makes = funceval::MakesCalls::set(allow == Allow::Run);
         loop {
             funceval::replay_round();
+            trace(|| format!("Replay round (made {made}, initializer rounds {rounds})"));
             let (result, noted, calls) = funceval::watch_all(|| f(s));
             let call = funceval::take_pending();
+            trace(|| format!("Replay round done: {}", call.as_ref().map_or("nothing to make".to_string(), |c| format!("a call to make, {}", c.name))));
             // Step 5: a string a call takes is made before the call, in a round of its own
             // (never both in one round: either is the round's one thing to make).
             let string = funceval::take_wanted_string();
@@ -4618,6 +4620,7 @@ impl Controller {
                 "{what} did not finish within {ms} ms and could not be aborted; the program is stopped, but the thread that ran it may not be where it was"
             )));
         };
+        trace(|| format!("FuncEval returned after {:.3} ms; re-walking the stop's frames", started.elapsed().as_secs_f64() * 1000.0));
         refresh_after_eval(s);
         let (hr, value) = funceval::eval_result(&eval);
         trace(|| {
@@ -4716,7 +4719,8 @@ fn refresh_after_eval(s: &mut Stopped) {
     let walked: Vec<(u32, Vec<usize>)> = s.walked.iter().map(|(t, i)| (*t, i.clone())).collect();
     for (tid, indices) in walked {
         let Ok(thread) = s.thread_by_id(tid) else { continue };
-        let Ok(mut infos) = frames::walk(&thread, &s.process.modules) else { continue };
+        let previous: Vec<&FrameInfo> = indices.iter().map(|i| &s.frames[*i].1).collect();
+        let Ok(mut infos) = frames::walk_again(&thread, &s.process.modules, &previous) else { continue };
         let callers = frames::async_callers(&infos, &s.process.modules);
         infos.extend(callers);
         for (i, (idx, mut info)) in indices.into_iter().zip(infos).enumerate() {
@@ -5823,9 +5827,12 @@ fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
 /// undiagnosable from the outside.
 pub(crate) fn trace(line: impl FnOnce() -> String) {
     use std::io::Write;
+    static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
     let Some(path) = std::env::var_os("HEXDBG_TRACE") else { return };
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "{}", line());
+        // Milliseconds since the first trace line, so a trace is also a profile.
+        let at = EPOCH.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0;
+        let _ = writeln!(f, "[{at:10.3}] {}", line());
     }
 }
 

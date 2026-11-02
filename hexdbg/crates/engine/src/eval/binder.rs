@@ -50,7 +50,6 @@ use crate::values::{Resolved, UninitialisedStatic};
 use crate::{Error, Result};
 
 const MD_STATIC: u32 = 0x0010;
-const EXTENSION_ATTRIBUTE: &str = "System.Runtime.CompilerServices.ExtensionAttribute";
 
 /// What a lambda is refused as, everywhere it turns up somewhere only a value belongs.
 /// A lambda has no value of its own in C# either -- it has a *conversion* to a delegate
@@ -2220,51 +2219,51 @@ fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Ext
         let mut sees_internals = || {
             *friend.get_or_insert_with(|| caller_assembly.as_deref().is_some_and(|caller| grants_internals_to(module, caller)))
         };
-        for td in module.metadata.enum_type_defs().unwrap_or_default() {
-            if module.metadata.custom_attribute(td, EXTENSION_ATTRIBUTE).is_none() {
-                continue;
-            }
-            let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
-            // An extension class is top level (CS1109), so everything before its last dot is
-            // its namespace. Not in scope at the frame: not a candidate (C#'s rule, below).
-            let namespace = declaring.rsplit_once('.').map_or("", |(ns, _)| ns);
-            let Some(group) = scopes.iter().position(|s| s.contains(namespace, module_idx, td)) else { continue };
-            // An extension class is top level (CS1109), so its visibility is public or not.
-            let public_class = module.metadata.type_def_props(td).is_ok_and(|p| p.flags & TD_VISIBILITY_MASK == TD_PUBLIC);
-            if !own && !public_class && !sees_internals() {
-                continue;
-            }
-            for md in module.metadata.enum_methods(td).unwrap_or_default() {
-                let Ok(props) = module.metadata.method_props(md) else { continue };
-                if props.name != name || module.metadata.custom_attribute(md, EXTENSION_ATTRIBUTE).is_none() {
-                    continue;
-                }
-                let access = props.attrs & MD_MEMBER_ACCESS_MASK;
-                let reachable = match access {
-                    MD_PUBLIC => true,
-                    MD_ASSEM | MD_FAM_OR_ASSEM => own || sees_internals(),
-                    // Private, protected, private protected: never from outside the class.
-                    _ => false,
+        // Each class's verdict once, however many overloads it declares.
+        let mut class_of: Option<(u32, Option<(usize, String)>)> = None;
+        for (td, md) in module.extension_methods(name) {
+            if class_of.as_ref().is_none_or(|(t, _)| *t != td) {
+                let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
+                // An extension class is top level (CS1109), so everything before its last dot
+                // is its namespace. Not in scope at the frame: not a candidate (C#'s rule,
+                // below).
+                let namespace = declaring.rsplit_once('.').map_or("", |(ns, _)| ns);
+                let in_scope = scopes.iter().position(|s| s.contains(namespace, module_idx, td));
+                // An extension class is top level (CS1109), so its visibility is public or not.
+                let visible = in_scope.is_some() && {
+                    let public_class = module.metadata.type_def_props(td).is_ok_and(|p| p.flags & TD_VISIBILITY_MASK == TD_PUBLIC);
+                    own || public_class || sees_internals()
                 };
-                if !reachable {
-                    continue;
-                }
-                let arity = types::method_generic_arity(&props.signature);
-                let shape = types::method_param_types(&module.metadata, &props.signature, &[], &method_placeholders(arity));
-                found.push((group, Candidate {
-                    module_idx,
-                    token: md,
-                    is_static: true,
-                    special_name: props.attrs & mdSpecialName != 0,
-                    signature: props.signature,
-                    shape,
-                    declaring: declaring.clone(),
-                    class_args: Vec::new(),
-                    class_names: Vec::new(),
-                    method_arity: arity,
-                    extension: true,
-                }));
+                class_of = Some((td, in_scope.filter(|_| visible).map(|g| (g, declaring))));
             }
+            let Some((_, Some((group, declaring)))) = &class_of else { continue };
+            let group = *group;
+            let Ok(props) = module.metadata.method_props(md) else { continue };
+            let access = props.attrs & MD_MEMBER_ACCESS_MASK;
+            let reachable = match access {
+                MD_PUBLIC => true,
+                MD_ASSEM | MD_FAM_OR_ASSEM => own || sees_internals(),
+                // Private, protected, private protected: never from outside the class.
+                _ => false,
+            };
+            if !reachable {
+                continue;
+            }
+            let arity = types::method_generic_arity(&props.signature);
+            let shape = types::method_param_types(&module.metadata, &props.signature, &[], &method_placeholders(arity));
+            found.push((group, Candidate {
+                module_idx,
+                token: md,
+                is_static: true,
+                special_name: props.attrs & mdSpecialName != 0,
+                signature: props.signature,
+                shape,
+                declaring: declaring.clone(),
+                class_args: Vec::new(),
+                class_names: Vec::new(),
+                method_arity: arity,
+                extension: true,
+            }));
         }
     }
     // Stable, so the user's modules stay first within a set.
@@ -3878,18 +3877,28 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
 
 /// A live value as an argument: its described type, its bases, and its exact type.
 fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &FrameInfo, modules: &Modules) -> Result<Arg> {
-    let described = values::describe(&value, modules, Some(&frame.frame))?;
-    let ty = match values::peel(&value) {
-        Ok(peeled) if !peeled.is_null => Some(peeled.ty),
-        _ => None,
+    let peeled = values::peel(&value).ok().filter(|p| !p.is_null);
+    // The type's own name. An object of a class or an array is named by its type alone;
+    // describing it would count its rows and render its presentation (a `ToString()`, a
+    // `[DebuggerDisplay]`, whose `Type =` names no type a binder can use) only to read the
+    // name back: 9% of an evaluation's instructions on an ASP.NET controller stop
+    // (callgrind, 2026-11-02). Anything else is named as `describe` names it (a `T?`, a
+    // primitive, a null by its declaration).
+    let object = peeled.as_ref().is_some_and(|p| {
+        values::effective_element_type(p, modules).is_ok_and(|et| matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY))
+    });
+    let type_name = match &peeled {
+        Some(p) if object => types::type_name(&p.ty, modules)?,
+        _ => values::describe(&value, modules, Some(&frame.frame))?.type_name,
     };
+    let ty = peeled.map(|p| p.ty);
     // A value type the program holds reaches what it boxes to (§10.2.9); a reference what
     // its class and interfaces are.
     let assignable = match &ty {
         Some(t) if !is_reference(t) => boxing_targets(t, modules),
         _ => base_type_names(&value, modules),
     };
-    Ok(Arg { type_name: described.type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
+    Ok(Arg { type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
 }
 
 /// A computed value as an argument. Its type for inference is the framework type its C#

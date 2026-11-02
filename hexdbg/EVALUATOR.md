@@ -3335,6 +3335,53 @@ netcoredbg#239.
    made whole, the enumeration count, a second evaluation answering the same, `Where` with
    a lambda still refused, nothing made by an `onRequest` watch or under `never`).
 
+   **Built 2026-11-02 (linux-x64): speed on a real application -- the evaluator's own scans,
+   not the calls** (`module.rs` `Modules::find_type`, `Module::extension_methods`;
+   `metadata.rs` the row cache; `eval/getter.rs` `listed_on`; `eval/mod.rs` `primitive_of`;
+   `binder.rs` `argument_of_value`; the trace's timestamps, `session.rs` `trace`). Jellyfin
+   measured an evaluate that makes a call in the program at ~3x the oracles (116-133 ms
+   against 35-45), and the corpus did not show it. Jellyfin could not be built on the cloud
+   box, so `difftest/tools/bench_web.py` stands in: a small ASP.NET controller app, Jellyfin's
+   `SystemController` shape (an interface-typed service, `ControllerBase` members, a request's
+   headers). **It reproduced the gap and showed what grows with it:** `Environment.MachineName`,
+   one call into native code, cost 4 ms at a corpus stop and 23 ms here; `_appHost.HttpPort` 21.7
+   ms against netcoredbg's 3.9; `Request.Headers.Any()` 103 against 15. **The calls were not the
+   cost.** The trace (`HEXDBG_TRACE`, now with milliseconds) put a made call at 0.2-0.3 ms, its
+   setup at 0.7, the re-walk of the stop's frames after it at 1.8, and the replay rounds'
+   *interpretation* at 5-10 ms each. **callgrind** (`--instr-atstart=no`, switched on at the
+   stop; the debuggee is another process, so only the adapter is measured) found where, all of
+   it scans whose size is the application's:
+   - **`Modules::find_type`** asked every loaded module's metadata in turn (`FindTypeDefByName`,
+     nested names split from the right) about a thousand times an evaluation: 37% of its
+     instructions. Now cached by name, emptied when a module loads or unloads.
+   - **`getter::listed_on` was quadratic**: each property row asked `find_on_type_def`, which
+     enumerated every property again -- 8,512 calls, 37%. It came from *describing* values on
+     the way (a child count for a `namedVariables` nobody reads): `primitive_of` described an
+     extension call's receiver to learn it is not a primitive, and `argument_of_value` to read
+     its type's name -- rendering a `[DebuggerDisplay]` or a `ToString()` on the way, whose
+     `Type =` is not a type a binder can use. Now one pass, and an object of a class or an
+     array is neither described by `primitive_of` (never a primitive) nor by
+     `argument_of_value` (named by its type).
+   - **The extension scan** asked each type of each module for `[Extension]` on every call with
+     a receiver its type did not answer: 46% once the first two were gone. Now each module's
+     extension methods are read once, by name (not for a dynamic module).
+   - **Metadata rows** (`method_props`, `property_props`, `member_ref_props`,
+     `type_ref_full_name`): the virtual-dispatch walk alone asked `method_props` 14,652 times,
+     each a COM call and a UTF-16 conversion. Now cached by token, as `type_def_full_name`
+     already was (not for a dynamic module, whose rows can change).
+   11.4 G instructions for the bench's evaluations became 1.6 G. **Measured after** (the box
+   busy with a difftest run, so +-20%; ms, median of 7): `_appHost.HttpPort` 21.7 -> ~11
+   (netcoredbg 4.2), `Request.Path.Value` 15.3 -> 5.8 (7.8), `HttpContext.Request.Headers.Count`
+   60 -> 13.8 (10.5), `Request.Headers.Any()` 103 -> 17.4 (23.4), `Request.Headers.First().Key`
+   114 -> 19.6 (netcoredbg refuses), `Environment.MachineName` 23 -> ~7. *Left:* the frames
+   re-walked after every call (~15% now: the runtime's unwind, which any frame access pays, and
+   describing 46 frames again whose names have not changed); the virtual-dispatch walk's own
+   work (`override_on_type`, ~20%); and the replay itself, which interprets an expression with
+   n calls n+1 times -- `_appHost.HttpPort` interprets deep into `Microsoft.Extensions.
+   Configuration` twice before making the getter whole, where an oracle makes it at once. And
+   `Headers.Count` makes `Popcnt.X64.IsSupported` and `PopCount` in the program (two of its four
+   calls): the `Isa.IsSupported` family is the user's call (NEXT.md). Not re-measured on Jellyfin.
+
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`
    `JitIntrinsic::ArrayDataReference`/`AddElements`, `interp.rs` `past_the_end`;

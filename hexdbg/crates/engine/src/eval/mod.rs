@@ -1547,6 +1547,18 @@ pub(super) fn folded(operand: &Operand) -> Error {
 /// rendering is the engine's single source for that, and `float_text`'s shortest
 /// round-trip means parsing it back is exact.
 pub(super) fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInfo) -> Option<CsValue> {
+    // An object of a class or an array is never a primitive, and describing one first counts
+    // its rows and renders its presentation (a `[DebuggerDisplay]`, a `ToString()` override)
+    // for a text nobody reads: 17% of an evaluation's instructions on an ASP.NET controller
+    // stop (callgrind, 2026-11-02), mostly the receivers of extension calls.
+    if let Ok(peeled) = values::peel(value) {
+        if !peeled.is_null
+            && values::effective_element_type(&peeled, modules)
+                .is_ok_and(|et| matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY))
+        {
+            return None;
+        }
+    }
     let described = values::describe(value, modules, Some(&frame.frame)).ok()?;
     // A null string is still a string, and `testString1 + testString2` with a null
     // `testString1` is "test" — so this one null has to come through.
