@@ -3558,10 +3558,24 @@ netcoredbg#239.
    (`(bool)vni` threw the no-value `InvalidOperationException`; C# refuses it as CS0030 before
    any value, as `(bool?)vni` already was). A throw compares as a throw: hexdbg presents it as a
    value typed `declared {thrown}`, the tool reads that.
+   **A fourth set, `calls`** (1,216 expressions: `Math.Max`/`Min`/`Abs`/`Sign`/`Round`,
+   `CompareTo`, `Equals`, `ToString`, `GetHashCode`, `Convert.*` over the typed locals; run under
+   `always`, because a CoreLib body reads statics and meets JIT placeholders, which `never`
+   refuses by design). One bug, fixed (`binder.rs` `to_stack`): **a live primitive argument was
+   not converted to its parameter's type** -- the comment said the CLR stack widens, which it
+   does only within int32 -- so `Math.Max(vl, vi)` handed `Max(long, long)` an int32 ("comparing
+   a 64-bit integer with a 32-bit integer"), `Math.Max(vu, vl)` would have sign-extended nothing,
+   and `Math.Max(vi, vm)` handed `Max(decimal, decimal)` an int32 for a decimal -- ~120 rows. Now
+   a live C# primitive reaching another primitive's parameter goes through `primitive::convert`,
+   as a computed one always did. Overload *choice* agreed everywhere (the CS0121 ambiguities
+   included); one expected pair: Roslyn's CS7036 for `vni.CompareTo(vsb)` names an extension it
+   chose to report (`MemoryExtensions.CompareTo`), hexdbg says CS1501 -- both "no applicable
+   overload". *Test:* `extension_calls.rs` `a_primitive_argument_is_converted_to_its_parameter`
+   (fails with the fix reverted, under `always` too).
    *Expected and printed apart:* CS0220/CS0221 (constants are folded unchecked, deliberately);
    an out-of-range `unchecked` floating-to-integral constant (`unchecked((sbyte)1e20)`: Roslyn
-   folds 0, hexdbg saturates to 127; C# leaves it unspecified -- not changed). *Final:* 10,236
-   expressions over the three sets, nothing unexpected. *Tests:* `fold.rs`
+   folds 0, hexdbg saturates to 127; C# leaves it unspecified -- not changed). *Final:* 11,452
+   expressions over the four sets, nothing unexpected. *Tests:* `fold.rs`
    `a_lifted_operator_exists_only_where_its_unlifted_one_does`. It is a tool, not a gate: run
    it after changing `eval/primitive.rs` or `eval/fold.rs` (it needs the .NET 10 SDK).
 

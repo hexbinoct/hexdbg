@@ -150,8 +150,10 @@ user from the session, carry it).
   error against hexdbg (10,236 expressions in three sets: constants, the rest, and locals --
   `corpus/Extensions` gained one local per primitive type). Found and fixed: `((int?)null) &
   1.5f` answered a `float?` null (CS0019); a lifted ambiguity reported as CS0019 (CS0034);
-  `vni << vu` answered null (CS0019); `(bool)vni` threw where C# says CS0030. Now everything
-  agrees except the deliberate unchecked-constant classes. Run it after touching `primitive.rs`/`fold.rs`.
+  `vni << vu` answered null (CS0019); `(bool)vni` threw where C# says CS0030; and (the `calls`
+  set, CoreLib overloads under `always`) **a live primitive argument was never converted to its
+  parameter** -- `Math.Max(vl, vi)` refused, `Math.Max(vi, vm)` handed a decimal parameter an
+  int32. Now 11,452 expressions agree, the deliberate unchecked-constant classes aside. Run it after touching `primitive.rs`/`fold.rs`.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);

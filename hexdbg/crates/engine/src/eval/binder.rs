@@ -6473,14 +6473,30 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, 
             return memory.nullable_value(&nullable, value).map_err(|e| Error::Unsupported(format!("{lead}{e}")));
         }
     }
+    let from = cs_type(&arg.type_name);
     match arg.value {
         Carried::Live(value) => {
-            // A live value already has the declared type where the conversion is identity;
-            // where it is a widening, the CLR's own stack does it (III.1.1) for everything
-            // but `int`-to-floating, which `conv.r8` in the callee would have done.
             let stack = memory
                 .to_stack(&value)
                 .map_err(|e| Error::Unsupported(format!("{lead}{e}")))?;
+            // A C# primitive reaching a parameter of another primitive type: the implicit
+            // numeric conversion the compiler emits at the call site (`conv.i8`, `conv.u8`,
+            // `conv.r8`, `decimal`'s `op_Implicit`), applied here as to a computed argument.
+            // Until 2026-11-02 the stack was trusted to widen, which it does only within
+            // int32: `Math.Max(vl, vi)` handed `Max(long, long)` an int32 and the interpreter
+            // refused to compare it with an int64, and `Math.Max(vi, vm)` handed `Max(decimal,
+            // decimal)` an int32 for a decimal (the compiler sweep's `calls` set).
+            if let (Some(from), Some(to)) = (from, cs_type(param)) {
+                if from != to && !matches!(from, CsType::String | CsType::Null | CsType::Bool) && !matches!(to, CsType::String | CsType::Null | CsType::Bool) {
+                    if let Some(cs) = super::intrinsic::as_primitive(from, &stack) {
+                        let converted = primitive::convert(&cs, to).map_err(|e| Error::Message(format!("{lead}{}", e.message())))?;
+                        return match &converted {
+                            CsValue::Decimal(d) => memory.decimal_value(d).map_err(|e| Error::Unsupported(format!("{lead}{e}"))),
+                            other => cs_value_to_stack(other).ok_or_else(|| Error::Unsupported(format!("{lead}a '{param}' argument is not put on the interpreter's stack"))),
+                        };
+                    }
+                }
+            }
             Ok(match (cs_type(param), &stack) {
                 (Some(CsType::Float | CsType::Double), cil::Value::I32(v)) => cil::Value::F(f64::from(*v)),
                 (Some(CsType::Float | CsType::Double), cil::Value::I64(v)) => cil::Value::F(*v as f64),

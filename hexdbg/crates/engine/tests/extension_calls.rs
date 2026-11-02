@@ -308,3 +308,27 @@ fn a_nullable_a_call_returns_is_an_operand_and_a_skipped_operand_makes_no_call()
     assert_eq!(stop.eval("ledger.Reads > 100 && ledger.Best().Value > 0", EvalContext::Watch), Ok(("false".into(), "bool".into())));
     assert_eq!(stop.eval("ledger.Reads", EvalContext::Repl), Ok(("0".into(), "int".into())));
 }
+
+/// **A primitive argument is converted to its parameter's type at the call site** (2026-11-02,
+/// the compiler sweep's `calls` set): the compiler emits `conv.i8`/`conv.u8`/`conv.r8`, or
+/// `decimal`'s `op_Implicit`, where an argument's type is not the parameter's. A live local was
+/// handed over as it was, the stack trusted to widen -- which it does only within int32 --
+/// so `Math.Max(vl, vi)` reached `Max(long, long)` with an int32 and the interpreter refused to
+/// compare it with an int64, and `Math.Max(vi, vm)` reached `Max(decimal, decimal)` with an
+/// int32 where a decimal belongs. Each answer is the program's, checked by compiling it.
+#[test]
+fn a_primitive_argument_is_converted_to_its_parameter() {
+    let stop = Stop::at_main("always");
+    let typed = |v: &str, t: &str| Ok((v.to_string(), t.to_string()));
+    for (expression, answer) in [
+        ("Math.Max(vl, vi)", typed("-7", "long")),
+        ("Math.Max(vi, vl)", typed("-7", "long")),
+        ("Math.Min(vu, vl)", typed("-9", "long")),
+        ("Math.Max(vb, vul)", typed("200", "ulong")),
+        ("Math.Max(vi, vm)", typed("3.5", "decimal")),
+        ("Math.Min(vl, vm)", typed("-9", "decimal")),
+        ("Math.Max(vs, vd)", typed("2.25", "double")),
+    ] {
+        assert_eq!(stop.eval(expression, EvalContext::Repl), answer, "{expression}");
+    }
+}

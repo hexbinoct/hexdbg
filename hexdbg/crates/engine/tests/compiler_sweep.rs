@@ -1,6 +1,6 @@
 //! hexdbg's side of `difftest/tools/compiler_sweep.py`: evaluates every line of
-//! `$SWEEP_IN` at a stop in `corpus/Extensions` (under `never`: the sweep's expressions are
-//! constants, so nothing should want a call) and writes one line per expression to
+//! `$SWEEP_IN` at a stop in `corpus/Extensions` (under `$SWEEP_MODE`, `never` by default: most
+//! of the sweep's expressions want no call; its `calls` set runs under `always`) and writes one line per expression to
 //! `$SWEEP_OUT` -- `OK<TAB>type<TAB>value` or `ERR<TAB>message`. Ignored: the tool runs it,
 //! with `--ignored`, after compiling the same expressions with the .NET SDK.
 
@@ -13,7 +13,7 @@ use engine::{Engine, EvalContext, FuncEvalOverrides, LaunchConfig, LineBreakpoin
 fn evaluate_each_line() {
     let dll = built("Extensions");
     let (engine, events) = Engine::start().unwrap();
-    engine.request(Request::Launch(LaunchConfig { program: dll.clone(), args: vec![], cwd: Some(dll.parent().unwrap().to_path_buf()), env: vec![], stop_at_entry: false, just_my_code: true, step_filtering: true, func_eval: FuncEvalOverrides { mode: Some("never".into()), timeout_ms: None } })).unwrap();
+    engine.request(Request::Launch(LaunchConfig { program: dll.clone(), args: vec![], cwd: Some(dll.parent().unwrap().to_path_buf()), env: vec![], stop_at_entry: false, just_my_code: true, step_filtering: true, func_eval: FuncEvalOverrides { mode: Some(std::env::var("SWEEP_MODE").unwrap_or_else(|_| "never".into())), timeout_ms: None } })).unwrap();
     let source = repo_root().join("difftest/corpus/Extensions/Program.cs");
     engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![LineBreakpoint { line: marker_line(&source, "main"), ..Default::default() }] }).unwrap();
     engine.request(Request::ConfigurationDone).unwrap();

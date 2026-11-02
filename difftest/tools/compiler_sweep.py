@@ -83,9 +83,24 @@ def locals_set() -> list[str]:
     return list(dict.fromkeys(out))
 
 
-SETS = {"operators": operators, "rest": the_rest, "locals": locals_set}
+def calls_set() -> list[str]:
+    """Overload resolution over CoreLib methods with primitive arguments: which overload C#
+    picks (the answer's type says), its value, or why none applies."""
+    plain = [v for v in LOCALS if v not in ("vz", "vmax")]
+    out = [f"Math.{m}({a}, {b})" for m in ["Max", "Min"] for a, b in itertools.product(plain, plain)]
+    out += [f"Math.{m}({a})" for m in ["Abs", "Sign"] for a in plain]
+    out += [f"{a}.CompareTo({b})" for a, b in itertools.product(plain, plain)]
+    out += [f"{a}.Equals({b})" for a, b in itertools.product(plain, plain)]
+    out += [f"{a}.ToString()" for a in plain] + [f"{a}.GetHashCode()" for a in plain]
+    out += [f"Convert.{m}({a})" for m in ["ToInt32", "ToDouble", "ToString", "ToBoolean", "ToChar"] for a in plain]
+    out += [f"Math.Max({a}, 2)" for a in plain] + [f"Math.Max(2, {a})" for a in plain] + [f"Math.Round({a})" for a in plain]
+    return list(dict.fromkeys(out))
 
-HEAD = """using System.Globalization;
+
+SETS = {"operators": operators, "rest": the_rest, "locals": locals_set, "calls": calls_set}
+
+HEAD = """using System;
+using System.Globalization;
 static class P {
 static string Name(System.Type t) {
     var u = System.Nullable.GetUnderlyingType(t);
@@ -132,9 +147,14 @@ def compile_and_run(exprs: list[str], work: Path) -> tuple[dict[int, str], dict[
     return errors, answers
 
 
-def evaluate_in_hexdbg(exprs: list[str], work: Path) -> list[str]:
+# The func-eval mode each set is evaluated under: a CoreLib call reads statics and reaches JIT
+# placeholders, which under `never` are refusals by design, not disagreements.
+MODES = {"calls": "always"}
+
+
+def evaluate_in_hexdbg(exprs: list[str], work: Path, mode: str = "never") -> list[str]:
     (work / "in.txt").write_text("\n".join(exprs) + "\n")
-    env = {"SWEEP_IN": str(work / "in.txt"), "SWEEP_OUT": str(work / "out.txt")}
+    env = {"SWEEP_IN": str(work / "in.txt"), "SWEEP_OUT": str(work / "out.txt"), "SWEEP_MODE": mode}
     subprocess.run(["cargo", "test", "--release", "-p", "engine", "--test", "compiler_sweep", "--", "--ignored"],
                    cwd=ROOT / "hexdbg", env={**__import__("os").environ, **env}, check=True, capture_output=True)
     return (work / "out.txt").read_text().splitlines()
@@ -143,8 +163,9 @@ def evaluate_in_hexdbg(exprs: list[str], work: Path) -> list[str]:
 def code_of(message: str) -> str:
     m = message.split("is not evaluated: ")[-1]
     for needle, code in [("cannot be applied to operand of", "CS0023"), ("cannot be applied to operands", "CS0019"),
-                         ("is ambiguous", "CS0034"), ("Cannot convert type", "CS0030"),
-                         ("Type of conditional expression cannot be determined", "CS0173"), ("Division by constant zero", "CS0020")]:
+                         ("The call is ambiguous", "CS0121"), ("the call is ambiguous", "CS0121"), ("is ambiguous", "CS0034"), ("Cannot convert type", "CS0030"),
+                         ("Type of conditional expression cannot be determined", "CS0173"), (": cannot convert from", "CS1503"),
+                         ("The call is ambiguous between", "CS0121"), ("No overload for method", "CS1501"), ("Division by constant zero", "CS0020")]:
         if needle in m:
             return code
     return "other: " + m[:100]
@@ -175,12 +196,12 @@ def main() -> int:
     ap.add_argument("--show", type=int, default=4)
     args = ap.parse_args()
     unexpected = 0
-    for name in args.set or ["operators", "rest", "locals"]:
+    for name in args.set or ["operators", "rest", "locals", "calls"]:
         exprs = SETS[name]()
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             errors, answers = compile_and_run(exprs, work)
-            ours = evaluate_in_hexdbg(exprs, work)
+            ours = evaluate_in_hexdbg(exprs, work, MODES.get(name, "never"))
         classes: dict[tuple, list] = defaultdict(list)
         for i, text in enumerate(exprs):
             if i in errors:
@@ -202,6 +223,9 @@ def main() -> int:
             if want == got:
                 continue
             expected = (want[0] == "ERR" and want[1] in ("CS0220", "CS0221") and got[0] == "OK") or (
+                # No applicable overload, worded two ways: Roslyn's CS7036 names a candidate it
+                # chose to report (an extension of `MemoryExtensions`), hexdbg says CS1501.
+                want == ("ERR", "CS7036") and got == ("ERR", "CS1501")) or (
                 text.startswith("unchecked((") and "1e20" in text)
             key = ("expected" if expected else "DIFFERS", want[0] + (":" + want[1] if want[0] == "ERR" else ""),
                    got[0] + (":" + got[1] if got[0] == "ERR" else ""), "type" if want[0] == got[0] == "OK" and want[1] != got[1] else "")
