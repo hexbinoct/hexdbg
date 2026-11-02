@@ -68,9 +68,24 @@ user from the session, carry it).
   interface, implemented explicitly, read through the interface (`IGen<string> gen; gen.Count`);
   the non-generic case answers. Drafted, not filed: `difftest/upstream-drafts-2026-11-02.md` (e).
 
+**Later the same day:**
+- **`Isa.IsSupported` family, built and parked for the user** (`wip/isa-issupported-2026-11-02/`,
+  its README has the numbers): answered `false` when the runtime's own code asks, as
+  `IsHardwareAccelerated` is. `Headers.Count` 13.0 -> 2.9 ms, `Headers.Any()` 16.7 -> 6.1,
+  same answers; `cargo test` 621 with its test (fails with the change off); seven evaluation
+  scenarios green. One `git apply` to take it.
+- **The async step's cost is the "returned" rows** (`bench_web.py --steps`; COMPARISON.md):
+  hexdbg 8.0-9.5 ms a step against netcoredbg 6.7 / sharpdbg 7.6; with `returns.rs`'s
+  return-value breakpoints off (a throwaway build) 5.4-6.5. Each call on the stepped line is one
+  more stop-and-continue. Whether to offer a switch is the user's.
+- **A call's re-walk is the runtime's:** the first frame access after a `Continue` costs ~1.3 ms
+  (the top frame alone); a whole walk right after, 0.27 ms. Avoiding it needs replay rounds that
+  do not read the frame (EVALUATOR.md's speed entry, "Left") -- not started.
+
 **Next, in order:**
 1. The user: (ii-b)'s open question above (outermost frame on first escalation, or leave
-   `countdown.Last()` refused); then the `Isa.IsSupported` family with the new data point.
+   `countdown.Last()` refused); the `Isa.IsSupported` patch (take it or not); a switch for the
+   "returned" rows (or not).
 2. Jellyfin on a box that can build it: `bench_project.py` before/after `5a66898` (expect the
    call rows to fall as `bench_web`'s did), and `Headers.Last().Key` == `"User-Agent"` for (ii-b).
 3. The Mac: pull, `cargo test` (the `extension_scopes` and `Rounds` tests are new), the whole
