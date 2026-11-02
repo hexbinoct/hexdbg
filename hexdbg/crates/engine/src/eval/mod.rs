@@ -1706,18 +1706,8 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
     };
 
     // The frame's class, then each type enclosing it, outermost last.
-    let mut enclosing = vec![class];
-    while let Some(outer) = meta.enclosing_type(*enclosing.last().unwrap()) {
-        enclosing.push(outer);
-    }
-    let outermost = meta.type_def_props(*enclosing.last().unwrap()).map(|p| p.name).unwrap_or_default();
-    let mut namespaces: Vec<String> = Vec::new();
-    let mut ns = outermost.rsplit_once('.').map(|(ns, _)| ns.to_string()).unwrap_or_default();
-    while !ns.is_empty() {
-        namespaces.push(ns.clone());
-        ns = ns.rsplit_once('.').map(|(p, _)| p.to_string()).unwrap_or_default();
-    }
-    namespaces.push(String::new());
+    let enclosing = enclosing_types(meta, class);
+    let namespaces = namespace_chain(meta, &enclosing);
 
     // (type token, index of the first segment after the type's name)
     let mut found: Option<(u32, usize)> = None;
@@ -1778,6 +1768,45 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
         }
     }
     Ok(TypePrefix::Found { module: module_idx, td, next })
+}
+
+/// `class`, then each type enclosing it, outermost last.
+fn enclosing_types(meta: &crate::metadata::Metadata, class: u32) -> Vec<u32> {
+    let mut enclosing = vec![class];
+    while let Some(outer) = meta.enclosing_type(*enclosing.last().unwrap()) {
+        enclosing.push(outer);
+    }
+    enclosing
+}
+
+/// The namespace of the outermost of `enclosing`, then each namespace containing it, ending
+/// with the global namespace (`""`).
+fn namespace_chain(meta: &crate::metadata::Metadata, enclosing: &[u32]) -> Vec<String> {
+    let outermost = enclosing.last().and_then(|td| meta.type_def_props(*td).ok()).map(|p| p.name).unwrap_or_default();
+    let mut namespaces: Vec<String> = Vec::new();
+    let mut ns = outermost.rsplit_once('.').map(|(ns, _)| ns.to_string()).unwrap_or_default();
+    while !ns.is_empty() {
+        namespaces.push(ns.clone());
+        ns = ns.rsplit_once('.').map(|(p, _)| p.to_string()).unwrap_or_default();
+    }
+    namespaces.push(String::new());
+    namespaces
+}
+
+/// The namespaces a frame's code is declared in, innermost first and ending with the global
+/// namespace: its class's (a display's scope: its type's), then each containing one. Only
+/// the global namespace where the frame has no module.
+pub(super) fn frame_namespaces(frame: &FrameInfo, modules: &Modules) -> Vec<String> {
+    let Some(module) = frame.module.and_then(|i| modules.get(i)) else { return vec![String::new()] };
+    let meta = &module.metadata;
+    let class = match &frame.scope {
+        Some(scope) => scope.td,
+        None => match meta.method_props(frame.method_token) {
+            Ok(p) => p.class,
+            Err(_) => return vec![String::new()],
+        },
+    };
+    namespace_chain(meta, &enclosing_types(meta, class))
 }
 
 /// A type found for `chain[..next]` (full name `full`), extended through every following

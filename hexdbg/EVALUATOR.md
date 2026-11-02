@@ -3182,17 +3182,45 @@ netcoredbg#239.
    was "ambiguous" with it after (1) and (2)). A non-public class or method in another
    assembly is now not a candidate unless that assembly names the frame's in an
    `[InternalsVisibleTo]` (read with `custom_attributes`, which enumerates an attribute
-   applied more than once). **Not done, and C#'s rule: only extensions whose namespace is
-   imported** (`using`, the enclosing namespaces, global usings) are candidates. The PDB's
-   import scopes are already read for type names; applying them here would make a file that
-   does not import `System.Linq` lose LINQ in the debugger, as it does in C#. That is a
-   change in what users can type, and is the user's to decide; it was not needed for any
-   answer found. **Decided by the user 2026-11-01: yes, as C# does** (not built yet; NEXT.md's
-   handoff block). Roslyn's expression evaluator, which Visual Studio and vsdbg use for C#,
-   does the same: `CompilationContext.cs` (dotnet/roslyn, `src/ExpressionEvaluator/CSharp`,
-   MIT, read 2026-11-01) walks the frame's namespace chain and adds each scope's `using`s from
-   the method's PDB import records (`WithUsingNamespacesAndTypesBinder`), and with no import
-   records it binds against the containing namespaces alone.
+   applied more than once). **C#'s rule, only extensions whose namespace is in scope, was
+   decided by the user 2026-11-01 ("yes, as C# does") and built 2026-11-02 (linux-x64;
+   `binder.rs` `extension_scopes`, `ExtensionGroups`, `resolve_in_sets`; `eval/mod.rs`
+   `frame_namespaces`).** A candidate's class must be in the frame's namespace or one
+   enclosing it, in a namespace a `using` or `global using` in force at the frame imports, or
+   be a type a `using static` names; an alias (`using L = System.Linq;`) brings in none. And
+   the candidates are **searched one set at a time** (§12.8.10.3), the first set in which a
+   method applies answering: the frame's namespace, then its declaration's `using`s, then
+   each enclosing namespace and the `using`s at that level, out to the global namespace,
+   then any import scope left over. That is the order Roslyn's expression evaluator, which
+   Visual Studio and vsdbg use for C#, builds (`CompilationContext.CreateBinderChain`,
+   dotnet/roslyn, MIT, read 2026-11-01 and -02): it pushes the frame's namespace chain, then
+   pops it outermost first, pairing the *last* import group with the global namespace and
+   the first with the innermost, so innermost-first the n-th PDB import scope belongs to the
+   n-th namespace level; with no import records it binds against the containing namespaces
+   alone, and so does this (and a `[DebuggerDisplay]` fragment's type scope, which has no
+   `using` in force). **Measured on what Roslyn emits** (2026-11-02, the built PDBs): a
+   file-scoped `namespace Extensions;` gets three import scopes -- the namespace's (empty),
+   the file's with the project's global usings *merged into it* (`System.Linq` beside the
+   file's own `System.Collections`), and an empty root; `namespace ExtensionScopes.Inner;`
+   gets four, one a namespace level plus the root. So the pairing holds on every corpus file,
+   and a global using is searched with the file's, as C# says. *What it changes:* a file
+   without `using System.Linq` has no LINQ in the debugger (CS1061, as the compiler says);
+   and an extension in the frame's own namespace **hides** an imported one rather than being
+   compared with it. **That overturned a line of this entry's own test:** `corpus/Extensions`'s
+   `Untyped.Any(IEnumerable)` is in the frame's namespace, so the compiler binds
+   `numbers.Any()` in `Main` to *it*, not to LINQ's `Any<T>` (the built IL: `call
+   Extensions.Untyped::Any`) -- `extension_calls.rs` said the opposite, and both answer `true`,
+   which is why nothing caught it. Cause (2) above is still right within one set (LINQ's
+   `Any<T>` beside a non-generic `Any` imported from elsewhere); the corpus did not show it.
+   Where every set refuses, the refusal is the one resolution over all of them gives, in the
+   words it always had. *Not covered:* a `using` inside a namespace *declaration* nested in
+   another (no corpus file has one; the pairing above covers it as Roslyn does), and an
+   extern alias's namespace (`AssemblyNamespace`) is taken as the namespace in any assembly.
+   *Tests:* `corpus/ExtensionScopes` (implicit usings off) and `tests/extension_scopes.rs`:
+   `numbers.Sum()` is the namespace's own `Local.Sum` (-1) beside LINQ's identical signature,
+   in `Main` and in a nested namespace's file; `Max` through the file's `using`; `Shout`
+   through `using static`; `Twice` through a `global using`; `Whisper`, public and loaded but
+   never imported, refused; `Max`, `Where` refused in the file without `using System.Linq`.
 
    (4) **The stale read, a wrong answer.** With (1)-(3), `Request.Headers.Last().Key`
    answered **`null`** (the program's answer `"User-Agent"`) and

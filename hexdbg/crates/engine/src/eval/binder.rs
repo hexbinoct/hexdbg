@@ -1820,11 +1820,15 @@ fn call_on_type<'a>(
     // name, which is C#'s order too (§12.8.10.3), and only for a written receiver: a bare
     // `WordCount()` inside a method has no first argument to hand it.
     let mut extension_receiver = None;
+    // Where `candidates` are extension methods, the slices C# searches one at a time.
+    let mut extension_sets: Vec<std::ops::Range<usize>> = Vec::new();
     if candidates.is_empty() {
         if let Some(receiver_arg) = extension_receiver_arg(&receiver, frame, modules)? {
-            candidates = extension_candidates(name, frame, modules);
-            if !candidates.is_empty() {
+            let in_scope = extension_candidates(name, frame, modules);
+            if !in_scope.is_empty() {
                 extension_receiver = Some(receiver_arg);
+                extension_sets = in_scope.sets;
+                candidates = in_scope.all;
             }
         }
     }
@@ -1886,8 +1890,13 @@ fn call_on_type<'a>(
     // 2026-10-24 any method of the name hid every extension, and that answered "No overload
     // for method 'Last' takes 0 arguments". Where no extension applies either, the type's
     // own refusal is the one reported, as C# reports it.
-    let extensions: Vec<Candidate>;
-    let chosen = match resolve_overload(&candidates, &explicit, &args, name, &lead, modules) {
+    let extensions: ExtensionGroups;
+    let first_pass = if extension_sets.is_empty() {
+        resolve_overload(&candidates, &explicit, &args, name, &lead, modules)
+    } else {
+        resolve_in_sets(&candidates, &extension_sets, &explicit, &args, name, &lead, modules)
+    };
+    let chosen = match first_pass {
         Ok(bound) => bound,
         Err(Error::Message(own)) if !looked_for_extensions && !own.contains("is ambiguous") => {
             let Some(receiver_arg) = extension_receiver_arg(&receiver, frame, modules)? else { return Err(Error::Message(own)) };
@@ -1896,7 +1905,7 @@ fn call_on_type<'a>(
                 return Err(Error::Message(own));
             }
             args.insert(0, receiver_arg);
-            match resolve_overload(&extensions, &explicit, &args, name, &lead, modules) {
+            match extensions.resolve(&explicit, &args, name, &lead, modules) {
                 Ok(bound) => bound,
                 Err(_) => return Err(Error::Message(own)),
             }
@@ -2178,12 +2187,18 @@ fn method_placeholders(arity: usize) -> Vec<String> {
     (0..arity).map(|i| format!("!!{i}")).collect()
 }
 
-/// Every `[Extension]` method named `name` in any loaded module, the user's own modules
-/// first so a redefinition wins the way a redefined type does in `Modules::find_type`.
+/// Every `[Extension]` method named `name` in scope at the frame, the user's own modules
+/// first within each scope so a redefinition wins the way a redefined type does in
+/// `Modules::find_type`.
 ///
-/// C# scopes the scan by `using` directives, which a debugger does not have; every
-/// loaded module is in scope here, which can find a method the source could not name
-/// and cannot miss one it could.
+/// **Only the namespaces in scope** (C# §12.8.10.3; decided by the user 2026-11-01, "yes,
+/// like C#"): a candidate's class must be in the frame's namespace or one enclosing it, or
+/// in a namespace a `using`/`global using` in force at the frame imports, or be a type a
+/// `using static` names -- the PDB's import scopes, which `type_prefix` already reads. A
+/// file that does not import `System.Linq` has no LINQ in the debugger, as in C#. Until
+/// 2026-11-02 every loaded module was in scope, which found methods the source could not
+/// name. [`extension_scopes`] has the order the sets are searched in.
+///
 /// Every extension method of this name the frame's code can call: C# §12.8.10.3 considers
 /// only *accessible* ones. An `internal` extension class in another assembly is invisible to
 /// the program's own code, and the framework is full of them -- System.Reflection.Metadata's
@@ -2192,8 +2207,9 @@ fn method_placeholders(arity: usize) -> Vec<String> {
 /// between LINQ and a method no C# file in the program could call (found on Jellyfin,
 /// 2026-11-01). An assembly that grants the frame's `InternalsVisibleTo` keeps its internal
 /// ones. With no frame module to ask from, nothing is filtered, as before.
-fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Vec<Candidate> {
-    let mut out = Vec::new();
+fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> ExtensionGroups {
+    let scopes = extension_scopes(frame, modules);
+    let mut found: Vec<(usize, Candidate)> = Vec::new();
     let caller = frame.module.and_then(|i| modules.get(i).map(|m| (i, m)));
     let caller_assembly = caller.and_then(|(_, m)| m.metadata.scope_name().ok()).map(|n| assembly_simple_name(&n).to_string());
     let ordered = modules.iter().filter(|(_, m)| m.is_user_code()).chain(modules.iter().filter(|(_, m)| !m.is_user_code()));
@@ -2208,12 +2224,16 @@ fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Vec
             if module.metadata.custom_attribute(td, EXTENSION_ATTRIBUTE).is_none() {
                 continue;
             }
+            let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
+            // An extension class is top level (CS1109), so everything before its last dot is
+            // its namespace. Not in scope at the frame: not a candidate (C#'s rule, below).
+            let namespace = declaring.rsplit_once('.').map_or("", |(ns, _)| ns);
+            let Some(group) = scopes.iter().position(|s| s.contains(namespace, module_idx, td)) else { continue };
             // An extension class is top level (CS1109), so its visibility is public or not.
             let public_class = module.metadata.type_def_props(td).is_ok_and(|p| p.flags & TD_VISIBILITY_MASK == TD_PUBLIC);
             if !own && !public_class && !sees_internals() {
                 continue;
             }
-            let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
             for md in module.metadata.enum_methods(td).unwrap_or_default() {
                 let Ok(props) = module.metadata.method_props(md) else { continue };
                 if props.name != name || module.metadata.custom_attribute(md, EXTENSION_ATTRIBUTE).is_none() {
@@ -2231,7 +2251,7 @@ fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Vec
                 }
                 let arity = types::method_generic_arity(&props.signature);
                 let shape = types::method_param_types(&module.metadata, &props.signature, &[], &method_placeholders(arity));
-                out.push(Candidate {
+                found.push((group, Candidate {
                     module_idx,
                     token: md,
                     is_static: true,
@@ -2243,10 +2263,147 @@ fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Vec
                     class_names: Vec::new(),
                     method_arity: arity,
                     extension: true,
-                });
+                }));
             }
         }
     }
+    // Stable, so the user's modules stay first within a set.
+    found.sort_by_key(|(group, _)| *group);
+    let mut sets: Vec<std::ops::Range<usize>> = Vec::new();
+    for (i, (group, _)) in found.iter().enumerate() {
+        match sets.last_mut() {
+            Some(last) if found[last.start].0 == *group => last.end = i + 1,
+            _ => sets.push(i..i + 1),
+        }
+    }
+    ExtensionGroups { all: found.into_iter().map(|(_, c)| c).collect(), sets }
+}
+
+/// The extension methods in scope at a frame, one candidate set per step of C#'s search
+/// (§12.8.10.3), innermost first. C# tries the sets in order and takes the first in which a
+/// method applies: an extension in the frame's own namespace hides an imported one of the
+/// same shape rather than being ambiguous with it, and an ambiguity is an error only within
+/// one set.
+struct ExtensionGroups {
+    /// Every candidate, set by set.
+    all: Vec<Candidate>,
+    /// Each non-empty set's slice of `all`, innermost first.
+    sets: Vec<std::ops::Range<usize>>,
+}
+
+impl ExtensionGroups {
+    fn is_empty(&self) -> bool {
+        self.all.is_empty()
+    }
+
+    fn resolve<'a>(
+        &'a self,
+        explicit: &[(String, ComPtr<ICorDebugType>)],
+        args: &[Arg],
+        name: &str,
+        lead: &str,
+        modules: &Modules,
+    ) -> Result<Bound<'a>> {
+        resolve_in_sets(&self.all, &self.sets, explicit, args, name, lead, modules)
+    }
+}
+
+/// Overload resolution set by set over extension candidates: the first set with an applicable
+/// method answers, and an ambiguity within a set is the answer too. Where no set has one, the
+/// refusal is the one resolution over every candidate gives, which names the closest miss.
+fn resolve_in_sets<'a>(
+    all: &'a [Candidate],
+    sets: &[std::ops::Range<usize>],
+    explicit: &[(String, ComPtr<ICorDebugType>)],
+    args: &[Arg],
+    name: &str,
+    lead: &str,
+    modules: &Modules,
+) -> Result<Bound<'a>> {
+    if sets.len() <= 1 {
+        return resolve_overload(all, explicit, args, name, lead, modules);
+    }
+    let mut last = None;
+    for set in sets {
+        match resolve_overload(&all[set.clone()], explicit, args, name, lead, modules) {
+            Ok(bound) => return Ok(bound),
+            Err(Error::Message(m)) if m.contains("is ambiguous") => return Err(Error::Message(m)),
+            Err(e) => last = Some(e),
+        }
+    }
+    // Every set refused: one resolution over them all says why in the words it always has
+    // (the first candidate's reason, the overload set named whole). It cannot find an
+    // applicable method no set had.
+    match resolve_overload(all, explicit, args, name, lead, modules) {
+        Ok(_) => Err(last.expect("at least two sets")),
+        Err(e) => Err(e),
+    }
+}
+
+/// One step of C#'s extension-method search: a namespace whose own classes are searched,
+/// or the `using` directives of one import scope -- the namespaces they import and the
+/// types `using static` names (whose extension methods count; their other members are
+/// `static_imports`'). An alias (`using L = System.Linq;`) brings in no extension methods.
+enum ExtensionScope {
+    Namespace(String),
+    Imports { namespaces: Vec<String>, types: Vec<(usize, u32)> },
+}
+
+impl ExtensionScope {
+    fn contains(&self, namespace: &str, module_idx: usize, td: u32) -> bool {
+        match self {
+            ExtensionScope::Namespace(ns) => ns == namespace,
+            ExtensionScope::Imports { namespaces, types } => {
+                namespaces.iter().any(|ns| ns == namespace) || types.contains(&(module_idx, td))
+            }
+        }
+    }
+}
+
+/// C#'s search order for extension methods at a frame (§12.8.10.3), as Roslyn's expression
+/// evaluator builds it (`CompilationContext.CreateBinderChain`, dotnet/roslyn, MIT, read
+/// 2026-11-02): the frame's namespace, then its import scope's `using`s, then the enclosing
+/// namespace and the next import scope, out to the global namespace -- one import scope per
+/// namespace level, innermost first. Scopes left over past the global namespace (the
+/// project's `global using`s, which Roslyn's portable PDB puts in a parent of the file's
+/// scope) are searched after it, in order: Roslyn's evaluator reads them as import groups
+/// too. With no PDB, or for a `[DebuggerDisplay]` fragment's type scope (which has no
+/// `using` in force: `frames::TypeScope`), the namespaces alone, as Roslyn binds a frame
+/// without import records.
+fn extension_scopes(frame: &FrameInfo, modules: &Modules) -> Vec<ExtensionScope> {
+    let namespaces = super::frame_namespaces(frame, modules);
+    let mut imports: Vec<ExtensionScope> = Vec::new();
+    if frame.scope.is_none() {
+        if let Some(module) = frame.module.and_then(|i| modules.get(i)) {
+            if let Some(pdb) = &module.pdb {
+                for scope in pdb.imports(frame.method_token) {
+                    let mut namespaces = Vec::new();
+                    let mut types = Vec::new();
+                    for import in scope {
+                        match import {
+                            ppdb::Import::Namespace(ns) | ppdb::Import::AssemblyNamespace { namespace: ns, .. } => namespaces.push(ns.clone()),
+                            ppdb::Import::Type(coded) => {
+                                if let Some(hit) = super::imported_type(*coded, frame, module, modules) {
+                                    types.push(hit);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    imports.push(ExtensionScope::Imports { namespaces, types });
+                }
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(namespaces.len() + imports.len());
+    let mut imports = imports.into_iter();
+    for ns in namespaces {
+        out.push(ExtensionScope::Namespace(ns));
+        if let Some(scope) = imports.next() {
+            out.push(scope);
+        }
+    }
+    out.extend(imports);
     out
 }
 
@@ -5831,7 +5988,7 @@ fn static_call_type(
     let mut with_receiver = Vec::with_capacity(typed.len() + 1);
     with_receiver.push(static_type_arg(owner, modules));
     with_receiver.extend(typed);
-    let bound = resolve_overload(&extensions, &explicit, &with_receiver, name, "", modules).ok()?;
+    let bound = extensions.resolve(&explicit, &with_receiver, name, "", modules).ok()?;
     return_type(bound.candidate, &bound.method_args, modules).ok().flatten()
 }
 
