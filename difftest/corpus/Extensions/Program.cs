@@ -20,6 +20,12 @@ namespace Extensions;
 /// <item><see cref="Countdown"/> hands out one enumerator the program holds, whose
 /// <c>MoveNext</c> writes to it: an evaluation that makes it in the program and then reads
 /// <c>Current</c> again on a replay would read what a later call left there.</item>
+/// <item><see cref="Rounds"/> counts down the same way, but hands out a fresh
+/// <see cref="Ticker"/> per enumeration and counts its enumerations in itself -- a store, so
+/// its <c>GetEnumerator</c> is made in the program, as Kestrel's <c>GetEnumeratorFast</c> is
+/// (it writes the headers' enumerator cache). On a stale read the frame that took the
+/// collection is made whole (2026-11-02); its <c>Enumerations</c> says how many times the
+/// program enumerated it.</item>
 /// </list>
 /// </summary>
 public static class Program
@@ -30,9 +36,10 @@ public static class Program
         var numbers = new List<int> { 4, 8, 15 };
         var metadataType = typeof(MetadataReader).Name;
         var countdown = new Countdown(3);
+        var rounds = new Rounds(3);
         var linqAny = numbers.Any();
         var firstAge = ages.Where(kv => kv.Value > 30).Select(kv => kv.Key).First();
-        Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0}"); // BREAK: main
+        Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0} {rounds.Enumerations}"); // BREAK: main
     }
 }
 
@@ -53,6 +60,27 @@ public sealed class Countdown : IEnumerable<int>
     public IEnumerator<int> GetEnumerator() => _ticker;
 
     IEnumerator IEnumerable.GetEnumerator() => _ticker;
+}
+
+/// <summary>Counts down from <c>from</c> to 1, every time: each enumeration is a new
+/// <see cref="Ticker"/>, and <see cref="Enumerations"/> counts them -- a store into the
+/// collection, so an evaluation makes <c>GetEnumerator</c> in the program.</summary>
+public sealed class Rounds : IEnumerable<int>
+{
+    private readonly int _from;
+    private int _enumerations;
+
+    public Rounds(int from) => _from = from;
+
+    public int Enumerations => _enumerations;
+
+    public IEnumerator<int> GetEnumerator()
+    {
+        _enumerations++;
+        return new Ticker(_from);
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 /// <summary>An enumerator whose <c>MoveNext</c> stores into itself, and clears

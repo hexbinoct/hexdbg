@@ -931,6 +931,12 @@ pub(crate) fn take_frame() -> Option<Answer> {
     })
 }
 
+/// The ordinal of the call this run took last -- the one a memo answer just given was made
+/// at ([`next_call`], [`take_frame`] advance it before the answer is handed over).
+pub(crate) fn last_ordinal() -> Option<usize> {
+    REPLAY.with(|r| r.borrow().as_ref().and_then(|replay| replay.next.checked_sub(1)))
+}
+
 /// The objects this request's escalated `newobj`s made in the program: fresh, so nothing the
 /// program holds reaches them, and a store into one is not a write to the program.
 pub(crate) fn made_objects() -> Vec<ComPtr<ICorDebugHandleValue>> {
@@ -1033,7 +1039,9 @@ pub(crate) enum ReadCheck {
 ///   since filled. Harmless, and the code now takes another path: nothing after is compared,
 ///   and the reads from here on are remembered afresh;
 /// * the same read answering something else, where it first answered a value: **stale** --
-///   the caller refuses (`Ticker._current` 3, then 2; Kestrel's `Current`);
+///   the caller refuses (`Ticker._current` 3, then 2; Kestrel's `Current`), and a frame
+///   further out that took the collection may be made whole in its place
+///   (`DebuggeeMemory::stale_bars`, decision 2a(ii-b), 2026-11-02);
 /// * a different read: the round took another path (a static a call cached, a type
 ///   initializer run between rounds), and nothing after is compared either.
 ///

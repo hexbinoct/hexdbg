@@ -17,6 +17,15 @@
 //!    would answer 0 where the program's answer is 1 -- as `Request.Headers.Last().Key`
 //!    answered null on Jellyfin. A replay now checks each read against the round that first
 //!    made it, and refuses when a call made since changed it; `First()` still answers.
+//! 5. **On a stale read, the frame that took the collection is made whole** (decision
+//!    2a(ii-b), the user's, 2026-11-01; built 2026-11-02). `rounds.Last()`: `Rounds`'s
+//!    `GetEnumerator` writes (as Kestrel's `GetEnumeratorFast` does), so it is made in the
+//!    program and hands back a fresh ticker; the stale read of that ticker's `Current` makes
+//!    `Enumerable.Last(rounds)` as one call, which gets a ticker of its own and answers 1.
+//!    Not where the stale object was read out of the program rather than made by a call
+//!    inside the frame: `countdown`'s one ticker is what `Last(countdown)` made whole would
+//!    get again, already advanced -- measured, `countdown.Max()` then answered 1 and `Sum()`
+//!    1 where the program's answers are 3 and 6 -- so `countdown` stays refused as in 4.
 //!
 //! Needs `dotnet` and dbgshim (NuGet `Microsoft.Diagnostics.DbgShim.<rid>`); fails rather
 //! than skips without them.
@@ -108,8 +117,18 @@ fn linq_over_a_dictionary_and_beside_other_extensions_binds_as_csharp_does() {
     }
 }
 
-/// Finding 4. Each expression on a fresh debuggee: a call made in the program advances the
-/// one ticker for good.
+/// The stale read's sentence, as finding 4 built it: what a stale read no frame can be made
+/// in place of still answers, word for word.
+const STALE: &str = "'Extensions.Ticker._current' was changed by a call this evaluation made in the program after the code read it ('Extensions.Ticker.MoveNext' is the last one made): run again, the read no longer answers what it did, so the evaluation is refused rather than answered from the wrong moment";
+
+fn assert_stale(stop: &Stop, expression: &str, mode: &str) {
+    let answer = stop.eval(expression, EvalContext::Repl);
+    let Err(message) = &answer else { panic!("{expression} under {mode} answered {answer:?}; a replay cannot give the program's answer") };
+    assert_eq!(message, &format!("'{expression}' is not evaluated: {STALE}"), "{expression} under {mode}");
+}
+
+/// Findings 4 and 5, over `countdown`, whose one ticker the program holds. Each expression on
+/// a fresh debuggee: a call made in the program advances that ticker for good.
 #[test]
 fn a_replay_does_not_read_what_a_later_call_left_behind() {
     for mode in ["onRequest", "always"] {
@@ -118,13 +137,56 @@ fn a_replay_does_not_read_what_a_later_call_left_behind() {
         assert_eq!(stop.eval("countdown.First()", EvalContext::Repl), Ok(("3".into(), "int".into())), "First() under {mode}");
         drop(stop);
         // Four, with `Current` read between them: refused, naming the call -- never the 0 the
-        // ticker holds once the last `MoveNext` has run.
-        let stop = Stop::at_main(mode);
-        let answer = stop.eval("countdown.Last()", EvalContext::Repl);
-        let Err(message) = &answer else { panic!("countdown.Last() under {mode} answered {answer:?}; the program's answer is 1 and a replay cannot give it") };
-        assert!(
-            message.contains("was changed by a call this evaluation made in the program after the code read it ('Extensions.Ticker.MoveNext' is the last one made)"),
-            "countdown.Last() under {mode}: {message}"
-        );
+        // ticker holds once the last `MoveNext` has run. And not made whole either (finding 5):
+        // the ticker was read out of the program (`Countdown._ticker`), so `Last(countdown)`
+        // would get it again, advanced. Its 1 would be right only by luck: `Max()` and `Sum()`
+        // made whole the same way answered 1 and 1 (measured), where the program's are 3 and 6.
+        for expression in ["countdown.Last()", "countdown.Max()", "countdown.Sum()"] {
+            let stop = Stop::at_main(mode);
+            assert_stale(&stop, expression, mode);
+        }
     }
+}
+
+/// Finding 5: `rounds` hands out a fresh ticker per enumeration from a `GetEnumerator` that
+/// writes, so it is made in the program; the stale read of that ticker makes the frame that
+/// took `rounds` whole, which enumerates afresh. `Enumerations` counts what the program did.
+#[test]
+fn on_a_stale_read_the_frame_that_took_the_collection_is_made_whole() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at_main(mode);
+        let eval = |expression: &str| stop.eval(expression, EvalContext::Repl);
+        let int = |n: &str| Ok((n.to_string(), "int".to_string()));
+        assert_eq!(eval("rounds.Enumerations"), int("0"), "under {mode}");
+        assert_eq!(eval("rounds.Last()"), int("1"), "rounds.Last() under {mode}");
+        // Two enumerations: the `GetEnumerator` the interpretation made before the read went
+        // stale (its ticker is abandoned, two `MoveNext`s in), and the one inside the single
+        // `Enumerable.Last` made whole. Two `Last`s made would have left three.
+        assert_eq!(eval("rounds.Enumerations"), int("2"), "after rounds.Last() under {mode}");
+        // Every enumeration is fresh, so a second evaluation answers the same, as the program
+        // would: what the made frame did is the program's own, not a second answer's input.
+        assert_eq!(eval("rounds.Last()"), int("1"), "rounds.Last() again under {mode}");
+        assert_eq!(eval("rounds.Enumerations"), int("4"), "under {mode}");
+        // Aggregates that read `Current` between `MoveNext`s, where a frame made against the
+        // advanced ticker would answer what was left (`countdown`'s 1 and 1).
+        assert_eq!(eval("rounds.Max()"), int("3"), "rounds.Max() under {mode}");
+        assert_eq!(eval("rounds.Sum()"), int("6"), "rounds.Sum() under {mode}");
+        // A lambda the expression wrote cannot be passed into the program, and every frame
+        // out to `Count` takes the iterator the interpretation built around it: refused, with
+        // the stale read's sentence as before.
+        assert_stale(&stop, "rounds.Where(x => x > 1).Count()", mode);
+    }
+    // A watch under `onRequest` makes nothing: the writing `GetEnumerator` is offered, so no
+    // read goes stale and the program is untouched.
+    let stop = Stop::at_main("onRequest");
+    assert_eq!(
+        stop.eval("rounds.Last()", EvalContext::Watch),
+        Ok(("<not evaluated: this needs a call to 'Extensions.Rounds.GetEnumerator' (which writes to the program: a store to 'Extensions.Rounds._enumerations') run in the program; expand to run it>".into(), String::new()))
+    );
+    assert_eq!(stop.eval("rounds.Enumerations", EvalContext::Repl), Ok(("0".into(), "int".into())));
+    drop(stop);
+    // And under `never`, nothing is made at all: the store is the answer, as before.
+    let stop = Stop::at_main("never");
+    assert_eq!(stop.eval("rounds.Last()", EvalContext::Repl), Err("'rounds.Last()' is not evaluated: an evaluation does not write to the debuggee; the interpreter reached a field store".into()));
+    assert_eq!(stop.eval("rounds.Enumerations", EvalContext::Repl), Ok(("0".into(), "int".into())));
 }

@@ -3245,7 +3245,7 @@ netcoredbg#239.
    and settled** ("... was changed by a call this evaluation made in the program after the
    code read it ('X' is the last one made): ... refused rather than answered from the wrong
    moment" -- no outer frame is offered, it would be made against the program in the same
-   state); a different answer where the first was the type's **default** is a cache a made
+   state; since 2026-11-02 one is, where it would not be: below, "Built 2026-11-02"); a different answer where the first was the type's **default** is a cache a made
    call filled (`m_signature ??= ..`, an `AppContext` switch), harmless, and the reads from
    there are remembered afresh. A static never refuses: statics are where caches live, and a
    static read is kept only to notice a changed path. An object is fingerprinted by what a
@@ -3284,11 +3284,56 @@ netcoredbg#239.
    debugger that makes calls works: on a stale read, make the frame that took the
    *collection* whole in the program (`Enumerable.Last(headers)`). That answers `Last()`;
    a lambda the expression wrote still cannot be passed in. **Decided by the user
-   2026-11-01: this one** (not built yet; NEXT.md's handoff block). *Tests:* `corpus/Extensions`
+   2026-11-01: this one. Built 2026-11-02 (linux-x64)** (`eval/memory.rs` `stale_bars`,
+   `verified`, `answered`; `funceval::last_ordinal`). A stale read no longer settles: it
+   names the object read and, if one did, the call made in the program that first handed
+   that object to the run (`from_call`, noted where a memo answer interns an object the run
+   had not met). The refusal then travels out as any other, and a frame is let through to
+   be made whole only if **the object was made by a call inside it** (the frame was entered
+   at or before that call's ordinal, so made whole it makes the call again and gets an
+   enumerator of its own) and **it does not take the object** (or a pointer into it). The
+   frame must also pass escalation's own rule, so a lambda the expression wrote, an
+   iterator the interpretation built and an `out` argument (`TryGetLast`'s `found`) are
+   passed over as before; where nothing is let through, the stale sentence is the answer
+   word for word (no "the call it was reached from" clause). The mode, the budget and the
+   offer are escalation's: made under `always` and by a `repl` request under `onRequest`,
+   never under `never`, and a watch under `onRequest` makes nothing, so it never reaches a
+   stale read (it offers the writing `GetEnumerator`). **Why "no outer frame is offered"
+   was right for `countdown`:** its one ticker is what `Countdown.GetEnumerator` reads out
+   of a field, so `Last(countdown)` made whole gets the same ticker, already advanced by the
+   `MoveNext`s this evaluation made -- "made against the program in the same state". *The
+   rule as first framed* (any outer frame whose arguments are program values and do not
+   include the advanced enumerator) **measured wrong:** `countdown.Last()` answered `1`, but
+   only because the last element is the last one left; `countdown.Max()` answered `1` and
+   `Sum()` `1` where the program's answers are `3` and `6`. So `countdown` stays refused,
+   and the corpus has `Rounds`, a collection that follows the `IEnumerable` contract (a new
+   ticker per enumeration) and whose `GetEnumerator` writes (an enumeration count), so it
+   is made in the program as Kestrel's `GetEnumeratorFast` is: `rounds.Last()` `1`,
+   `Max()` `3`, `Sum()` `6`, under `onRequest` (repl) and `always`. *Found on the way:*
+   `Enumerable.Last<int>` made whole was refused as "returns a struct" -- `T` = `int` as
+   this engine builds it is `System.Int32` typed `VALUETYPE` (the case
+   `types::primitive_element_type` documents), so `struct_return` now takes a primitive's
+   class as the primitive. *The cost:* this is not one call, as in Visual Studio. Before
+   the read goes stale the evaluation has made `GetEnumerator` and every `MoveNext` up to
+   it, and the frame made whole enumerates again: `rounds.Enumerations` is `2` after one
+   `rounds.Last()` (one abandoned enumerator two `MoveNext`s in, and the one `Last` made),
+   where one real call leaves `1`. *Not covered:* a call made in the program that hands
+   back an object the program goes on holding -- a `GetEnumerator` that returns an
+   enumerator it keeps, a getter that caches what it made (`_x ??= new ..`) -- which a later
+   made call then advances: "first handed to this run by a call" cannot tell a fresh object
+   from one the program keeps, and the frame made whole would get it again, advanced, as
+   `countdown`'s would (no corpus case; a C# iterator that returns itself is refused, since
+   the frame takes it).
+   Kestrel's `Headers.Last().Key` (`"User-Agent"`) is the case this was built for and was
+   **not run** here (no Jellyfin on the cloud box): its enumerator is a box
+   `GetEnumeratorFast` makes in the program, which is the shape `Rounds` reproduces. *Tests:* `corpus/Extensions`
    (new, the engine's only) and `tests/extension_calls.rs`: LINQ over a dictionary, an
    accessible non-generic `Any` beside LINQ's, System.Reflection.Metadata loaded, and
    `Countdown`, a program-held enumerator that writes to itself (`Last()` would answer 0
-   where the program's answer is 1; refused now, `First()` 3).
+   where the program's answer is 1; refused now, `First()` 3; `Max()` and `Sum()` refused
+   too, the rows that caught the rule as first framed), and `Rounds` (2026-11-02: the frame
+   made whole, the enumeration count, a second evaluation answering the same, `Where` with
+   a lambda still refused, nothing made by an `onRequest` watch or under `never`).
 
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`
