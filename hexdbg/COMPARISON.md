@@ -1,4 +1,4 @@
-# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured and Jellyfin measured 2026-11-01)
+# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured and Jellyfin measured 2026-11-01; calls made in the program and the async step on an ASP.NET stand-in, 2026-11-02)
 
 Measured, not recalled. Efficiency and the advertised protocol surface come from
 `difftest/tools/bench_adapters.py` (rerun it; the first launch on a cold machine is slower for
@@ -28,6 +28,14 @@ Two runs, in this order and then the reverse; the second shown (the first agreed
 | `chain.Next.Name`, ms | **0.29** | 0.81 | 3.42 |
 | `text.Length`, ms | **0.35** | refused | 5.50 |
 | `numbers.Length * 2 + 1`, ms | **0.23** | refused | 3.32 |
+
+**Re-measured 2026-11-02** on `5a66898` (after the evaluator's scans were cached; one run, the
+box quiet, .NET 10.0.13, the oracles' pins unchanged), hexdbg / netcoredbg / sharpdbg: first stop
+47 / 105 / 496 ms; `stackTrace` 0.16 / 0.5 / 0.62; `scopes` + Locals 0.63 / 0.94 / 15.5; step
+over 2.23 / 2.13 / 2.29 (level, within noise); 10,000 conditional hits 8.8 / 10.9 / 24.9 s; RSS
+28 / 63 / 230 MB, and 27 / 285 / 376 after the hits; `numbers[2]` 0.20 / 0.34 / 2.35;
+`chain.Next.Name` 0.28 / 0.45 / 2.65; `text.Length` 0.27 / refused / 4.2; `numbers.Length * 2 +
+1` 0.24 / refused / 2.59. No row moved against hexdbg.
 
 **Re-measured 2026-11-01** on `909f2d1` (the same container shape, .NET 10.0.13; the oracles'
 pins unchanged), the second of two runs, which agreed with the first within noise.
