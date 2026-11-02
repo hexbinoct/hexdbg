@@ -50,12 +50,18 @@ handoff block below, done; this box runs .NET 10.0.13 (`refs/runtime-v10.0.13`).
 - **vscode-smoke session 17, `settings`**: `enableWriteMemory: false` through VS Code (the
   10-31 list's "a smoke check for one non-default setting").
 
-**State on `5a66898`:** `cargo test --release` **620 of 620** (617 before,
+**Earlier, on `5a66898`:** `cargo test --release` **620 of 620** (617 before,
 +2 `extension_scopes`, +1 `Rounds`; **621 on `18e91be`**, whole suite 46/46 there too); **whole suite 46 of 46, nothing to triage** (on `5a66898`,
 dumped to `captures-linux-x64`; the run on item 1 alone had one row in `nc-nojmcasyncstepping`,
 sharpdbg's first step timing out at 30 s under load -- the recorded class -- green in this one);
 `test_diffing` all controls pass; **vscode-smoke 244/244** (239 + session 17).
-**`captures-linux-x64.zip` re-packed on `5a66898`** (46 scenarios; gitignored -- sent to the
+**State at the end of the session (`7469061`'s code, evening of 2026-11-02):** `cargo test
+--release` **623 of 623** (+1 struct return, +1 `??`/skipped operands, +1 `?:` table);
+whole suite **46 of 46** -- one full run had 17 rows in `asynciter` between
+netcoredbg/net10.0 and netcoredbg/net9.0 only (the oracle's net9.0 `continue` timed out at 30 s;
+no hexdbg arm in the pairing; not triaged, re-run alone green and re-dumped); `test_diffing`
+all controls pass; **vscode-smoke 244/244**.
+**`captures-linux-x64.zip` re-packed on that code** (46 scenarios; gitignored -- sent to the
 user from the session, carry it).
 
 **Found, for the user:**
