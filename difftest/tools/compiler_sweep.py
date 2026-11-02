@@ -97,7 +97,27 @@ def calls_set() -> list[str]:
     return list(dict.fromkeys(out))
 
 
-SETS = {"operators": operators, "rest": the_rest, "locals": locals_set, "calls": calls_set}
+def strings_set() -> list[str]:
+    """Strings and chars: CoreLib's string and char methods, parsing, formatting with format
+    strings, interpolation, equality -- what a watch over text most often asks."""
+    strs = ['"abc"', '""', '"Hello, World"', '"  pad  "', '"12"', '"-7.5"', '"a,b,,c"']
+    out = []
+    for t in strs:
+        out += [f"{t}.Length", f"{t}.ToUpper()", f"{t}.Trim()", f"{t}.Contains(\"b\")", f"{t}.IndexOf('b')",
+                f"{t}.StartsWith(\"a\")", f"{t}.Replace(\"a\", \"x\")", f"{t}.Split(',').Length", f"string.IsNullOrEmpty({t})",
+                f"{t} == \"abc\"", f"{t} + vi", f"{t}.Substring(0)", f"{t}.PadLeft(8, '*')", f"{t}.CompareTo(\"b\")",
+                f"string.Concat({t}, {t})", f"{t}.ToCharArray().Length", f"{t}.EndsWith(\"c\")", f"{t}.LastIndexOf(\"l\")"]
+    out += [f"int.Parse({t})" for t in ['"12"', '"-7"', '"x"']] + [f"double.Parse({t}, System.Globalization.CultureInfo.InvariantCulture)" for t in ['"-7.5"', '"1e3"']]
+    out += [f"{a}.ToString({f})" for a in ["vi", "vl", "vd", "vf", "vm", "vb"] for f in ['"X"', '"N2"', '"F3"', '"E2"', '"0.00"', '"D5"', '"P1"']]
+    out += [f"$\"{{{a}}}\"" for a in LOCALS] + [f"$\"{{{a}:F1}}\"" for a in ["vd", "vf", "vm", "vi"]]
+    out += [f"char.{m}({c})" for m in ["IsDigit", "IsLetter", "IsUpper", "ToUpper", "IsWhiteSpace"] for c in ["vc", "'7'", "' '", "'Q'"]]
+    out += [f"string.Format(\"{{0}}-{{1}}\", {a}, {b})" for a, b in [("vi", "vd"), ("vm", "vc"), ("vt", "vni")]]
+    out += [f"string.Join(\",\", {a}, {b})" for a, b in [("vi", "vd"), ("\"x\"", "vc")]]
+    out += [f"{a}.ToString()" for a in ["vd", "vf", "vm", "vc", "vt", "vul", "vsb"]] + ["(1.0/3).ToString()", "(0.1f + 0.2f).ToString()", "(1e20).ToString()", "double.NaN.ToString()"]
+    return list(dict.fromkeys(out))
+
+
+SETS = {"operators": operators, "rest": the_rest, "locals": locals_set, "calls": calls_set, "strings": strings_set}
 
 HEAD = """using System;
 using System.Globalization;
@@ -149,7 +169,7 @@ def compile_and_run(exprs: list[str], work: Path) -> tuple[dict[int, str], dict[
 
 # The func-eval mode each set is evaluated under: a CoreLib call reads statics and reaches JIT
 # placeholders, which under `never` are refusals by design, not disagreements.
-MODES = {"calls": "always"}
+MODES = {"calls": "always", "strings": "always"}
 
 
 def evaluate_in_hexdbg(exprs: list[str], work: Path, mode: str = "never") -> list[str]:
@@ -172,6 +192,8 @@ def code_of(message: str) -> str:
 
 
 def shape(value: str, ty: str):
+    if ty.rstrip("?") == "string":
+        return value[1:-1] if len(value) >= 2 and value[0] == value[-1] == '"' else value
     value = value.strip()
     if value == "null":
         return "null"
@@ -196,7 +218,7 @@ def main() -> int:
     ap.add_argument("--show", type=int, default=4)
     args = ap.parse_args()
     unexpected = 0
-    for name in args.set or ["operators", "rest", "locals", "calls"]:
+    for name in args.set or ["operators", "rest", "locals", "calls", "strings"]:
         exprs = SETS[name]()
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

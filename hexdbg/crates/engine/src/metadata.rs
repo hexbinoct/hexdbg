@@ -432,6 +432,30 @@ impl Metadata {
         Ok(out)
     }
 
+    /// Whether parameter `sequence` (1-based) of `md` is C#'s `params`: `[ParamArray]` on an
+    /// array, or C# 13's `[ParamCollection]` on a span or collection.
+    pub fn is_params(&self, md: u32, sequence: u32) -> bool {
+        let Ok(params) = self.enum_params(md) else { return false };
+        params.into_iter().any(|pd| {
+            let mut method = 0u32;
+            let mut seq = 0u32;
+            let mut attrs = 0u32;
+            let mut cplus = 0u32;
+            let mut value: *const c_void = std::ptr::null();
+            let mut value_len = 0u32;
+            let mut needed = 0u32;
+            let read = unsafe {
+                (self.import.vtbl().GetParamProps)(
+                    self.import.as_raw(), pd, &mut method, &mut seq, std::ptr::null_mut(), 0, &mut needed, &mut attrs, &mut cplus, &mut value, &mut value_len,
+                )
+            };
+            read >= 0
+                && seq == sequence
+                && (self.custom_attribute(pd, "System.ParamArrayAttribute").is_some()
+                    || self.custom_attribute(pd, "System.Runtime.CompilerServices.ParamCollectionAttribute").is_some())
+        })
+    }
+
     /// Names of the generic parameters of a type or method, in declaration order.
     pub fn generic_param_names(&self, owner: u32) -> Result<Vec<String>> {
         let Some(import2) = &self.import2 else { return Ok(Vec::new()) };

@@ -332,3 +332,27 @@ fn a_primitive_argument_is_converted_to_its_parameter() {
         assert_eq!(stop.eval(expression, EvalContext::Repl), answer, "{expression}");
     }
 }
+
+/// **A string the evaluation holds is a receiver** (2026-11-02, the compiler sweep's `strings`
+/// set): `"abc".ToUpper()` was refused ("only ToString() is answered") although the
+/// interpreter runs CoreLib's string bodies on a string it built; now a computed string binds on
+/// `System.String` as a computed number binds on `System.Int32`. Under `always`: `ToUpper` reads
+/// the current culture, whose type this small program has not initialised (under `never` that is
+/// the type-initializer refusal, as for any read of an uninitialised static).
+/// And a call that needs a `params` argument list's expanded form, which is not modelled, says
+/// so -- it was refused as CS1503/CS1501, i.e. as code C# rejects, though C# compiles it.
+#[test]
+fn a_computed_string_is_a_receiver_and_params_is_refused_as_what_it_is() {
+    let stop = Stop::at_main("always");
+    let string = |s: &str| Ok((format!("{s:?}"), "string".to_string()));
+    let int = |n: &str| Ok((n.to_string(), "int".to_string()));
+    assert_eq!(stop.eval("\"abc\".ToUpper()", EvalContext::Repl), string("ABC"));
+    assert_eq!(stop.eval("\"  pad  \".Trim()", EvalContext::Repl), string("pad"));
+    assert_eq!(stop.eval("\"Hello, World\".IndexOf('o')", EvalContext::Repl), int("4"));
+    assert_eq!(stop.eval("\"abc\".Replace(\"a\", \"x\")", EvalContext::Repl), string("xbc"));
+    assert_eq!(stop.eval("(\"ab\" + vi).Length", EvalContext::Repl), int("4"));
+    let Err(message) = stop.eval("\"a,b\".Split(',')", EvalContext::Repl) else { panic!("Split answered") };
+    assert!(message.contains("'System.String.Split' takes a 'params' argument list"), "{message}");
+    let Err(message) = stop.eval("string.Join(\",\", vi, vd)", EvalContext::Repl) else { panic!("Join answered") };
+    assert!(message.contains("'params'"), "{message}");
+}

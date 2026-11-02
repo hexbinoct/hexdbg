@@ -3572,6 +3572,22 @@ netcoredbg#239.
    chose to report (`MemoryExtensions.CompareTo`), hexdbg says CS1501 -- both "no applicable
    overload". *Test:* `extension_calls.rs` `a_primitive_argument_is_converted_to_its_parameter`
    (fails with the fix reverted, under `always` too).
+   **A fifth set, `strings`** (231 expressions: string and char methods, parsing, format
+   strings, interpolation, `string.Format`/`Join`; under `always`). No wrong answer; refusals
+   only, and two changes from them. **A string the evaluation holds is a receiver**
+   (`binder.rs` `computed_receiver_type`): `"abc".ToUpper()`, `.Trim()`, `.IndexOf('o')`,
+   `("ab" + vi).Length` were refused ("only ToString() is answered") though the interpreter runs
+   CoreLib's string bodies on a string it built -- now bound on `System.String` as a computed
+   number is on `System.Int32`; 63 more rows answer, all as the compiler does. **A `params` call
+   is refused as what it is** (`resolve_overload`, `Metadata::is_params`): the expanded form
+   (section 12.6.4.2) is not modelled, and `"a,b".Split(',')` and `string.Join(",", vi, vd)` were
+   refused as CS1503/CS1501 -- as code C# rejects, though it compiles; now "'System.String.Split'
+   takes a 'params' argument list, and a call in its expanded form ... is not evaluated". *Left
+   (refusals, not wrong answers):* the expanded form itself (`[ParamArray]`, and C# 13's
+   `params ReadOnlySpan<T>` overloads CoreLib now prefers); comparing two strings the evaluation
+   built (`"abc".StartsWith("a")`); `localloc` (floating-point `ToString("N2")`); a format string
+   under the program's culture (`$"{vd:F1}"`); `"abc".Length` on a literal (Phase 1's sentence).
+   *Test:* `extension_calls.rs` `a_computed_string_is_a_receiver_and_params_is_refused_as_what_it_is`.
    *Expected and printed apart:* CS0220/CS0221 (constants are folded unchecked, deliberately);
    an out-of-range `unchecked` floating-to-integral constant (`unchecked((sbyte)1e20)`: Roslyn
    folds 0, hexdbg saturates to 127; C# leaves it unspecified -- not changed). *Final:* 11,452

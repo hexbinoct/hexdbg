@@ -1751,10 +1751,15 @@ enum CallThis {
 /// `int`), for a call on one the evaluation holds. `None` for a `string` (a class the
 /// evaluation holds as text, whose calls are not this) and `null`.
 fn computed_receiver_type(value: &CsValue, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
-    if matches!(value, CsValue::Null | CsValue::String(_)) {
-        return None;
+    match value {
+        CsValue::Null => None,
+        // A string the evaluation holds (a literal, a concatenation, a call's answer): bound on
+        // `System.String` and its CoreLib body interpreted with the string as `this`, as the
+        // interpreter runs a string it built (2026-11-02; `"abc".ToUpper()` was refused,
+        // "only ToString() is answered", found by the compiler sweep's `strings` set).
+        CsValue::String(_) => instantiate::named_type("System.String", modules).ok(),
+        _ => instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok(),
     }
-    instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok()
 }
 
 /// A method the binder is considering.
@@ -3217,6 +3222,21 @@ fn resolve_overload<'a>(
                 }
             }
             // Two different mistakes, and C# has two different messages for them.
+            // A `params` parameter's expanded form (section 12.6.4.2) is not modelled: `"a,b".Split(',')`
+            // and `string.Join(",", a, b)` compile, and refusing them as CS1503/CS1501 would
+            // say C# rejects them (found by the compiler sweep's `strings` set, 2026-11-02). Where
+            // a candidate has one and the arguments could fill it, say what is missing instead.
+            if let Some(c) = candidates.iter().find(|c| {
+                let fixed = c.shape.len();
+                fixed > 0
+                    && args.len() + 1 >= fixed
+                    && modules.get(c.module_idx).is_some_and(|m| m.metadata.is_params(c.token, fixed as u32))
+            }) {
+                return Err(Error::Unsupported(format!(
+                    "{lead}'{}.{name}' takes a 'params' argument list, and a call in its expanded form (the arguments gathered into the array or span the method takes) is not evaluated",
+                    c.declaring
+                )));
+            }
             if let Some(b) = bound.iter().find(|b| b.params.len() == args.len()) {
                 // CS1503, which names *which* argument and both types. "No overload takes
                 // arguments of these types" is true and leaves the reader to work out

@@ -153,7 +153,11 @@ user from the session, carry it).
   `vni << vu` answered null (CS0019); `(bool)vni` threw where C# says CS0030; and (the `calls`
   set, CoreLib overloads under `always`) **a live primitive argument was never converted to its
   parameter** -- `Math.Max(vl, vi)` refused, `Math.Max(vi, vm)` handed a decimal parameter an
-  int32. Now 11,452 expressions agree, the deliberate unchecked-constant classes aside. Run it after touching `primitive.rs`/`fold.rs`.
+  int32. Now 11,452 expressions agree, the deliberate unchecked-constant classes aside. A fifth
+  set, `strings`, found no wrong answer but made `"abc".ToUpper()` answer (a computed string is a
+  receiver now) and turned a false CS1503/CS1501 into an honest refusal for `params` calls.
+  **Next for the evaluator, measured by that set:** the `params` expanded form (`Split(',')`,
+  `string.Join`, `string.Format` with several values) -- the commonest refusal left in it. Run it after touching `primitive.rs`/`fold.rs`.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
