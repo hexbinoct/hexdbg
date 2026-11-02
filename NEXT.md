@@ -55,15 +55,15 @@ handoff block below, done; this box runs .NET 10.0.13 (`refs/runtime-v10.0.13`).
 dumped to `captures-linux-x64`; the run on item 1 alone had one row in `nc-nojmcasyncstepping`,
 sharpdbg's first step timing out at 30 s under load -- the recorded class -- green in this one);
 `test_diffing` all controls pass; **vscode-smoke 244/244** (239 + session 17).
-**State at the end of the session (`8d0685e`'s code, evening of 2026-11-02):** `cargo test
---release` **624 of 624** (+1 struct return, +1 `??`/skipped operands, +1 `?:` table, +1 lifted
-operators; `compiler_sweep.rs` ignored, run by its tool); whole suite **46/46** again on this code;
-`compiler_sweep.py` 10,236 expressions, nothing unexpected;
+**State at the end of the session (`f36c7da`'s code, evening of 2026-11-02):** `cargo test
+--release` **625 of 625** (+1 struct return, +1 `??`/skipped operands, +1 `?:` table, +1 lifted
+operators, +1 call-site conversion; `compiler_sweep.rs` ignored, run by its tool); whole suite
+**46/46** on this code; `compiler_sweep.py` 11,452 expressions, nothing unexpected;
 whole suite **46 of 46** -- one full run had 17 rows in `asynciter` between
 netcoredbg/net10.0 and netcoredbg/net9.0 only (the oracle's net9.0 `continue` timed out at 30 s;
 no hexdbg arm in the pairing; not triaged, re-run alone green and re-dumped); `test_diffing`
 all controls pass; **vscode-smoke 244/244**.
-**`captures-linux-x64.zip` re-packed on `8d0685e`'s code** (46 scenarios; gitignored -- sent to the
+**`captures-linux-x64.zip` re-packed on `f36c7da`'s code** (46 scenarios; gitignored -- sent to the
 user from the session, carry it).
 
 **Found, for the user:**
