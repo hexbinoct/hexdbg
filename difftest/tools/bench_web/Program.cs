@@ -28,6 +28,21 @@ public class SystemController : ControllerBase
     private readonly IAppHost _appHost;
     public SystemController(IAppHost appHost) => _appHost = appHost;
 
+    [HttpGet("Steps")]
+    public async Task<int> GetSteps()
+    {
+        var total = 0; // BREAK: steps
+        total += _appHost.HttpPort;
+        await Task.Yield();
+        total += Request.Headers.Count;
+        var name = _appHost.FriendlyName;
+        await Task.Delay(1);
+        total += name.Length;
+        total += await Task.FromResult(3);
+        total *= 2;
+        return total;
+    }
+
     [HttpGet("Info")]
     public string GetInfo() => _appHost.FriendlyName + " " + Request.Path.Value; // BREAK: controller
 }

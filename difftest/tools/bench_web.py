@@ -4,6 +4,8 @@ for bench_project.py's Jellyfin when Jellyfin is not at hand.
     python difftest/tools/bench_web.py [--arms hexdbg,netcoredbg,sharpdbg] [--reps 7] [--ctx repl]
                                        [--hexdbg LABEL=PATH ...] [--expr EXPR ...]
 
+`--steps` times eight step-overs through an async action (three awaits) instead.
+
 Builds `tools/bench_web/` (net10.0, ASP.NET; needs the ASP.NET Core 10 runtime), launches it
 under each arm with a breakpoint in `SystemController.GetInfo`, requests `/System/Info` on
 port 8097 (nothing else may listen there) and, at the stop, times each expression `--reps`
@@ -25,6 +27,7 @@ from difftest.dapclient import DapClient
 
 APP = os.path.join(REPO, "difftest", "tools", "bench_web")
 URL = "http://127.0.0.1:8097/System/Info"
+STEPS_URL = "http://127.0.0.1:8097/System/Steps"
 EXPRESSIONS = [
     "_appHost.HttpPort",                      # an interface getter through IConfiguration
     "_appHost.FriendlyName",                  # a getter calling native code (gethostname)
@@ -42,22 +45,43 @@ def line_of(path, marker):
             return i
     raise KeyError(marker)
 
-def session(ad, exprs, reps, ctx):
+def stopped_in(ad, marker, url):
+    """A session stopped at `// BREAK: <marker>`, reached by requesting `url`."""
     src = os.path.join(APP, "Program.cs"); dll = os.path.join(APP, "bin", "Debug", "net10.0", "WebApp.dll")
     c = DapClient(ad.argv())
     c.body(c.request("initialize", ad.initialize_args()))
     q = c.request_async("launch", ad.launch_args(dll, APP, {"name": "bench_web"}))
     c.wait_event("initialized", timeout=60)
-    c.request("setBreakpoints", {"source": {"path": src}, "breakpoints": [{"line": line_of(src, "BREAK: controller")}]})
+    c.request("setBreakpoints", {"source": {"path": src}, "breakpoints": [{"line": line_of(src, f"BREAK: {marker}")}]})
     c.request("configurationDone"); c.await_response(q, "launch", 60)
     def hit():
         for _ in range(300):
             try:
-                urllib.request.urlopen(URL, timeout=120).read(); return
+                urllib.request.urlopen(url, timeout=120).read(); return
             except Exception:
                 time.sleep(0.2)
     threading.Thread(target=hit, daemon=True).start()
-    tid = c.wait_event("stopped", timeout=120)["body"]["threadId"]
+    return c, c.wait_event("stopped", timeout=120)["body"]["threadId"]
+
+def steps(ad, count=8):
+    """Step-overs through the async `GetSteps` (three awaits), each timed with the top frame
+    VS Code asks for; ms and the line each landed on."""
+    c, tid = stopped_in(ad, "steps", STEPS_URL)
+    c.request("setBreakpoints", {"source": {"path": os.path.join(APP, "Program.cs")}, "breakpoints": []})
+    out = []
+    for _ in range(count):
+        t = time.perf_counter()
+        c.request("next", {"threadId": tid})
+        ev = c.wait_event("stopped", timeout=60)["body"]
+        tid = ev.get("threadId", tid)
+        top = c.body(c.request("stackTrace", {"threadId": tid, "startFrame": 0, "levels": 1}))["stackFrames"][0]
+        out.append((round((time.perf_counter() - t) * 1000, 2), top.get("line")))
+    c.request("disconnect", {"terminateDebuggee": True}, required=False); c.close()
+    time.sleep(1)
+    return out
+
+def session(ad, exprs, reps, ctx):
+    c, tid = stopped_in(ad, "controller", URL)
     frames = c.body(c.request("stackTrace", {"threadId": tid, "startFrame": 0}))["stackFrames"]
     out = {"frames": len(frames)}
     for e in exprs:
@@ -80,6 +104,7 @@ def main():
     ap.add_argument("--ctx", default="repl", help="evaluate context (repl makes calls under hexdbg's default onRequest)")
     ap.add_argument("--hexdbg", action="append", metavar="[LABEL=]PATH")
     ap.add_argument("--expr", action="append", help="time these instead of the built-in list")
+    ap.add_argument("--steps", action="store_true", help="time step-overs through an async action instead")
     args = ap.parse_args()
     subprocess.run(["dotnet", "build", APP, "-v", "q", "--nologo"], check=True, capture_output=True)
     arms = []
@@ -91,6 +116,14 @@ def main():
         else:
             ad = {"netcoredbg": adapters.NetCoreDbg, "sharpdbg": adapters.SharpDbg}[name]()
             arms.append((name, ad))
+    if args.steps:
+        for label, ad in arms:
+            why = ad.available()
+            if why:
+                print(f"{label}: {why}"); continue
+            taken = steps(ad)
+            print(f"{label:12s} median {statistics.median(ms for ms, _ in taken)} ms; " + ", ".join(f"{ms}->{line}" for ms, line in taken))
+        return
     exprs = args.expr or EXPRESSIONS
     results = {}
     for label, ad in arms:

@@ -137,6 +137,15 @@ it can interpret more of the way. What is left per call is the stack re-walk aft
 runtime's unwind) and the replay: an expression that needs n calls is interpreted n+1 times, up
 to each call, where an oracle makes the outermost getter at once. Not re-measured on Jellyfin.
 
+**The async step, found the same day** (`bench_web.py --steps`: eight step-overs through an
+async action with three awaits, every arm landing on the same lines): hexdbg 8.0-9.5 ms a step
+(median), netcoredbg 6.7, sharpdbg 7.6. The difference is one feature, measured by switching it
+off in a throwaway build: **the "returned" rows** (`returns.rs`, VS's "`Square` returned" in
+Locals after a step over) put a breakpoint after every call on the stepped line, and each call
+is one more stop-and-continue of the program -- 5.4-6.5 ms a step without them, level with the
+oracles. The adapter's own CPU is ~1.5 ms a step either way (callgrind). Jellyfin's async step
+(8.6-10.6 ms against 5.2-7.2) is the same shape. Whether to offer a switch is the user's call.
+
 ## Protocol surface (what each advertises in `initialize`)
 
 hexdbg **29** capabilities (unchanged 2026-11-01), netcoredbg **10**, sharpdbg **8**. All three: conditional and function
