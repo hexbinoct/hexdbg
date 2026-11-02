@@ -62,7 +62,7 @@ operators, +1 call-site conversion; `compiler_sweep.rs` ignored, run by its tool
 whole suite **46 of 46** -- one full run had 17 rows in `asynciter` between
 netcoredbg/net10.0 and netcoredbg/net9.0 only (the oracle's net9.0 `continue` timed out at 30 s;
 no hexdbg arm in the pairing; not triaged, re-run alone green and re-dumped); `test_diffing`
-all controls pass; **vscode-smoke 244/244**.
+all controls pass; **vscode-smoke 244/244** and the controls again on this code.
 **`captures-linux-x64.zip` re-packed on `f36c7da`'s code** (46 scenarios; gitignored -- sent to the
 user from the session, carry it).
 
