@@ -146,9 +146,11 @@ user from the session, carry it).
   launch's swap installed. The binary's tests now run one at a time (0 in 40).
 - **The C# compiler as a third oracle** (`difftest/tools/compiler_sweep.py`; EVALUATOR.md entry).
   Compiles ~5,100 primitive expressions with the .NET SDK and diffs value, static type and CS
-  error against hexdbg. Found and fixed: `((int?)null) & 1.5f` answered a `float?` null
-  (CS0019), a lifted ambiguity reported as CS0019 (CS0034). Now everything agrees except the
-  deliberate unchecked-constant classes. Run it after touching `primitive.rs`/`fold.rs`.
+  error against hexdbg (10,236 expressions in three sets: constants, the rest, and locals --
+  `corpus/Extensions` gained one local per primitive type). Found and fixed: `((int?)null) &
+  1.5f` answered a `float?` null (CS0019); a lifted ambiguity reported as CS0019 (CS0034);
+  `vni << vu` answered null (CS0019); `(bool)vni` threw where C# says CS0030. Now everything
+  agrees except the deliberate unchecked-constant classes. Run it after touching `primitive.rs`/`fold.rs`.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);

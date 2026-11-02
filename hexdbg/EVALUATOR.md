@@ -3549,10 +3549,19 @@ netcoredbg#239.
    `int` -- now CS0019 at the type step; and **a lifted ambiguity** -- `((int?)null) + 9UL` was
    CS0019, now CS0034 ("is ambiguous on operands of type 'int?' and 'ulong'"), as `-7 + 9UL`
    always was. (`?:`'s typing, the entry above, was the first thing it would have caught.)
+   **A third set, `locals`** (5,100 expressions over one local of each primitive type, which
+   `corpus/Extensions` now declares at its `main` stop and the tool declares again on the
+   compiler's side): no constant conversions, the runtime's unchecked arithmetic, its
+   `DivideByZeroException`. Two more, fixed: **a lifted shift by a `uint`/`long`/`ulong`**
+   (`vni << vu` answered an `int?` null; `binary_type` took any integral count, and only the
+   value step knew a count must convert to `int`) and **a cast from `T?` that does not exist**
+   (`(bool)vni` threw the no-value `InvalidOperationException`; C# refuses it as CS0030 before
+   any value, as `(bool?)vni` already was). A throw compares as a throw: hexdbg presents it as a
+   value typed `declared {thrown}`, the tool reads that.
    *Expected and printed apart:* CS0220/CS0221 (constants are folded unchecked, deliberately);
    an out-of-range `unchecked` floating-to-integral constant (`unchecked((sbyte)1e20)`: Roslyn
-   folds 0, hexdbg saturates to 127; C# leaves it unspecified -- not changed). *Final:* 5,136
-   expressions, nothing unexpected. *Tests:* `fold.rs`
+   folds 0, hexdbg saturates to 127; C# leaves it unspecified -- not changed). *Final:* 10,236
+   expressions over the three sets, nothing unexpected. *Tests:* `fold.rs`
    `a_lifted_operator_exists_only_where_its_unlifted_one_does`. It is a tool, not a gate: run
    it after changing `eval/primitive.rs` or `eval/fold.rs` (it needs the .NET 10 SDK).
 

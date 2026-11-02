@@ -52,6 +52,13 @@ public static class Program
         var tally = new Tally("ann", "bob", "cy");
         var linqAny = numbers.Any();
         var firstAge = ages.Where(kv => kv.Value > 30).Select(kv => kv.Key).First();
+        // One local of each primitive type, for `tools/compiler_sweep.py --set locals`: the
+        // compiler's rules for operands that are not constants (no constant conversion; the
+        // runtime's unchecked arithmetic, its DivideByZeroException).
+        sbyte vsb = -3; byte vb = 200; short vs = -300; ushort vus = 60000; int vi = -7; uint vu = 7;
+        long vl = -9; ulong vul = 9; char vc = 'c'; float vf = 1.5f; double vd = 2.25; decimal vm = 3.5m;
+        bool vt = true; int vz = 0; int vmax = int.MaxValue; int? vni = null; int? vsi = 7; double? vnd = null;
+        GC.KeepAlive(new object[] { vsb, vb, vs, vus, vi, vu, vl, vul, vc, vf, vd, vm, vt, vz, vmax, vni, vsi, vnd });
         Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0} {rounds.Enumerations} {ledger.Reads} {tally.Enumerations}"); // BREAK: main
     }
 }

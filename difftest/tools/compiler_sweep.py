@@ -63,7 +63,27 @@ def the_rest() -> list[str]:
     return list(dict.fromkeys(out))
 
 
-SETS = {"operators": operators, "rest": the_rest}
+LOCALS = ["vsb", "vb", "vs", "vus", "vi", "vu", "vl", "vul", "vc", "vf", "vd", "vm", "vt", "vz", "vmax", "vni", "vsi", "vnd"]
+# The same locals `corpus/Extensions` declares at its `main` stop, declared again on the
+# compiler's side so the text means the same thing in both.
+LOCAL_DECLARATIONS = """sbyte vsb = -3; byte vb = 200; short vs = -300; ushort vus = 60000; int vi = -7; uint vu = 7;
+long vl = -9; ulong vul = 9; char vc = 'c'; float vf = 1.5f; double vd = 2.25; decimal vm = 3.5m;
+bool vt = true; int vz = 0; int vmax = int.MaxValue; int? vni = null; int? vsi = 7; double? vnd = null;
+"""
+
+
+def locals_set() -> list[str]:
+    """Operands that are not constants: no constant conversion, the runtime's unchecked
+    arithmetic and its DivideByZeroException."""
+    out = [f"{a} {op} {b}" for a, b in itertools.product(LOCALS, LOCALS) for op in OPERATORS]
+    out += [f"{a} {op} {b}" for a in LOCALS for b in ["2", "1u", "0", "1.5", "'a'"] for op in ["+", "/", "%", "&", "<<", "=="]]
+    out += [f"true ? {a} : {b}" for a, b in itertools.product(LOCALS, LOCALS)]
+    out += [f"{a} ?? {b}" for a in ["vni", "vsi", "vnd"] for b in LOCALS + ["5", "null"]]
+    out += [f"{u}{a}" for a in LOCALS for u in ["-", "~", "!"]] + [f"({t}){a}" for a in LOCALS for t in TYPES]
+    return list(dict.fromkeys(out))
+
+
+SETS = {"operators": operators, "rest": the_rest, "locals": locals_set}
 
 HEAD = """using System.Globalization;
 static class P {
@@ -79,7 +99,7 @@ static void R<T>(int i, System.Func<T> f) {
     } catch (System.Exception e) { System.Console.WriteLine(i + "\\tTHROW\\t" + e.GetType().FullName); }
 }
 static void Main() {
-"""
+""" + LOCAL_DECLARATIONS
 
 CS_NAMES = {"System.Int32": "int", "System.UInt32": "uint", "System.Int64": "long", "System.UInt64": "ulong",
             "System.Single": "float", "System.Double": "double", "System.Decimal": "decimal", "System.Boolean": "bool",
@@ -140,6 +160,9 @@ def shape(value: str, ty: str):
     value = value.strip('"')
     if value.lower() in ("true", "false"):
         return value.lower()
+    value = {"∞": "inf", "-∞": "-inf", "NaN": "nan"}.get(value, value)
+    if value in ("nan", "NaN"):
+        return "NaN"
     try:
         return round(float(value), 5) if ty.rstrip("?") not in ("string",) else value
     except ValueError:
@@ -152,7 +175,7 @@ def main() -> int:
     ap.add_argument("--show", type=int, default=4)
     args = ap.parse_args()
     unexpected = 0
-    for name in args.set or ["operators", "rest"]:
+    for name in args.set or ["operators", "rest", "locals"]:
         exprs = SETS[name]()
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -168,11 +191,14 @@ def main() -> int:
             elif i in answers:
                 ty = answers[i][0]
                 ty = CS_NAMES.get(ty.rstrip("?"), ty.rstrip("?")) + ("?" if ty.endswith("?") else "")
-                want = ("OK", ty, shape(answers[i][1], ty))
+                want = ("THROW", answers[i][1]) if ty == "THROW" else ("OK", ty, shape(answers[i][1], ty))
             else:
                 want = ("MISSING",)
             cols = ours[i].split("\t")
-            got = ("ERR", code_of(cols[1])) if cols[0] == "ERR" else ("OK", cols[1], shape(cols[2], cols[1])) if cols[0] == "OK" else tuple(cols)
+            # A throw is presented as a value typed `declared {thrown}` (EVALUATOR.md section 8
+            # question 4), or refused naming the exception.
+            thrown = re.search(r"\b(System\.\w+Exception)\b", cols[1]) if cols[0] in ("ERR", "OK") else None
+            got = ("THROW", thrown.group(1)) if thrown and want[0] == "THROW" else ("ERR", code_of(cols[1])) if cols[0] == "ERR" else ("OK", cols[1], shape(cols[2], cols[1])) if cols[0] == "OK" else tuple(cols)
             if want == got:
                 continue
             expected = (want[0] == "ERR" and want[1] in ("CS0220", "CS0221") and got[0] == "OK") or (

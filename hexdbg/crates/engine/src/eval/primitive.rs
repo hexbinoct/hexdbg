@@ -952,7 +952,10 @@ pub fn binary_type(op: BinaryOp, left: CsType, left_const: Option<&CsValue>, rig
         BinaryOp::And | BinaryOp::Or | BinaryOp::Xor if l == CsType::Bool && r == CsType::Bool => Ok(CsType::Bool),
         BinaryOp::And | BinaryOp::Or | BinaryOp::Xor => binary_numeric_type_with(text, l, r, false),
         BinaryOp::LogicalAnd | BinaryOp::LogicalOr if l == CsType::Bool && r == CsType::Bool => Ok(CsType::Bool),
-        BinaryOp::ShiftLeft | BinaryOp::ShiftRight if l.is_integral() && r.is_integral() => unary_numeric_type(text, l),
+        // The count is an `int` (section 12.11): `uint`, `long` and `ulong` do not convert to one, so
+        // `vi << vu` is CS0019 -- which `binary`'s value step said, and the lifted path, asking
+        // only this, did not (`vni << vu` answered an `int?` null until 2026-11-02).
+        BinaryOp::ShiftLeft | BinaryOp::ShiftRight if l.is_integral() && implicit_numeric_conversion(r, CsType::Int) => unary_numeric_type(text, l),
         BinaryOp::Less | BinaryOp::Greater | BinaryOp::LessOrEqual | BinaryOp::GreaterOrEqual => {
             binary_numeric_type(text, l, r).map(|_| CsType::Bool)
         }

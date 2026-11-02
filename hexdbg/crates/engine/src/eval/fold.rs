@@ -337,6 +337,12 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             // `(int)someInt`: the explicit nullable conversion (§10.3.4), which unwraps --
             // and throws where there is nothing to unwrap, as `Nullable<T>.Value` does.
             if value.lifted {
+                // Whether the conversion exists is the compiler's question, asked before any
+                // value: `(bool)noneInt` is CS0030, not the no-value throw (2026-11-02, the
+                // compiler sweep), as `(bool?)noneInt` already was above.
+                if target == CsType::String || (value.ty() == CsType::Bool) != (target == CsType::Bool) {
+                    return Err(FoldError::Leaf(format!("Cannot convert type '{}' to '{}'", value.type_name(), target.name())));
+                }
                 if value.is_null() {
                     return Err(FoldError::Prim(PrimError::NoValue));
                 }
@@ -655,6 +661,11 @@ mod tests {
         assert_eq!(refused("((int?)null) + 9UL"), "Operator '+' is ambiguous on operands of type 'int?' and 'ulong'");
         assert_eq!(refused("((long?)7) + 9UL"), "Operator '+' is ambiguous on operands of type 'long?' and 'ulong'");
         assert!(matches!(constant("((int?)7) & 3"), Ok(CsValue::Int(3))));
+        // A shift's count is an `int`, lifted or not (the sweep's `locals` set, `vni << vu`).
+        assert_eq!(refused("((int?)null) << 7u"), "Operator '<<' cannot be applied to operands of type 'int?' and 'uint'");
+        // A conversion that does not exist is CS0030 before there is a value to lack.
+        assert_eq!(refused("(bool)((int?)null)"), "Cannot convert type 'int?' to 'bool'");
+        assert_eq!(refused("(int)((bool?)null)"), "Cannot convert type 'bool?' to 'int'");
     }
 
     /// `?:` over two primitive branches is typed as Roslyn types it (section 12.18), each row
