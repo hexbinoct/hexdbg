@@ -50,8 +50,8 @@ handoff block below, done; this box runs .NET 10.0.13 (`refs/runtime-v10.0.13`).
 - **vscode-smoke session 17, `settings`**: `enableWriteMemory: false` through VS Code (the
   10-31 list's "a smoke check for one non-default setting").
 
-**State on the final commit:** `cargo test --release` **620 of 620** (617 before,
-+2 `extension_scopes`, +1 `Rounds`); **whole suite 46 of 46, nothing to triage** (on `5a66898`,
+**State on `5a66898`:** `cargo test --release` **620 of 620** (617 before,
++2 `extension_scopes`, +1 `Rounds`; **621 on `18e91be`**, whole suite 46/46 there too); **whole suite 46 of 46, nothing to triage** (on `5a66898`,
 dumped to `captures-linux-x64`; the run on item 1 alone had one row in `nc-nojmcasyncstepping`,
 sharpdbg's first step timing out at 30 s under load -- the recorded class -- green in this one);
 `test_diffing` all controls pass; **vscode-smoke 244/244** (239 + session 17).
@@ -102,11 +102,20 @@ user from the session, carry it).
     5 `always` rows newly answered, correctly) and one `funceval_escalation` assertion. B gives up
     "interpret as much as possible, make the least call" for every escalation.
   - The agent recommends **B if outermost at all**; A is the conservative choice. The user's call.
-- **Correction to item 2's expectation:** Jellyfin's `Request.Headers.Last().Key` will not answer
-  under today's rule, A or B (measured on `bench_web`, refused in all three):
-  `Enumerable.Last<KeyValuePair<..>>` returns a struct, which `plan_escalation` passes over, and
-  `TryGetLast` takes `out bool`. Answering it needs a struct return held across the call --
-  separate work.
+- **A struct a call made in the program returns is answered** (`18e91be`, an agent; EVALUATOR.md
+  section 8, after the speed entry). The runtime already boxes a func-eval's value-type result
+  and holds the box with a strong handle of its own (`funceval.cpp` `UnpackFuncEvalResult`), so
+  `kept_answer` keeps it as an object and the replay unboxes it each round -- the box is the copy
+  that survives the `Continue`. `struct_return` now refuses only (a) a method with no IL body
+  (the 2026-10-20 garbage measurement), (b) a ref struct, (c) a hardware vector, (d) a struct of
+  nothing but unmanaged pointers (`TypeHandle`; without (d), 5 `onRequest` rows in `generics`/
+  `nodeviews` offered `TypeHandleOf` where they showed `{System.ValueTuple<int, string>}`).
+  **`Request.Headers.Last().Key` on `bench_web` answers `"Accept-Encoding"`** (sharpdbg agrees;
+  netcoredbg throws), 30 ms median against sharpdbg's 58. `corpus/Extensions` `Ledger`/`Mark`/
+  `Tally` + `a_struct_a_call_made_in_the_program_returns_is_answered` (fails with the change
+  off). Not re-measured together with either outermost-escalation patch (both still apply).
+  **Found on the way, not fixed:** `x ?? 5` with `x` a call returning `int?` is refused as
+  CS0019 (`binder.rs` `coalesce_rule`), interpreted or made.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
@@ -123,8 +132,8 @@ user from the session, carry it).
    the `Isa.IsSupported` patch (take it or not); a switch for the "returned" rows (or not);
    Mac item 5. Each patch in `wip/` is one `git apply`, then the whole suite and the Mac.
 2. Jellyfin on a box that can build it: `bench_project.py` before/after `5a66898` (expect the
-   call rows to fall as `bench_web`'s did). `Headers.Last().Key` will not answer (above).
-3. The Mac: pull, `cargo test` (the `extension_scopes` and `Rounds` tests are new), the whole
+   call rows to fall as `bench_web`'s did); `Headers.Last().Key` should now answer (`18e91be`).
+3. The Mac: pull, `cargo test` (the `extension_scopes`, `Rounds` and struct-return tests are new), the whole
    suite, re-pack `captures-osx-arm64.zip` on this commit. Windows when it comes.
 4. Then the Mac handoff's items 4-6 below (unchanged), and the three-platform prune.
 
