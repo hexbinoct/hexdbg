@@ -127,6 +127,16 @@ user from the session, carry it).
   `funceval::not_evaluated` (no call made, recorded or offered) and typed from declarations
   where it would need one. `cargo test` **622 of 622**; whole suite 46/46 on the first build of
   it, and **46/46 on the final tree (`c1cabfd`'s code), `test_diffing` all controls pass**.
+- **`?:` typed as C# types it** (EVALUATOR.md, the entry after that). Two primitive branches
+  were promoted as a binary operator's operands: `true ? (byte)1 : (short)2` answered `int`
+  (C#: `short`), `5 : 6u` `long` (`uint`), `8UL : 1` refused (`ulong`), `(sbyte)1 : (byte)2`
+  `int` (CS0173). Now Roslyn's rule, every row compiled with the .NET 10 SDK here; fold and
+  binder share `primitive::branch_type`. Under it, `implicit_numeric_conversion` had no
+  widenings below `int` (`byte`->`short`, `char`->`ushort`; its own test said so) -- added,
+  which also lets overload resolution take a `byte` argument for a `short` parameter, as C# does.
+- **A test race, fixed:** `inherited.rs` `launches_at_once_each_get_their_own_streams` failed 1
+  run in 25 -- it read the process's stdio while a parallel test of the same binary had a
+  launch's swap installed. The binary's tests now run one at a time (0 in 40).
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
