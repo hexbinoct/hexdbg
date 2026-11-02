@@ -78,6 +78,13 @@ user from the session, carry it).
   hexdbg 8.0-9.5 ms a step against netcoredbg 6.7 / sharpdbg 7.6; with `returns.rs`'s
   return-value breakpoints off (a throwaway build) 5.4-6.5. Each call on the stepped line is one
   more stop-and-continue. Whether to offer a switch is the user's.
+- **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
+  `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
+  hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
+  sharpdbg refuses as C# does ("'IAppHost' does not contain a definition for '_config'"). The cast
+  `((AppHost)_appHost)._config` answers in hexdbg and sharpdbg (netcoredbg cannot parse a cast).
+  So "both oracles refuse" on Jellyfin was about that expression (`_allConcreteTypes.Length`),
+  not the rule; the C# answer is still a refusal. Still the user's call.
 - **A call's re-walk is the runtime's:** the first frame access after a `Continue` costs ~1.3 ms
   (the top frame alone); a whole walk right after, 0.27 ms. Avoiding it needs replay rounds that
   do not read the frame (EVALUATOR.md's speed entry, "Left") -- not started.
