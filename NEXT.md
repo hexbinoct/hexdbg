@@ -85,9 +85,28 @@ user from the session, carry it).
   (in place of `Monitor.TryEnter_FastPath`); round 2 meets an interpreter limit further on and
   makes the enclosing `AppHost.get_HttpPort` whole, which takes and releases its own reference --
   the first round's is never released (its interpreted `using` never runs). **The shape:**
-  escalation making whole a frame that already contains calls this request made. An agent is
-  prototyping rules for it alongside (ii-b)'s question (`wip/outermost-escalation-2026-11-02/`
-  when it lands). The user's call which rule; until then it stands.
+  escalation making whole a frame that already contains calls this request made.
+- **Outermost escalation, built two ways and parked** (`wip/outermost-escalation-2026-11-02/`,
+  README has every number; both patches apply to this branch, one or the other): when escalation
+  can make a frame, make the *outermost* eligible one instead of the innermost -- (A) only for a
+  writing frame, (B) for every escalation. Neither gave a wrong answer or lost a debuggee.
+  - `countdown.Last()/Max()/Sum()`: refused today; **1 / 3 / 6** under A and B (one real
+    `Enumerable.Last` etc., as VS and the oracles do; a second `Last()` then throws, as in the
+    program). `rounds`: same answers, one enumeration per aggregate instead of two.
+  - **The `HttpPort` reference-count leak: only B fixes it** (1 -> 1, one call); A leaves it (the
+    walls there are a lock and a string address, not a store).
+  - B makes 24% fewer calls over seven scenarios (46% fewer whole frames); `HttpPort` 9.6 -> 4.2
+    ms, `Environment.MachineName` 5.6 -> 3.2.
+  - Cost: A re-opens nothing in difftest and changes 2 `extension_calls` tests (to the program's
+    values); B also re-opens 49 rows (44 `onRequest` offers renamed to the getter the row is for,
+    5 `always` rows newly answered, correctly) and one `funceval_escalation` assertion. B gives up
+    "interpret as much as possible, make the least call" for every escalation.
+  - The agent recommends **B if outermost at all**; A is the conservative choice. The user's call.
+- **Correction to item 2's expectation:** Jellyfin's `Request.Headers.Last().Key` will not answer
+  under today's rule, A or B (measured on `bench_web`, refused in all three):
+  `Enumerable.Last<KeyValuePair<..>>` returns a struct, which `plan_escalation` passes over, and
+  `TryGetLast` takes `out bool`. Answering it needs a struct return held across the call --
+  separate work.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
@@ -100,11 +119,11 @@ user from the session, carry it).
   do not read the frame (EVALUATOR.md's speed entry, "Left") -- not started.
 
 **Next, in order:**
-1. The user: (ii-b)'s open question above (outermost frame on first escalation, or leave
-   `countdown.Last()` refused); the `Isa.IsSupported` patch (take it or not); a switch for the
-   "returned" rows (or not).
+1. The user: outermost escalation (A, B, or neither -- B also fixes the reference-count leak);
+   the `Isa.IsSupported` patch (take it or not); a switch for the "returned" rows (or not);
+   Mac item 5. Each patch in `wip/` is one `git apply`, then the whole suite and the Mac.
 2. Jellyfin on a box that can build it: `bench_project.py` before/after `5a66898` (expect the
-   call rows to fall as `bench_web`'s did), and `Headers.Last().Key` == `"User-Agent"` for (ii-b).
+   call rows to fall as `bench_web`'s did). `Headers.Last().Key` will not answer (above).
 3. The Mac: pull, `cargo test` (the `extension_scopes` and `Rounds` tests are new), the whole
    suite, re-pack `captures-osx-arm64.zip` on this commit. Windows when it comes.
 4. Then the Mac handoff's items 4-6 below (unchanged), and the three-platform prune.
