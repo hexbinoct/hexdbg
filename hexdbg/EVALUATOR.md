@@ -3369,13 +3369,14 @@ netcoredbg#239.
      `type_ref_full_name`): the virtual-dispatch walk alone asked `method_props` 14,652 times,
      each a COM call and a UTF-16 conversion. Now cached by token, as `type_def_full_name`
      already was (not for a dynamic module, whose rows can change).
-   11.4 G instructions for the bench's evaluations became 1.6 G. **Measured after** (the box
-   busy with a difftest run, so +-20%; ms, median of 7): `_appHost.HttpPort` 21.7 -> ~11
-   (netcoredbg 4.2), `Request.Path.Value` 15.3 -> 5.8 (7.8), `HttpContext.Request.Headers.Count`
-   60 -> 13.8 (10.5), `Request.Headers.Any()` 103 -> 17.4 (23.4), `Request.Headers.First().Key`
-   114 -> 19.6 (netcoredbg refuses), `Environment.MachineName` 23 -> ~7. *Left:* the frames
-   re-walked after every call (~15% now: the runtime's unwind, which any frame access pays, and
-   describing 46 frames again whose names have not changed); the virtual-dispatch walk's own
+   11.4 G instructions for the bench's evaluations became 1.0 G. **Measured after** (a quiet
+   box, ms, median of 9; netcoredbg, sharpdbg in brackets; COMPARISON.md has the table):
+   `_appHost.HttpPort` 23.4 -> 9.2 [4.1, 4.9], `Request.Path.Value` 12.8 -> 5.3 [6.8, 5.7],
+   `HttpContext.Request.Headers.Count` 42.1 -> 13.0 [9.8, throws], `Request.Headers.Any()`
+   105.9 -> 16.2 [an exception, 6.6], `Request.Headers.First().Key` 117 -> 18.8 [refused,
+   11.3], `Environment.MachineName` 24.9 -> 5.4 [refused, 4.9]. *Left:* the frames
+   re-walked after every call (~17% now, nearly all the runtime's unwind, which any frame
+   access pays: describing a frame whose method and offset have not changed is now skipped); the virtual-dispatch walk's own
    work (`override_on_type`, ~20%); and the replay itself, which interprets an expression with
    n calls n+1 times -- `_appHost.HttpPort` interprets deep into `Microsoft.Extensions.
    Configuration` twice before making the getter whole, where an oracle makes it at once. And

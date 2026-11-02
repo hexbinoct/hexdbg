@@ -111,6 +111,32 @@ has to run in the program -- an evaluate that makes a call costs it about three 
 oracles' -- and on async stepping (8.7 ms a step against 4.7-7.5), neither of which the corpus
 showed. One application, one machine, a Debug build: read it as a first real-world data point.
 
+### An evaluate that makes a call, after the 2026-11-02 fix (an ASP.NET stand-in)
+
+Jellyfin's "about three times the oracles" for an evaluate that makes a call turned out to be
+the evaluator's own scans, which grow with the application (EVALUATOR.md, "speed on a real
+application"), not the calls. Jellyfin could not be built on the cloud box that fixed it, so
+`difftest/tools/bench_web.py` stands in: a small ASP.NET controller app with Jellyfin's
+`SystemController` shape, stopped in a request, each expression timed 9 times (`repl`; ms,
+median). linux-x64, .NET 10.0.13, a quiet 4-core box; "before" is the tree just before the fix
+(`451109e`), "after" `5a66898`; the oracles at the pins above.
+
+| | hexdbg before | hexdbg after | netcoredbg | sharpdbg |
+|---|---:|---:|---:|---:|
+| `_appHost.HttpPort` | 23.4 | 9.2 | 4.1 | 4.9 |
+| `_appHost.FriendlyName` | 11.3 | 4.3 | 3.5 | 4.6 |
+| `_appHost.ApplicationVersion.Major` | 5.5 | 3.1 | 5.0 | 5.6 |
+| `Request.Path.Value` | 12.8 | 5.3 | 6.8 | 5.7 |
+| `HttpContext.Request.Headers.Count` | 42.1 | 13.0 | 9.8 | throws `TypeLoadException` |
+| `Request.Headers.Any()` | 105.9 | 16.2 | 18.8 (answers an exception) | 6.6 |
+| `Request.Headers.First().Key` | 117.0 | 18.8 | refused | 11.3 |
+| `Environment.MachineName` | 24.9 | 5.4 | refused | 4.9 |
+
+hexdbg is now level with the oracles to about twice them where a call is made, and ahead where
+it can interpret more of the way. What is left per call is the stack re-walk after it (the
+runtime's unwind) and the replay: an expression that needs n calls is interpreted n+1 times, up
+to each call, where an oracle makes the outermost getter at once. Not re-measured on Jellyfin.
+
 ## Protocol surface (what each advertises in `initialize`)
 
 hexdbg **29** capabilities (unchanged 2026-11-01), netcoredbg **10**, sharpdbg **8**. All three: conditional and function

@@ -1,6 +1,83 @@
 # Resume here
 
-## Handoff to the next cloud session (written on the Mac, 2026-11-01) -- start here
+## Cloud session, 2026-11-02 (linux-x64) -- start here
+
+Branch `claude/gracious-lovelace-ntmrtu`, off `main` at `09ba4c3`, pushed; **not merged to
+`main`** (the user's call; the user usually commits straight to `main`). Items 1-3 of the Mac's
+handoff block below, done; this box runs .NET 10.0.13 (`refs/runtime-v10.0.13`).
+
+**Built:**
+- **Item 1, extension methods only from the namespaces in scope** (`428125e`; EVALUATOR.md's
+  Jellyfin entry). C#'s search, set by set, innermost first, as Roslyn's expression evaluator
+  builds it (`CompilationContext.CreateBinderChain`: the n-th PDB import scope belongs to the
+  n-th namespace level). `using static` brings a type's extensions in; an alias brings none;
+  no PDB or a `[DebuggerDisplay]` scope: the namespaces alone. **Measured on the built IL:**
+  `corpus/Extensions`' `numbers.Any()` in `Main` compiles to the program's own `Untyped.Any`
+  (in the frame's namespace, searched first), not LINQ's -- `extension_calls.rs` said the
+  opposite; both answer `true`; corrected (`5d42343`). `corpus/ExtensionScopes` (implicit usings
+  off) + `tests/extension_scopes.rs`, both failing with the change off. Jellyfin's
+  `SystemController.cs` imports `System.Linq` (read 2026-11-02), so its LINQ rows still answer.
+- **Item 2, decision (ii-b), built narrower than written** (`7f42e22`, an agent; merged
+  `451109e`). **The rule as written gave wrong answers, measured:** making whole the outer frame
+  whose arguments are program values answered `countdown.Last()` 1 -- by luck -- and
+  `countdown.Max()` 1 (program: 3), `countdown.Sum()` 1 (6): `Countdown.GetEnumerator` returns
+  its one ticker from a field, so the whole frame got the ticker the replay's `MoveNext`s had
+  already advanced. That is why the Jellyfin entry said "no outer frame is offered". **Built:**
+  a stale read lets a frame be made whole only if the object whose read went stale was made by
+  a call made in the program *inside* that frame (so made whole it makes a fresh one -- Kestrel's
+  `GetEnumeratorFast` shape) and the frame does not take it. `corpus/Extensions` `Rounds` (a
+  fresh enumerator per `GetEnumerator`, counted): `rounds.Last()` 1 with exactly one `Last`
+  made, `Max()` 3, `Sum()` 6, `Where(x => ..)` still refused; `countdown.Last()/Max()/Sum()`
+  refused with today's sentence. Also fixed on the way: `Enumerable.Last<int>` made whole was
+  refused as "returns a struct". **Open (the user's):** `countdown.Last()` does not answer 1.
+  Answering it would mean not making the `MoveNext`s at all -- e.g. when a writing frame is
+  first escalated, make the *outermost* eligible frame instead of the innermost -- which
+  changes every writing escalation. Not run on Jellyfin (`Headers.Last().Key`).
+- **Item 3, speed on a real application** (`5a66898`; EVALUATOR.md "speed on a real
+  application", COMPARISON.md's new table). **Jellyfin could not be built here** (the session's
+  permission classifier refused running its build, external code), so
+  `difftest/tools/bench_web.py` stands in: a small ASP.NET controller app with Jellyfin's
+  `SystemController` shape. It reproduced the gap (`Environment.MachineName` 4 ms at a corpus
+  stop, 23 ms here) and callgrind found the cause: **not the calls** (0.2-1 ms each) but the
+  evaluator's scans, which grow with the application -- `Modules::find_type` over every module
+  (37%), a quadratic `getter::listed_on` reached by describing values nobody reads (37%), the
+  `[Extension]` scan over every type (46% of what was left), metadata rows re-read through COM
+  (`method_props` 14,652 times). All cached or removed; 11.4 G instructions -> 1.0 G; quiet box,
+  ms: `_appHost.HttpPort` 23.4 -> 9.2 (netcoredbg 4.1), `Request.Headers.Any()` 105.9 -> 16.2
+  (18.8), `HttpContext.Request.Headers.Count` 42.1 -> 13.0 (9.8), `Environment.MachineName`
+  24.9 -> 5.4 (sharpdbg 4.9). Left: the re-walk after each call (the runtime's unwind) and the
+  replay's n+1 interpretations. `HEXDBG_TRACE` lines now carry milliseconds.
+- **vscode-smoke session 17, `settings`**: `enableWriteMemory: false` through VS Code (the
+  10-31 list's "a smoke check for one non-default setting").
+
+**State on the final commit:** `cargo test --release` **620 of 620** (617 before,
++2 `extension_scopes`, +1 `Rounds`); **whole suite 46 of 46, nothing to triage** (on `5a66898`,
+dumped to `captures-linux-x64`; the run on item 1 alone had one row in `nc-nojmcasyncstepping`,
+sharpdbg's first step timing out at 30 s under load -- the recorded class -- green in this one);
+`test_diffing` all controls pass; **vscode-smoke 244/244** (239 + session 17).
+**`captures-linux-x64.zip` re-packed on `5a66898`** (46 scenarios; gitignored -- sent to the
+user from the session, carry it).
+
+**Found, for the user:**
+- `HttpContext.Request.Headers.Count` makes `Popcnt.X64.IsSupported` and `Popcnt.X64.PopCount`
+  in the program -- two of its four calls. That is item 4's `Isa.IsSupported` family (the
+  user's call): answering `IsSupported` false for the runtime's own code, as `f49151a` does for
+  `Vector*.IsHardwareAccelerated`, would interpret the scalar fallback instead.
+- sharpdbg's `TypeLoadException` on `HttpContext.Request.Headers.Count` (Mac list item 6)
+  reproduces on `bench_web` -- no Jellyfin needed. Narrowed to its shape: a property of a **generic**
+  interface, implemented explicitly, read through the interface (`IGen<string> gen; gen.Count`);
+  the non-generic case answers. Drafted, not filed: `difftest/upstream-drafts-2026-11-02.md` (e).
+
+**Next, in order:**
+1. The user: (ii-b)'s open question above (outermost frame on first escalation, or leave
+   `countdown.Last()` refused); then the `Isa.IsSupported` family with the new data point.
+2. Jellyfin on a box that can build it: `bench_project.py` before/after `5a66898` (expect the
+   call rows to fall as `bench_web`'s did), and `Headers.Last().Key` == `"User-Agent"` for (ii-b).
+3. The Mac: pull, `cargo test` (the `extension_scopes` and `Rounds` tests are new), the whole
+   suite, re-pack `captures-osx-arm64.zip` on this commit. Windows when it comes.
+4. Then the Mac handoff's items 4-6 below (unchanged), and the three-platform prune.
+
+## Handoff to the next cloud session (written on the Mac, 2026-11-01)
 
 `main` at `70d0353` + this note, pushed. The user commits straight to `main`. The Mac section
 below has the full state; this block is the to-do list, in order.
