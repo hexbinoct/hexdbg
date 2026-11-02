@@ -2639,8 +2639,9 @@ impl DebuggeeMemory<'_> {
     /// ineligible, and for the same reasons: an object, a string, a struct copy, a lambda,
     /// a runtime handle or a managed pointer the *interpreter* made exists nowhere in the
     /// program (a struct receiver arrives as such a pointer), and a frame of `Monitor` or
-    /// `Lock` would leave a lock taken alone. Two more for a whole frame: a struct return,
-    /// which `GetResult` cannot hand back as anything a strong handle holds, and a
+    /// `Lock` would leave a lock taken alone. Two more for a whole frame: a struct return
+    /// no answer can be held as ([`Self::struct_return`]: a ref struct, a hardware vector;
+    /// since 2026-11-02 any other struct is held, in the box the runtime makes for it), and a
     /// constructor of a value type (only a class's `newobj` is made).
     fn plan_escalation(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], name: &str) -> R<std::result::Result<Vec<Planned>, String>> {
         let planned = match self.plan_call(method, inst, args, name)? {
@@ -2670,19 +2671,53 @@ impl DebuggeeMemory<'_> {
     }
 
     /// Why a call cannot be made because of what it returns: a struct (not an enum, not a
-    /// primitive in a struct's clothing), which `GetResult` hands back as nothing a strong
-    /// handle holds as the struct -- measured 2026-10-20 on 10.0.13, a QCall returning a
-    /// `RuntimeMethodHandleInternal` (`RuntimeMethodHandle.GetStubIfNeededInternal`) kept
-    /// that way read back a field of native garbage, and the next call made with it took the
-    /// program down. Both a leaf call and an escalated frame ask this.
+    /// primitive in a struct's clothing) that no answer can be held as. Both a leaf call and
+    /// an escalated frame ask this.
+    ///
+    /// **A struct a method with an IL body returns is held (2026-11-02).** The runtime boxes
+    /// a value-type result itself and hands it back behind a strong handle of its own
+    /// (`funceval.cpp` `UnpackFuncEvalResult`: "saving a boxed VC return value", then a strong
+    /// handle on the box; `CordbEval::GetResult` answers that handle, as for an object), so
+    /// `session::kept_answer` keeps it as it keeps an object. The box is the copy: made by the
+    /// runtime for this evaluation alone, reachable from nothing in the program, never
+    /// written; every reference in it is held by it, and so by the handle, and is read again
+    /// after each `Continue` -- the replay reads the box (`to_stack`, as an enum's answer
+    /// already was) into the interpreter's own struct copy each round, so no reference it
+    /// hands the run is one a call made since could have moved. The handle goes when the
+    /// request ends, with the memo's other answers. Still refused:
+    ///
+    /// * a struct **a method with no IL body** returns -- an FCall, a QCall, a P/Invoke:
+    ///   measured 2026-10-20 on 10.0.13, `RuntimeMethodHandle.GetStubIfNeededInternal` (an
+    ///   FCall returning a `RuntimeMethodHandleInternal`) kept that way read back a field of
+    ///   native garbage, and the next call made with it took the program down;
+    /// * a **ref struct** (`[IsByRefLike]`: `Span<T>`, `ReadOnlySpan<T>`, a `ref` field's
+    ///   home), which the runtime cannot box -- a byref inside a heap object is a pointer no
+    ///   GC reports -- and which may point into the frame the call ran on, gone when it
+    ///   returned;
+    /// * a **hardware vector** (`System.Runtime.Intrinsics`, `System.Numerics.Vector*`),
+    ///   returned in vector registers: how a func-eval copies one out is not measured here;
+    /// * a struct that **holds nothing but unmanaged pointers** -- the runtime's own handles,
+    ///   `TypeHandle` (`void* m_asTAddr`): an address into the runtime, which the
+    ///   interpreter neither reads through (the `MethodTable*` wall) nor can hand to the
+    ///   FCalls that take one (`String.FastAllocateString(MethodTable*, int)` is refused by
+    ///   name). Measured 2026-11-02: without this, `TypeHandle.TypeHandleOf<string>()` inside
+    ///   `String.FastAllocateString(int)` was made whole, bought nothing, and under
+    ///   `onRequest` a listing's `ValueTuple` row offered it (`<not evaluated: this needs a
+    ///   call to '..TypeHandleOf' ..>`) where it had shown `{System.ValueTuple<int, string>}`
+    ///   (5 rows in difftest's `generics` and `nodeviews`).
     fn struct_return(&mut self, method: MethodId, inst: &Instantiation, name: &str) -> R<Option<String>> {
         let (module_idx, token) = unpack(method);
         let modules = self.modules;
         let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
         let props = module.metadata.method_props(token)?;
         let Some((ret, _)) = types::method_sig_shapes(&module.metadata, &props.signature) else { return Ok(None) };
+        // The struct's class, where it can be named: what says whether it is a ref struct.
+        let mut class = None;
         let value_type = match ret.et {
-            ELEMENT_TYPE_VALUETYPE => true,
+            ELEMENT_TYPE_VALUETYPE => {
+                class = ret.token.and_then(|t| super::instantiate::class_of_token(module, t, modules).ok()).map(|(_, c)| c);
+                true
+            }
             ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
                 let ids = if ret.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
                 match ret.index.and_then(|n| ids.get(n as usize)) {
@@ -2690,6 +2725,7 @@ impl DebuggeeMemory<'_> {
                         let ty = self.type_at(*id)?;
                         let mut et = 0u32;
                         com_call!(ty, GetType, &mut et)?;
+                        class = com_get!(ty, GetClass => ICorDebugClass).ok();
                         // `T` = `int` as this engine spells it (`System.Int32`, a value type
                         // `GetParameterizedType` was given -- `types::primitive_element_type`)
                         // is the primitive: `Enumerable.Last<int>` returns an `int`, which a
@@ -2702,10 +2738,33 @@ impl DebuggeeMemory<'_> {
             }
             _ => false,
         };
-        if value_type && self.primitive_parameter(module, ret, inst)?.is_none() {
+        if !value_type || self.primitive_parameter(module, ret, inst)?.is_some() {
+            return Ok(None);
+        }
+        if props.rva == 0 {
             return Ok(Some(format!("'{name}' returns a struct, which a func-eval's answer cannot be held as")));
         }
-        Ok(None)
+        let Some((owner, td)) = class.as_ref().and_then(|c| modules.for_class(c).ok()) else {
+            return Ok(Some(format!("'{name}' returns a struct whose type could not be read, which a func-eval's answer is not held as")));
+        };
+        let type_name = owner.metadata.type_def_full_name(td).unwrap_or_default();
+        let by_ref_like = owner.metadata.custom_attribute(td, "System.Runtime.CompilerServices.IsByRefLikeAttribute").is_some();
+        let vector = type_name.starts_with("System.Runtime.Intrinsics.") || matches!(type_name.as_str(), "System.Numerics.Vector`1" | "System.Numerics.Vector2" | "System.Numerics.Vector3" | "System.Numerics.Vector4");
+        let addresses = only_unmanaged_pointers(owner, td);
+        if !by_ref_like && !vector && !addresses {
+            return Ok(None);
+        }
+        // The type as C# spells it at this call (`System.ReadOnlySpan<int>`).
+        let (class_args, method_args) = self.instantiation_types(inst)?;
+        let named = |ts: &[ComPtr<ICorDebugType>]| ts.iter().map(|t| types::type_name(t, modules).unwrap_or_else(|_| "?".into())).collect::<Vec<_>>();
+        let shown = types::method_return_type_name(&module.metadata, &props.signature, &named(&class_args), &named(&method_args));
+        Ok(Some(if by_ref_like {
+            format!("'{name}' returns '{shown}', a ref struct, which cannot outlive the call: it may point into the frame the call ran on, and the runtime cannot box one to hand it back")
+        } else if addresses {
+            format!("'{name}' returns '{shown}', which holds nothing but unmanaged pointers into the runtime, and the evaluation can neither read through one nor hand one on")
+        } else {
+            format!("'{name}' returns '{shown}', a hardware vector, and how a func-eval copies one out of the vector registers is not measured")
+        }))
     }
 
     /// Whether `args` are the arguments an escalated frame was made with: the same
@@ -4443,6 +4502,33 @@ fn stack_primitive(et: u32, bytes: &[u8]) -> Option<Value> {
         ELEMENT_TYPE_R8 => Value::F(f64::from_le_bytes(bytes.get(..8)?.try_into().ok()?)),
         _ => return None,
     })
+}
+
+/// Whether a struct's instance fields are all unmanaged pointers (`void*`, `MethodTable*`, a
+/// function pointer), at least one: the runtime's own handles (`TypeHandle`), an address and
+/// nothing else ([`DebuggeeMemory::struct_return`]).
+fn only_unmanaged_pointers(module: &Module, td: u32) -> bool {
+    let Ok(fields) = module.metadata.enum_fields(td) else { return false };
+    let mut any = false;
+    for fd in fields {
+        let Ok(f) = module.metadata.field_props(fd) else { return false };
+        if f.attrs & fdStatic != 0 {
+            continue;
+        }
+        // A field signature: `FIELD` (0x06), custom modifiers, then the type (II.23.2.4).
+        let mut pos = 1;
+        while matches!(f.signature.get(pos).map(|b| u32::from(*b)), Some(ELEMENT_TYPE_CMOD_REQD | ELEMENT_TYPE_CMOD_OPT)) {
+            pos += 1;
+            if types::compressed_at(&f.signature, &mut pos).is_none() {
+                return false;
+            }
+        }
+        if !matches!(f.signature.get(pos).map(|b| u32::from(*b)), Some(ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR)) {
+            return false;
+        }
+        any = true;
+    }
+    any
 }
 
 /// A struct the program holds in place (step 5): a live value-type value's home -- its

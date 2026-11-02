@@ -192,3 +192,69 @@ fn on_a_stale_read_the_frame_that_took_the_collection_is_made_whole() {
     assert_eq!(stop.eval("rounds.Last()", EvalContext::Repl), Err("'rounds.Last()' is not evaluated: an evaluation does not write to the debuggee; the interpreter reached a field store".into()));
     assert_eq!(stop.eval("rounds.Enumerations", EvalContext::Repl), Ok(("0".into(), "int".into())));
 }
+
+/// The tail of a refusal that passed over a frame returning a struct no answer is held as.
+fn refused_for(stop: &Stop, expression: &str, mode: &str, why: &str) {
+    let answer = stop.eval(expression, EvalContext::Repl);
+    let Err(message) = &answer else { panic!("{expression} under {mode} answered {answer:?}") };
+    assert!(message.ends_with(why), "{expression} under {mode}: {message}");
+}
+
+/// **A struct a call made in the program returns** (2026-11-02; `EVALUATOR.md`, "a struct a
+/// call made in the program returns"). Every frame a refusal passed through that returned a
+/// struct was passed over ("returns a struct, which a func-eval's answer cannot be held as"),
+/// so `Ledger`'s getters behind a `lock` were refused under every mode, and so was
+/// `tally.Last()` -- `Enumerable.Last` made whole returns a `KeyValuePair`, the shape of
+/// Kestrel's `Request.Headers.Last().Key`. Now the box the runtime makes for the result is held
+/// by its strong handle and read into the interpreter's own copy each round. `Ledger`'s getters
+/// take a `lock`, which the interpreter does not take, so each is made whole in the program;
+/// `Reads` counts the getters the program ran: one per evaluation, and none under `never`. A
+/// ref struct and a hardware vector stay refused.
+#[test]
+fn a_struct_a_call_made_in_the_program_returns_is_answered() {
+    let monitor = "'System.Threading.Monitor.TryEnter_FastPath' has no IL body to interpret, and running it would be a func-eval";
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at_main(mode);
+        let eval = |expression: &str| stop.eval(expression, EvalContext::Repl);
+        let int = |n: &str| Ok((n.to_string(), "int".to_string()));
+        let string = |s: &str| Ok((format!("{s:?}"), "string".to_string()));
+        assert_eq!(eval("ledger.Reads"), int("0"), "under {mode}");
+        // A `KeyValuePair<string, int>`: the whole struct, then a member read on the copy.
+        assert_eq!(eval("ledger.Best()"), Ok(("{[bob, 42]}".into(), "System.Collections.Generic.KeyValuePair<string, int>".into())), "under {mode}");
+        assert_eq!(eval("ledger.Best().Key"), string("bob"), "under {mode}");
+        assert_eq!(eval("ledger.Best().Value"), int("42"), "under {mode}");
+        assert_eq!(eval("ledger.Reads"), int("3"), "one call an evaluation, under {mode}");
+        // A struct of the program's own: a string, a number, a nested struct.
+        assert_eq!(eval("ledger.Top"), Ok(("{Extensions.Mark}".into(), "Extensions.Mark".into())), "under {mode}");
+        assert_eq!(eval("ledger.Top.Label"), string("bob"), "under {mode}");
+        assert_eq!(eval("ledger.Top.Score"), int("42"), "under {mode}");
+        assert_eq!(eval("ledger.Top.At.Y"), int("4"), "under {mode}");
+        assert_eq!(eval("ledger.Reads"), int("7"), "under {mode}");
+        // `Nullable<int>`: the runtime boxes a true nullable for a result, read as the struct.
+        assert_eq!(eval("ledger.Found()"), Ok(("27".into(), "int?".into())), "under {mode}");
+        assert_eq!(eval("ledger.Missing()"), Ok(("null".into(), "int?".into())), "under {mode}");
+        assert_eq!(eval("ledger.Missing().HasValue"), Ok(("false".into(), "bool".into())), "under {mode}");
+        assert_eq!(eval("ledger.Reads"), int("10"), "under {mode}");
+        // Still refused, by name, and not run: a ref struct, a hardware vector.
+        refused_for(&stop, "ledger.Window().Length", mode, "'Extensions.Ledger.Window' returns 'System.ReadOnlySpan<int>', a ref struct, which cannot outlive the call: it may point into the frame the call ran on, and the runtime cannot box one to hand it back");
+        refused_for(&stop, "ledger.Lanes()", mode, "'Extensions.Ledger.Lanes' returns 'System.Runtime.Intrinsics.Vector128<int>', a hardware vector, and how a func-eval copies one out of the vector registers is not measured");
+        assert_eq!(eval("ledger.Reads"), int("10"), "under {mode}");
+        // `Enumerable.Last` made whole on a stale read (finding 5), returning a struct.
+        assert_eq!(eval("tally.Last()"), Ok(("{[cy, 3]}".into(), "System.Collections.Generic.KeyValuePair<string, int>".into())), "under {mode}");
+        assert_eq!(eval("tally.Last().Key"), string("cy"), "under {mode}");
+        assert_eq!(eval("tally.Enumerations"), int("4"), "two an evaluation, as `rounds`, under {mode}");
+    }
+    // A watch under `onRequest` offers the call and makes nothing.
+    let stop = Stop::at_main("onRequest");
+    assert_eq!(stop.eval("ledger.Best().Key", EvalContext::Watch), Ok(("<not evaluated: this needs a call to 'Extensions.Ledger.Best' run in the program; expand to run it>".into(), String::new())));
+    assert_eq!(stop.eval("ledger.Reads", EvalContext::Repl), Ok(("0".into(), "int".into())));
+    drop(stop);
+    // Under `never` nothing is made: the lock is the answer, as before.
+    let stop = Stop::at_main("never");
+    for (expression, subject) in [("ledger.Best().Key", "ledger.Best()"), ("ledger.Top.Label", "Extensions.Ledger.Top")] {
+        assert_eq!(stop.eval(expression, EvalContext::Repl), Err(format!("'{subject}' is not evaluated: {monitor}")), "{expression} under never");
+    }
+    assert_eq!(stop.eval("tally.Last().Key", EvalContext::Repl), Err("'tally.Last()' is not evaluated: an evaluation does not write to the debuggee; the interpreter reached a field store".into()));
+    assert_eq!(stop.eval("ledger.Reads", EvalContext::Repl), Ok(("0".into(), "int".into())));
+    assert_eq!(stop.eval("tally.Enumerations", EvalContext::Repl), Ok(("0".into(), "int".into())));
+}

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Reflection.Metadata;
+using System.Runtime.Intrinsics;
 
 namespace Extensions;
 
@@ -28,6 +29,14 @@ namespace Extensions;
 /// (it writes the headers' enumerator cache). On a stale read the frame that took the
 /// collection is made whole (2026-11-02); its <c>Enumerations</c> says how many times the
 /// program enumerated it.</item>
+/// <item><see cref="Ledger"/> answers structs from behind a <c>lock</c>, which the interpreter
+/// does not take, so each getter is made whole in the program and its answer is a struct: a
+/// <c>KeyValuePair&lt;string, int&gt;</c>, a struct of the program's own with a string and a
+/// nested struct in it, an <c>int?</c> with a value and one without; and a <c>ReadOnlySpan&lt;int&gt;</c> (a ref struct) and a
+/// <c>Vector128&lt;int&gt;</c> (a hardware vector), which stay refused (2026-11-02).</item>
+/// <item><see cref="Tally"/> is <see cref="Rounds"/> over <c>KeyValuePair&lt;string, int&gt;</c>:
+/// <c>tally.Last().Key</c> makes <c>Enumerable.Last</c> whole, which returns a struct -- the shape
+/// of Kestrel's <c>Request.Headers.Last().Key</c> (2026-11-02).</item>
 /// </list>
 /// </summary>
 public static class Program
@@ -39,9 +48,11 @@ public static class Program
         var metadataType = typeof(MetadataReader).Name;
         var countdown = new Countdown(3);
         var rounds = new Rounds(3);
+        var ledger = new Ledger();
+        var tally = new Tally("ann", "bob", "cy");
         var linqAny = numbers.Any();
         var firstAge = ages.Where(kv => kv.Value > 30).Select(kv => kv.Key).First();
-        Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0} {rounds.Enumerations}"); // BREAK: main
+        Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0} {rounds.Enumerations} {ledger.Reads} {tally.Enumerations}"); // BREAK: main
     }
 }
 
@@ -106,6 +117,159 @@ public sealed class Ticker : IEnumerator<int>
             return false;
         }
         _current = _left--;
+        return true;
+    }
+
+    public void Reset() => throw new NotSupportedException();
+
+    public void Dispose()
+    {
+    }
+}
+
+/// <summary>Answers from behind a <c>lock</c> (<c>Monitor</c>, which an evaluation does not
+/// take on its own), so every getter is made whole in the program; each answer is a struct.
+/// <see cref="Reads"/> counts the getters run.</summary>
+public sealed class Ledger
+{
+    private readonly object _gate = new();
+    private readonly int[] _scores = { 31, 42, 27 };
+    private int _reads;
+
+    public int Reads => _reads;
+
+    public KeyValuePair<string, int> Best()
+    {
+        lock (_gate)
+        {
+            _reads++;
+            return new KeyValuePair<string, int>("bob", _scores[1]);
+        }
+    }
+
+    public Mark Top
+    {
+        get
+        {
+            lock (_gate)
+            {
+                _reads++;
+                return new Mark("bob", _scores[1], new Spot(3, 4));
+            }
+        }
+    }
+
+    public ReadOnlySpan<int> Window()
+    {
+        lock (_gate)
+        {
+            _reads++;
+            return _scores;
+        }
+    }
+
+    public int? Found()
+    {
+        lock (_gate)
+        {
+            _reads++;
+            return _scores[2];
+        }
+    }
+
+    public int? Missing()
+    {
+        lock (_gate)
+        {
+            _reads++;
+            return null;
+        }
+    }
+
+    public Vector128<int> Lanes()
+    {
+        lock (_gate)
+        {
+            _reads++;
+            return Vector128.Create(_scores[0], _scores[1], _scores[2], 0);
+        }
+    }
+}
+
+/// <summary>A struct of the program's own: a reference, a number and a nested struct.</summary>
+public readonly struct Mark
+{
+    public Mark(string label, int score, Spot at)
+    {
+        Label = label;
+        Score = score;
+        At = at;
+    }
+
+    public string Label { get; }
+
+    public int Score { get; }
+
+    public Spot At { get; }
+}
+
+public readonly struct Spot
+{
+    public Spot(int x, int y)
+    {
+        X = x;
+        Y = y;
+    }
+
+    public int X { get; }
+
+    public int Y { get; }
+}
+
+/// <summary><see cref="Rounds"/> over pairs: a fresh <see cref="Cursor"/> per enumeration from a
+/// <c>GetEnumerator</c> that counts them (a store), so <c>Enumerable.Last</c> over it is made
+/// whole, and returns a <c>KeyValuePair&lt;string, int&gt;</c>.</summary>
+public sealed class Tally : IEnumerable<KeyValuePair<string, int>>
+{
+    private readonly string[] _names;
+    private int _enumerations;
+
+    public Tally(params string[] names) => _names = names;
+
+    public int Enumerations => _enumerations;
+
+    public IEnumerator<KeyValuePair<string, int>> GetEnumerator()
+    {
+        _enumerations++;
+        return new Cursor(_names);
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+/// <summary>An enumerator whose <c>MoveNext</c> stores into itself, as <see cref="Ticker"/>'s
+/// does: the pair is a name and its position, counted from 1.</summary>
+public sealed class Cursor : IEnumerator<KeyValuePair<string, int>>
+{
+    private readonly string[] _names;
+    private int _at;
+    private KeyValuePair<string, int> _current;
+
+    public Cursor(string[] names) => _names = names;
+
+    public KeyValuePair<string, int> Current => _current;
+
+    object IEnumerator.Current => _current;
+
+    public bool MoveNext()
+    {
+        if (_at == _names.Length)
+        {
+            _current = default;
+            return false;
+        }
+        _current = new KeyValuePair<string, int>(_names[_at], _at + 1);
+        _at++;
         return true;
     }
 

@@ -2217,7 +2217,9 @@ netcoredbg#239.
    arrives as a managed pointer into the interpreter's frames; a lambda the expression wrote;
    a runtime handle; a managed pointer. A method of `Monitor` or `Lock` (a lock taken alone);
    a method that returns a byref, or a struct (`GetResult` hands back nothing a strong handle
-   holds); `String.FastAllocateString` (an empty string for the interpreted body to fill,
+   holds -- since 2026-11-02 only a ref struct, a hardware vector, or a struct a method with
+   no IL body returns: the entry "a struct a call made in the program returns" below);
+   `String.FastAllocateString` (an empty string for the interpreted body to fill,
    which the interpreter cannot write into: refused at the leaf so that the call that fills
    it is made instead -- `$exception.StackTrace` measured it). Not taken, though eligible:
    when this round already has a call waiting (one call a round, as at the leaf), when a
@@ -3388,6 +3390,84 @@ netcoredbg#239.
    Configuration` twice before making the getter whole, where an oracle makes it at once. And
    `Headers.Count` makes `Popcnt.X64.IsSupported` and `PopCount` in the program (two of its four
    calls): the `Isa.IsSupported` family is the user's call (NEXT.md). Not re-measured on Jellyfin.
+
+   **Built 2026-11-02 (linux-x64, an agent worktree): a struct a call made in the program
+   returns** (`eval/memory.rs` `struct_return`). Until now a frame escalation offered was
+   passed over when it returned a struct ("returns a struct, which a func-eval's answer
+   cannot be held as"), and so was a leaf call, so a getter behind a `lock` that returns a
+   `KeyValuePair` was refused under every mode, and `Request.Headers.Last().Key` (the entry
+   above on the stale read) could not be made whole at all: `Enumerable.Last<KeyValuePair<..>>`
+   returns a struct. **What a func-eval hands back for a struct is already a copy held by a
+   strong handle.** The runtime boxes a value-type result itself (`funceval.cpp`
+   `UnpackFuncEvalResult`, "saving a boxed VC return value") and puts a strong handle on the
+   box (`m_vmObjectHandle`); the result type it reports is the boxed class, so
+   `CordbEval::GetResult` answers that handle exactly as it does for an object, and
+   `session::kept_answer` already kept it (`Answer::Object`) -- an enum's answer has come back
+   this way since step 3, and `answered_value` reads it with `to_stack`, which unboxes. So the
+   copy a held struct needs -- every reference in it under a strong handle, primitives by value,
+   nested structs whole -- is the runtime's box: made for this evaluation alone, reachable from
+   nothing in the program, never written by it, every reference in it held by the box and so
+   by the handle, and read again into the interpreter's own struct copy (`Value::Struct`, shown
+   read-only by the 2026-10-24 rule) in each replay round, after the `Continue` that preceded
+   it -- so no reference a round is handed is one a call made since could have moved. Nothing
+   new is allocated, and nothing is written back: a member read on it (`.Key`) is the
+   interpreter's, on its copy. The handle is disposed when the request ends, with the memo's
+   other answers (`ReplayGuard`). **So the rule became narrower, not new:** `struct_return`
+   now refuses only (a) a struct **a method with no IL body** returns -- an FCall, a QCall, a
+   P/Invoke; the 2026-10-20 measurement that put the rule in (an FCall's
+   `RuntimeMethodHandleInternal` read back as native garbage, the next call made with it took
+   the program down) was such a call, and its sentence is unchanged; (b) a **ref struct**
+   (`[IsByRefLike]`: `Span<T>`, `ReadOnlySpan<T>`), by name -- it may point into the frame the
+   call ran on, and a byref in a heap box is a pointer no GC reports; (c) a **hardware vector**
+   (`System.Runtime.Intrinsics.*`, `System.Numerics.Vector<T>`/`Vector2-4`), by name, returned in
+   vector registers, whose copy-out is not measured; (d) a struct that **holds nothing but
+   unmanaged pointers** (`void*`, `MethodTable*`: the runtime's `TypeHandle`), by name -- an
+   address into the runtime the interpreter neither reads through (the `MethodTable*` wall) nor
+   can hand to the FCalls that take one. (d) was found by the suite, not foreseen: without it
+   `TypeHandle.TypeHandleOf<string>()` (an IL body, reached inside `String.FastAllocateString
+   (int)` when a `ValueTuple`'s presentation builds a string) was made whole, bought nothing
+   (`FastAllocateString(MethodTable*, int)` is refused next, by name), and under `onRequest` 5
+   listing rows in `generics` (`plain`) and `nodeviews` (`pq`'s nodes) became an offer of it
+   (`<not evaluated: this needs a call to '..TypeHandleOf' ..>`) where they had shown
+   `{System.ValueTuple<int, string>}`, netcoredbg's rendering; with (d) both scenarios are
+   green with no entry touched. Modes, offers, the budget and the memo are
+   escalation's, unchanged: `never` makes nothing and keeps its old sentence word for word.
+   *Measured:* `corpus/Extensions` `Ledger` (getters behind `lock (object)`; each counts its
+   runs in `Reads`) and `Tally` (`Rounds` over `KeyValuePair<string, int>`), under `always` and
+   `onRequest` (repl): `ledger.Best()` `{[bob, 42]}`, `.Key` `"bob"`, `.Value` `42`, one `Best`
+   made per evaluation; `ledger.Top` (a struct of the program's own: a string, an int, a nested
+   struct) `.Label` `"bob"`, `.At.Y` `4`; `ledger.Found()` `27` and `ledger.Missing()` `null`
+   (`int?`: the runtime boxes a true `Nullable<int>` for a result, `funceval.cpp` "one of those
+   places we use true boxed nullables", read as the struct; `.HasValue` `false`);
+   `tally.Last().Key` `"cy"` (two enumerations an evaluation, as `rounds`); `ledger.Window()` (a `ReadOnlySpan<int>`) and `ledger.Lanes()` (a
+   `Vector128<int>`) refused by name, not run; an `onRequest` watch offers `Best` and makes
+   nothing; `never` as before. **`bench_web`** (`--arms hexdbg`, repl): `Request.Headers.Last().Key`
+   **`"Accept-Encoding"`** (refused before), `Request.Headers.Last()` `{[Accept-Encoding,
+   identity]}` -- sharpdbg answers the same (`"Accept-Encoding"`, `[Accept-Encoding,
+   identity]`); netcoredbg cannot parse `.Key` after a call and answers `Last()` with a
+   `TargetParameterCountException`. (The handoff guessed `"Connection"`: that is the first
+   header, `First().Key`, which hexdbg and sharpdbg agree on.) 30 ms median (min 29) against
+   sharpdbg's 58 (min 11), three round trips: sharpdbg makes `Last` once; hexdbg makes
+   `GetEnumeratorFast`, the `MoveNext`s up to the stale read, then `Last` whole, as the
+   stale-read entry says. *Cost:* none measured beyond the calls
+   made; `struct_return` adds one custom-attribute lookup per candidate frame that returns a
+   struct. *Tests:* `tests/extension_calls.rs`
+   `a_struct_a_call_made_in_the_program_returns_is_answered`, failing with the change off
+   (every row refused, "returns a struct"). `cargo test --release` **621 of 621** (620 + 1).
+   **Whole suite 46 of 46 green, nothing triaged** (the first full run, before (d), re-opened
+   the 5 rows (d) closes; a second had one row in `stepping`, netcoredbg/net10.0 against
+   netcoredbg/net9.0 -- the oracle's `continue` timing out at 30 s under load, no hexdbg arm
+   in the pairing -- green alone and in a third full run); `test_diffing` all controls pass. *Not covered:* a
+   struct a no-IL method returns (still refused; the measurement stands, not re-made); a
+   hardware vector (refused by name, not measured either way); a struct of the program's own
+   holding only unmanaged pointers is refused with the runtime's (conservative; no corpus
+   case); a struct answer is not marked as made by its call (`from_call` marks only an
+   object), so a stale read of an object reached through a returned struct is barred by the
+   "read out of the program" branch, the conservative one; not run on Jellyfin. *Found on the
+   way, not this change's and not fixed:* `x ?? 5` where `x` is a method call returning `int?`
+   is refused as CS0019 ("Operator '??' cannot be applied to operands of type 'int?' and
+   'int'") whether the call is interpreted (a plain `int? Plain() => null`, measured) or made
+   -- `binder.rs` `coalesce_rule` does not see a call's result as a `T?`, where C# allows it.
 
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`
