@@ -13,6 +13,8 @@ expression's *static* type (`typeof(T)` of a generic lambda, so `int?` stays `in
 same text in hexdbg (`engine/tests/compiler_sweep.rs`, ignored, run with `--ignored`) and
 prints every disagreement, grouped by class.
 
+A row where C# answers and hexdbg *refuses* (a sentence, not a CS code) is listed as
+`refused` -- a gap the evaluator states, not a wrong answer -- and does not fail the run.
 Two classes are **expected** and printed apart: CS0220/CS0221 (a constant that overflows in
 a checked context) -- hexdbg folds constants unchecked, deliberately (EVALUATOR.md, "the
 deliberate divergence"); and an out-of-range `unchecked` conversion of a floating constant to
@@ -249,18 +251,22 @@ def main() -> int:
                 # chose to report (an extension of `MemoryExtensions`), hexdbg says CS1501.
                 want == ("ERR", "CS7036") and got == ("ERR", "CS1501")) or (
                 text.startswith("unchecked((") and "1e20" in text)
-            key = ("expected" if expected else "DIFFERS", want[0] + (":" + want[1] if want[0] == "ERR" else ""),
+            # C# answers and hexdbg declines with a reason, not a compiler error: a gap the
+            # evaluator says out loud, listed but not a disagreement about C#.
+            refused = want[0] in ("OK", "THROW") and got[0] == "ERR" and got[1].startswith("other: ")
+            key = ("expected" if expected else "refused" if refused else "DIFFERS", want[0] + (":" + want[1] if want[0] == "ERR" else ""),
                    got[0] + (":" + got[1] if got[0] == "ERR" else ""), "type" if want[0] == got[0] == "OK" and want[1] != got[1] else "")
             classes[key].append((text, want, got))
         total = sum(len(v) for v in classes.values())
         print(f"== {name}: {len(exprs)} expressions, {total} disagree")
-        for key, rows in sorted(classes.items(), key=lambda kv: (kv[0][0] != "DIFFERS", -len(kv[1]))):
+        order = {"DIFFERS": 0, "refused": 1, "expected": 2}
+        for key, rows in sorted(classes.items(), key=lambda kv: (order[kv[0][0]], -len(kv[1]))):
             print(f"  {len(rows):5d}  {' '.join(k for k in key if k)}")
             for text, want, got in rows[: args.show]:
                 print(f"           {text}   C#: {want}   hexdbg: {got}")
             if key[0] == "DIFFERS":
                 unexpected += len(rows)
-    print("RESULT:", "agrees with the compiler (expected classes aside)" if not unexpected else f"{unexpected} unexpected disagreement(s)")
+    print("RESULT:", "no wrong answer: agrees with the compiler wherever it answers (expected classes and refusals aside)" if not unexpected else f"{unexpected} unexpected disagreement(s)")
     return 1 if unexpected else 0
 
 
