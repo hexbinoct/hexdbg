@@ -487,7 +487,11 @@ fn lifted_binary(op: csharp_expr::ast::BinaryOp, a: &Operand, b: &Operand) -> Fo
     let ub = if is_untyped_null(b) { a.ty() } else { b.ty() };
     let ty = match primitive::binary_type(op, ua, None, ub, None) {
         Ok(ty) => ty,
-        Err(PrimError::NoBinaryOperator { .. } | PrimError::Ambiguous { .. }) => return Err(refused()),
+        Err(PrimError::NoBinaryOperator { .. }) => return Err(refused()),
+        // CS0034, named at the operands' lifted types, as the compiler names them.
+        Err(PrimError::Ambiguous { .. }) => {
+            return Err(FoldError::Leaf(format!("Operator '{}' is ambiguous on operands of type '{}' and '{}'", op.text(), a.type_name(), b.type_name())))
+        }
         Err(e) => return Err(e.into()),
     };
     let (an, bn) = (a.is_null(), b.is_null());
@@ -628,6 +632,29 @@ mod tests {
         let parsed = parse(text);
         let tree = parsed.expr.as_ref().expect(text);
         fold(tree, &mut Nullables).map(|o| ((!o.is_null()).then(|| o.value.clone()), o.type_name()))
+    }
+
+    /// A lifted operator is applicable only where its unlifted one is (section 12.4.8), and an
+    /// ambiguity stays CS0034 -- both found by compiling every pair of 16 constants under 12
+    /// operators with the .NET 10 SDK (2026-11-02). `&`, `|` and `^` have no floating overload,
+    /// so `((int?)null) & 1.5f` is CS0019 -- it answered a `float?` null, the operand with no
+    /// value never reaching the check its value would have -- and `((int?)null) + 9UL` is
+    /// ambiguous, as `-7 + 9UL` is, not inapplicable.
+    #[test]
+    fn a_lifted_operator_exists_only_where_its_unlifted_one_does() {
+        let refused = |text: &str| match constant(text) {
+            Err(FoldError::Leaf(m)) => m,
+            Err(FoldError::Prim(e)) => e.message(),
+            other => panic!("{text} answered {other:?}"),
+        };
+        assert_eq!(refused("((int?)null) & 1.5f"), "Operator '&' cannot be applied to operands of type 'int?' and 'float'");
+        assert_eq!(refused("((int?)7) & 1.5f"), "Operator '&' cannot be applied to operands of type 'int?' and 'float'");
+        assert_eq!(refused("((double?)null) & 1"), "Operator '&' cannot be applied to operands of type 'double?' and 'int'");
+        assert_eq!(refused("((decimal?)null) | 1m"), "Operator '|' cannot be applied to operands of type 'decimal?' and 'decimal'");
+        assert_eq!(refused("-7 & 1.5f"), "Operator '&' cannot be applied to operands of type 'int' and 'float'");
+        assert_eq!(refused("((int?)null) + 9UL"), "Operator '+' is ambiguous on operands of type 'int?' and 'ulong'");
+        assert_eq!(refused("((long?)7) + 9UL"), "Operator '+' is ambiguous on operands of type 'long?' and 'ulong'");
+        assert!(matches!(constant("((int?)7) & 3"), Ok(CsValue::Int(3))));
     }
 
     /// `?:` over two primitive branches is typed as Roslyn types it (section 12.18), each row

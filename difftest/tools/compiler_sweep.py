@@ -1,0 +1,196 @@
+"""The C# compiler as an oracle for the evaluator's primitive layer.
+
+    python tools/compiler_sweep.py                 # both sets: operators, then the rest
+    python tools/compiler_sweep.py --set operators  # one set
+    python tools/compiler_sweep.py --show 10        # up to 10 rows per difference class
+
+Generates C# expressions over primitive constants (every pair of 16 constants under 12
+binary operators; unary operators, casts, string concatenation, `?:` over every pair, and
+lifted operators over `T?`), compiles each one with the .NET SDK on this box -- a line the
+compiler refuses is that expression's CS error, one that compiles is run and prints the
+expression's *static* type (`typeof(T)` of a generic lambda, so `int?` stays `int?` and a
+`?:` with no natural type is CS0173, not target-typed) and its value -- then evaluates the
+same text in hexdbg (`engine/tests/compiler_sweep.rs`, ignored, run with `--ignored`) and
+prints every disagreement, grouped by class.
+
+Two classes are **expected** and printed apart: CS0220/CS0221 (a constant that overflows in
+a checked context) -- hexdbg folds constants unchecked, deliberately (EVALUATOR.md, "the
+deliberate divergence"); and an out-of-range `unchecked` conversion of a floating constant to
+an integral type, which C# leaves unspecified (Roslyn folds it to 0, the runtime saturates).
+
+Built 2026-11-02, when it found `?:` typed by binary promotion, `&`/`|`/`^` over a lifted
+operand with no value accepting `float`, and a lifted ambiguity reported as CS0019. It is a
+tool, not a gate: run it after changing `eval/primitive.rs` or `eval/fold.rs`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+LITERALS = ["(sbyte)-3", "(byte)200", "(short)-300", "(ushort)60000", "-7", "7u", "-9L", "9UL", "'c'",
+            "1.5f", "2.25", "3.5m", "true", "(byte)3", "2", "(ushort)2"]
+MORE = ["0.1f", "1e20", "-0.0", "(float)1/3", "1.0/3", "3m/7"]
+TYPES = ["sbyte", "byte", "short", "ushort", "int", "uint", "long", "ulong", "char", "float", "double", "decimal", "bool"]
+OPERATORS = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "==", "<"]
+
+
+def operators() -> list[str]:
+    return [f"{a} {op} {b}" for a, b in itertools.product(LITERALS, LITERALS) for op in OPERATORS]
+
+
+def the_rest() -> list[str]:
+    out = []
+    base = LITERALS[:13] + MORE
+    for a in base:
+        out += [f"{u}({a})" for u in ["-", "~", "!", "+"]]
+        out += [f"({t})({a})" for t in TYPES] + [f"unchecked(({t})({a}))" for t in TYPES]
+        out += [f'"s" + ({a})', f'({a}) + "s"']
+    out += [f"true ? {a} : {b}" for a, b in itertools.product(LITERALS[:14], LITERALS[:14])]
+    for t in ["int", "long", "double", "decimal", "bool", "byte"]:
+        for a in LITERALS[:14]:
+            for op in ["+", "==", "<", "&", "|"]:
+                out += [f"(({t}?)null) {op} {a}", f"{a} {op} (({t}?)null)", f"(({t}?)default({t})) {op} {a}"]
+    return list(dict.fromkeys(out))
+
+
+SETS = {"operators": operators, "rest": the_rest}
+
+HEAD = """using System.Globalization;
+static class P {
+static string Name(System.Type t) {
+    var u = System.Nullable.GetUnderlyingType(t);
+    return u != null ? Name(u) + "?" : t.FullName;
+}
+static void R<T>(int i, System.Func<T> f) {
+    try {
+        object o = f();
+        string v = o is null ? "null" : o is char ch ? ((int)ch).ToString() + " CHAR" : System.Convert.ToString(o, CultureInfo.InvariantCulture);
+        System.Console.WriteLine(i + "\\t" + Name(typeof(T)) + "\\t" + v.Replace("\\t", " ").Replace("\\n", " "));
+    } catch (System.Exception e) { System.Console.WriteLine(i + "\\tTHROW\\t" + e.GetType().FullName); }
+}
+static void Main() {
+"""
+
+CS_NAMES = {"System.Int32": "int", "System.UInt32": "uint", "System.Int64": "long", "System.UInt64": "ulong",
+            "System.Single": "float", "System.Double": "double", "System.Decimal": "decimal", "System.Boolean": "bool",
+            "System.Int16": "short", "System.UInt16": "ushort", "System.Byte": "byte", "System.SByte": "sbyte",
+            "System.Char": "char", "System.String": "string"}
+
+
+def compile_and_run(exprs: list[str], work: Path) -> tuple[dict[int, str], dict[int, tuple[str, str]]]:
+    first = HEAD.count("\n") + 1
+    (work / "p").mkdir(exist_ok=True)
+    (work / "p" / "p.csproj").write_text(
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>'
+        '<NoWarn>$(NoWarn);CS0162;CS0464;CS0458;CS0652;CS1718;CS8073;CS0675;CS1717;CS8520</NoWarn></PropertyGroup>'
+        '<ItemGroup><Compile Include="../Program.cs"/></ItemGroup></Project>')
+    errors: dict[int, str] = {}
+    for _ in range(8):
+        lines = ["" if i in errors else f"R({i}, () => {e});" for i, e in enumerate(exprs)]
+        (work / "Program.cs").write_text(HEAD + "\n".join(lines) + "\n}}\n")
+        built = subprocess.run(["dotnet", "build", str(work / "p"), "-nologo", "-v", "q", "-clp:NoSummary"], capture_output=True, text=True)
+        found = re.findall(r"Program\.cs\((\d+),\d+\): error (CS\d+)", built.stdout)
+        if not found:
+            break
+        for line, code in found:
+            errors.setdefault(int(line) - first, code)
+    ran = subprocess.run(["dotnet", "run", "--project", str(work / "p"), "--no-build"], capture_output=True, text=True, check=True)
+    answers = {}
+    for line in ran.stdout.splitlines():
+        i, ty, value = line.split("\t", 2)
+        answers[int(i)] = (ty, value)
+    return errors, answers
+
+
+def evaluate_in_hexdbg(exprs: list[str], work: Path) -> list[str]:
+    (work / "in.txt").write_text("\n".join(exprs) + "\n")
+    env = {"SWEEP_IN": str(work / "in.txt"), "SWEEP_OUT": str(work / "out.txt")}
+    subprocess.run(["cargo", "test", "--release", "-p", "engine", "--test", "compiler_sweep", "--", "--ignored"],
+                   cwd=ROOT / "hexdbg", env={**__import__("os").environ, **env}, check=True, capture_output=True)
+    return (work / "out.txt").read_text().splitlines()
+
+
+def code_of(message: str) -> str:
+    m = message.split("is not evaluated: ")[-1]
+    for needle, code in [("cannot be applied to operand of", "CS0023"), ("cannot be applied to operands", "CS0019"),
+                         ("is ambiguous", "CS0034"), ("Cannot convert type", "CS0030"),
+                         ("Type of conditional expression cannot be determined", "CS0173"), ("Division by constant zero", "CS0020")]:
+        if needle in m:
+            return code
+    return "other: " + m[:100]
+
+
+def shape(value: str, ty: str):
+    value = value.strip()
+    if value == "null":
+        return "null"
+    if ty.rstrip("?") == "char":
+        m = re.match(r"^(\d+)( CHAR| ')", value)
+        return int(m.group(1)) if m else value
+    value = value.strip('"')
+    if value.lower() in ("true", "false"):
+        return value.lower()
+    try:
+        return round(float(value), 5) if ty.rstrip("?") not in ("string",) else value
+    except ValueError:
+        return value
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--set", choices=sorted(SETS), action="append")
+    ap.add_argument("--show", type=int, default=4)
+    args = ap.parse_args()
+    unexpected = 0
+    for name in args.set or ["operators", "rest"]:
+        exprs = SETS[name]()
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            errors, answers = compile_and_run(exprs, work)
+            ours = evaluate_in_hexdbg(exprs, work)
+        classes: dict[tuple, list] = defaultdict(list)
+        for i, text in enumerate(exprs):
+            if i in errors:
+                # A `?:` with no natural type gives the generic harness nothing to infer `T`
+                # from: CS0411 here is the compiler's CS0173 (checked with `var`, 2026-11-02).
+                code = "CS0173" if errors[i] == "CS0411" and text.startswith("true ?") else errors[i]
+                want = ("ERR", code)
+            elif i in answers:
+                ty = answers[i][0]
+                ty = CS_NAMES.get(ty.rstrip("?"), ty.rstrip("?")) + ("?" if ty.endswith("?") else "")
+                want = ("OK", ty, shape(answers[i][1], ty))
+            else:
+                want = ("MISSING",)
+            cols = ours[i].split("\t")
+            got = ("ERR", code_of(cols[1])) if cols[0] == "ERR" else ("OK", cols[1], shape(cols[2], cols[1])) if cols[0] == "OK" else tuple(cols)
+            if want == got:
+                continue
+            expected = (want[0] == "ERR" and want[1] in ("CS0220", "CS0221") and got[0] == "OK") or (
+                text.startswith("unchecked((") and "1e20" in text)
+            key = ("expected" if expected else "DIFFERS", want[0] + (":" + want[1] if want[0] == "ERR" else ""),
+                   got[0] + (":" + got[1] if got[0] == "ERR" else ""), "type" if want[0] == got[0] == "OK" and want[1] != got[1] else "")
+            classes[key].append((text, want, got))
+        total = sum(len(v) for v in classes.values())
+        print(f"== {name}: {len(exprs)} expressions, {total} disagree")
+        for key, rows in sorted(classes.items(), key=lambda kv: (kv[0][0] != "DIFFERS", -len(kv[1]))):
+            print(f"  {len(rows):5d}  {' '.join(k for k in key if k)}")
+            for text, want, got in rows[: args.show]:
+                print(f"           {text}   C#: {want}   hexdbg: {got}")
+            if key[0] == "DIFFERS":
+                unexpected += len(rows)
+    print("RESULT:", "agrees with the compiler (expected classes aside)" if not unexpected else f"{unexpected} unexpected disagreement(s)")
+    return 1 if unexpected else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

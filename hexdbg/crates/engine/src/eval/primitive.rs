@@ -838,6 +838,13 @@ fn binary_numeric_type_with(
     if !left.is_numeric() || !right.is_numeric() {
         return Err(fail());
     }
+    // `&`, `|` and `^` have no `float`, `double` or `decimal` overload at all: `-7 & 1.5f` is
+    // CS0019. Until 2026-11-02 this answered the floating type and only `binary`'s value step
+    // refused it, so a lifted operand with no value never got there and `((int?)null) & 1.5f`
+    // answered a `float?` null (found by compiling every pair with the .NET 10 SDK).
+    if !has_floating_overloads && [left, right].iter().any(|t| matches!(t, CsType::Float | CsType::Double | CsType::Decimal)) {
+        return Err(fail());
+    }
     if left == CsType::Decimal || right == CsType::Decimal {
         if matches!(left, CsType::Float | CsType::Double) || matches!(right, CsType::Float | CsType::Double) {
             return Err(fail());
