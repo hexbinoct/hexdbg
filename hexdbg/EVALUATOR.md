@@ -3533,6 +3533,29 @@ netcoredbg#239.
    pairs no). The two `?:` typers (the fold's and the binder's) were near-copies with different
    bugs (`2 : (byte)1` was `byte` in the binder's); now one function.
 
+   **Built 2026-11-02 (linux-x64): the C# compiler as an oracle for the primitive layer**
+   (`difftest/tools/compiler_sweep.py`; hexdbg's side `engine/tests/compiler_sweep.rs`,
+   ignored). ~5,100 expressions over primitive constants -- every pair of 16 constants under 12
+   binary operators; unary operators, every cast (checked and `unchecked`), string
+   concatenation, `?:` over every pair, lifted operators over `T?` -- are compiled with the
+   .NET SDK on the box (a refused line is its CS code; one that compiles prints its *static*
+   type, `typeof(T)` of a generic lambda, and its value) and evaluated by hexdbg at a stop;
+   every disagreement is printed by class. The operators set agreed on the first run apart
+   from CS0220 (the deliberate unchecked-constant divergence above). The rest found two bugs,
+   both fixed: **`&`, `|`, `^` over a floating operand** -- `binary_numeric_type_with`'s
+   "no floating overloads" flag chose only the error code and still answered `float`, so the
+   value step alone refused `-7 & 1.5f`, and a lifted operand with no value never reached it:
+   `((int?)null) & 1.5f` answered a `float?` null, and `((int?)7) & 1.5f` named its operand
+   `int` -- now CS0019 at the type step; and **a lifted ambiguity** -- `((int?)null) + 9UL` was
+   CS0019, now CS0034 ("is ambiguous on operands of type 'int?' and 'ulong'"), as `-7 + 9UL`
+   always was. (`?:`'s typing, the entry above, was the first thing it would have caught.)
+   *Expected and printed apart:* CS0220/CS0221 (constants are folded unchecked, deliberately);
+   an out-of-range `unchecked` floating-to-integral constant (`unchecked((sbyte)1e20)`: Roslyn
+   folds 0, hexdbg saturates to 127; C# leaves it unspecified -- not changed). *Final:* 5,136
+   expressions, nothing unexpected. *Tests:* `fold.rs`
+   `a_lifted_operator_exists_only_where_its_unlifted_one_does`. It is a tool, not a gate: run
+   it after changing `eval/primitive.rs` or `eval/fold.rs` (it needs the .NET 10 SDK).
+
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`
    `JitIntrinsic::ArrayDataReference`/`AddElements`, `interp.rs` `past_the_end`;

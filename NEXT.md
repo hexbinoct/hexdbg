@@ -143,6 +143,11 @@ user from the session, carry it).
 - **A test race, fixed:** `inherited.rs` `launches_at_once_each_get_their_own_streams` failed 1
   run in 25 -- it read the process's stdio while a parallel test of the same binary had a
   launch's swap installed. The binary's tests now run one at a time (0 in 40).
+- **The C# compiler as a third oracle** (`difftest/tools/compiler_sweep.py`; EVALUATOR.md entry).
+  Compiles ~5,100 primitive expressions with the .NET SDK and diffs value, static type and CS
+  error against hexdbg. Found and fixed: `((int?)null) & 1.5f` answered a `float?` null
+  (CS0019), a lifted ambiguity reported as CS0019 (CS0034). Now everything agrees except the
+  deliberate unchecked-constant classes. Run it after touching `primitive.rs`/`fold.rs`.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
