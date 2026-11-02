@@ -6,8 +6,10 @@
 //!    `TSource` as `KeyValuePair<string, int>`, a name the binder had no type for, so
 //!    `ages.Any()`, `.Where(..)`, `.First()` on every dictionary were refused as CS0411.
 //! 2. **Better conversion target between two references** (C# §12.6.4.7): `IEnumerable<int>`
-//!    beats the non-generic `IEnumerable` it converts to, so `numbers.Any()` is LINQ's and not
-//!    `Untyped.Any(IEnumerable)` -- as the compiler bound the same call in `Main`.
+//!    beats the non-generic `IEnumerable` it converts to, within one candidate set. (This said
+//!    `numbers.Any()` here is LINQ's; the built IL says `Untyped.Any`, which is in the frame's
+//!    own namespace and so searched first -- C#'s scope rule, `extension_scopes.rs`. Both
+//!    answer `true`.)
 //! 3. **Only accessible extension methods** (§12.8.10.3): System.Reflection.Metadata's
 //!    internal `EnumerableExtensions.Select` has LINQ's signature, and `numbers.Select(..)`
 //!    was "ambiguous" between LINQ and a method no code in the program could call.

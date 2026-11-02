@@ -11,9 +11,11 @@ namespace Extensions;
 /// <list type="bullet">
 /// <item>LINQ over a <c>Dictionary</c> infers <c>TSource</c> as a constructed
 /// <c>KeyValuePair&lt;string, int&gt;</c>.</item>
-/// <item><see cref="Untyped.Any"/>, public, takes the non-generic <c>IEnumerable</c>: C# picks
-/// LINQ's <c>Any&lt;T&gt;(IEnumerable&lt;T&gt;)</c> over it for a <c>List&lt;int&gt;</c> (a
-/// better conversion target), as <c>numbers.Any()</c> below compiles to.</item>
+/// <item><see cref="Untyped.Any"/>, public, takes the non-generic <c>IEnumerable</c>, and is in
+/// this namespace: C# searches the frame's namespace before the imported ones and takes the
+/// first set with an applicable method, so <c>numbers.Any()</c> below compiles to
+/// <c>Untyped.Any</c>, not LINQ's <c>Any&lt;T&gt;</c> (the built IL, 2026-11-02; this said the
+/// opposite until then, and both answer <c>true</c>).</item>
 /// <item><c>System.Reflection.Metadata</c> is loaded, and its <em>internal</em>
 /// <c>EnumerableExtensions.Select</c> has LINQ's exact signature: inaccessible here, so not
 /// a candidate.</item>
