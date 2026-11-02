@@ -78,6 +78,16 @@ user from the session, carry it).
   hexdbg 8.0-9.5 ms a step against netcoredbg 6.7 / sharpdbg 7.6; with `returns.rs`'s
   return-value breakpoints off (a throwaway build) 5.4-6.5. Each call on the stepped line is one
   more stop-and-continue. Whether to offer a switch is the user's.
+- **A side effect the debugger leaves in the program, measured (not fixed):** each evaluation of
+  `_appHost.HttpPort` on `bench_web` raises the program's configuration provider reference count
+  by one (`_appHost._config._providerManager._refCountedProviders._refCount` 1 -> 4 after three;
+  netcoredbg 1 -> 1). Round 1 makes `ReferenceCountedProviderManager.GetReference` in the program
+  (in place of `Monitor.TryEnter_FastPath`); round 2 meets an interpreter limit further on and
+  makes the enclosing `AppHost.get_HttpPort` whole, which takes and releases its own reference --
+  the first round's is never released (its interpreted `using` never runs). **The shape:**
+  escalation making whole a frame that already contains calls this request made. An agent is
+  prototyping rules for it alongside (ii-b)'s question (`wip/outermost-escalation-2026-11-02/`
+  when it lands). The user's call which rule; until then it stands.
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
