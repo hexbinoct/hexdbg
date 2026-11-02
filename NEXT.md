@@ -116,6 +116,17 @@ user from the session, carry it).
   off). Not re-measured together with either outermost-escalation patch (both still apply).
   **Found on the way, not fixed:** `x ?? 5` with `x` a call returning `int?` is refused as
   CS0019 (`binder.rs` `coalesce_rule`), interpreted or made.
+- **`??` over a call's `int?`, and operands C# skips** (EVALUATOR.md, the entry after the
+  struct-return one). (1) A call returning `int?` (a `Nullable` copy) was refused by `??` as
+  CS0019 and by every other operator as a struct copy; now it is a lifted operand
+  (`ledger.Peek(2) ?? 5` 27, `+ 1` `int?` 28). (2) **A correctness bug with side effects in the
+  program:** the fold evaluated the operand C# does not -- the right of a short-circuiting
+  `&&`/`||`, the `?:` branch not taken, the right of `??` when the left has a value -- and a
+  call it needed was *made*: `ledger.Reads > 100 && ledger.Best().Value > 0` ran `Best`
+  (`Reads` 0 -> 1); `||`/`?:` shapes were then refused as stale reads. Now read under
+  `funceval::not_evaluated` (no call made, recorded or offered) and typed from declarations
+  where it would need one. `cargo test` **622 of 622**; whole suite 46/46 on the first build of
+  it (final tree: see the state line below once re-run).
 - **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
   `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
   hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
