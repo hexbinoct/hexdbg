@@ -351,6 +351,8 @@ fn a_computed_string_is_a_receiver_and_params_is_refused_as_what_it_is() {
     assert_eq!(stop.eval("\"Hello, World\".IndexOf('o')", EvalContext::Repl), int("4"));
     assert_eq!(stop.eval("\"abc\".Replace(\"a\", \"x\")", EvalContext::Repl), string("xbc"));
     assert_eq!(stop.eval("(\"ab\" + vi).Length", EvalContext::Repl), int("4"));
+    // A member of a literal is the binder's too: Phase 1 refused `"abc".Length` on its shape.
+    assert_eq!(stop.eval("\"abc\".Length", EvalContext::Repl), int("3"));
     let Err(message) = stop.eval("\"a,b\".Split(',')", EvalContext::Repl) else { panic!("Split answered") };
     assert!(message.contains("'System.String.Split' takes a 'params' argument list"), "{message}");
     let Err(message) = stop.eval("string.Join(\",\", vi, vd)", EvalContext::Repl) else { panic!("Join answered") };

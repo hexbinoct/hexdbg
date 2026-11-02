@@ -3586,7 +3586,10 @@ netcoredbg#239.
    (refusals, not wrong answers):* the expanded form itself (`[ParamArray]`, and C# 13's
    `params ReadOnlySpan<T>` overloads CoreLib now prefers); comparing two strings the evaluation
    built (`"abc".StartsWith("a")`); `localloc` (floating-point `ToString("N2")`); a format string
-   under the program's culture (`$"{vd:F1}"`); `"abc".Length` on a literal (Phase 1's sentence).
+   under the program's culture (`$"{vd:F1}"`). (`"abc".Length` on a literal was Phase 1's refusal
+   on its shape; a literal-rooted chain is the binder's now, `chain_of`, and answers 3. A member
+   C# refuses on a literal -- `5.MaxValue` CS0176, `true.Length` CS1061 -- is refused with the
+   binder's "only a live value has members", not the CS code: a refusal either way.)
    *Test:* `extension_calls.rs` `a_computed_string_is_a_receiver_and_params_is_refused_as_what_it_is`.
    *Expected and printed apart:* CS0220/CS0221 (constants are folded unchecked, deliberately);
    an out-of-range `unchecked` floating-to-integral constant (`unchecked((sbyte)1e20)`: Roslyn

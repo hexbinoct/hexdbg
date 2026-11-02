@@ -171,7 +171,12 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
         || links.iter().any(|l| match l {
             Link::Member { null_conditional, .. } | Link::Index { null_conditional, .. } | Link::Call { null_conditional, .. } => *null_conditional,
         });
-    (has_call || has_type_args || has_index_expr || keyword_root || null_conditional || new_array).then_some(Chain { root, links })
+    // `"abc".Length`, `'c'.MaxValue`: a member of a literal, which Phase 1 refuses on its shape
+    // (it walks names) while the binder reads it off the computed value (2026-11-02; the
+    // compiler sweep's `strings` set, where `("ab" + vi).Length` answered and `"abc".Length`
+    // did not).
+    let literal_root = matches!(root, Root::Literal(_)) && !links.is_empty();
+    (has_call || has_type_args || has_index_expr || keyword_root || null_conditional || new_array || literal_root).then_some(Chain { root, links })
 }
 
 /// Whether a chain's own spine -- its members, indexes and calls, not their arguments --
