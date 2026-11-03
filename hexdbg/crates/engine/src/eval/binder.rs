@@ -50,7 +50,6 @@ use crate::values::{Resolved, UninitialisedStatic};
 use crate::{Error, Result};
 
 const MD_STATIC: u32 = 0x0010;
-const EXTENSION_ATTRIBUTE: &str = "System.Runtime.CompilerServices.ExtensionAttribute";
 
 /// What a lambda is refused as, everywhere it turns up somewhere only a value belongs.
 /// A lambda has no value of its own in C# either -- it has a *conversion* to a delegate
@@ -172,7 +171,12 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
         || links.iter().any(|l| match l {
             Link::Member { null_conditional, .. } | Link::Index { null_conditional, .. } | Link::Call { null_conditional, .. } => *null_conditional,
         });
-    (has_call || has_type_args || has_index_expr || keyword_root || null_conditional || new_array).then_some(Chain { root, links })
+    // `"abc".Length`, `'c'.MaxValue`: a member of a literal, which Phase 1 refuses on its shape
+    // (it walks names) while the binder reads it off the computed value (2026-11-02; the
+    // compiler sweep's `strings` set, where `("ab" + vi).Length` answered and `"abc".Length`
+    // did not).
+    let literal_root = matches!(root, Root::Literal(_)) && !links.is_empty();
+    (has_call || has_type_args || has_index_expr || keyword_root || null_conditional || new_array || literal_root).then_some(Chain { root, links })
 }
 
 /// Whether a chain's own spine -- its members, indexes and calls, not their arguments --
@@ -361,9 +365,22 @@ pub fn evaluate_as_value(
     source: &str,
     frame: &FrameInfo,
     modules: &Modules,
-) -> Option<Result<CsValue>> {
+) -> Option<Result<Leaf>> {
     let chain = chain_of(tree)?;
-    Some(as_value(walk_chain(chain, source, frame, modules), frame, modules))
+    Some(match walk_chain(chain, source, frame, modules) {
+        // A call that returns `T?` hands back a copy of the `Nullable<T>`, which the fold
+        // takes as the lifted operand it is (`ledger.Peek(2) ?? 5`, `ledger.Peek(2) + 1`;
+        // 2026-11-02 -- refused until then, as every copy is below).
+        Ok(Carried::Copy(copy)) if copy.nullable => Ok(Leaf::Nullable(copy)),
+        walked => as_value(walked, frame, modules).map(Leaf::Value),
+    })
+}
+
+/// What [`evaluate_as_value`] hands the fold: a C# primitive, or a `Nullable<T>` a call
+/// returned, as a copy, for the fold to read as a lifted operand.
+pub enum Leaf {
+    Value(CsValue),
+    Nullable(values::StructCopy),
 }
 
 /// A walked chain as a C# value, for a fold that wants an operand. A live value that is
@@ -1739,10 +1756,15 @@ enum CallThis {
 /// `int`), for a call on one the evaluation holds. `None` for a `string` (a class the
 /// evaluation holds as text, whose calls are not this) and `null`.
 fn computed_receiver_type(value: &CsValue, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
-    if matches!(value, CsValue::Null | CsValue::String(_)) {
-        return None;
+    match value {
+        CsValue::Null => None,
+        // A string the evaluation holds (a literal, a concatenation, a call's answer): bound on
+        // `System.String` and its CoreLib body interpreted with the string as `this`, as the
+        // interpreter runs a string it built (2026-11-02; `"abc".ToUpper()` was refused,
+        // "only ToString() is answered", found by the compiler sweep's `strings` set).
+        CsValue::String(_) => instantiate::named_type("System.String", modules).ok(),
+        _ => instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok(),
     }
-    instantiate::named_type(instantiate::framework_name(value.ty().name())?, modules).ok()
 }
 
 /// A method the binder is considering.
@@ -1820,11 +1842,15 @@ fn call_on_type<'a>(
     // name, which is C#'s order too (§12.8.10.3), and only for a written receiver: a bare
     // `WordCount()` inside a method has no first argument to hand it.
     let mut extension_receiver = None;
+    // Where `candidates` are extension methods, the slices C# searches one at a time.
+    let mut extension_sets: Vec<std::ops::Range<usize>> = Vec::new();
     if candidates.is_empty() {
         if let Some(receiver_arg) = extension_receiver_arg(&receiver, frame, modules)? {
-            candidates = extension_candidates(name, frame, modules);
-            if !candidates.is_empty() {
+            let in_scope = extension_candidates(name, frame, modules);
+            if !in_scope.is_empty() {
                 extension_receiver = Some(receiver_arg);
+                extension_sets = in_scope.sets;
+                candidates = in_scope.all;
             }
         }
     }
@@ -1886,8 +1912,13 @@ fn call_on_type<'a>(
     // 2026-10-24 any method of the name hid every extension, and that answered "No overload
     // for method 'Last' takes 0 arguments". Where no extension applies either, the type's
     // own refusal is the one reported, as C# reports it.
-    let extensions: Vec<Candidate>;
-    let chosen = match resolve_overload(&candidates, &explicit, &args, name, &lead, modules) {
+    let extensions: ExtensionGroups;
+    let first_pass = if extension_sets.is_empty() {
+        resolve_overload(&candidates, &explicit, &args, name, &lead, modules)
+    } else {
+        resolve_in_sets(&candidates, &extension_sets, &explicit, &args, name, &lead, modules)
+    };
+    let chosen = match first_pass {
         Ok(bound) => bound,
         Err(Error::Message(own)) if !looked_for_extensions && !own.contains("is ambiguous") => {
             let Some(receiver_arg) = extension_receiver_arg(&receiver, frame, modules)? else { return Err(Error::Message(own)) };
@@ -1896,7 +1927,7 @@ fn call_on_type<'a>(
                 return Err(Error::Message(own));
             }
             args.insert(0, receiver_arg);
-            match resolve_overload(&extensions, &explicit, &args, name, &lead, modules) {
+            match extensions.resolve(&explicit, &args, name, &lead, modules) {
                 Ok(bound) => bound,
                 Err(_) => return Err(Error::Message(own)),
             }
@@ -2178,12 +2209,18 @@ fn method_placeholders(arity: usize) -> Vec<String> {
     (0..arity).map(|i| format!("!!{i}")).collect()
 }
 
-/// Every `[Extension]` method named `name` in any loaded module, the user's own modules
-/// first so a redefinition wins the way a redefined type does in `Modules::find_type`.
+/// Every `[Extension]` method named `name` in scope at the frame, the user's own modules
+/// first within each scope so a redefinition wins the way a redefined type does in
+/// `Modules::find_type`.
 ///
-/// C# scopes the scan by `using` directives, which a debugger does not have; every
-/// loaded module is in scope here, which can find a method the source could not name
-/// and cannot miss one it could.
+/// **Only the namespaces in scope** (C# §12.8.10.3; decided by the user 2026-11-01, "yes,
+/// like C#"): a candidate's class must be in the frame's namespace or one enclosing it, or
+/// in a namespace a `using`/`global using` in force at the frame imports, or be a type a
+/// `using static` names -- the PDB's import scopes, which `type_prefix` already reads. A
+/// file that does not import `System.Linq` has no LINQ in the debugger, as in C#. Until
+/// 2026-11-02 every loaded module was in scope, which found methods the source could not
+/// name. [`extension_scopes`] has the order the sets are searched in.
+///
 /// Every extension method of this name the frame's code can call: C# §12.8.10.3 considers
 /// only *accessible* ones. An `internal` extension class in another assembly is invisible to
 /// the program's own code, and the framework is full of them -- System.Reflection.Metadata's
@@ -2192,8 +2229,9 @@ fn method_placeholders(arity: usize) -> Vec<String> {
 /// between LINQ and a method no C# file in the program could call (found on Jellyfin,
 /// 2026-11-01). An assembly that grants the frame's `InternalsVisibleTo` keeps its internal
 /// ones. With no frame module to ask from, nothing is filtered, as before.
-fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Vec<Candidate> {
-    let mut out = Vec::new();
+fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> ExtensionGroups {
+    let scopes = extension_scopes(frame, modules);
+    let mut found: Vec<(usize, Candidate)> = Vec::new();
     let caller = frame.module.and_then(|i| modules.get(i).map(|m| (i, m)));
     let caller_assembly = caller.and_then(|(_, m)| m.metadata.scope_name().ok()).map(|n| assembly_simple_name(&n).to_string());
     let ordered = modules.iter().filter(|(_, m)| m.is_user_code()).chain(modules.iter().filter(|(_, m)| !m.is_user_code()));
@@ -2204,49 +2242,190 @@ fn extension_candidates(name: &str, frame: &FrameInfo, modules: &Modules) -> Vec
         let mut sees_internals = || {
             *friend.get_or_insert_with(|| caller_assembly.as_deref().is_some_and(|caller| grants_internals_to(module, caller)))
         };
-        for td in module.metadata.enum_type_defs().unwrap_or_default() {
-            if module.metadata.custom_attribute(td, EXTENSION_ATTRIBUTE).is_none() {
-                continue;
-            }
-            // An extension class is top level (CS1109), so its visibility is public or not.
-            let public_class = module.metadata.type_def_props(td).is_ok_and(|p| p.flags & TD_VISIBILITY_MASK == TD_PUBLIC);
-            if !own && !public_class && !sees_internals() {
-                continue;
-            }
-            let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
-            for md in module.metadata.enum_methods(td).unwrap_or_default() {
-                let Ok(props) = module.metadata.method_props(md) else { continue };
-                if props.name != name || module.metadata.custom_attribute(md, EXTENSION_ATTRIBUTE).is_none() {
-                    continue;
-                }
-                let access = props.attrs & MD_MEMBER_ACCESS_MASK;
-                let reachable = match access {
-                    MD_PUBLIC => true,
-                    MD_ASSEM | MD_FAM_OR_ASSEM => own || sees_internals(),
-                    // Private, protected, private protected: never from outside the class.
-                    _ => false,
+        // Each class's verdict once, however many overloads it declares.
+        let mut class_of: Option<(u32, Option<(usize, String)>)> = None;
+        for (td, md) in module.extension_methods(name) {
+            if class_of.as_ref().is_none_or(|(t, _)| *t != td) {
+                let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
+                // An extension class is top level (CS1109), so everything before its last dot
+                // is its namespace. Not in scope at the frame: not a candidate (C#'s rule,
+                // below).
+                let namespace = declaring.rsplit_once('.').map_or("", |(ns, _)| ns);
+                let in_scope = scopes.iter().position(|s| s.contains(namespace, module_idx, td));
+                // An extension class is top level (CS1109), so its visibility is public or not.
+                let visible = in_scope.is_some() && {
+                    let public_class = module.metadata.type_def_props(td).is_ok_and(|p| p.flags & TD_VISIBILITY_MASK == TD_PUBLIC);
+                    own || public_class || sees_internals()
                 };
-                if !reachable {
-                    continue;
-                }
-                let arity = types::method_generic_arity(&props.signature);
-                let shape = types::method_param_types(&module.metadata, &props.signature, &[], &method_placeholders(arity));
-                out.push(Candidate {
-                    module_idx,
-                    token: md,
-                    is_static: true,
-                    special_name: props.attrs & mdSpecialName != 0,
-                    signature: props.signature,
-                    shape,
-                    declaring: declaring.clone(),
-                    class_args: Vec::new(),
-                    class_names: Vec::new(),
-                    method_arity: arity,
-                    extension: true,
-                });
+                class_of = Some((td, in_scope.filter(|_| visible).map(|g| (g, declaring))));
+            }
+            let Some((_, Some((group, declaring)))) = &class_of else { continue };
+            let group = *group;
+            let Ok(props) = module.metadata.method_props(md) else { continue };
+            let access = props.attrs & MD_MEMBER_ACCESS_MASK;
+            let reachable = match access {
+                MD_PUBLIC => true,
+                MD_ASSEM | MD_FAM_OR_ASSEM => own || sees_internals(),
+                // Private, protected, private protected: never from outside the class.
+                _ => false,
+            };
+            if !reachable {
+                continue;
+            }
+            let arity = types::method_generic_arity(&props.signature);
+            let shape = types::method_param_types(&module.metadata, &props.signature, &[], &method_placeholders(arity));
+            found.push((group, Candidate {
+                module_idx,
+                token: md,
+                is_static: true,
+                special_name: props.attrs & mdSpecialName != 0,
+                signature: props.signature,
+                shape,
+                declaring: declaring.clone(),
+                class_args: Vec::new(),
+                class_names: Vec::new(),
+                method_arity: arity,
+                extension: true,
+            }));
+        }
+    }
+    // Stable, so the user's modules stay first within a set.
+    found.sort_by_key(|(group, _)| *group);
+    let mut sets: Vec<std::ops::Range<usize>> = Vec::new();
+    for (i, (group, _)) in found.iter().enumerate() {
+        match sets.last_mut() {
+            Some(last) if found[last.start].0 == *group => last.end = i + 1,
+            _ => sets.push(i..i + 1),
+        }
+    }
+    ExtensionGroups { all: found.into_iter().map(|(_, c)| c).collect(), sets }
+}
+
+/// The extension methods in scope at a frame, one candidate set per step of C#'s search
+/// (§12.8.10.3), innermost first. C# tries the sets in order and takes the first in which a
+/// method applies: an extension in the frame's own namespace hides an imported one of the
+/// same shape rather than being ambiguous with it, and an ambiguity is an error only within
+/// one set.
+struct ExtensionGroups {
+    /// Every candidate, set by set.
+    all: Vec<Candidate>,
+    /// Each non-empty set's slice of `all`, innermost first.
+    sets: Vec<std::ops::Range<usize>>,
+}
+
+impl ExtensionGroups {
+    fn is_empty(&self) -> bool {
+        self.all.is_empty()
+    }
+
+    fn resolve<'a>(
+        &'a self,
+        explicit: &[(String, ComPtr<ICorDebugType>)],
+        args: &[Arg],
+        name: &str,
+        lead: &str,
+        modules: &Modules,
+    ) -> Result<Bound<'a>> {
+        resolve_in_sets(&self.all, &self.sets, explicit, args, name, lead, modules)
+    }
+}
+
+/// Overload resolution set by set over extension candidates: the first set with an applicable
+/// method answers, and an ambiguity within a set is the answer too. Where no set has one, the
+/// refusal is the one resolution over every candidate gives, which names the closest miss.
+fn resolve_in_sets<'a>(
+    all: &'a [Candidate],
+    sets: &[std::ops::Range<usize>],
+    explicit: &[(String, ComPtr<ICorDebugType>)],
+    args: &[Arg],
+    name: &str,
+    lead: &str,
+    modules: &Modules,
+) -> Result<Bound<'a>> {
+    if sets.len() <= 1 {
+        return resolve_overload(all, explicit, args, name, lead, modules);
+    }
+    let mut last = None;
+    for set in sets {
+        match resolve_overload(&all[set.clone()], explicit, args, name, lead, modules) {
+            Ok(bound) => return Ok(bound),
+            Err(Error::Message(m)) if m.contains("is ambiguous") => return Err(Error::Message(m)),
+            Err(e) => last = Some(e),
+        }
+    }
+    // Every set refused: one resolution over them all says why in the words it always has
+    // (the first candidate's reason, the overload set named whole). It cannot find an
+    // applicable method no set had.
+    match resolve_overload(all, explicit, args, name, lead, modules) {
+        Ok(_) => Err(last.expect("at least two sets")),
+        Err(e) => Err(e),
+    }
+}
+
+/// One step of C#'s extension-method search: a namespace whose own classes are searched,
+/// or the `using` directives of one import scope -- the namespaces they import and the
+/// types `using static` names (whose extension methods count; their other members are
+/// `static_imports`'). An alias (`using L = System.Linq;`) brings in no extension methods.
+enum ExtensionScope {
+    Namespace(String),
+    Imports { namespaces: Vec<String>, types: Vec<(usize, u32)> },
+}
+
+impl ExtensionScope {
+    fn contains(&self, namespace: &str, module_idx: usize, td: u32) -> bool {
+        match self {
+            ExtensionScope::Namespace(ns) => ns == namespace,
+            ExtensionScope::Imports { namespaces, types } => {
+                namespaces.iter().any(|ns| ns == namespace) || types.contains(&(module_idx, td))
             }
         }
     }
+}
+
+/// C#'s search order for extension methods at a frame (§12.8.10.3), as Roslyn's expression
+/// evaluator builds it (`CompilationContext.CreateBinderChain`, dotnet/roslyn, MIT, read
+/// 2026-11-02): the frame's namespace, then its import scope's `using`s, then the enclosing
+/// namespace and the next import scope, out to the global namespace -- one import scope per
+/// namespace level, innermost first. Scopes left over past the global namespace (the
+/// project's `global using`s, which Roslyn's portable PDB puts in a parent of the file's
+/// scope) are searched after it, in order: Roslyn's evaluator reads them as import groups
+/// too. With no PDB, or for a `[DebuggerDisplay]` fragment's type scope (which has no
+/// `using` in force: `frames::TypeScope`), the namespaces alone, as Roslyn binds a frame
+/// without import records.
+fn extension_scopes(frame: &FrameInfo, modules: &Modules) -> Vec<ExtensionScope> {
+    let namespaces = super::frame_namespaces(frame, modules);
+    let mut imports: Vec<ExtensionScope> = Vec::new();
+    if frame.scope.is_none() {
+        if let Some(module) = frame.module.and_then(|i| modules.get(i)) {
+            if let Some(pdb) = &module.pdb {
+                for scope in pdb.imports(frame.method_token) {
+                    let mut namespaces = Vec::new();
+                    let mut types = Vec::new();
+                    for import in scope {
+                        match import {
+                            ppdb::Import::Namespace(ns) | ppdb::Import::AssemblyNamespace { namespace: ns, .. } => namespaces.push(ns.clone()),
+                            ppdb::Import::Type(coded) => {
+                                if let Some(hit) = super::imported_type(*coded, frame, module, modules) {
+                                    types.push(hit);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    imports.push(ExtensionScope::Imports { namespaces, types });
+                }
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(namespaces.len() + imports.len());
+    let mut imports = imports.into_iter();
+    for ns in namespaces {
+        out.push(ExtensionScope::Namespace(ns));
+        if let Some(scope) = imports.next() {
+            out.push(scope);
+        }
+    }
+    out.extend(imports);
     out
 }
 
@@ -2945,16 +3124,7 @@ fn lambda_body_type_lifted(
             }
             // §12.18: the type one branch converts to implicitly, a constant branch taken at
             // the other's type where it fits.
-            let ty = if a == b {
-                a
-            } else if ac.as_ref().is_some_and(|v| primitive::constant_converts(v, b)) || primitive::implicit_numeric_conversion(a, b) {
-                b
-            } else if bc.as_ref().is_some_and(|v| primitive::constant_converts(v, a)) || primitive::implicit_numeric_conversion(b, a) {
-                a
-            } else {
-                return None;
-            };
-            Some((ty, false, None))
+            Some((primitive::branch_type(a, ac.as_ref(), b, bc.as_ref())?, false, None))
         }
         // `a ?? b` with a `T?` `a` (§12.15); any other `??` is not typed here.
         ExprKind::Coalesce { left, right } => {
@@ -3057,6 +3227,21 @@ fn resolve_overload<'a>(
                 }
             }
             // Two different mistakes, and C# has two different messages for them.
+            // A `params` parameter's expanded form (section 12.6.4.2) is not modelled: `"a,b".Split(',')`
+            // and `string.Join(",", a, b)` compile, and refusing them as CS1503/CS1501 would
+            // say C# rejects them (found by the compiler sweep's `strings` set, 2026-11-02). Where
+            // a candidate has one and the arguments could fill it, say what is missing instead.
+            if let Some(c) = candidates.iter().find(|c| {
+                let fixed = c.shape.len();
+                fixed > 0
+                    && args.len() + 1 >= fixed
+                    && modules.get(c.module_idx).is_some_and(|m| m.metadata.is_params(c.token, fixed as u32))
+            }) {
+                return Err(Error::Unsupported(format!(
+                    "{lead}'{}.{name}' takes a 'params' argument list, and a call in its expanded form (the arguments gathered into the array or span the method takes) is not evaluated",
+                    c.declaring
+                )));
+            }
             if let Some(b) = bound.iter().find(|b| b.params.len() == args.len()) {
                 // CS1503, which names *which* argument and both types. "No overload takes
                 // arguments of these types" is true and leaves the reader to work out
@@ -3721,18 +3906,28 @@ fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
 
 /// A live value as an argument: its described type, its bases, and its exact type.
 fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &FrameInfo, modules: &Modules) -> Result<Arg> {
-    let described = values::describe(&value, modules, Some(&frame.frame))?;
-    let ty = match values::peel(&value) {
-        Ok(peeled) if !peeled.is_null => Some(peeled.ty),
-        _ => None,
+    let peeled = values::peel(&value).ok().filter(|p| !p.is_null);
+    // The type's own name. An object of a class or an array is named by its type alone;
+    // describing it would count its rows and render its presentation (a `ToString()`, a
+    // `[DebuggerDisplay]`, whose `Type =` names no type a binder can use) only to read the
+    // name back: 9% of an evaluation's instructions on an ASP.NET controller stop
+    // (callgrind, 2026-11-02). Anything else is named as `describe` names it (a `T?`, a
+    // primitive, a null by its declaration).
+    let object = peeled.as_ref().is_some_and(|p| {
+        values::effective_element_type(p, modules).is_ok_and(|et| matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY))
+    });
+    let type_name = match &peeled {
+        Some(p) if object => types::type_name(&p.ty, modules)?,
+        _ => values::describe(&value, modules, Some(&frame.frame))?.type_name,
     };
+    let ty = peeled.map(|p| p.ty);
     // A value type the program holds reaches what it boxes to (§10.2.9); a reference what
     // its class and interfaces are.
     let assignable = match &ty {
         Some(t) if !is_reference(t) => boxing_targets(t, modules),
         _ => base_type_names(&value, modules),
     };
-    Ok(Arg { type_name: described.type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
+    Ok(Arg { type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
 }
 
 /// A computed value as an argument. Its type for inference is the framework type its C#
@@ -4688,6 +4883,10 @@ struct Side {
 /// An evaluated operand's type. `None` for one with no value at all.
 fn side_of_arg(arg: &Arg, modules: &Modules, frame: &FrameInfo) -> Option<Side> {
     let nullability = match &arg.value {
+        // A `T?` first, whatever carries it: a call that returns `int?` comes back as the `T`
+        // or a null (`ledger.Peek(2) ?? 5`), which read as a non-nullable `int` or the `null`
+        // literal here, and CS0019 (found 2026-11-02; a local `int?` was never affected).
+        Carried::Computed(_) | Carried::Copy(_) | Carried::Live(_) if arg.type_name.ends_with('?') => Nullability::Nullable,
         Carried::Computed(CsValue::Null) => Nullability::Literal,
         Carried::Computed(CsValue::String(_)) => Nullability::Reference,
         Carried::Computed(_) | Carried::Copy(_) => Nullability::Value,
@@ -5831,7 +6030,7 @@ fn static_call_type(
     let mut with_receiver = Vec::with_capacity(typed.len() + 1);
     with_receiver.push(static_type_arg(owner, modules));
     with_receiver.extend(typed);
-    let bound = resolve_overload(&extensions, &explicit, &with_receiver, name, "", modules).ok()?;
+    let bound = extensions.resolve(&explicit, &with_receiver, name, "", modules).ok()?;
     return_type(bound.candidate, &bound.method_args, modules).ok().flatten()
 }
 
@@ -6299,14 +6498,30 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, 
             return memory.nullable_value(&nullable, value).map_err(|e| Error::Unsupported(format!("{lead}{e}")));
         }
     }
+    let from = cs_type(&arg.type_name);
     match arg.value {
         Carried::Live(value) => {
-            // A live value already has the declared type where the conversion is identity;
-            // where it is a widening, the CLR's own stack does it (III.1.1) for everything
-            // but `int`-to-floating, which `conv.r8` in the callee would have done.
             let stack = memory
                 .to_stack(&value)
                 .map_err(|e| Error::Unsupported(format!("{lead}{e}")))?;
+            // A C# primitive reaching a parameter of another primitive type: the implicit
+            // numeric conversion the compiler emits at the call site (`conv.i8`, `conv.u8`,
+            // `conv.r8`, `decimal`'s `op_Implicit`), applied here as to a computed argument.
+            // Until 2026-11-02 the stack was trusted to widen, which it does only within
+            // int32: `Math.Max(vl, vi)` handed `Max(long, long)` an int32 and the interpreter
+            // refused to compare it with an int64, and `Math.Max(vi, vm)` handed `Max(decimal,
+            // decimal)` an int32 for a decimal (the compiler sweep's `calls` set).
+            if let (Some(from), Some(to)) = (from, cs_type(param)) {
+                if from != to && !matches!(from, CsType::String | CsType::Null | CsType::Bool) && !matches!(to, CsType::String | CsType::Null | CsType::Bool) {
+                    if let Some(cs) = super::intrinsic::as_primitive(from, &stack) {
+                        let converted = primitive::convert(&cs, to).map_err(|e| Error::Message(format!("{lead}{}", e.message())))?;
+                        return match &converted {
+                            CsValue::Decimal(d) => memory.decimal_value(d).map_err(|e| Error::Unsupported(format!("{lead}{e}"))),
+                            other => cs_value_to_stack(other).ok_or_else(|| Error::Unsupported(format!("{lead}a '{param}' argument is not put on the interpreter's stack"))),
+                        };
+                    }
+                }
+            }
             Ok(match (cs_type(param), &stack) {
                 (Some(CsType::Float | CsType::Double), cil::Value::I32(v)) => cil::Value::F(f64::from(*v)),
                 (Some(CsType::Float | CsType::Double), cil::Value::I64(v)) => cil::Value::F(*v as f64),

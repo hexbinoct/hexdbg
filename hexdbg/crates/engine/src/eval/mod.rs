@@ -997,6 +997,17 @@ impl Leaves for LambdaLeaves<'_> {
     /// `s > spots[0] && s.X > 3` (2026-10-26): the frame's resolver binds it, and the binder
     /// reads `s` through the lambda scope, as `evaluate_lambda_body` does for a body that is
     /// the operator alone.
+    /// An operand C# does not evaluate, typed from declarations by the frame's typer -- only
+    /// where it names none of this lambda's parameters, which that typer would look up in the
+    /// frame instead (2026-11-02).
+    fn static_operand(&mut self, expr: &Expr) -> Option<Operand> {
+        let names: Vec<&str> = self.bindings.iter().map(|a| a.name.as_str()).collect();
+        if mentions(expr, &names).is_some() {
+            return None;
+        }
+        self.inner.static_operand(expr)
+    }
+
     fn operator(&mut self, expr: &Expr) -> FoldResult {
         let answer = self.inner.operator(expr);
         // The operator took the object a leaf handed back: that leaf's refusal is not the
@@ -1399,7 +1410,8 @@ impl Leaves for DebuggeeLeaves<'_> {
             // chain hands back, so the whole expression keeps one refusal sentence rather
             // than acquiring a confusing one about its operand.
             return match binder::evaluate_as_value(expr, self.text, self.frame, self.modules) {
-                Some(Ok(value)) => Ok(Operand::live(value)),
+                Some(Ok(binder::Leaf::Value(value))) => Ok(Operand::live(value)),
+                Some(Ok(binder::Leaf::Nullable(copy))) => lifted_of_copy(&copy).ok_or(FoldError::NotPrimitive),
                 Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
                 Some(Err(e)) => Err(leaf_failed(e)),
                 None => Err(FoldError::NotPrimitive),
@@ -1426,6 +1438,22 @@ impl Leaves for DebuggeeLeaves<'_> {
     /// ([`binder::operator_as_value`]), and its answer an operand when it is a C# primitive.
     /// A throw is the whole expression's; an answer that is no primitive (a struct the
     /// operator built) hands back, as does a shape the binder does not take.
+    /// The operand C# does not evaluate, by its declared type (`binder::static_type_name`):
+    /// a `T?` with no value, a null `string`, a `T`'s zero -- never a constant, so it takes
+    /// no constant conversion it would not have had.
+    fn static_operand(&mut self, expr: &Expr) -> Option<Operand> {
+        let name = binder::static_type_name(expr, self.text, self.frame, self.modules)?;
+        if let Some(inner) = name.strip_suffix('?') {
+            let ty = binder::cs_type(inner).filter(|t| !matches!(t, CsType::String | CsType::Null))?;
+            return Some(Operand::nullable(None, ty));
+        }
+        match binder::cs_type(&name)? {
+            CsType::String => Some(Operand::null_string()),
+            CsType::Null => None,
+            other => names::zero_of(other).map(Operand::live),
+        }
+    }
+
     fn operator(&mut self, expr: &Expr) -> FoldResult {
         match binder::operator_as_value(expr, self.text, self.frame, self.modules) {
             Some(Ok(value)) => Ok(read_operand(value)),
@@ -1468,6 +1496,24 @@ fn lifted_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInf
         return Some(Operand::nullable(None, underlying));
     }
     Some(Operand::nullable(Some(parse_primitive(&described.value, underlying.name())?), underlying))
+}
+
+/// A `Nullable<T>` a call returned (a copy, `values::StructCopy::nullable`), of a C# primitive
+/// `T`, as the lifted operand it is: `ledger.Peek(2)` the `int?` 27, `ledger.Peek(5)` an
+/// `int?` with no value. `None` for any other `T` (an enum's, a struct's).
+fn lifted_of_copy(copy: &values::StructCopy) -> Option<Operand> {
+    let underlying = binder::cs_type(copy.type_name.strip_suffix('?')?)?;
+    if underlying == CsType::String {
+        return None;
+    }
+    match copy.field("hasValue") {
+        Err(Error::Synthetic { value, .. }) if value == "false" => Some(Operand::nullable(None, underlying)),
+        Err(Error::Synthetic { value, .. }) if value == "true" => match copy.field("value") {
+            Err(Error::Synthetic { value, .. }) => Some(Operand::nullable(Some(parse_primitive(&value, underlying.name())?), underlying)),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// `x.GetValueOrDefault()` and `x.GetValueOrDefault(y)` where `x` is the identifier `root` and
@@ -1547,6 +1593,18 @@ pub(super) fn folded(operand: &Operand) -> Error {
 /// rendering is the engine's single source for that, and `float_text`'s shortest
 /// round-trip means parsing it back is exact.
 pub(super) fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInfo) -> Option<CsValue> {
+    // An object of a class or an array is never a primitive, and describing one first counts
+    // its rows and renders its presentation (a `[DebuggerDisplay]`, a `ToString()` override)
+    // for a text nobody reads: 17% of an evaluation's instructions on an ASP.NET controller
+    // stop (callgrind, 2026-11-02), mostly the receivers of extension calls.
+    if let Ok(peeled) = values::peel(value) {
+        if !peeled.is_null
+            && values::effective_element_type(&peeled, modules)
+                .is_ok_and(|et| matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY))
+        {
+            return None;
+        }
+    }
     let described = values::describe(value, modules, Some(&frame.frame)).ok()?;
     // A null string is still a string, and `testString1 + testString2` with a null
     // `testString1` is "test" — so this one null has to come through.
@@ -1706,18 +1764,8 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
     };
 
     // The frame's class, then each type enclosing it, outermost last.
-    let mut enclosing = vec![class];
-    while let Some(outer) = meta.enclosing_type(*enclosing.last().unwrap()) {
-        enclosing.push(outer);
-    }
-    let outermost = meta.type_def_props(*enclosing.last().unwrap()).map(|p| p.name).unwrap_or_default();
-    let mut namespaces: Vec<String> = Vec::new();
-    let mut ns = outermost.rsplit_once('.').map(|(ns, _)| ns.to_string()).unwrap_or_default();
-    while !ns.is_empty() {
-        namespaces.push(ns.clone());
-        ns = ns.rsplit_once('.').map(|(p, _)| p.to_string()).unwrap_or_default();
-    }
-    namespaces.push(String::new());
+    let enclosing = enclosing_types(meta, class);
+    let namespaces = namespace_chain(meta, &enclosing);
 
     // (type token, index of the first segment after the type's name)
     let mut found: Option<(u32, usize)> = None;
@@ -1778,6 +1826,45 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
         }
     }
     Ok(TypePrefix::Found { module: module_idx, td, next })
+}
+
+/// `class`, then each type enclosing it, outermost last.
+fn enclosing_types(meta: &crate::metadata::Metadata, class: u32) -> Vec<u32> {
+    let mut enclosing = vec![class];
+    while let Some(outer) = meta.enclosing_type(*enclosing.last().unwrap()) {
+        enclosing.push(outer);
+    }
+    enclosing
+}
+
+/// The namespace of the outermost of `enclosing`, then each namespace containing it, ending
+/// with the global namespace (`""`).
+fn namespace_chain(meta: &crate::metadata::Metadata, enclosing: &[u32]) -> Vec<String> {
+    let outermost = enclosing.last().and_then(|td| meta.type_def_props(*td).ok()).map(|p| p.name).unwrap_or_default();
+    let mut namespaces: Vec<String> = Vec::new();
+    let mut ns = outermost.rsplit_once('.').map(|(ns, _)| ns.to_string()).unwrap_or_default();
+    while !ns.is_empty() {
+        namespaces.push(ns.clone());
+        ns = ns.rsplit_once('.').map(|(p, _)| p.to_string()).unwrap_or_default();
+    }
+    namespaces.push(String::new());
+    namespaces
+}
+
+/// The namespaces a frame's code is declared in, innermost first and ending with the global
+/// namespace: its class's (a display's scope: its type's), then each containing one. Only
+/// the global namespace where the frame has no module.
+pub(super) fn frame_namespaces(frame: &FrameInfo, modules: &Modules) -> Vec<String> {
+    let Some(module) = frame.module.and_then(|i| modules.get(i)) else { return vec![String::new()] };
+    let meta = &module.metadata;
+    let class = match &frame.scope {
+        Some(scope) => scope.td,
+        None => match meta.method_props(frame.method_token) {
+            Ok(p) => p.class,
+            Err(_) => return vec![String::new()],
+        },
+    };
+    namespace_chain(meta, &enclosing_types(meta, class))
 }
 
 /// A type found for `chain[..next]` (full name `full`), extended through every following

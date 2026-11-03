@@ -18,6 +18,18 @@ use engine::{DebugEvent, Engine, LaunchConfig, Request};
 
 const WAIT: Duration = Duration::from_secs(60);
 
+/// One test at a time in this binary: libtest runs them on parallel threads, and a launch
+/// swaps this *process's* standard streams for its child's while it starts it (`launch.rs`,
+/// `LAUNCHING`). `launches_at_once_each_get_their_own_streams` reads those streams before and
+/// after its own launches, and read them in the middle of another test's swap about one run in
+/// 25 (2026-11-02: after = three pipes, before = `/dev/null` and two pipes) -- the test's race,
+/// not the engine's; the engine's own launches serialize on `LAUNCHING`.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// The files `pid` holds open, as `(fd, target)`.
 fn open_files(pid: u32) -> Vec<(String, String)> {
     let mut out = Vec::new();
@@ -93,6 +105,7 @@ fn transport_pipes(files: &[(String, String)]) -> Vec<&(String, String)> {
 /// three standard streams.
 #[test]
 fn a_debuggee_inherits_no_earlier_sessions_transport_pipes() {
+    let _one = one_at_a_time();
     let dll = built("Basics");
     for _ in 0..3 {
         let (engine, events) = launch(&dll);
@@ -178,6 +191,7 @@ fn launch_at_once(n: usize) -> Vec<Result<Ran, String>> {
 /// gate (`launch.rs`, `StartGate`) 3 of 4 failed in `DebugActiveProcess`, `0x80131C08`.
 #[test]
 fn launches_at_once_all_start() {
+    let _one = one_at_a_time();
     let failures: Vec<String> = launch_at_once(4)
         .into_iter()
         .filter_map(|ran| match ran {
@@ -195,6 +209,7 @@ fn launches_at_once_all_start() {
 /// lost, and this binary's own verdict went into a debuggee's pipe.
 #[test]
 fn launches_at_once_each_get_their_own_streams() {
+    let _one = one_at_a_time();
     let streams_before: Vec<_> = (0..3).map(|fd| std::fs::read_link(format!("/proc/self/fd/{fd}")).ok()).collect();
     let failures: Vec<String> = launch_at_once(4)
         .into_iter()
@@ -214,6 +229,7 @@ fn launches_at_once_each_get_their_own_streams() {
 /// such test left its debuggee running after the test binary had exited.
 #[test]
 fn a_program_does_not_outlive_its_engine() {
+    let _one = one_at_a_time();
     let dll = built("Basics");
     let (engine, events) = launch(&dll);
     let pid = debuggee_of(&dll);

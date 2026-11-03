@@ -25,6 +25,8 @@
 //! forces a `.cctor` with `NewParameterizedObjectNoConstructor`. We allocate nothing, so
 //! nothing is ever finalized, and the trap is unreachable rather than avoided.
 
+use std::collections::HashMap;
+
 use cil::{Budget, ExecError, Interpreter, Value};
 use icordebug::*;
 
@@ -109,28 +111,33 @@ fn find_on_type_def(module: &Module, module_idx: usize, td: u32, name: &str, ins
         if property.name != name {
             continue;
         }
-        let getter = property.getter?;
-        let props = module.metadata.method_props(getter).ok()?;
-        const MD_STATIC: u32 = 0x0010;
-        let is_static = props.attrs & MD_STATIC != 0;
-        // A property that takes arguments is an indexer, and an indexer is M4: it needs
-        // argument binding and overload resolution that do not exist yet. Walking away
-        // leaves the existing `get_Item` refusal in place, which is the message that
-        // scenario's entries are fingerprinted on.
-        if types::method_arg_count(&props.signature)? != usize::from(!is_static) {
-            return None;
-        }
-        // §8 question 2: an instantiation is *required*, never defaulted. A generic type's
-        // getter run under no instantiation reads the wrong field offsets and answers
-        // confidently, which is the one failure mode worse than refusing. The receiver's
-        // own `ICorDebugType` arguments are that instantiation (M3b); a caller that has
-        // none for a generic type still walks away.
-        if module.metadata.generic_param_names(td).unwrap_or_default().len() != inst.len() {
-            return None;
-        }
-        return Some(Found { module_idx, property, getter, is_static, class_inst: inst.to_vec() });
+        return found_from(module, module_idx, td, property, inst);
     }
     None
+}
+
+/// The first property of `td` named as `property` is, as [`find_on_type_def`] answers for it.
+fn found_from(module: &Module, module_idx: usize, td: u32, property: PropertyProps, inst: &[ComPtr<ICorDebugType>]) -> Option<Found> {
+    let getter = property.getter?;
+    let props = module.metadata.method_props(getter).ok()?;
+    const MD_STATIC: u32 = 0x0010;
+    let is_static = props.attrs & MD_STATIC != 0;
+    // A property that takes arguments is an indexer, and an indexer is M4: it needs
+    // argument binding and overload resolution that do not exist yet. Walking away
+    // leaves the existing `get_Item` refusal in place, which is the message that
+    // scenario's entries are fingerprinted on.
+    if types::method_arg_count(&props.signature)? != usize::from(!is_static) {
+        return None;
+    }
+    // §8 question 2: an instantiation is *required*, never defaulted. A generic type's
+    // getter run under no instantiation reads the wrong field offsets and answers
+    // confidently, which is the one failure mode worse than refusing. The receiver's
+    // own `ICorDebugType` arguments are that instantiation (M3b); a caller that has
+    // none for a generic type still walks away.
+    if module.metadata.generic_param_names(td).unwrap_or_default().len() != inst.len() {
+        return None;
+    }
+    Some(Found { module_idx, property, getter, is_static, class_inst: inst.to_vec() })
 }
 
 /// A static property of a class, read by interpreting its getter. `None` when the class
@@ -620,9 +627,16 @@ pub fn listed_on(
     let mut out = Vec::new();
     let inst = types::type_parameters(ty).unwrap_or_default();
     let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
+    // The first property of each name, which is what a lookup by name finds: a second of the
+    // same name (an indexer overload) answers as the first did. Asking `find_on_type_def`
+    // per row instead read every property again for each one -- measured 2026-11-02 under
+    // callgrind, 37% of an evaluation's instructions on an ASP.NET controller stop, from the
+    // child counts of the values it described on the way.
+    let mut first: HashMap<String, PropertyProps> = HashMap::new();
     for pd in module.metadata.enum_properties(td).unwrap_or_default() {
         let Ok(property) = module.metadata.property_props(pd) else { continue };
         let name = property.name.clone();
+        let property = first.entry(name.clone()).or_insert(property).clone();
         if shown_fields.iter().any(|f| *f == name) {
             continue;
         }
@@ -634,7 +648,7 @@ pub fn listed_on(
         if crate::browsable::for_property(module, pd) == Some(crate::browsable::Browsable::Never) {
             continue;
         }
-        let Some(found) = find_on_type_def(module, module_idx, td, &name, &inst) else { continue };
+        let Some(found) = found_from(module, module_idx, td, property, &inst) else { continue };
         if found.is_static != want_static {
             continue;
         }

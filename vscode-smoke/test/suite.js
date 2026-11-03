@@ -1047,6 +1047,59 @@ async function memorySession(check) {
   check("the program holds what was written", /\[memory\] numbers=1,9,3 .*text=hi /.test(outputAfter(from)), outputAfter(from));
 }
 
+/**
+ * A preference set away from its default, through VS Code: `enableWriteMemory: false` in the
+ * launch configuration (CONFIGURATION.md). `initialize` offers `writeMemory` before any
+ * configuration exists, so the launch withdraws it with DAP's `capabilities` event; a
+ * `writeMemory` sent anyway is refused, and reading memory is unchanged. Added 2026-11-02:
+ * the smoke covered the nine settings' defaults only.
+ */
+async function settingsSession(check) {
+  const source = path.join(MEMORY_DIR, "Program.cs");
+  const program = path.join(MEMORY_DIR, "bin", "Debug", "net10.0", "Memory.dll");
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "BREAK: look"))]);
+  const from = ext.traffic.length;
+  check(
+    "startDebugging accepted",
+    await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+      type: "hexdbg",
+      request: "launch",
+      name: "hexdbg smoke: settings",
+      program,
+      cwd: path.dirname(program),
+      justMyCode: true,
+      enableWriteMemory: false,
+    })
+  );
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  const threadId = stop.threadId;
+  const capabilities = ext.traffic.find((t, i) => i >= from && t.dir === "<-" && t.m.type === "event" && t.m.event === "capabilities");
+  check(
+    "the launch withdraws writeMemory with a capabilities event",
+    capabilities && capabilities.m.body && capabilities.m.body.capabilities && capabilities.m.body.capabilities.supportsWriteMemoryRequest === false,
+    capabilities && capabilities.m.body
+  );
+  const frame = (await topFrame(session, threadId))[0];
+  const scopes = await session.customRequest("scopes", { frameId: frame.id });
+  const locals = (await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference })).variables;
+  const numbers = locals.find((v) => v.name === "numbers") || {};
+  const read = await session.customRequest("readMemory", { memoryReference: numbers.memoryReference, count: 12 });
+  check("reading memory is unchanged", Buffer.from(read.data || "", "base64").toString("hex") === "010000000200000003000000", read);
+  let refusal = null;
+  try {
+    await session.customRequest("writeMemory", { memoryReference: numbers.memoryReference, offset: 4, data: Buffer.from([9, 0, 0, 0]).toString("base64") });
+  } catch (e) {
+    refusal = String(e && e.message);
+  }
+  check("a writeMemory sent anyway is refused, and says why", refusal !== null && /enableWriteMemory/.test(refusal), refusal);
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId });
+  await waitForEnd(beforeContinue);
+  check("the program's memory is as it was", /\[memory\] numbers=1,2,3 /.test(outputAfter(from)), outputAfter(from));
+}
+
 // ---- session 9: sources somewhere else (sourceFileMap) ----------------------------------
 
 /**
@@ -1503,7 +1556,7 @@ async function run() {
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession], ["nodebug", noDebugSession], ["locations", locationsSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["settings", settingsSession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession], ["nodebug", noDebugSession], ["locations", locationsSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
     prefix = `${name}: `;
     try {
       await session(check);

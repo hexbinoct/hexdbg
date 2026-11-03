@@ -240,6 +240,12 @@ local `twice` (a `Func<int, int>` holding `v => v * 2`) carries `valueLocationRe
 (an `int`) none, and the `locations` request VS Code sends when the link is clicked answers the
 lambda's line at its body's column, with the source path.
 
+**Session 17, `difftest/corpus/Memory` with `enableWriteMemory: false`** (2026-11-02, a
+preference away from its default; the smoke covered the nine settings' defaults only): the
+launch withdraws `writeMemory` with DAP's `capabilities` event, `readMemory` still reads the
+array's elements, a `writeMemory` sent anyway is refused naming the setting, and the program's
+output shows its memory as it was.
+
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
 stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the

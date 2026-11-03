@@ -66,6 +66,20 @@ pub struct TypeScope {
 
 /// Walk every managed chain of a thread, top of stack first.
 pub fn walk(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<Vec<FrameInfo>> {
+    walk_reusing(thread, modules, &[])
+}
+
+/// [`walk`] again after a func-eval, which neuters every frame but moves none: a frame at the
+/// same depth, in the same method at the same IL offset as in `previous` (the walk before,
+/// physical frames first as `walk` returns them), keeps the name and the location already
+/// worked out, and only its interfaces are fresh. Describing a frame -- its instantiation's
+/// names, its parameter list, the PDB's sequence points -- was ~40% of a re-walk's
+/// instructions (callgrind, 2026-11-02: 46 frames re-walked after each of 50 calls).
+pub fn walk_again(thread: &ComPtr<ICorDebugThread>, modules: &Modules, previous: &[&FrameInfo]) -> Result<Vec<FrameInfo>> {
+    walk_reusing(thread, modules, previous)
+}
+
+fn walk_reusing(thread: &ComPtr<ICorDebugThread>, modules: &Modules, previous: &[&FrameInfo]) -> Result<Vec<FrameInfo>> {
     let chains = com_get!(thread, EnumerateChains => ICorDebugChainEnum)?;
     let chains = enum_next::<ICorDebugChainEnum, ICorDebugChain>(&chains, |e, n, out, got| unsafe { (e.vtbl().Next)(e.as_raw(), n, out, got) })?;
     let mut out = Vec::new();
@@ -81,7 +95,8 @@ pub fn walk(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<Vec<F
             if frame.cast::<ICorDebugILFrame>().is_err() {
                 continue; // internal or native frame
             }
-            out.push(describe(frame, modules));
+            let before = previous.get(out.len()).copied().filter(|p| p.logical.is_none());
+            out.push(describe_reusing(frame, modules, before));
         }
     }
     Ok(out)
@@ -109,6 +124,10 @@ pub fn top(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<Option
 }
 
 fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
+    describe_reusing(frame, modules, None)
+}
+
+fn describe_reusing(frame: ComPtr<ICorDebugFrame>, modules: &Modules, before: Option<&FrameInfo>) -> FrameInfo {
     let il_frame = frame.cast::<ICorDebugILFrame>().ok();
     let function = com_get!(frame, GetFunction => ICorDebugFunction).ok();
     let mut ip = 0u32;
@@ -143,6 +162,17 @@ fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
     };
     info.module = Some(module_idx);
     info.method_token = token;
+    if let Some(b) = before.filter(|b| b.module == Some(module_idx) && b.method_token == token && b.ip == ip && b.mapping == mapping) {
+        info.name = b.name.clone();
+        info.user_code = b.user_code;
+        info.source_path = b.source_path.clone();
+        info.document = b.document;
+        info.line = b.line;
+        info.column = b.column;
+        info.end_line = b.end_line;
+        info.end_column = b.end_column;
+        return info;
+    }
     // The frame's actual type arguments, class ones first, then the method's. A generic
     // method frame is named by its instantiation (`Start<Program.<Main>d__0>`), not by its
     // parameter names.

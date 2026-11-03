@@ -1,4 +1,4 @@
-# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured and Jellyfin measured 2026-11-01)
+# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured and Jellyfin measured 2026-11-01; calls made in the program and the async step on an ASP.NET stand-in, 2026-11-02)
 
 Measured, not recalled. Efficiency and the advertised protocol surface come from
 `difftest/tools/bench_adapters.py` (rerun it; the first launch on a cold machine is slower for
@@ -28,6 +28,14 @@ Two runs, in this order and then the reverse; the second shown (the first agreed
 | `chain.Next.Name`, ms | **0.29** | 0.81 | 3.42 |
 | `text.Length`, ms | **0.35** | refused | 5.50 |
 | `numbers.Length * 2 + 1`, ms | **0.23** | refused | 3.32 |
+
+**Re-measured 2026-11-02** on `5a66898` (after the evaluator's scans were cached; one run, the
+box quiet, .NET 10.0.13, the oracles' pins unchanged), hexdbg / netcoredbg / sharpdbg: first stop
+47 / 105 / 496 ms; `stackTrace` 0.16 / 0.5 / 0.62; `scopes` + Locals 0.63 / 0.94 / 15.5; step
+over 2.23 / 2.13 / 2.29 (level, within noise); 10,000 conditional hits 8.8 / 10.9 / 24.9 s; RSS
+28 / 63 / 230 MB, and 27 / 285 / 376 after the hits; `numbers[2]` 0.20 / 0.34 / 2.35;
+`chain.Next.Name` 0.28 / 0.45 / 2.65; `text.Length` 0.27 / refused / 4.2; `numbers.Length * 2 +
+1` 0.24 / refused / 2.59. No row moved against hexdbg.
 
 **Re-measured 2026-11-01** on `909f2d1` (the same container shape, .NET 10.0.13; the oracles'
 pins unchanged), the second of two runs, which agreed with the first within noise.
@@ -110,6 +118,41 @@ chain about 50 times faster than either oracle, and the least memory. It is **be
 has to run in the program -- an evaluate that makes a call costs it about three times the
 oracles' -- and on async stepping (8.7 ms a step against 4.7-7.5), neither of which the corpus
 showed. One application, one machine, a Debug build: read it as a first real-world data point.
+
+### An evaluate that makes a call, after the 2026-11-02 fix (an ASP.NET stand-in)
+
+Jellyfin's "about three times the oracles" for an evaluate that makes a call turned out to be
+the evaluator's own scans, which grow with the application (EVALUATOR.md, "speed on a real
+application"), not the calls. Jellyfin could not be built on the cloud box that fixed it, so
+`difftest/tools/bench_web.py` stands in: a small ASP.NET controller app with Jellyfin's
+`SystemController` shape, stopped in a request, each expression timed 9 times (`repl`; ms,
+median). linux-x64, .NET 10.0.13, a quiet 4-core box; "before" is the tree just before the fix
+(`451109e`), "after" `5a66898`; the oracles at the pins above.
+
+| | hexdbg before | hexdbg after | netcoredbg | sharpdbg |
+|---|---:|---:|---:|---:|
+| `_appHost.HttpPort` | 23.4 | 9.2 | 4.1 | 4.9 |
+| `_appHost.FriendlyName` | 11.3 | 4.3 | 3.5 | 4.6 |
+| `_appHost.ApplicationVersion.Major` | 5.5 | 3.1 | 5.0 | 5.6 |
+| `Request.Path.Value` | 12.8 | 5.3 | 6.8 | 5.7 |
+| `HttpContext.Request.Headers.Count` | 42.1 | 13.0 | 9.8 | throws `TypeLoadException` |
+| `Request.Headers.Any()` | 105.9 | 16.2 | 18.8 (answers an exception) | 6.6 |
+| `Request.Headers.First().Key` | 117.0 | 18.8 | refused | 11.3 |
+| `Environment.MachineName` | 24.9 | 5.4 | refused | 4.9 |
+
+hexdbg is now level with the oracles to about twice them where a call is made, and ahead where
+it can interpret more of the way. What is left per call is the stack re-walk after it (the
+runtime's unwind) and the replay: an expression that needs n calls is interpreted n+1 times, up
+to each call, where an oracle makes the outermost getter at once. Not re-measured on Jellyfin.
+
+**The async step, found the same day** (`bench_web.py --steps`: eight step-overs through an
+async action with three awaits, every arm landing on the same lines): hexdbg 8.0-9.5 ms a step
+(median), netcoredbg 6.7, sharpdbg 7.6. The difference is one feature, measured by switching it
+off in a throwaway build: **the "returned" rows** (`returns.rs`, VS's "`Square` returned" in
+Locals after a step over) put a breakpoint after every call on the stepped line, and each call
+is one more stop-and-continue of the program -- 5.4-6.5 ms a step without them, level with the
+oracles. The adapter's own CPU is ~1.5 ms a step either way (callgrind). Jellyfin's async step
+(8.6-10.6 ms against 5.2-7.2) is the same shape. Whether to offer a switch is the user's call.
 
 ## Protocol surface (what each advertises in `initialize`)
 

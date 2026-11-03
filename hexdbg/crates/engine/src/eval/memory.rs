@@ -146,6 +146,17 @@ pub struct DebuggeeMemory<'a> {
     /// request has still to make in the program (step 5), and that prerequisite: passed over
     /// while a frame further out can be made without one, taken when none can (`escalate`).
     deferred: Option<(String, Prerequisite)>,
+    /// The objects a call made in the program first handed this run, by the ordinal of that
+    /// call: an object the run had not met before a memo answer gave it. What a stale read
+    /// asks ([`Self::stale_bars`]): an object a call made *inside* a frame produced is made
+    /// afresh when the frame is made whole, where one the run read out of the program is not.
+    from_call: std::collections::HashMap<Ref, usize>,
+    /// Set by a stale read ([`Self::verified`]): the object whose read went stale, and the
+    /// ordinal of the call that first handed it to the run, if one did. While set, a frame is
+    /// offered for escalation only if [`Self::stale_bars`] lets it (decision 2a(ii-b),
+    /// 2026-11-01): the frame that took the collection, made whole, never the advanced
+    /// enumerator.
+    stale: Option<(Ref, Option<usize>)>,
 }
 
 /// A lambda from the expression being evaluated, kept until the interpreted body calls it.
@@ -189,6 +200,8 @@ impl<'a> DebuggeeMemory<'a> {
             settled: false,
             lambda_threw: None,
             deferred: None,
+            from_call: std::collections::HashMap::new(),
+            stale: None,
         }
     }
 
@@ -201,6 +214,7 @@ impl<'a> DebuggeeMemory<'a> {
         self.refused.clear();
         self.settled = false;
         self.deferred = None;
+        self.stale = None;
     }
 
     /// [`Memory::read_field`] before its replay check.
@@ -289,18 +303,25 @@ impl<'a> DebuggeeMemory<'a> {
     /// A value just read from the program, checked against the same read in an earlier round
     /// of this request's replay ([`crate::funceval::checked_read`]). Where it changed from a
     /// value (not from its default), a call made since wrote it, and the code being
-    /// interpreted would go on from the wrong moment: refused, and settled -- a frame
-    /// enclosing the read would be made against the program as that call left it, which is
-    /// the same mistake. `key` says which read it is; a static never refuses.
-    fn verified(&mut self, value: Value, key: u64, is_static: bool, what: impl FnOnce(&mut Self) -> String) -> R<Value> {
+    /// interpreted would go on from the wrong moment: refused. `key` says which read it is,
+    /// `owner` the object read (`None` for a static, which never refuses).
+    ///
+    /// The refusal is not settled outright (decision 2a(ii-b), 2026-11-01): a frame further
+    /// out may be made whole in its place, but only one [`Self::stale_bars`] lets through --
+    /// one that does not take the object read, and inside which a call made in the program
+    /// produced that object, so that made whole it makes a fresh one rather than running
+    /// against the one this evaluation's calls advanced. Where no frame is let through, the
+    /// sentence below is the answer, word for word as before.
+    fn verified(&mut self, value: Value, key: u64, owner: Option<Ref>, what: impl FnOnce(&mut Self) -> String) -> R<Value> {
         if !crate::funceval::replaying() {
             return Ok(value);
         }
         let (print, default) = self.fingerprint(&value);
-        match crate::funceval::checked_read(key, print, default, !is_static) {
+        match crate::funceval::checked_read(key, print, default, owner.is_some()) {
             crate::funceval::ReadCheck::Agrees => Ok(value),
             crate::funceval::ReadCheck::Stale => {
-                self.settled = true;
+                let owner = owner.unwrap_or(Ref::NULL);
+                self.stale = Some((owner, self.from_call.get(&owner).copied()));
                 let what = what(self);
                 let call = crate::funceval::last_made().map(|name| format!(" ('{name}' is the last one made)")).unwrap_or_default();
                 err(format!(
@@ -1074,7 +1095,7 @@ impl Memory for DebuggeeMemory<'_> {
     fn read_field(&mut self, obj: Ref, field: FieldId) -> R<Value> {
         let value = self.read_field_unchecked(obj, field)?;
         let key = u64::from(self.field_at(field)?.token);
-        self.verified(value, key, false, |m| format!("'{}'", m.describe_field(field)))
+        self.verified(value, key, Some(obj), |m| format!("'{}'", m.describe_field(field)))
     }
 
     /// §8 question 1: an evaluation never writes back, ever. A `stfld` reached here is a
@@ -1088,7 +1109,7 @@ impl Memory for DebuggeeMemory<'_> {
         let element = values::array_element_at(&value, index, self.modules)?;
         let read = self.to_stack(&element)?;
         let key = (0xe1 << 56) | u64::from(index.first().copied().unwrap_or(0));
-        self.verified(read, key, false, |_| "an element of an array the program holds".to_string())
+        self.verified(read, key, Some(array), |_| "an element of an array the program holds".to_string())
     }
 
     fn write_element(&mut self, _array: Ref, _index: &[u32], _value: Value) -> R<()> {
@@ -1116,7 +1137,7 @@ impl Memory for DebuggeeMemory<'_> {
     fn read_static(&mut self, ty: TypeId, field: FieldId) -> R<Value> {
         let value = self.read_static_unchecked(ty, field)?;
         let key = (0x5 << 56) | u64::from(self.field_at(field)?.token);
-        self.verified(value, key, true, |m| format!("the static '{}'", m.describe_field(field)))
+        self.verified(value, key, None, |m| format!("the static '{}'", m.describe_field(field)))
     }
 
     /// The IL of a method, and enough of its shape to run it.
@@ -1658,8 +1679,12 @@ impl Memory for DebuggeeMemory<'_> {
             None => name.clone(),
         };
         // A frame that cannot even be planned (a signature that does not read) is passed
-        // over like an ineligible one: the refusal in hand is the better sentence.
-        let plan = self.plan_escalation(shape, method, inst, args, &name).unwrap_or_else(|e| Err(e.0));
+        // over like an ineligible one: the refusal in hand is the better sentence. After a
+        // stale read, a frame the stale read bars is passed over the same way.
+        let plan = match self.stale_bars(args, mark) {
+            Some(why) => Err(why),
+            None => self.plan_escalation(shape, method, inst, args, &name).unwrap_or_else(|e| Err(e.0)),
+        };
         let planned = match plan {
             Ok(planned) => planned,
             Err(why) => {
@@ -1672,7 +1697,9 @@ impl Memory for DebuggeeMemory<'_> {
                     }
                     // The last frame offered, and none was taken: the refusal says why this
                     // one could not be made either, since it is the call nearest what was asked.
-                    if !refusal.contains(NOT_IN_ITS_PLACE) {
+                    // Not after a stale read, whose sentence already says what went wrong and
+                    // is the answer as it was before a frame could be made in its place.
+                    if !refusal.contains(NOT_IN_ITS_PLACE) && self.stale.is_none() {
                         self.settled = true;
                         return err(format!("{refusal}; and '{name}', the call it was reached from, {NOT_IN_ITS_PLACE}: {why}"));
                     }
@@ -2012,7 +2039,7 @@ impl Memory for DebuggeeMemory<'_> {
 
     fn unbox(&mut self, obj: Ref) -> R<Value> {
         let read = self.unbox_unchecked(obj)?;
-        self.verified(read, 0xb0 << 56, false, |_| "a value boxed in the program".to_string())
+        self.verified(read, 0xb0 << 56, Some(obj), |_| "a value boxed in the program".to_string())
     }
 
     fn constructed_value_type(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<TypeId>> {
@@ -2565,6 +2592,45 @@ impl DebuggeeMemory<'_> {
         }
     }
 
+    /// After a stale read, why this frame (entered at `mark`, taking `args`) may not be made
+    /// whole in the read's place; `None` when it may, or when no read went stale.
+    ///
+    /// **Decision 2a(ii-b), 2026-11-01: on a stale read, make the frame that took the
+    /// collection whole in the program** -- `Enumerable.Last(headers)` as one call, which is
+    /// what a debugger that makes calls does. A frame made whole runs *from its start*
+    /// against the program as this evaluation's calls have left it, and those calls were
+    /// made inside it (the enumerator's `MoveNext`s). So it is let through only where the
+    /// state they advanced is not what it will run against:
+    ///
+    /// * **the object whose read went stale was first handed to this run by a call made in
+    ///   the program inside the frame** (the frame was entered at or before that call's
+    ///   ordinal): made whole, the frame makes that call again and gets an enumerator of its
+    ///   own (Kestrel's `GetEnumeratorFast`, a writing `GetEnumerator`). An object the run
+    ///   read out of the program -- the ticker `Countdown.GetEnumerator` returns from a field
+    ///   -- is the one a whole frame would get again, advanced: `Max()` over it would answer
+    ///   what is left, not the collection's maximum (measured, below in `EVALUATOR.md`);
+    /// * **the frame does not take that object** (or a pointer into it): `get_Current` on the
+    ///   advanced enumerator would answer the advanced state.
+    ///
+    /// The frame must also be one escalation can make at all ([`Self::plan_escalation`]): a
+    /// lambda the expression wrote, an iterator the interpretation built, an `out` argument
+    /// all stay refused.
+    fn stale_bars(&self, args: &[Value], mark: u64) -> Option<String> {
+        let (object, from) = self.stale?;
+        let Some(made_at) = from else {
+            return Some("the object whose read went stale was read out of the program rather than made by a call inside this frame, so made whole the frame would run against what this evaluation's calls left in it".into());
+        };
+        if (mark & 0xffff_ffff) as usize > made_at {
+            return Some("the call that made the object whose read went stale was made before this frame was entered, so made whole the frame would run against what this evaluation's calls left in it".into());
+        }
+        let takes = args.iter().any(|a| match a {
+            Value::Obj(r) => *r == object,
+            Value::ByRef(ptr) => ptr_owner(ptr) == Some(object),
+            _ => false,
+        });
+        takes.then(|| "it takes the object whose read went stale, and made whole would answer from the state this evaluation's calls advanced it to".into())
+    }
+
     /// Whether an interpreted frame can be made whole in the program (section 8 question 10,
     /// step 3), and its arguments if so. **Eligible**: its receiver and every argument are
     /// the program's own values -- an object the program holds (or one an earlier call made
@@ -2573,8 +2639,9 @@ impl DebuggeeMemory<'_> {
     /// ineligible, and for the same reasons: an object, a string, a struct copy, a lambda,
     /// a runtime handle or a managed pointer the *interpreter* made exists nowhere in the
     /// program (a struct receiver arrives as such a pointer), and a frame of `Monitor` or
-    /// `Lock` would leave a lock taken alone. Two more for a whole frame: a struct return,
-    /// which `GetResult` cannot hand back as anything a strong handle holds, and a
+    /// `Lock` would leave a lock taken alone. Two more for a whole frame: a struct return
+    /// no answer can be held as ([`Self::struct_return`]: a ref struct, a hardware vector;
+    /// since 2026-11-02 any other struct is held, in the box the runtime makes for it), and a
     /// constructor of a value type (only a class's `newobj` is made).
     fn plan_escalation(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], name: &str) -> R<std::result::Result<Vec<Planned>, String>> {
         let planned = match self.plan_call(method, inst, args, name)? {
@@ -2604,19 +2671,53 @@ impl DebuggeeMemory<'_> {
     }
 
     /// Why a call cannot be made because of what it returns: a struct (not an enum, not a
-    /// primitive in a struct's clothing), which `GetResult` hands back as nothing a strong
-    /// handle holds as the struct -- measured 2026-10-20 on 10.0.13, a QCall returning a
-    /// `RuntimeMethodHandleInternal` (`RuntimeMethodHandle.GetStubIfNeededInternal`) kept
-    /// that way read back a field of native garbage, and the next call made with it took the
-    /// program down. Both a leaf call and an escalated frame ask this.
+    /// primitive in a struct's clothing) that no answer can be held as. Both a leaf call and
+    /// an escalated frame ask this.
+    ///
+    /// **A struct a method with an IL body returns is held (2026-11-02).** The runtime boxes
+    /// a value-type result itself and hands it back behind a strong handle of its own
+    /// (`funceval.cpp` `UnpackFuncEvalResult`: "saving a boxed VC return value", then a strong
+    /// handle on the box; `CordbEval::GetResult` answers that handle, as for an object), so
+    /// `session::kept_answer` keeps it as it keeps an object. The box is the copy: made by the
+    /// runtime for this evaluation alone, reachable from nothing in the program, never
+    /// written; every reference in it is held by it, and so by the handle, and is read again
+    /// after each `Continue` -- the replay reads the box (`to_stack`, as an enum's answer
+    /// already was) into the interpreter's own struct copy each round, so no reference it
+    /// hands the run is one a call made since could have moved. The handle goes when the
+    /// request ends, with the memo's other answers. Still refused:
+    ///
+    /// * a struct **a method with no IL body** returns -- an FCall, a QCall, a P/Invoke:
+    ///   measured 2026-10-20 on 10.0.13, `RuntimeMethodHandle.GetStubIfNeededInternal` (an
+    ///   FCall returning a `RuntimeMethodHandleInternal`) kept that way read back a field of
+    ///   native garbage, and the next call made with it took the program down;
+    /// * a **ref struct** (`[IsByRefLike]`: `Span<T>`, `ReadOnlySpan<T>`, a `ref` field's
+    ///   home), which the runtime cannot box -- a byref inside a heap object is a pointer no
+    ///   GC reports -- and which may point into the frame the call ran on, gone when it
+    ///   returned;
+    /// * a **hardware vector** (`System.Runtime.Intrinsics`, `System.Numerics.Vector*`),
+    ///   returned in vector registers: how a func-eval copies one out is not measured here;
+    /// * a struct that **holds nothing but unmanaged pointers** -- the runtime's own handles,
+    ///   `TypeHandle` (`void* m_asTAddr`): an address into the runtime, which the
+    ///   interpreter neither reads through (the `MethodTable*` wall) nor can hand to the
+    ///   FCalls that take one (`String.FastAllocateString(MethodTable*, int)` is refused by
+    ///   name). Measured 2026-11-02: without this, `TypeHandle.TypeHandleOf<string>()` inside
+    ///   `String.FastAllocateString(int)` was made whole, bought nothing, and under
+    ///   `onRequest` a listing's `ValueTuple` row offered it (`<not evaluated: this needs a
+    ///   call to '..TypeHandleOf' ..>`) where it had shown `{System.ValueTuple<int, string>}`
+    ///   (5 rows in difftest's `generics` and `nodeviews`).
     fn struct_return(&mut self, method: MethodId, inst: &Instantiation, name: &str) -> R<Option<String>> {
         let (module_idx, token) = unpack(method);
         let modules = self.modules;
         let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
         let props = module.metadata.method_props(token)?;
         let Some((ret, _)) = types::method_sig_shapes(&module.metadata, &props.signature) else { return Ok(None) };
+        // The struct's class, where it can be named: what says whether it is a ref struct.
+        let mut class = None;
         let value_type = match ret.et {
-            ELEMENT_TYPE_VALUETYPE => true,
+            ELEMENT_TYPE_VALUETYPE => {
+                class = ret.token.and_then(|t| super::instantiate::class_of_token(module, t, modules).ok()).map(|(_, c)| c);
+                true
+            }
             ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
                 let ids = if ret.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
                 match ret.index.and_then(|n| ids.get(n as usize)) {
@@ -2624,17 +2725,46 @@ impl DebuggeeMemory<'_> {
                         let ty = self.type_at(*id)?;
                         let mut et = 0u32;
                         com_call!(ty, GetType, &mut et)?;
-                        et == ELEMENT_TYPE_VALUETYPE
+                        class = com_get!(ty, GetClass => ICorDebugClass).ok();
+                        // `T` = `int` as this engine spells it (`System.Int32`, a value type
+                        // `GetParameterizedType` was given -- `types::primitive_element_type`)
+                        // is the primitive: `Enumerable.Last<int>` returns an `int`, which a
+                        // func-eval's answer holds as one (2026-11-02, the first whole frame
+                        // returning a `T` a stale read made).
+                        et == ELEMENT_TYPE_VALUETYPE && self.primitive_of_type(&ty).is_none()
                     }
                     None => true,
                 }
             }
             _ => false,
         };
-        if value_type && self.primitive_parameter(module, ret, inst)?.is_none() {
+        if !value_type || self.primitive_parameter(module, ret, inst)?.is_some() {
+            return Ok(None);
+        }
+        if props.rva == 0 {
             return Ok(Some(format!("'{name}' returns a struct, which a func-eval's answer cannot be held as")));
         }
-        Ok(None)
+        let Some((owner, td)) = class.as_ref().and_then(|c| modules.for_class(c).ok()) else {
+            return Ok(Some(format!("'{name}' returns a struct whose type could not be read, which a func-eval's answer is not held as")));
+        };
+        let type_name = owner.metadata.type_def_full_name(td).unwrap_or_default();
+        let by_ref_like = owner.metadata.custom_attribute(td, "System.Runtime.CompilerServices.IsByRefLikeAttribute").is_some();
+        let vector = type_name.starts_with("System.Runtime.Intrinsics.") || matches!(type_name.as_str(), "System.Numerics.Vector`1" | "System.Numerics.Vector2" | "System.Numerics.Vector3" | "System.Numerics.Vector4");
+        let addresses = only_unmanaged_pointers(owner, td);
+        if !by_ref_like && !vector && !addresses {
+            return Ok(None);
+        }
+        // The type as C# spells it at this call (`System.ReadOnlySpan<int>`).
+        let (class_args, method_args) = self.instantiation_types(inst)?;
+        let named = |ts: &[ComPtr<ICorDebugType>]| ts.iter().map(|t| types::type_name(t, modules).unwrap_or_else(|_| "?".into())).collect::<Vec<_>>();
+        let shown = types::method_return_type_name(&module.metadata, &props.signature, &named(&class_args), &named(&method_args));
+        Ok(Some(if by_ref_like {
+            format!("'{name}' returns '{shown}', a ref struct, which cannot outlive the call: it may point into the frame the call ran on, and the runtime cannot box one to hand it back")
+        } else if addresses {
+            format!("'{name}' returns '{shown}', which holds nothing but unmanaged pointers into the runtime, and the evaluation can neither read through one nor hand one on")
+        } else {
+            format!("'{name}' returns '{shown}', a hardware vector, and how a func-eval copies one out of the vector registers is not measured")
+        }))
     }
 
     /// Whether `args` are the arguments an escalated frame was made with: the same
@@ -2869,6 +2999,14 @@ impl DebuggeeMemory<'_> {
         Ok(types::is_primitive(et).then_some(et).filter(|et| *et != ELEMENT_TYPE_STRING && *et != ELEMENT_TYPE_OBJECT))
     }
 
+    /// The primitive a value type is, by its class's name (`System.Int32`): what a type this
+    /// engine built for `int` is typed as (`types::primitive_element_type`).
+    fn primitive_of_type(&self, ty: &ComPtr<ICorDebugType>) -> Option<u32> {
+        let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+        let (module, td) = self.modules.for_class(&class).ok()?;
+        types::primitive_element_type(&module.metadata.type_def_full_name(td).ok()?)
+    }
+
     fn enum_underlying_of_type(&self, ty: &ComPtr<ICorDebugType>) -> Option<u32> {
         let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
         self.enum_underlying(&class)
@@ -2944,6 +3082,23 @@ impl DebuggeeMemory<'_> {
 
     /// A memo entry, as the interpreted caller sees it.
     fn answered(&mut self, answer: crate::funceval::Answer, refusal: &str, method: MethodId) -> R<Made> {
+        // An object this answer hands the run for the first time is the call's own (an
+        // enumerator `GetEnumeratorFast` made): kept with the call's ordinal, for a stale read
+        // to ask (`stale_bars`). One the run had already met keeps no such mark.
+        let known = self.handles.len();
+        let made = self.answered_value(answer, refusal, method)?;
+        if let Made::Returned(Some(Value::Obj(r))) = &made {
+            if !r.is_null() && r.0 as usize > known {
+                if let Some(ordinal) = crate::funceval::last_ordinal() {
+                    self.from_call.entry(*r).or_insert(ordinal);
+                }
+            }
+        }
+        Ok(made)
+    }
+
+    /// [`Self::answered`] before it notes which call an object came from.
+    fn answered_value(&mut self, answer: crate::funceval::Answer, refusal: &str, method: MethodId) -> R<Made> {
         use crate::funceval::Answer;
         Ok(match answer {
             Answer::Void => Made::Returned(None),
@@ -4347,6 +4502,33 @@ fn stack_primitive(et: u32, bytes: &[u8]) -> Option<Value> {
         ELEMENT_TYPE_R8 => Value::F(f64::from_le_bytes(bytes.get(..8)?.try_into().ok()?)),
         _ => return None,
     })
+}
+
+/// Whether a struct's instance fields are all unmanaged pointers (`void*`, `MethodTable*`, a
+/// function pointer), at least one: the runtime's own handles (`TypeHandle`), an address and
+/// nothing else ([`DebuggeeMemory::struct_return`]).
+fn only_unmanaged_pointers(module: &Module, td: u32) -> bool {
+    let Ok(fields) = module.metadata.enum_fields(td) else { return false };
+    let mut any = false;
+    for fd in fields {
+        let Ok(f) = module.metadata.field_props(fd) else { return false };
+        if f.attrs & fdStatic != 0 {
+            continue;
+        }
+        // A field signature: `FIELD` (0x06), custom modifiers, then the type (II.23.2.4).
+        let mut pos = 1;
+        while matches!(f.signature.get(pos).map(|b| u32::from(*b)), Some(ELEMENT_TYPE_CMOD_REQD | ELEMENT_TYPE_CMOD_OPT)) {
+            pos += 1;
+            if types::compressed_at(&f.signature, &mut pos).is_none() {
+                return false;
+            }
+        }
+        if !matches!(f.signature.get(pos).map(|b| u32::from(*b)), Some(ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR)) {
+            return false;
+        }
+        any = true;
+    }
+    any
 }
 
 /// A struct the program holds in place (step 5): a live value-type value's home -- its

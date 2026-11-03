@@ -13,6 +13,21 @@ pub struct Metadata {
     pub import: ComPtr<IMetaDataImport>,
     pub import2: Option<ComPtr<IMetaDataImport2>>,
     typedef_names: RefCell<HashMap<u32, String>>,
+    /// What [`Metadata::method_props`], [`Metadata::property_props`],
+    /// [`Metadata::member_ref_props`] and [`Metadata::type_ref_full_name`] answered, by token:
+    /// an evaluation asks the same few thousand rows over and over (the virtual-dispatch walk
+    /// alone asked `method_props` 14,652 times for one ASP.NET controller stop's evaluations,
+    /// callgrind 2026-11-02), and each answer is a COM call and a UTF-16 conversion. Off for a
+    /// dynamic module, whose rows can still change ([`Metadata::uncached`]).
+    rows: Option<RefCell<Rows>>,
+}
+
+#[derive(Default)]
+struct Rows {
+    methods: HashMap<u32, MethodProps>,
+    properties: HashMap<u32, PropertyProps>,
+    member_refs: HashMap<u32, MemberRefProps>,
+    type_refs: HashMap<u32, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -64,7 +79,23 @@ pub struct FieldProps {
 impl Metadata {
     pub fn new(import: ComPtr<IMetaDataImport>) -> Self {
         let import2 = import.cast::<IMetaDataImport2>().ok();
-        Self { import, import2, typedef_names: RefCell::new(HashMap::new()) }
+        Self { import, import2, typedef_names: RefCell::new(HashMap::new()), rows: Some(RefCell::new(Rows::default())) }
+    }
+
+    /// No row cache: for a dynamic module, which can still gain and change rows.
+    pub fn uncached(mut self) -> Self {
+        self.rows = None;
+        self
+    }
+
+    fn cached<T: Clone>(&self, pick: impl Fn(&mut Rows) -> &mut HashMap<u32, T>, token: u32, read: impl FnOnce() -> Result<T>) -> Result<T> {
+        let Some(rows) = &self.rows else { return read() };
+        if let Some(hit) = pick(&mut rows.borrow_mut()).get(&token) {
+            return Ok(hit.clone());
+        }
+        let value = read()?;
+        pick(&mut rows.borrow_mut()).insert(token, value.clone());
+        Ok(value)
     }
 
     pub fn type_def_props(&self, td: u32) -> Result<TypeDefProps> {
@@ -106,6 +137,10 @@ impl Metadata {
 
     /// A TypeRef's name, with nesting resolved through its resolution scope.
     pub fn type_ref_full_name(&self, tr: u32) -> Result<String> {
+        self.cached(|r| &mut r.type_refs, tr, || self.read_type_ref_full_name(tr))
+    }
+
+    fn read_type_ref_full_name(&self, tr: u32) -> Result<String> {
         let mut scope = 0u32;
         let name = unsafe {
             icordebug::wide::read_wide(|cap, needed, buf| {
@@ -120,6 +155,10 @@ impl Metadata {
     }
 
     pub fn method_props(&self, md: u32) -> Result<MethodProps> {
+        self.cached(|r| &mut r.methods, md, || self.read_method_props(md))
+    }
+
+    fn read_method_props(&self, md: u32) -> Result<MethodProps> {
         let mut class = 0u32;
         let mut attrs = 0u32;
         let mut sig: *const u8 = std::ptr::null();
@@ -199,6 +238,10 @@ impl Metadata {
     /// `Ns.IFace.get_X`, and an assembly from another language need not follow the
     /// convention at all.
     pub fn property_props(&self, pd: u32) -> Result<PropertyProps> {
+        self.cached(|r| &mut r.properties, pd, || self.read_property_props(pd))
+    }
+
+    fn read_property_props(&self, pd: u32) -> Result<PropertyProps> {
         let mut class = 0u32;
         let mut flags = 0u32;
         let mut sig: *const u8 = std::ptr::null();
@@ -276,6 +319,10 @@ impl Metadata {
     /// A MemberRef's parent token, name and signature: what a `call` to another module's
     /// method resolves through.
     pub fn member_ref_props(&self, mr: u32) -> Result<MemberRefProps> {
+        self.cached(|r| &mut r.member_refs, mr, || self.read_member_ref_props(mr))
+    }
+
+    fn read_member_ref_props(&self, mr: u32) -> Result<MemberRefProps> {
         let mut parent = 0u32;
         let mut sig: *const u8 = std::ptr::null();
         let mut sig_len = 0u32;
@@ -383,6 +430,30 @@ impl Metadata {
             out.push((seq, name));
         }
         Ok(out)
+    }
+
+    /// Whether parameter `sequence` (1-based) of `md` is C#'s `params`: `[ParamArray]` on an
+    /// array, or C# 13's `[ParamCollection]` on a span or collection.
+    pub fn is_params(&self, md: u32, sequence: u32) -> bool {
+        let Ok(params) = self.enum_params(md) else { return false };
+        params.into_iter().any(|pd| {
+            let mut method = 0u32;
+            let mut seq = 0u32;
+            let mut attrs = 0u32;
+            let mut cplus = 0u32;
+            let mut value: *const c_void = std::ptr::null();
+            let mut value_len = 0u32;
+            let mut needed = 0u32;
+            let read = unsafe {
+                (self.import.vtbl().GetParamProps)(
+                    self.import.as_raw(), pd, &mut method, &mut seq, std::ptr::null_mut(), 0, &mut needed, &mut attrs, &mut cplus, &mut value, &mut value_len,
+                )
+            };
+            read >= 0
+                && seq == sequence
+                && (self.custom_attribute(pd, "System.ParamArrayAttribute").is_some()
+                    || self.custom_attribute(pd, "System.Runtime.CompilerServices.ParamCollectionAttribute").is_some())
+        })
     }
 
     /// Names of the generic parameters of a type or method, in declaration order.

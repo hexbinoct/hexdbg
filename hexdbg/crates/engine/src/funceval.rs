@@ -168,6 +168,25 @@ pub(crate) fn watch_all<T>(f: impl FnOnce() -> T) -> (T, Vec<Pending>, Vec<Strin
     (out, noted.inits, noted.calls)
 }
 
+/// Run `f` over an operand C# does **not evaluate** -- the right of a `&&` or `||` that
+/// short-circuits, the branch of a `?:` not taken, the right of a `??` whose left has a value
+/// (2026-11-02) -- which the fold still reads, for its type alone. No call is made, recorded
+/// or offered inside it ([`replaying`] answers false, so a call the interpretation cannot
+/// make is refused as under `never`), and what it notes (an initializer, a call) is
+/// dropped: it is nobody's request. Until then such an operand was evaluated like any other,
+/// and a call it needed was made: `ledger.Reads > 100 && ledger.Best().Value > 0` ran `Best`
+/// in the program, which C# never would.
+pub(crate) fn not_evaluated<T>(f: impl FnOnce() -> T) -> T {
+    let calls = CALLS.with(|c| c.replace(0));
+    WATCHES.with(|w| w.borrow_mut().push(Notes::default()));
+    let out = f();
+    WATCHES.with(|w| {
+        w.borrow_mut().pop();
+    });
+    CALLS.with(|c| c.set(calls));
+    out
+}
+
 /// Whether anything is listening; a read that would have to do work to know whether it
 /// has something to note asks first.
 pub(crate) fn watching() -> bool {
@@ -931,6 +950,12 @@ pub(crate) fn take_frame() -> Option<Answer> {
     })
 }
 
+/// The ordinal of the call this run took last -- the one a memo answer just given was made
+/// at ([`next_call`], [`take_frame`] advance it before the answer is handed over).
+pub(crate) fn last_ordinal() -> Option<usize> {
+    REPLAY.with(|r| r.borrow().as_ref().and_then(|replay| replay.next.checked_sub(1)))
+}
+
 /// The objects this request's escalated `newobj`s made in the program: fresh, so nothing the
 /// program holds reaches them, and a store into one is not a write to the program.
 pub(crate) fn made_objects() -> Vec<ComPtr<ICorDebugHandleValue>> {
@@ -1033,7 +1058,9 @@ pub(crate) enum ReadCheck {
 ///   since filled. Harmless, and the code now takes another path: nothing after is compared,
 ///   and the reads from here on are remembered afresh;
 /// * the same read answering something else, where it first answered a value: **stale** --
-///   the caller refuses (`Ticker._current` 3, then 2; Kestrel's `Current`);
+///   the caller refuses (`Ticker._current` 3, then 2; Kestrel's `Current`), and a frame
+///   further out that took the collection may be made whole in its place
+///   (`DebuggeeMemory::stale_bars`, decision 2a(ii-b), 2026-11-02);
 /// * a different read: the round took another path (a static a call cached, a type
 ///   initializer run between rounds), and nothing after is compared either.
 ///

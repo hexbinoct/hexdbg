@@ -49,6 +49,12 @@ pub struct Module {
     /// Each method's exception clauses and the code size its header gave, read once: a
     /// session enters the same CoreLib methods over and over.
     clauses: RefCell<HashMap<u32, (u32, Rc<Vec<ExceptionRegion>>)>>,
+    /// Every `[Extension]` method the module declares, by name, as (class, method): read once,
+    /// because the binder looks for one on every call with a receiver its type does not
+    /// answer, and asking each type of each module for the attribute was 46% of an
+    /// evaluation's instructions on an ASP.NET controller stop (callgrind, 2026-11-02). Not
+    /// kept for a dynamic module, which can gain types after it loads.
+    extensions: OnceCell<HashMap<String, Vec<(u32, u32)>>>,
 }
 
 impl Module {
@@ -64,7 +70,7 @@ impl Module {
         let _ = com_call!(raw, IsDynamic, &mut dynamic);
         let _ = com_call!(raw, IsInMemory, &mut in_memory);
         let import = com_get!(raw, GetMetaDataInterface => IMetaDataImport, &IMetaDataImport::IID)?;
-        let metadata = Metadata::new(import);
+        let metadata = if dynamic != 0 { Metadata::new(import).uncached() } else { Metadata::new(import) };
         let found = match symbols {
             Some(p) => Some(p),
             None if dynamic == 0 && in_memory == 0 && Path::new(&path).is_file() => match ppdb::find_for_assembly(Path::new(&path)) {
@@ -101,6 +107,7 @@ impl Module {
             loaded: true,
             image: OnceCell::new(),
             clauses: RefCell::new(HashMap::new()),
+            extensions: OnceCell::new(),
         })
     }
 
@@ -154,6 +161,32 @@ impl Module {
     /// Whether this module counts as the user's code: it has symbols we can read, found
     /// beside it. Symbols a server supplied (the framework's, a package's) give a module
     /// lines and sources and leave it someone else's code, so just-my-code still skips it.
+    /// The `[Extension]` methods named `name` the module declares, as (class, method), in
+    /// metadata order: classes marked `[Extension]`, methods marked too.
+    pub fn extension_methods(&self, name: &str) -> Vec<(u32, u32)> {
+        if self.dynamic {
+            return self.scan_extensions().remove(name).unwrap_or_default();
+        }
+        self.extensions.get_or_init(|| self.scan_extensions()).get(name).cloned().unwrap_or_default()
+    }
+
+    fn scan_extensions(&self) -> HashMap<String, Vec<(u32, u32)>> {
+        const EXTENSION_ATTRIBUTE: &str = "System.Runtime.CompilerServices.ExtensionAttribute";
+        let mut out: HashMap<String, Vec<(u32, u32)>> = HashMap::new();
+        for td in self.metadata.enum_type_defs().unwrap_or_default() {
+            if self.metadata.custom_attribute(td, EXTENSION_ATTRIBUTE).is_none() {
+                continue;
+            }
+            for md in self.metadata.enum_methods(td).unwrap_or_default() {
+                let Ok(props) = self.metadata.method_props(md) else { continue };
+                if self.metadata.custom_attribute(md, EXTENSION_ATTRIBUTE).is_some() {
+                    out.entry(props.name).or_default().push((td, md));
+                }
+            }
+        }
+        out
+    }
+
     pub fn is_user_code(&self) -> bool {
         self.pdb.is_some() && !self.symbols_found_elsewhere
     }
@@ -333,6 +366,12 @@ pub struct Modules {
     /// Every document already announced, by [`document_key`], so a document two modules
     /// share is one source.
     announced: HashSet<String>,
+    /// [`Modules::find_type`]'s answers by name, emptied whenever a module is added or
+    /// removed. A lookup asks every module's metadata in turn, and an evaluation in an
+    /// application with a few hundred modules asked about a thousand times: measured
+    /// 2026-11-02 under callgrind on an ASP.NET controller stop, 37% of an evaluation's
+    /// instructions were these scans.
+    found_types: std::sync::Mutex<HashMap<String, Option<(usize, u32)>>>,
 }
 
 /// One document, one key: separators folded, and case too on Windows, as
@@ -368,7 +407,12 @@ impl Modules {
             }
         }
         self.list.push(module);
+        self.forget_found_types();
         idx
+    }
+
+    fn forget_found_types(&self) {
+        self.found_types.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clear();
     }
 
     /// Mark a module unloaded; its index, its entry and its source references stay.
@@ -378,6 +422,7 @@ impl Modules {
         com_call!(raw, GetBaseAddress, &mut base).ok()?;
         let idx = self.by_base.remove(&base)?;
         self.list[idx].loaded = false;
+        self.forget_found_types();
         Some(idx)
     }
 
@@ -525,13 +570,24 @@ impl Modules {
     /// The user's own modules are searched first, so a type the debuggee redefines wins
     /// over a framework type of the same name.
     pub fn find_type(&self, full_name: &str) -> Option<(usize, &Module, u32)> {
+        if let Some(known) = self.found_types.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(full_name) {
+            return known.map(|(i, td)| (i, &self.list[i], td));
+        }
+        let found = self.scan_for_type(full_name);
+        self.found_types.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(full_name.to_string(), found);
+        found.map(|(i, td)| (i, &self.list[i], td))
+    }
+
+    /// [`Modules::find_type`] uncached: the first user module that defines the type, else
+    /// the first module that does.
+    fn scan_for_type(&self, full_name: &str) -> Option<(usize, u32)> {
         let mut fallback = None;
         for (i, m) in self.list.iter().enumerate() {
             if let Some(td) = find_type_def_nested(&m.metadata, full_name) {
                 if m.is_user_code() {
-                    return Some((i, m, td));
+                    return Some((i, td));
                 }
-                fallback.get_or_insert((i, m, td));
+                fallback.get_or_insert((i, td));
             }
         }
         fallback

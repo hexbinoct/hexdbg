@@ -2217,7 +2217,9 @@ netcoredbg#239.
    arrives as a managed pointer into the interpreter's frames; a lambda the expression wrote;
    a runtime handle; a managed pointer. A method of `Monitor` or `Lock` (a lock taken alone);
    a method that returns a byref, or a struct (`GetResult` hands back nothing a strong handle
-   holds); `String.FastAllocateString` (an empty string for the interpreted body to fill,
+   holds -- since 2026-11-02 only a ref struct, a hardware vector, or a struct a method with
+   no IL body returns: the entry "a struct a call made in the program returns" below);
+   `String.FastAllocateString` (an empty string for the interpreted body to fill,
    which the interpreter cannot write into: refused at the leaf so that the call that fills
    it is made instead -- `$exception.StackTrace` measured it). Not taken, though eligible:
    when this round already has a call waiting (one call a round, as at the leaf), when a
@@ -3182,17 +3184,45 @@ netcoredbg#239.
    was "ambiguous" with it after (1) and (2)). A non-public class or method in another
    assembly is now not a candidate unless that assembly names the frame's in an
    `[InternalsVisibleTo]` (read with `custom_attributes`, which enumerates an attribute
-   applied more than once). **Not done, and C#'s rule: only extensions whose namespace is
-   imported** (`using`, the enclosing namespaces, global usings) are candidates. The PDB's
-   import scopes are already read for type names; applying them here would make a file that
-   does not import `System.Linq` lose LINQ in the debugger, as it does in C#. That is a
-   change in what users can type, and is the user's to decide; it was not needed for any
-   answer found. **Decided by the user 2026-11-01: yes, as C# does** (not built yet; NEXT.md's
-   handoff block). Roslyn's expression evaluator, which Visual Studio and vsdbg use for C#,
-   does the same: `CompilationContext.cs` (dotnet/roslyn, `src/ExpressionEvaluator/CSharp`,
-   MIT, read 2026-11-01) walks the frame's namespace chain and adds each scope's `using`s from
-   the method's PDB import records (`WithUsingNamespacesAndTypesBinder`), and with no import
-   records it binds against the containing namespaces alone.
+   applied more than once). **C#'s rule, only extensions whose namespace is in scope, was
+   decided by the user 2026-11-01 ("yes, as C# does") and built 2026-11-02 (linux-x64;
+   `binder.rs` `extension_scopes`, `ExtensionGroups`, `resolve_in_sets`; `eval/mod.rs`
+   `frame_namespaces`).** A candidate's class must be in the frame's namespace or one
+   enclosing it, in a namespace a `using` or `global using` in force at the frame imports, or
+   be a type a `using static` names; an alias (`using L = System.Linq;`) brings in none. And
+   the candidates are **searched one set at a time** (§12.8.10.3), the first set in which a
+   method applies answering: the frame's namespace, then its declaration's `using`s, then
+   each enclosing namespace and the `using`s at that level, out to the global namespace,
+   then any import scope left over. That is the order Roslyn's expression evaluator, which
+   Visual Studio and vsdbg use for C#, builds (`CompilationContext.CreateBinderChain`,
+   dotnet/roslyn, MIT, read 2026-11-01 and -02): it pushes the frame's namespace chain, then
+   pops it outermost first, pairing the *last* import group with the global namespace and
+   the first with the innermost, so innermost-first the n-th PDB import scope belongs to the
+   n-th namespace level; with no import records it binds against the containing namespaces
+   alone, and so does this (and a `[DebuggerDisplay]` fragment's type scope, which has no
+   `using` in force). **Measured on what Roslyn emits** (2026-11-02, the built PDBs): a
+   file-scoped `namespace Extensions;` gets three import scopes -- the namespace's (empty),
+   the file's with the project's global usings *merged into it* (`System.Linq` beside the
+   file's own `System.Collections`), and an empty root; `namespace ExtensionScopes.Inner;`
+   gets four, one a namespace level plus the root. So the pairing holds on every corpus file,
+   and a global using is searched with the file's, as C# says. *What it changes:* a file
+   without `using System.Linq` has no LINQ in the debugger (CS1061, as the compiler says);
+   and an extension in the frame's own namespace **hides** an imported one rather than being
+   compared with it. **That overturned a line of this entry's own test:** `corpus/Extensions`'s
+   `Untyped.Any(IEnumerable)` is in the frame's namespace, so the compiler binds
+   `numbers.Any()` in `Main` to *it*, not to LINQ's `Any<T>` (the built IL: `call
+   Extensions.Untyped::Any`) -- `extension_calls.rs` said the opposite, and both answer `true`,
+   which is why nothing caught it. Cause (2) above is still right within one set (LINQ's
+   `Any<T>` beside a non-generic `Any` imported from elsewhere); the corpus did not show it.
+   Where every set refuses, the refusal is the one resolution over all of them gives, in the
+   words it always had. *Not covered:* a `using` inside a namespace *declaration* nested in
+   another (no corpus file has one; the pairing above covers it as Roslyn does), and an
+   extern alias's namespace (`AssemblyNamespace`) is taken as the namespace in any assembly.
+   *Tests:* `corpus/ExtensionScopes` (implicit usings off) and `tests/extension_scopes.rs`:
+   `numbers.Sum()` is the namespace's own `Local.Sum` (-1) beside LINQ's identical signature,
+   in `Main` and in a nested namespace's file; `Max` through the file's `using`; `Shout`
+   through `using static`; `Twice` through a `global using`; `Whisper`, public and loaded but
+   never imported, refused; `Max`, `Where` refused in the file without `using System.Linq`.
 
    (4) **The stale read, a wrong answer.** With (1)-(3), `Request.Headers.Last().Key`
    answered **`null`** (the program's answer `"User-Agent"`) and
@@ -3217,7 +3247,7 @@ netcoredbg#239.
    and settled** ("... was changed by a call this evaluation made in the program after the
    code read it ('X' is the last one made): ... refused rather than answered from the wrong
    moment" -- no outer frame is offered, it would be made against the program in the same
-   state); a different answer where the first was the type's **default** is a cache a made
+   state; since 2026-11-02 one is, where it would not be: below, "Built 2026-11-02"); a different answer where the first was the type's **default** is a cache a made
    call filled (`m_signature ??= ..`, an `AppContext` switch), harmless, and the reads from
    there are remembered afresh. A static never refuses: statics are where caches live, and a
    static read is kept only to notice a changed path. An object is fingerprinted by what a
@@ -3256,11 +3286,317 @@ netcoredbg#239.
    debugger that makes calls works: on a stale read, make the frame that took the
    *collection* whole in the program (`Enumerable.Last(headers)`). That answers `Last()`;
    a lambda the expression wrote still cannot be passed in. **Decided by the user
-   2026-11-01: this one** (not built yet; NEXT.md's handoff block). *Tests:* `corpus/Extensions`
+   2026-11-01: this one. Built 2026-11-02 (linux-x64)** (`eval/memory.rs` `stale_bars`,
+   `verified`, `answered`; `funceval::last_ordinal`). A stale read no longer settles: it
+   names the object read and, if one did, the call made in the program that first handed
+   that object to the run (`from_call`, noted where a memo answer interns an object the run
+   had not met). The refusal then travels out as any other, and a frame is let through to
+   be made whole only if **the object was made by a call inside it** (the frame was entered
+   at or before that call's ordinal, so made whole it makes the call again and gets an
+   enumerator of its own) and **it does not take the object** (or a pointer into it). The
+   frame must also pass escalation's own rule, so a lambda the expression wrote, an
+   iterator the interpretation built and an `out` argument (`TryGetLast`'s `found`) are
+   passed over as before; where nothing is let through, the stale sentence is the answer
+   word for word (no "the call it was reached from" clause). The mode, the budget and the
+   offer are escalation's: made under `always` and by a `repl` request under `onRequest`,
+   never under `never`, and a watch under `onRequest` makes nothing, so it never reaches a
+   stale read (it offers the writing `GetEnumerator`). **Why "no outer frame is offered"
+   was right for `countdown`:** its one ticker is what `Countdown.GetEnumerator` reads out
+   of a field, so `Last(countdown)` made whole gets the same ticker, already advanced by the
+   `MoveNext`s this evaluation made -- "made against the program in the same state". *The
+   rule as first framed* (any outer frame whose arguments are program values and do not
+   include the advanced enumerator) **measured wrong:** `countdown.Last()` answered `1`, but
+   only because the last element is the last one left; `countdown.Max()` answered `1` and
+   `Sum()` `1` where the program's answers are `3` and `6`. So `countdown` stays refused,
+   and the corpus has `Rounds`, a collection that follows the `IEnumerable` contract (a new
+   ticker per enumeration) and whose `GetEnumerator` writes (an enumeration count), so it
+   is made in the program as Kestrel's `GetEnumeratorFast` is: `rounds.Last()` `1`,
+   `Max()` `3`, `Sum()` `6`, under `onRequest` (repl) and `always`. *Found on the way:*
+   `Enumerable.Last<int>` made whole was refused as "returns a struct" -- `T` = `int` as
+   this engine builds it is `System.Int32` typed `VALUETYPE` (the case
+   `types::primitive_element_type` documents), so `struct_return` now takes a primitive's
+   class as the primitive. *The cost:* this is not one call, as in Visual Studio. Before
+   the read goes stale the evaluation has made `GetEnumerator` and every `MoveNext` up to
+   it, and the frame made whole enumerates again: `rounds.Enumerations` is `2` after one
+   `rounds.Last()` (one abandoned enumerator two `MoveNext`s in, and the one `Last` made),
+   where one real call leaves `1`. *Not covered:* a call made in the program that hands
+   back an object the program goes on holding -- a `GetEnumerator` that returns an
+   enumerator it keeps, a getter that caches what it made (`_x ??= new ..`) -- which a later
+   made call then advances: "first handed to this run by a call" cannot tell a fresh object
+   from one the program keeps, and the frame made whole would get it again, advanced, as
+   `countdown`'s would (no corpus case; a C# iterator that returns itself is refused, since
+   the frame takes it).
+   Kestrel's `Headers.Last().Key` (`"User-Agent"`) is the case this was built for and was
+   **not run** here (no Jellyfin on the cloud box): its enumerator is a box
+   `GetEnumeratorFast` makes in the program, which is the shape `Rounds` reproduces. *Tests:* `corpus/Extensions`
    (new, the engine's only) and `tests/extension_calls.rs`: LINQ over a dictionary, an
    accessible non-generic `Any` beside LINQ's, System.Reflection.Metadata loaded, and
    `Countdown`, a program-held enumerator that writes to itself (`Last()` would answer 0
-   where the program's answer is 1; refused now, `First()` 3).
+   where the program's answer is 1; refused now, `First()` 3; `Max()` and `Sum()` refused
+   too, the rows that caught the rule as first framed), and `Rounds` (2026-11-02: the frame
+   made whole, the enumeration count, a second evaluation answering the same, `Where` with
+   a lambda still refused, nothing made by an `onRequest` watch or under `never`).
+
+   **Built 2026-11-02 (linux-x64): speed on a real application -- the evaluator's own scans,
+   not the calls** (`module.rs` `Modules::find_type`, `Module::extension_methods`;
+   `metadata.rs` the row cache; `eval/getter.rs` `listed_on`; `eval/mod.rs` `primitive_of`;
+   `binder.rs` `argument_of_value`; the trace's timestamps, `session.rs` `trace`). Jellyfin
+   measured an evaluate that makes a call in the program at ~3x the oracles (116-133 ms
+   against 35-45), and the corpus did not show it. Jellyfin could not be built on the cloud
+   box, so `difftest/tools/bench_web.py` stands in: a small ASP.NET controller app, Jellyfin's
+   `SystemController` shape (an interface-typed service, `ControllerBase` members, a request's
+   headers). **It reproduced the gap and showed what grows with it:** `Environment.MachineName`,
+   one call into native code, cost 4 ms at a corpus stop and 23 ms here; `_appHost.HttpPort` 21.7
+   ms against netcoredbg's 3.9; `Request.Headers.Any()` 103 against 15. **The calls were not the
+   cost.** The trace (`HEXDBG_TRACE`, now with milliseconds) put a made call at 0.2-0.3 ms, its
+   setup at 0.7, the re-walk of the stop's frames after it at 1.8, and the replay rounds'
+   *interpretation* at 5-10 ms each. **callgrind** (`--instr-atstart=no`, switched on at the
+   stop; the debuggee is another process, so only the adapter is measured) found where, all of
+   it scans whose size is the application's:
+   - **`Modules::find_type`** asked every loaded module's metadata in turn (`FindTypeDefByName`,
+     nested names split from the right) about a thousand times an evaluation: 37% of its
+     instructions. Now cached by name, emptied when a module loads or unloads.
+   - **`getter::listed_on` was quadratic**: each property row asked `find_on_type_def`, which
+     enumerated every property again -- 8,512 calls, 37%. It came from *describing* values on
+     the way (a child count for a `namedVariables` nobody reads): `primitive_of` described an
+     extension call's receiver to learn it is not a primitive, and `argument_of_value` to read
+     its type's name -- rendering a `[DebuggerDisplay]` or a `ToString()` on the way, whose
+     `Type =` is not a type a binder can use. Now one pass, and an object of a class or an
+     array is neither described by `primitive_of` (never a primitive) nor by
+     `argument_of_value` (named by its type).
+   - **The extension scan** asked each type of each module for `[Extension]` on every call with
+     a receiver its type did not answer: 46% once the first two were gone. Now each module's
+     extension methods are read once, by name (not for a dynamic module).
+   - **Metadata rows** (`method_props`, `property_props`, `member_ref_props`,
+     `type_ref_full_name`): the virtual-dispatch walk alone asked `method_props` 14,652 times,
+     each a COM call and a UTF-16 conversion. Now cached by token, as `type_def_full_name`
+     already was (not for a dynamic module, whose rows can change).
+   11.4 G instructions for the bench's evaluations became 1.0 G. **Measured after** (a quiet
+   box, ms, median of 9; netcoredbg, sharpdbg in brackets; COMPARISON.md has the table):
+   `_appHost.HttpPort` 23.4 -> 9.2 [4.1, 4.9], `Request.Path.Value` 12.8 -> 5.3 [6.8, 5.7],
+   `HttpContext.Request.Headers.Count` 42.1 -> 13.0 [9.8, throws], `Request.Headers.Any()`
+   105.9 -> 16.2 [an exception, 6.6], `Request.Headers.First().Key` 117 -> 18.8 [refused,
+   11.3], `Environment.MachineName` 24.9 -> 5.4 [refused, 4.9]. *Left:* the frames
+   re-walked after every call (~17% now, nearly all the runtime's: measured with a throwaway
+   trace, the **first** frame access after a `Continue` costs ~1.3 ms on this stop --
+   `GetActiveFrame` alone -- and a whole 46-frame walk right after it 0.27 ms, so a partial
+   re-walk saves nothing; describing a frame whose method and offset have not changed is now
+   skipped). An oracle that makes one getter never touches a frame again; a replay's next round
+   does. Removing it would mean rounds that read the frame's values from handles kept across the
+   call instead of from the frame -- `frames::locals` is read at eight sites, statics and the
+   thread through the frame, struct locals in place -- a redesign, ~1.3 ms a call, not started; the virtual-dispatch walk's own
+   work (`override_on_type`, ~20%); and the replay itself, which interprets an expression with
+   n calls n+1 times -- `_appHost.HttpPort` interprets deep into `Microsoft.Extensions.
+   Configuration` twice before making the getter whole, where an oracle makes it at once. And
+   `Headers.Count` makes `Popcnt.X64.IsSupported` and `PopCount` in the program (two of its four
+   calls): the `Isa.IsSupported` family is the user's call (NEXT.md). Not re-measured on Jellyfin.
+
+   **Built 2026-11-02 (linux-x64, an agent worktree): a struct a call made in the program
+   returns** (`eval/memory.rs` `struct_return`). Until now a frame escalation offered was
+   passed over when it returned a struct ("returns a struct, which a func-eval's answer
+   cannot be held as"), and so was a leaf call, so a getter behind a `lock` that returns a
+   `KeyValuePair` was refused under every mode, and `Request.Headers.Last().Key` (the entry
+   above on the stale read) could not be made whole at all: `Enumerable.Last<KeyValuePair<..>>`
+   returns a struct. **What a func-eval hands back for a struct is already a copy held by a
+   strong handle.** The runtime boxes a value-type result itself (`funceval.cpp`
+   `UnpackFuncEvalResult`, "saving a boxed VC return value") and puts a strong handle on the
+   box (`m_vmObjectHandle`); the result type it reports is the boxed class, so
+   `CordbEval::GetResult` answers that handle exactly as it does for an object, and
+   `session::kept_answer` already kept it (`Answer::Object`) -- an enum's answer has come back
+   this way since step 3, and `answered_value` reads it with `to_stack`, which unboxes. So the
+   copy a held struct needs -- every reference in it under a strong handle, primitives by value,
+   nested structs whole -- is the runtime's box: made for this evaluation alone, reachable from
+   nothing in the program, never written by it, every reference in it held by the box and so
+   by the handle, and read again into the interpreter's own struct copy (`Value::Struct`, shown
+   read-only by the 2026-10-24 rule) in each replay round, after the `Continue` that preceded
+   it -- so no reference a round is handed is one a call made since could have moved. Nothing
+   new is allocated, and nothing is written back: a member read on it (`.Key`) is the
+   interpreter's, on its copy. The handle is disposed when the request ends, with the memo's
+   other answers (`ReplayGuard`). **So the rule became narrower, not new:** `struct_return`
+   now refuses only (a) a struct **a method with no IL body** returns -- an FCall, a QCall, a
+   P/Invoke; the 2026-10-20 measurement that put the rule in (an FCall's
+   `RuntimeMethodHandleInternal` read back as native garbage, the next call made with it took
+   the program down) was such a call, and its sentence is unchanged; (b) a **ref struct**
+   (`[IsByRefLike]`: `Span<T>`, `ReadOnlySpan<T>`), by name -- it may point into the frame the
+   call ran on, and a byref in a heap box is a pointer no GC reports; (c) a **hardware vector**
+   (`System.Runtime.Intrinsics.*`, `System.Numerics.Vector<T>`/`Vector2-4`), by name, returned in
+   vector registers, whose copy-out is not measured; (d) a struct that **holds nothing but
+   unmanaged pointers** (`void*`, `MethodTable*`: the runtime's `TypeHandle`), by name -- an
+   address into the runtime the interpreter neither reads through (the `MethodTable*` wall) nor
+   can hand to the FCalls that take one. (d) was found by the suite, not foreseen: without it
+   `TypeHandle.TypeHandleOf<string>()` (an IL body, reached inside `String.FastAllocateString
+   (int)` when a `ValueTuple`'s presentation builds a string) was made whole, bought nothing
+   (`FastAllocateString(MethodTable*, int)` is refused next, by name), and under `onRequest` 5
+   listing rows in `generics` (`plain`) and `nodeviews` (`pq`'s nodes) became an offer of it
+   (`<not evaluated: this needs a call to '..TypeHandleOf' ..>`) where they had shown
+   `{System.ValueTuple<int, string>}`, netcoredbg's rendering; with (d) both scenarios are
+   green with no entry touched. Modes, offers, the budget and the memo are
+   escalation's, unchanged: `never` makes nothing and keeps its old sentence word for word.
+   *Measured:* `corpus/Extensions` `Ledger` (getters behind `lock (object)`; each counts its
+   runs in `Reads`) and `Tally` (`Rounds` over `KeyValuePair<string, int>`), under `always` and
+   `onRequest` (repl): `ledger.Best()` `{[bob, 42]}`, `.Key` `"bob"`, `.Value` `42`, one `Best`
+   made per evaluation; `ledger.Top` (a struct of the program's own: a string, an int, a nested
+   struct) `.Label` `"bob"`, `.At.Y` `4`; `ledger.Found()` `27` and `ledger.Missing()` `null`
+   (`int?`: the runtime boxes a true `Nullable<int>` for a result, `funceval.cpp` "one of those
+   places we use true boxed nullables", read as the struct; `.HasValue` `false`);
+   `tally.Last().Key` `"cy"` (two enumerations an evaluation, as `rounds`); `ledger.Window()` (a `ReadOnlySpan<int>`) and `ledger.Lanes()` (a
+   `Vector128<int>`) refused by name, not run; an `onRequest` watch offers `Best` and makes
+   nothing; `never` as before. **`bench_web`** (`--arms hexdbg`, repl): `Request.Headers.Last().Key`
+   **`"Accept-Encoding"`** (refused before), `Request.Headers.Last()` `{[Accept-Encoding,
+   identity]}` -- sharpdbg answers the same (`"Accept-Encoding"`, `[Accept-Encoding,
+   identity]`); netcoredbg cannot parse `.Key` after a call and answers `Last()` with a
+   `TargetParameterCountException`. (The handoff guessed `"Connection"`: that is the first
+   header, `First().Key`, which hexdbg and sharpdbg agree on.) 30 ms median (min 29) against
+   sharpdbg's 58 (min 11), three round trips: sharpdbg makes `Last` once; hexdbg makes
+   `GetEnumeratorFast`, the `MoveNext`s up to the stale read, then `Last` whole, as the
+   stale-read entry says. *Cost:* none measured beyond the calls
+   made; `struct_return` adds one custom-attribute lookup per candidate frame that returns a
+   struct. *Tests:* `tests/extension_calls.rs`
+   `a_struct_a_call_made_in_the_program_returns_is_answered`, failing with the change off
+   (every row refused, "returns a struct"). `cargo test --release` **621 of 621** (620 + 1).
+   **Whole suite 46 of 46 green, nothing triaged** (the first full run, before (d), re-opened
+   the 5 rows (d) closes; a second had one row in `stepping`, netcoredbg/net10.0 against
+   netcoredbg/net9.0 -- the oracle's `continue` timing out at 30 s under load, no hexdbg arm
+   in the pairing -- green alone and in a third full run); `test_diffing` all controls pass. *Not covered:* a
+   struct a no-IL method returns (still refused; the measurement stands, not re-made); a
+   hardware vector (refused by name, not measured either way); a struct of the program's own
+   holding only unmanaged pointers is refused with the runtime's (conservative; no corpus
+   case); a struct answer is not marked as made by its call (`from_call` marks only an
+   object), so a stale read of an object reached through a returned struct is barred by the
+   "read out of the program" branch, the conservative one; not run on Jellyfin. *Found on the
+   way, not this change's and not fixed:* `x ?? 5` where `x` is a method call returning `int?`
+   is refused as CS0019 ("Operator '??' cannot be applied to operands of type 'int?' and
+   'int'") whether the call is interpreted (a plain `int? Plain() => null`, measured) or made
+   -- `binder.rs` `coalesce_rule` does not see a call's result as a `T?`, where C# allows it.
+   (Fixed the same day, the next entry.)
+
+   **Built 2026-11-02 (linux-x64): a `T?` a call returns is an operand, and an operand C# does
+   not evaluate makes no call** (`eval/binder.rs` `side_of_arg`, `evaluate_as_value` ->
+   `Leaf`; `eval/mod.rs` `lifted_of_copy`, `DebuggeeLeaves::static_operand`; `eval/fold.rs`
+   `skipped`; `funceval::not_evaluated`). Two bugs, the second found while checking the first.
+   **(1)** A call that returns `int?` hands the walk a copy of the `Nullable<int>`
+   (`Carried::Copy`, `nullable`). `side_of_arg` read that copy -- or, with no value, the null it
+   showed as -- as a non-nullable `int` (or the `null` literal), so `??` refused it as CS0019;
+   and with that fixed, the fold refused it as it refuses every struct copy, so no operator took
+   one (`ledger.Peek(2) + 1`, `== 27`, `-x`, `?:`). Now `side_of_arg` asks the operand's type
+   name first, and the fold's call leaf takes a `Nullable` copy as the lifted operand a local
+   `int?` always was (`lifted_of`, 2026-10-26), so the lifted rules (section 12.4.8, 12.15) answer it.
+   **(2)** The fold evaluated **the operand C# skips** -- the right of a `&&`/`||` that
+   short-circuits, the `?:` branch not taken, the right of a `??` whose left has a value --
+   for its type, like any other; a call it needed was then made in the program. Measured on
+   `corpus/Extensions` `Ledger` (getters behind a `lock`, made; `Reads` counts them), under
+   `always`: `ledger.Reads > 100 && ledger.Best().Value > 0` answered `false` and left `Reads`
+   at 1 (C#: 0); `ledger.Reads < 100 || ledger.Best().Value > 0`, and both `?:` shapes, were
+   refused with the stale-read sentence -- `Best` made, then `Reads` read again as changed;
+   `ledger.Peek(2) ?? ledger.Best().Value` made `Best` for nothing. (The binder's own `??` path
+   was already lazy; the fold's, which the lifted `??` takes, was not.) Now such an operand is
+   read under `funceval::not_evaluated`: no call is made, recorded or offered in it (`replaying`
+   answers false, so a call the interpretation cannot make is refused as under `never`), and
+   what it notes is dropped. Where it then fails for want of a call, its type comes from
+   declarations (`static_type_name`, the throw-type walk's typer of 2026-10-31) and it stands
+   as a placeholder of that type -- a `T?` with no value, a null `string`, a `T`'s zero, never
+   a constant -- which only ever types the whole: `ledger.Reads < 100 ? 1 : ledger.Found()` is
+   `1` as an `int?`, `ledger.Reads < 100 || ledger.Best().Key` is CS0019 against `string`.
+   Everything the interpreter can read with no call is read exactly as before, so no answer
+   that needed no call changes. Also, the CS0019 for a `&&`/`||` that short-circuits names a
+   null `string` operand `string`, not `<null>` (`Operand::ty`). *Tests:*
+   `tests/extension_calls.rs`
+   `a_nullable_a_call_returns_is_an_operand_and_a_skipped_operand_makes_no_call`, every row
+   C#'s; each of its `??`/operator rows and its `Reads` counts failed before (measured by
+   probe). `cargo test --release` **622 of 622**. *Not covered:* a lambda body's skipped
+   operand that names the lambda's parameter is not typed from declarations (the frame's typer
+   would look the name up in the frame): it is read with no call made, and refused where it
+   needed one; one that names none is typed as at the root (`LambdaLeaves::static_operand`);
+   the binder's user-defined operators (`operator_as_value`) are not
+   short-circuit operators; `?:`'s CS0173 sentence for `int` against `string` is the fold's
+   older "Operator '?:' cannot be applied ..." (unchanged).
+
+   **Built 2026-11-02 (linux-x64): `?:` over two primitive branches is typed as C# types it,
+   and the widenings below `int` exist** (`eval/primitive.rs` `branch_type`, `convert_to`;
+   `fold.rs` and the binder's lambda-body typer both call `branch_type`). Found writing the
+   entry above: `?:` took the *binary promotion* of its two branch types, so `true ? (byte)1 :
+   (short)2` answered `int` (C#: `short`), `'a' : (ushort)4` `int` (`ushort`), `5 : 6u` `long`
+   (`uint`), `8UL : 1` was refused (`ulong`), `(sbyte)1 : (byte)2` answered `int` (CS0173), and
+   the refusal said "Operator '?:' cannot be applied ..." where the compiler says CS0173's
+   sentence (as the lifted `?:` already did). Now Roslyn's rule (`BestTypeInferrer`, section
+   12.18): each branch's type is a candidate, kept where both branches convert to it -- an
+   implicit numeric conversion, or a constant's constant conversion -- and of two kept, the one
+   the other converts to; none is CS0173. Every row was compiled with the .NET 10 SDK on this
+   box (with `var`, so no target type hides a CS0173). Under it, a gap in the conversion table
+   itself: `implicit_numeric_conversion` asked `convert_to`, which had no arm below `int`
+   (binary promotion never needs one), so `byte`/`sbyte` -> `short` and `byte`/`char` ->
+   `ushort` -- all implicit in C# (section 10.2.3) -- read as no conversion; its own test said so
+   ("not this fix's", 2026-10-24). Both arms added; the same table answers overload
+   resolution, where a `byte` argument now reaches a `short` parameter, as in C#. *Tests:*
+   `fold.rs` `a_conditional_takes_the_branch_type_both_convert_to` (11 typed rows, 5 CS0173),
+   `primitive.rs` `one_width_unsigned_does_not_reach_signed` extended (4 widenings yes, 4 more
+   pairs no). The two `?:` typers (the fold's and the binder's) were near-copies with different
+   bugs (`2 : (byte)1` was `byte` in the binder's); now one function.
+
+   **Built 2026-11-02 (linux-x64): the C# compiler as an oracle for the primitive layer**
+   (`difftest/tools/compiler_sweep.py`; hexdbg's side `engine/tests/compiler_sweep.rs`,
+   ignored). ~5,100 expressions over primitive constants -- every pair of 16 constants under 12
+   binary operators; unary operators, every cast (checked and `unchecked`), string
+   concatenation, `?:` over every pair, lifted operators over `T?` -- are compiled with the
+   .NET SDK on the box (a refused line is its CS code; one that compiles prints its *static*
+   type, `typeof(T)` of a generic lambda, and its value) and evaluated by hexdbg at a stop;
+   every disagreement is printed by class. The operators set agreed on the first run apart
+   from CS0220 (the deliberate unchecked-constant divergence above). The rest found two bugs,
+   both fixed: **`&`, `|`, `^` over a floating operand** -- `binary_numeric_type_with`'s
+   "no floating overloads" flag chose only the error code and still answered `float`, so the
+   value step alone refused `-7 & 1.5f`, and a lifted operand with no value never reached it:
+   `((int?)null) & 1.5f` answered a `float?` null, and `((int?)7) & 1.5f` named its operand
+   `int` -- now CS0019 at the type step; and **a lifted ambiguity** -- `((int?)null) + 9UL` was
+   CS0019, now CS0034 ("is ambiguous on operands of type 'int?' and 'ulong'"), as `-7 + 9UL`
+   always was. (`?:`'s typing, the entry above, was the first thing it would have caught.)
+   **A third set, `locals`** (5,100 expressions over one local of each primitive type, which
+   `corpus/Extensions` now declares at its `main` stop and the tool declares again on the
+   compiler's side): no constant conversions, the runtime's unchecked arithmetic, its
+   `DivideByZeroException`. Two more, fixed: **a lifted shift by a `uint`/`long`/`ulong`**
+   (`vni << vu` answered an `int?` null; `binary_type` took any integral count, and only the
+   value step knew a count must convert to `int`) and **a cast from `T?` that does not exist**
+   (`(bool)vni` threw the no-value `InvalidOperationException`; C# refuses it as CS0030 before
+   any value, as `(bool?)vni` already was). A throw compares as a throw: hexdbg presents it as a
+   value typed `declared {thrown}`, the tool reads that.
+   **A fourth set, `calls`** (1,216 expressions: `Math.Max`/`Min`/`Abs`/`Sign`/`Round`,
+   `CompareTo`, `Equals`, `ToString`, `GetHashCode`, `Convert.*` over the typed locals; run under
+   `always`, because a CoreLib body reads statics and meets JIT placeholders, which `never`
+   refuses by design). One bug, fixed (`binder.rs` `to_stack`): **a live primitive argument was
+   not converted to its parameter's type** -- the comment said the CLR stack widens, which it
+   does only within int32 -- so `Math.Max(vl, vi)` handed `Max(long, long)` an int32 ("comparing
+   a 64-bit integer with a 32-bit integer"), `Math.Max(vu, vl)` would have sign-extended nothing,
+   and `Math.Max(vi, vm)` handed `Max(decimal, decimal)` an int32 for a decimal -- ~120 rows. Now
+   a live C# primitive reaching another primitive's parameter goes through `primitive::convert`,
+   as a computed one always did. Overload *choice* agreed everywhere (the CS0121 ambiguities
+   included); one expected pair: Roslyn's CS7036 for `vni.CompareTo(vsb)` names an extension it
+   chose to report (`MemoryExtensions.CompareTo`), hexdbg says CS1501 -- both "no applicable
+   overload". *Test:* `extension_calls.rs` `a_primitive_argument_is_converted_to_its_parameter`
+   (fails with the fix reverted, under `always` too).
+   **A fifth set, `strings`** (231 expressions: string and char methods, parsing, format
+   strings, interpolation, `string.Format`/`Join`; under `always`). No wrong answer; refusals
+   only, and two changes from them. **A string the evaluation holds is a receiver**
+   (`binder.rs` `computed_receiver_type`): `"abc".ToUpper()`, `.Trim()`, `.IndexOf('o')`,
+   `("ab" + vi).Length` were refused ("only ToString() is answered") though the interpreter runs
+   CoreLib's string bodies on a string it built -- now bound on `System.String` as a computed
+   number is on `System.Int32`; 63 more rows answer, all as the compiler does. **A `params` call
+   is refused as what it is** (`resolve_overload`, `Metadata::is_params`): the expanded form
+   (section 12.6.4.2) is not modelled, and `"a,b".Split(',')` and `string.Join(",", vi, vd)` were
+   refused as CS1503/CS1501 -- as code C# rejects, though it compiles; now "'System.String.Split'
+   takes a 'params' argument list, and a call in its expanded form ... is not evaluated". *Left
+   (refusals, not wrong answers):* the expanded form itself (`[ParamArray]`, and C# 13's
+   `params ReadOnlySpan<T>` overloads CoreLib now prefers); comparing two strings the evaluation
+   built (`"abc".StartsWith("a")`); `localloc` (floating-point `ToString("N2")`); a format string
+   under the program's culture (`$"{vd:F1}"`). (`"abc".Length` on a literal was Phase 1's refusal
+   on its shape; a literal-rooted chain is the binder's now, `chain_of`, and answers 3. A member
+   C# refuses on a literal -- `5.MaxValue` CS0176, `true.Length` CS1061 -- is refused with the
+   binder's "only a live value has members", not the CS code: a refusal either way.)
+   *Test:* `extension_calls.rs` `a_computed_string_is_a_receiver_and_params_is_refused_as_what_it_is`.
+   *Expected and printed apart:* CS0220/CS0221 (constants are folded unchecked, deliberately);
+   an out-of-range `unchecked` floating-to-integral constant (`unchecked((sbyte)1e20)`: Roslyn
+   folds 0, hexdbg saturates to 127; C# leaves it unspecified -- not changed). *Final:* 11,452
+   expressions over the four sets, nothing unexpected. *Tests:* `fold.rs`
+   `a_lifted_operator_exists_only_where_its_unlifted_one_does`. It is a tool, not a gate: run
+   it after changing `eval/primitive.rs` or `eval/fold.rs` (it needs the .NET 10 SDK).
 
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`

@@ -67,6 +67,26 @@ pub trait Leaves {
     fn operator(&mut self, _expr: &Expr) -> FoldResult {
         Err(FoldError::NotPrimitive)
     }
+
+    /// An operand of `expr`'s static type, from declarations alone -- nothing evaluated -- for
+    /// an operand C# does not evaluate that could not be read without a call ([`skipped`]):
+    /// the fold needs only its type. `None` where declarations do not say.
+    fn static_operand(&mut self, _expr: &Expr) -> Option<Operand> {
+        None
+    }
+}
+
+/// An operand C# does **not evaluate** (2026-11-02): the right of a `&&`/`||` that
+/// short-circuits, the `?:` branch not taken, the right of a `??` whose left has a value. The
+/// fold still reads it, for its type -- `true ? 1 : 2m` is a decimal -- but with no call made
+/// in the program ([`crate::funceval::not_evaluated`]); where it then fails because a call
+/// was wanted, its type comes from declarations ([`Leaves::static_operand`]) and it answers a
+/// placeholder of that type, which is never the answer. Anything else fails as before.
+fn skipped(expr: &Expr, leaves: &mut dyn Leaves, read: fn(&Expr, &mut dyn Leaves) -> FoldResult) -> FoldResult {
+    match crate::funceval::not_evaluated(|| read(expr, leaves)) {
+        Err(FoldError::Leaf(why)) => leaves.static_operand(expr).ok_or(FoldError::Leaf(why)),
+        other => other,
+    }
 }
 
 /// An operand of an operator, folded; where it is itself an operator the fold hands back,
@@ -159,7 +179,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             let a = operand(left, leaves)?;
             let short_circuits = matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr)
                 && a.value == CsValue::Bool(*op == BinaryOp::LogicalOr);
-            let b = operand(right, leaves);
+            let b = if short_circuits { skipped(right, leaves, operand) } else { operand(right, leaves) };
             // `&&` and `||` are not lifted (§12.4.8 lists neither): over a `bool?` they are
             // CS0019, whichever side it is on and however little the right side is needed.
             if matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr) && (a.lifted || matches!(&b, Ok(r) if r.lifted)) {
@@ -192,7 +212,8 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                     Err(other) => return Err(other.clone()),
                 };
                 if !right_is_bool {
-                    let right_ty = b.map(|v| v.value.ty()).unwrap_or(CsType::Null);
+                    // The operand's type, so a `string` that holds null is named `string`.
+                    let right_ty = b.map(|v| v.ty()).unwrap_or(CsType::Null);
                     return Err(FoldError::Prim(PrimError::NoBinaryOperator {
                         op: op.text(),
                         left: a.value.ty(),
@@ -232,7 +253,7 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
                 Err(FoldError::Prim(e)) => e.code().is_none(),
                 _ => false,
             };
-            let (yes, no) = (fold(when_true, leaves), fold(when_false, leaves));
+            let (yes, no) = if taken { (fold(when_true, leaves), skipped(when_false, leaves, fold)) } else { (skipped(when_true, leaves, fold), fold(when_false, leaves)) };
             if !taken && unassigned(&yes) {
                 return no;
             }
@@ -255,7 +276,8 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
 
         ExprKind::Coalesce { left, right } => {
             let a = fold(left, leaves)?;
-            let b = fold(right, leaves)?;
+            // `b` is evaluated only when `a` is null (§12.15).
+            let b = if a.is_null() { fold(right, leaves)? } else { skipped(right, leaves, fold)? };
             if a.lifted || b.lifted {
                 return lifted_coalesce(&a, &b);
             }
@@ -315,6 +337,12 @@ pub fn fold(expr: &Expr, leaves: &mut dyn Leaves) -> FoldResult {
             // `(int)someInt`: the explicit nullable conversion (§10.3.4), which unwraps --
             // and throws where there is nothing to unwrap, as `Nullable<T>.Value` does.
             if value.lifted {
+                // Whether the conversion exists is the compiler's question, asked before any
+                // value: `(bool)noneInt` is CS0030, not the no-value throw (2026-11-02, the
+                // compiler sweep), as `(bool?)noneInt` already was above.
+                if target == CsType::String || (value.ty() == CsType::Bool) != (target == CsType::Bool) {
+                    return Err(FoldError::Leaf(format!("Cannot convert type '{}' to '{}'", value.type_name(), target.name())));
+                }
                 if value.is_null() {
                     return Err(FoldError::Prim(PrimError::NoValue));
                 }
@@ -465,7 +493,11 @@ fn lifted_binary(op: csharp_expr::ast::BinaryOp, a: &Operand, b: &Operand) -> Fo
     let ub = if is_untyped_null(b) { a.ty() } else { b.ty() };
     let ty = match primitive::binary_type(op, ua, None, ub, None) {
         Ok(ty) => ty,
-        Err(PrimError::NoBinaryOperator { .. } | PrimError::Ambiguous { .. }) => return Err(refused()),
+        Err(PrimError::NoBinaryOperator { .. }) => return Err(refused()),
+        // CS0034, named at the operands' lifted types, as the compiler names them.
+        Err(PrimError::Ambiguous { .. }) => {
+            return Err(FoldError::Leaf(format!("Operator '{}' is ambiguous on operands of type '{}' and '{}'", op.text(), a.type_name(), b.type_name())))
+        }
         Err(e) => return Err(e.into()),
     };
     let (an, bn) = (a.is_null(), b.is_null());
@@ -606,6 +638,61 @@ mod tests {
         let parsed = parse(text);
         let tree = parsed.expr.as_ref().expect(text);
         fold(tree, &mut Nullables).map(|o| ((!o.is_null()).then(|| o.value.clone()), o.type_name()))
+    }
+
+    /// A lifted operator is applicable only where its unlifted one is (section 12.4.8), and an
+    /// ambiguity stays CS0034 -- both found by compiling every pair of 16 constants under 12
+    /// operators with the .NET 10 SDK (2026-11-02). `&`, `|` and `^` have no floating overload,
+    /// so `((int?)null) & 1.5f` is CS0019 -- it answered a `float?` null, the operand with no
+    /// value never reaching the check its value would have -- and `((int?)null) + 9UL` is
+    /// ambiguous, as `-7 + 9UL` is, not inapplicable.
+    #[test]
+    fn a_lifted_operator_exists_only_where_its_unlifted_one_does() {
+        let refused = |text: &str| match constant(text) {
+            Err(FoldError::Leaf(m)) => m,
+            Err(FoldError::Prim(e)) => e.message(),
+            other => panic!("{text} answered {other:?}"),
+        };
+        assert_eq!(refused("((int?)null) & 1.5f"), "Operator '&' cannot be applied to operands of type 'int?' and 'float'");
+        assert_eq!(refused("((int?)7) & 1.5f"), "Operator '&' cannot be applied to operands of type 'int?' and 'float'");
+        assert_eq!(refused("((double?)null) & 1"), "Operator '&' cannot be applied to operands of type 'double?' and 'int'");
+        assert_eq!(refused("((decimal?)null) | 1m"), "Operator '|' cannot be applied to operands of type 'decimal?' and 'decimal'");
+        assert_eq!(refused("-7 & 1.5f"), "Operator '&' cannot be applied to operands of type 'int' and 'float'");
+        assert_eq!(refused("((int?)null) + 9UL"), "Operator '+' is ambiguous on operands of type 'int?' and 'ulong'");
+        assert_eq!(refused("((long?)7) + 9UL"), "Operator '+' is ambiguous on operands of type 'long?' and 'ulong'");
+        assert!(matches!(constant("((int?)7) & 3"), Ok(CsValue::Int(3))));
+        // A shift's count is an `int`, lifted or not (the sweep's `locals` set, `vni << vu`).
+        assert_eq!(refused("((int?)null) << 7u"), "Operator '<<' cannot be applied to operands of type 'int?' and 'uint'");
+        // A conversion that does not exist is CS0030 before there is a value to lack.
+        assert_eq!(refused("(bool)((int?)null)"), "Cannot convert type 'int?' to 'bool'");
+        assert_eq!(refused("(int)((bool?)null)"), "Cannot convert type 'bool?' to 'int'");
+    }
+
+    /// `?:` over two primitive branches is typed as Roslyn types it (section 12.18), each row
+    /// compiled with the .NET 10 SDK (2026-11-02): the branch type both convert to, a constant
+    /// taking its constant conversion, the better of two; CS0173 where neither. Until then the
+    /// branches were promoted as a binary operator's operands (`int` for the first four).
+    #[test]
+    fn a_conditional_takes_the_branch_type_both_convert_to() {
+        let typed = [
+            ("true ? (byte)1 : (short)2", CsType::Short),
+            ("true ? (sbyte)1 : (short)2", CsType::Short),
+            ("true ? (byte)1 : (ushort)4", CsType::UShort),
+            ("true ? 'a' : (ushort)4", CsType::UShort),
+            ("true ? 5 : 6u", CsType::UInt),
+            ("true ? 2 : (byte)1", CsType::Int),
+            ("true ? (byte)1 : 2", CsType::Int),
+            ("true ? 8UL : 1", CsType::ULong),
+            ("true ? 6u : 7L", CsType::Long),
+            ("true ? 1 : 2.5", CsType::Double),
+            ("false ? 1 : 'b'", CsType::Int),
+        ];
+        for (text, ty) in typed {
+            assert_eq!(constant(text).map(|v| v.ty()), Ok(ty), "{text}");
+        }
+        for text in ["true ? (sbyte)1 : (ushort)2", "true ? (sbyte)1 : (byte)2", "true ? -1 : 6u", "true ? 1.5f : 2m", "true ? true : 1"] {
+            assert!(matches!(constant(text), Err(FoldError::Prim(e)) if e.code() == Some("CS0173")), "{text}");
+        }
     }
 
     #[test]

@@ -1,6 +1,185 @@
 # Resume here
 
-## Handoff to the next cloud session (written on the Mac, 2026-11-01) -- start here
+## Cloud session, 2026-11-02 (linux-x64) -- start here
+
+Branch `claude/gracious-lovelace-ntmrtu`, off `main` at `09ba4c3`, pushed; **not merged to
+`main`** (the user's call; the user usually commits straight to `main`). Items 1-3 of the Mac's
+handoff block below, done; this box runs .NET 10.0.13 (`refs/runtime-v10.0.13`).
+
+**Built:**
+- **Item 1, extension methods only from the namespaces in scope** (`428125e`; EVALUATOR.md's
+  Jellyfin entry). C#'s search, set by set, innermost first, as Roslyn's expression evaluator
+  builds it (`CompilationContext.CreateBinderChain`: the n-th PDB import scope belongs to the
+  n-th namespace level). `using static` brings a type's extensions in; an alias brings none;
+  no PDB or a `[DebuggerDisplay]` scope: the namespaces alone. **Measured on the built IL:**
+  `corpus/Extensions`' `numbers.Any()` in `Main` compiles to the program's own `Untyped.Any`
+  (in the frame's namespace, searched first), not LINQ's -- `extension_calls.rs` said the
+  opposite; both answer `true`; corrected (`5d42343`). `corpus/ExtensionScopes` (implicit usings
+  off) + `tests/extension_scopes.rs`, both failing with the change off. Jellyfin's
+  `SystemController.cs` imports `System.Linq` (read 2026-11-02), so its LINQ rows still answer.
+- **Item 2, decision (ii-b), built narrower than written** (`7f42e22`, an agent; merged
+  `451109e`). **The rule as written gave wrong answers, measured:** making whole the outer frame
+  whose arguments are program values answered `countdown.Last()` 1 -- by luck -- and
+  `countdown.Max()` 1 (program: 3), `countdown.Sum()` 1 (6): `Countdown.GetEnumerator` returns
+  its one ticker from a field, so the whole frame got the ticker the replay's `MoveNext`s had
+  already advanced. That is why the Jellyfin entry said "no outer frame is offered". **Built:**
+  a stale read lets a frame be made whole only if the object whose read went stale was made by
+  a call made in the program *inside* that frame (so made whole it makes a fresh one -- Kestrel's
+  `GetEnumeratorFast` shape) and the frame does not take it. `corpus/Extensions` `Rounds` (a
+  fresh enumerator per `GetEnumerator`, counted): `rounds.Last()` 1 with exactly one `Last`
+  made, `Max()` 3, `Sum()` 6, `Where(x => ..)` still refused; `countdown.Last()/Max()/Sum()`
+  refused with today's sentence. Also fixed on the way: `Enumerable.Last<int>` made whole was
+  refused as "returns a struct". **Open (the user's):** `countdown.Last()` does not answer 1.
+  Answering it would mean not making the `MoveNext`s at all -- e.g. when a writing frame is
+  first escalated, make the *outermost* eligible frame instead of the innermost -- which
+  changes every writing escalation. Not run on Jellyfin (`Headers.Last().Key`).
+- **Item 3, speed on a real application** (`5a66898`; EVALUATOR.md "speed on a real
+  application", COMPARISON.md's new table). **Jellyfin could not be built here** (the session's
+  permission classifier refused running its build, external code), so
+  `difftest/tools/bench_web.py` stands in: a small ASP.NET controller app with Jellyfin's
+  `SystemController` shape. It reproduced the gap (`Environment.MachineName` 4 ms at a corpus
+  stop, 23 ms here) and callgrind found the cause: **not the calls** (0.2-1 ms each) but the
+  evaluator's scans, which grow with the application -- `Modules::find_type` over every module
+  (37%), a quadratic `getter::listed_on` reached by describing values nobody reads (37%), the
+  `[Extension]` scan over every type (46% of what was left), metadata rows re-read through COM
+  (`method_props` 14,652 times). All cached or removed; 11.4 G instructions -> 1.0 G; quiet box,
+  ms: `_appHost.HttpPort` 23.4 -> 9.2 (netcoredbg 4.1), `Request.Headers.Any()` 105.9 -> 16.2
+  (18.8), `HttpContext.Request.Headers.Count` 42.1 -> 13.0 (9.8), `Environment.MachineName`
+  24.9 -> 5.4 (sharpdbg 4.9). Left: the re-walk after each call (the runtime's unwind) and the
+  replay's n+1 interpretations. `HEXDBG_TRACE` lines now carry milliseconds.
+- **vscode-smoke session 17, `settings`**: `enableWriteMemory: false` through VS Code (the
+  10-31 list's "a smoke check for one non-default setting").
+
+**Earlier, on `5a66898`:** `cargo test --release` **620 of 620** (617 before,
++2 `extension_scopes`, +1 `Rounds`; **621 on `18e91be`**, whole suite 46/46 there too); **whole suite 46 of 46, nothing to triage** (on `5a66898`,
+dumped to `captures-linux-x64`; the run on item 1 alone had one row in `nc-nojmcasyncstepping`,
+sharpdbg's first step timing out at 30 s under load -- the recorded class -- green in this one);
+`test_diffing` all controls pass; **vscode-smoke 244/244** (239 + session 17).
+**State at the end of the session (`effab89`'s code, evening of 2026-11-02):** `cargo test
+--release` **626 of 626** (+1 struct return, +1 `??`/skipped operands, +1 `?:` table, +1 lifted
+operators, +1 call-site conversion, +1 computed-string receiver; `compiler_sweep.rs` ignored, run by its tool); whole suite
+**46/46** on this code; `compiler_sweep.py` 11,683 expressions in five sets, no wrong answer (51 refusals listed);
+whole suite **46 of 46** -- one full run had 17 rows in `asynciter` between
+netcoredbg/net10.0 and netcoredbg/net9.0 only (the oracle's net9.0 `continue` timed out at 30 s;
+no hexdbg arm in the pairing; not triaged, re-run alone green and re-dumped); `test_diffing`
+all controls pass; **vscode-smoke 244/244** and the controls again on this code.
+**`captures-linux-x64.zip` re-packed on `effab89`'s code** (46 scenarios; gitignored -- sent to the
+user from the session, carry it).
+
+**Found, for the user:**
+- `HttpContext.Request.Headers.Count` makes `Popcnt.X64.IsSupported` and `Popcnt.X64.PopCount`
+  in the program -- two of its four calls. That is item 4's `Isa.IsSupported` family (the
+  user's call): answering `IsSupported` false for the runtime's own code, as `f49151a` does for
+  `Vector*.IsHardwareAccelerated`, would interpret the scalar fallback instead.
+- sharpdbg's `TypeLoadException` on `HttpContext.Request.Headers.Count` (Mac list item 6)
+  reproduces on `bench_web` -- no Jellyfin needed. Narrowed to its shape: a property of a **generic**
+  interface, implemented explicitly, read through the interface (`IGen<string> gen; gen.Count`);
+  the non-generic case answers. Drafted, not filed: `difftest/upstream-drafts-2026-11-02.md` (e).
+
+**Later the same day:**
+- **`Isa.IsSupported` family, built and parked for the user** (`wip/isa-issupported-2026-11-02/`,
+  its README has the numbers): answered `false` when the runtime's own code asks, as
+  `IsHardwareAccelerated` is. `Headers.Count` 13.0 -> 2.9 ms, `Headers.Any()` 16.7 -> 6.1,
+  same answers; `cargo test` 621 with its test (fails with the change off); seven evaluation
+  scenarios green. One `git apply` to take it.
+- **The async step's cost is the "returned" rows** (`bench_web.py --steps`; COMPARISON.md):
+  hexdbg 8.0-9.5 ms a step against netcoredbg 6.7 / sharpdbg 7.6; with `returns.rs`'s
+  return-value breakpoints off (a throwaway build) 5.4-6.5. Each call on the stepped line is one
+  more stop-and-continue. Whether to offer a switch is the user's.
+- **A side effect the debugger leaves in the program, measured (not fixed):** each evaluation of
+  `_appHost.HttpPort` on `bench_web` raises the program's configuration provider reference count
+  by one (`_appHost._config._providerManager._refCountedProviders._refCount` 1 -> 4 after three;
+  netcoredbg 1 -> 1). Round 1 makes `ReferenceCountedProviderManager.GetReference` in the program
+  (in place of `Monitor.TryEnter_FastPath`); round 2 meets an interpreter limit further on and
+  makes the enclosing `AppHost.get_HttpPort` whole, which takes and releases its own reference --
+  the first round's is never released (its interpreted `using` never runs). **The shape:**
+  escalation making whole a frame that already contains calls this request made.
+- **Outermost escalation, built two ways and parked** (`wip/outermost-escalation-2026-11-02/`,
+  README has every number; both patches apply to this branch, one or the other): when escalation
+  can make a frame, make the *outermost* eligible one instead of the innermost -- (A) only for a
+  writing frame, (B) for every escalation. Neither gave a wrong answer or lost a debuggee.
+  - `countdown.Last()/Max()/Sum()`: refused today; **1 / 3 / 6** under A and B (one real
+    `Enumerable.Last` etc., as VS and the oracles do; a second `Last()` then throws, as in the
+    program). `rounds`: same answers, one enumeration per aggregate instead of two.
+  - **The `HttpPort` reference-count leak: only B fixes it** (1 -> 1, one call); A leaves it (the
+    walls there are a lock and a string address, not a store).
+  - B makes 24% fewer calls over seven scenarios (46% fewer whole frames); `HttpPort` 9.6 -> 4.2
+    ms, `Environment.MachineName` 5.6 -> 3.2.
+  - Cost: A re-opens nothing in difftest and changes 2 `extension_calls` tests (to the program's
+    values); B also re-opens 49 rows (44 `onRequest` offers renamed to the getter the row is for,
+    5 `always` rows newly answered, correctly) and one `funceval_escalation` assertion. B gives up
+    "interpret as much as possible, make the least call" for every escalation.
+  - The agent recommends **B if outermost at all**; A is the conservative choice. The user's call.
+- **A struct a call made in the program returns is answered** (`18e91be`, an agent; EVALUATOR.md
+  section 8, after the speed entry). The runtime already boxes a func-eval's value-type result
+  and holds the box with a strong handle of its own (`funceval.cpp` `UnpackFuncEvalResult`), so
+  `kept_answer` keeps it as an object and the replay unboxes it each round -- the box is the copy
+  that survives the `Continue`. `struct_return` now refuses only (a) a method with no IL body
+  (the 2026-10-20 garbage measurement), (b) a ref struct, (c) a hardware vector, (d) a struct of
+  nothing but unmanaged pointers (`TypeHandle`; without (d), 5 `onRequest` rows in `generics`/
+  `nodeviews` offered `TypeHandleOf` where they showed `{System.ValueTuple<int, string>}`).
+  **`Request.Headers.Last().Key` on `bench_web` answers `"Accept-Encoding"`** (sharpdbg agrees;
+  netcoredbg throws), 30 ms median against sharpdbg's 58. `corpus/Extensions` `Ledger`/`Mark`/
+  `Tally` + `a_struct_a_call_made_in_the_program_returns_is_answered` (fails with the change
+  off). Not re-measured together with either outermost-escalation patch (both still apply).
+  **Found on the way, not fixed:** `x ?? 5` with `x` a call returning `int?` is refused as
+  CS0019 (`binder.rs` `coalesce_rule`), interpreted or made.
+- **`??` over a call's `int?`, and operands C# skips** (EVALUATOR.md, the entry after the
+  struct-return one). (1) A call returning `int?` (a `Nullable` copy) was refused by `??` as
+  CS0019 and by every other operator as a struct copy; now it is a lifted operand
+  (`ledger.Peek(2) ?? 5` 27, `+ 1` `int?` 28). (2) **A correctness bug with side effects in the
+  program:** the fold evaluated the operand C# does not -- the right of a short-circuiting
+  `&&`/`||`, the `?:` branch not taken, the right of `??` when the left has a value -- and a
+  call it needed was *made*: `ledger.Reads > 100 && ledger.Best().Value > 0` ran `Best`
+  (`Reads` 0 -> 1); `||`/`?:` shapes were then refused as stale reads. Now read under
+  `funceval::not_evaluated` (no call made, recorded or offered) and typed from declarations
+  where it would need one. `cargo test` **622 of 622**; whole suite 46/46 on the first build of
+  it, and **46/46 on the final tree (`c1cabfd`'s code), `test_diffing` all controls pass**.
+- **`?:` typed as C# types it** (EVALUATOR.md, the entry after that). Two primitive branches
+  were promoted as a binary operator's operands: `true ? (byte)1 : (short)2` answered `int`
+  (C#: `short`), `5 : 6u` `long` (`uint`), `8UL : 1` refused (`ulong`), `(sbyte)1 : (byte)2`
+  `int` (CS0173). Now Roslyn's rule, every row compiled with the .NET 10 SDK here; fold and
+  binder share `primitive::branch_type`. Under it, `implicit_numeric_conversion` had no
+  widenings below `int` (`byte`->`short`, `char`->`ushort`; its own test said so) -- added,
+  which also lets overload resolution take a `byte` argument for a `short` parameter, as C# does.
+- **A test race, fixed:** `inherited.rs` `launches_at_once_each_get_their_own_streams` failed 1
+  run in 25 -- it read the process's stdio while a parallel test of the same binary had a
+  launch's swap installed. The binary's tests now run one at a time (0 in 40).
+- **The C# compiler as a third oracle** (`difftest/tools/compiler_sweep.py`; EVALUATOR.md entry).
+  Compiles ~5,100 primitive expressions with the .NET SDK and diffs value, static type and CS
+  error against hexdbg (10,236 expressions in three sets: constants, the rest, and locals --
+  `corpus/Extensions` gained one local per primitive type). Found and fixed: `((int?)null) &
+  1.5f` answered a `float?` null (CS0019); a lifted ambiguity reported as CS0019 (CS0034);
+  `vni << vu` answered null (CS0019); `(bool)vni` threw where C# says CS0030; and (the `calls`
+  set, CoreLib overloads under `always`) **a live primitive argument was never converted to its
+  parameter** -- `Math.Max(vl, vi)` refused, `Math.Max(vi, vm)` handed a decimal parameter an
+  int32. Now 11,452 expressions agree, the deliberate unchecked-constant classes aside. A fifth
+  set, `strings`, found no wrong answer but made `"abc".ToUpper()` answer (a computed string is a
+  receiver now) and turned a false CS1503/CS1501 into an honest refusal for `params` calls.
+  **Next for the evaluator, measured by that set:** the `params` expanded form (`Split(',')`,
+  `string.Join`, `string.Format` with several values) -- the commonest refusal left in it. Run it after touching `primitive.rs`/`fold.rs`.
+- **Mac item 5 (a field through an interface-typed receiver), more evidence:** on `bench_web`,
+  `_appHost._config` (`_appHost` declared `IAppHost`, `_config` a private field of `AppHost`):
+  hexdbg answers through the runtime type, **and so does netcoredbg** (`{...ConfigurationManager}`);
+  sharpdbg refuses as C# does ("'IAppHost' does not contain a definition for '_config'"). The cast
+  `((AppHost)_appHost)._config` answers in hexdbg and sharpdbg (netcoredbg cannot parse a cast).
+  So "both oracles refuse" on Jellyfin was about that expression (`_allConcreteTypes.Length`),
+  not the rule; the C# answer is still a refusal. Still the user's call.
+- **A call's re-walk is the runtime's:** the first frame access after a `Continue` costs ~1.3 ms
+  (the top frame alone); a whole walk right after, 0.27 ms. Avoiding it needs replay rounds that
+  do not read the frame (EVALUATOR.md's speed entry, "Left") -- not started.
+
+**Next, in order:**
+1. The user: outermost escalation (A, B, or neither -- B also fixes the reference-count leak);
+   the `Isa.IsSupported` patch (take it or not); a switch for the "returned" rows (or not);
+   Mac item 5. Each patch in `wip/` is one `git apply`, then the whole suite and the Mac.
+2. Jellyfin on a box that can build it: `bench_project.py` before/after `5a66898` (expect the
+   call rows to fall as `bench_web`'s did); `Headers.Last().Key` should now answer (`18e91be`).
+3. The Mac: pull, `cargo test` (the `extension_scopes`, `Rounds` and struct-return tests are new), the whole
+   suite, re-pack `captures-osx-arm64.zip` on this commit. Windows when it comes.
+4. Then the Mac handoff's items 4-6 below (unchanged), and the three-platform prune.
+
+## Handoff to the next cloud session (written on the Mac, 2026-11-01)
 
 `main` at `70d0353` + this note, pushed. The user commits straight to `main`. The Mac section
 below has the full state; this block is the to-do list, in order.
