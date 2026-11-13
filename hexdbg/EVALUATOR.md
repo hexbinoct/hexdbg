@@ -3598,6 +3598,132 @@ netcoredbg#239.
    `a_lifted_operator_exists_only_where_its_unlifted_one_does`. It is a tool, not a gate: run
    it after changing `eval/primitive.rs` or `eval/fold.rs` (it needs the .NET 10 SDK).
 
+   **Built 2026-11-13 (linux-x64): the expanded form of a `params` parameter** (C# §12.6.4.2,
+   and C# 13's params collections; `binder.rs` `Form`, `resolve_overload`, `better`,
+   `gathered_collection`). The entry above left it refused by name. Now a candidate with a
+   `params` parameter is tried in its **normal form** first (the collection itself:
+   `Count(pints)`, `Count(null)`) and in its **expanded form** only where the normal form does
+   not apply, as a second `Bound` whose parameter list is the fixed parameters and then the
+   element type once per gathered argument -- so applicability, type inference (§12.6.3.2
+   reads each gathered argument against the element type) and betterness read it as any other
+   list. Betterness gained what the two forms need, where the two lists these arguments meet
+   are the same: a normal form over an expanded one (`Tell(string, object)` over
+   `Tell(string, params object[])` for `Tell("x", 1)`; not `Wide(object)` over
+   `Wide(params int[])` for `Wide(1)`, whose `int` is the better conversion); of two expanded
+   forms the one declaring more parameters; and C# 13's, a span over an array of the same
+   elements and `ReadOnlySpan<T>` over `Span<T>` -- which is what makes `string.Join(",", a, b)`
+   the `params ReadOnlySpan<object?>` overload .NET 9 added.
+
+   *The call is carried with the array the compiler would have built, and the array is the
+   evaluation's.* Each gathered argument is converted to the element type as an argument is to
+   its parameter (boxed for `object`, a constant narrowed) and the array is built **on the
+   call's own interpreter heap** (`Interpreter::build_array`), as `new[] { .. }` written in an
+   expression is -- question 8's stage 1, an object the evaluation builds and the interpretation
+   consumes. Nothing is allocated in the program and no call is made for it: the whole `params`
+   set below runs under `never`, and under the default `onRequest` a watch over
+   `Gather.Count(1, 2, 3)` answers without an offer. A `params ReadOnlySpan<T>`/`Span<T>` is
+   handed the span over that array, made by CoreLib's own `op_Implicit(T[])`, interpreted (the
+   compiler gathers into an inline array on the caller's stack where the runtime has them and
+   into a heap array where it does not; the callee is handed a span of the same elements
+   either way). A zero-length array stands for the compiler's `Array.Empty<T>()`: the same
+   contents, not the same object, which only a reference comparison inside the callee could
+   tell.
+
+   *What keeps the expanded form from answering for a call that is not one* -- each would have
+   been a wrong answer, and each was measured against the compiler:
+   - **Array covariance** (§10.2.8; `base_type_names_of_type`): a `string[]` handed to
+     `params object[]` is the array itself, 3 elements, not an array of one array. A reference
+     array is now assignable to the arrays of what its element is; `int[]` to `object[]` is not
+     (one element, as C# says).
+   - **The declared type decides the form, not the value's** (`Declared`, `by_declaration`).
+     Overload resolution here reads a live argument by the type of the value it holds (the
+     recorded leniency), which for any other parameter picks at worst an overload C# would
+     have wanted a cast for. For `params object[]` it would pick another *call*:
+     `Objects(pboxed)` with `object pboxed = pwords` is one element to C# and was 3 by the
+     value's type; `Tell("x", pboxed)` is `Tell(string, object)`. So where a `params` candidate
+     could take the last argument either way, its static type is asked (`static_argument`) and
+     decides; where nothing types the expression and both forms would apply, the call is
+     refused with that sentence.
+   - **One argument that reaches a `params` span as the span** -- an array (`Ros(pints)`), an
+     array of a derived element to a `ReadOnlySpan` (C# 14's span conversions), `null` (an
+     empty span, through a null array -- until now a null reference pushed where a span is
+     read, which answered a `NullReferenceException` the program does not throw), a `string`
+     to `ReadOnlySpan<char>` -- or the collection by a user-defined conversion (`Count(basket)`
+     with `implicit operator int[]`): C#'s normal form through a conversion that is not
+     carried (`Form::Converted`). It takes part in resolution as applicable and is refused by
+     name where chosen, or where it ties (C# 14 ranks a span conversion by rules not modelled:
+     `BothObjects(pwords)` is the span overload to the compiler).
+   - **A `params IEnumerable<T>`/`List<T>`** (C# 13), which the compiler fills by calls of its
+     own: refused by name wherever the arguments could be its expanded form.
+
+   *Measured: `compiler_sweep.py --set params`* (318 expressions over
+   `corpus/Extensions/Params.cs`, which the tool compiles beside its own lines so both sides
+   read one text; under `never`): 302 agree with the .NET 10 compiler -- values, static types
+   and CS1503/CS0121/CS0411/CS1501 where it rejects -- **16 refused, no wrong answer**. The
+   refusals: 9 normal forms through a span conversion, 3 through a user-defined conversion, 2
+   `params IEnumerable<int>`, `Count(default)` (the `default` literal has no target type here),
+   and `Kind(pobjects)` (an element of the program's `object[]` that is a boxed `int` reaches
+   the interpreter's stack as the number: "comparing a 32-bit integer with an object
+   reference", not `params`'). The first run of the set found three things that were not
+   `params`' and were wrong, fixed with it:
+   - **An interpreted type test on a value with no class of its own answered false**
+     (`memory.rs` `is_assignable`): `x is string` on a string the program holds, `x is int[]`
+     on its array, `x is object` on anything -- the walk starts at a class and a `string` or an
+     array has none, so the body took the other branch and went on. `Gather.KindOf(pwords[0])`
+     answered `"other"` (the program: `"string"`); no `params` in it. The binder's own `is`
+     mapped these first (`is_instance_of`) and was right. Now a type is itself, everything is
+     an `object`, an array is covariant in a reference element and carries its vector
+     interfaces, and a `string` or a primitive is walked as its framework class.
+   - **A string the evaluation holds reached no `object` parameter** (`computed_argument`):
+     `Wide("s")` for `Wide(object)` was a false CS1503. It reaches what `System.String`
+     reaches.
+   - **Type inference took the first of several lower bounds** (`bind`): `Len(vi, vl)` for
+     `Len<T>(params T[])` was CS0411; C# fixes `T` as the one bound every other converts to
+     (§12.6.3.12), `long`. `Len(1, "a")` is still CS0411, as in C#.
+
+   *CoreLib's own `params` methods* (42 more expressions in the `strings` set, under
+   `always`): no wrong answer; the normal forms answer as before (`string.Join("-", pwords)`,
+   `string.Concat(pobjects)`, `Path.Combine(pwords)`) and `" ab ".Trim()` gathers nothing. **The
+   expanded calls a watch most often writes still do not answer on .NET 9/10** -- `Split(',')`,
+   `string.Join(",", a, b)`, `string.Format` with four values: each now binds, as the compiler
+   does, to the `params ReadOnlySpan<T>` overload, is interpreted, and stops at a wall that is
+   not the binding's -- `localloc` (`Split`, `Format`, `Path.Combine`: 14 rows), the address of
+   a field of a string the evaluation built (`Join` with a literal separator: 10), a JIT
+   placeholder (`Unsafe.AsRef` in `Join(char, ..)`, `Type.get_TypeHandle` in `Concat` of five:
+   4), the address of a copy (`Trim('x', 'y')`: 3). Escalation then cannot make the call in
+   the program in its place: "its argument 2 is a copy of a struct the evaluation holds ... a
+   field of it is a managed pointer the evaluation holds" -- the span. So of the nine rows of
+   the original `strings` set that said `params`, eight are still refused, with the sentence
+   of the wall they reach, and one answers (`"".Split(',').Length`, 1: the empty string
+   returns before the `stackalloc`). The sweep over all six sets: **12,043 expressions, no
+   wrong answer, 92 refusals listed** (11,683 and 51 before: one fewer of the old, and 26 of
+   the 42 new CoreLib rows and the 16 above).
+
+   *Still refused, and why.* (a) **A call that has to be made in the program with a gathered
+   collection** (`basket.Locked(1, 2, 3)`, behind a lock; any CoreLib call above): the array
+   exists nowhere in the program -- "its argument 1 is an object this evaluation built
+   (section 8 question 8), which exists nowhere in the program" -- and making one there is an
+   allocation the engine makes today only for a string, a box of a struct copy and an
+   exception, each by a decision of the user's. Handed the program's own array the same call
+   is made and answers (`basket.Locked(pints)` 3); under `onRequest` a watch offers that one
+   and refuses the gathered one rather than offer what its expansion could not make. A
+   gathered *span* cannot be handed to a func-eval at all. **Not decided here**:
+   `wip/params-expanded-2026-11-13/README.md` has the measurements and the choices. (b) The
+   uncarried conversions and `params IEnumerable<T>` above. (c) Optional parameters are not
+   modelled (C# prefers `Split(params char[])` to `Split(char, StringSplitOptions = None)`
+   by a tie-break this never reaches). (d) An array written in the call (`Count(new[] { 1, 2
+   })`) is not an argument yet -- an object the expression built is a receiver only. (e) Two
+   expanded forms of different element types with no argument to tell them apart are a tie
+   (CS0121, as C# says of `Mixed()`); a span against an array of *another* element type with
+   no argument is the same tie, where C# may have a rule -- not measured.
+   *Tests:* `tests/params_calls.rs` (six; all fail with `takes_params` answering false),
+   `corpus/Extensions/Params.cs`; `tests/common/build.rs` now rebuilds a corpus program when
+   any of its `.cs` files is newer than its dll, not `Program.cs` alone (the first run of the
+   new file ran the old dll). `cargo test --release` 633 of 633 (the six new); the whole suite
+   46 of 46 with nothing re-opened (array covariance, the type test and the string's bases
+   changed no row); `test_diffing` all controls pass. vscode-smoke not run: nothing under
+   `crates/hexdbg` changed.
+
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`
    `JitIntrinsic::ArrayDataReference`/`AddElements`, `interp.rs` `past_the_end`;
