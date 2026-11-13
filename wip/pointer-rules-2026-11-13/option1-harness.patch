@@ -1,0 +1,244 @@
+diff --git a/difftest/README.md b/difftest/README.md
+index 3499eaf..a153016 100644
+--- a/difftest/README.md
++++ b/difftest/README.md
+@@ -374,6 +374,20 @@ Two kinds, because one is not enough:
+   the two netcoredbg arms. Entries were always keyed on the pair; rules being pair-blind
+   was an asymmetry a broad rule could hide behind.
+ 
++**A rule never judges a pointer-sized row whose two sides differ in width** (2026-11-13).
++A code address differs in every process, which is why such rows are rules; but an address
++that moved is above 2^32 on both sides, and netcoredbg prints `nint`/`nuint` from their low
++32 bits, so its `0x5d2d543e` beside another arm's `0x7ffd5d2d543e` was blessed by "a code
++address differs between runs" -- 152 rows of the win-x64 archive. So `diff` marks a `value`
++or `result` whose node either arm types `IntPtr`/`UIntPtr`/`nint`/`nuint` when the two are
++non-zero decimal integers and exactly one fits in 32 bits; `triage` lets no rule match a
++marked row, and its fingerprint is taken on the two width classes instead of the digits.
++It is therefore recorded as an entry (`--accept-left "<pointer-sized*"` selects the class),
++which matches in every later process and goes stale the day the arm prints the whole value,
++when the row falls back to the address rule. An entry recorded on the values themselves
++is still honoured (a constant the corpus pins: `shapes`' `wideNint`). What magnitude cannot see: two arms that both
++truncate (netcoredbg on .NET 10 against .NET 9), and a field one arm reads as 0.
++
+ Triage is per-class work — one cause, one note, one verdict — so `--accept` takes
+ `--accept-only GLOB` to record just the divergences matching a pattern, `--verdict` to say
+ which verdict, and `--as-rule` to write one rule instead of an entry per divergence.
+diff --git a/difftest/difftest/diffing.py b/difftest/difftest/diffing.py
+index a63a36a..c42669c 100644
+--- a/difftest/difftest/diffing.py
++++ b/difftest/difftest/diffing.py
+@@ -54,6 +54,41 @@ IDENTITY = {"variables": "name", "children": "name", "scopes": "name", "stops":
+ 
+ MAX_NAMES = 10
+ 
++# A pointer-sized integer is the one kind of value whose *magnitude* is evidence when its
++# digits are not. A code address, a method handle, a delegate's entry point differ in every
++# process, so no fingerprint of the digits matches twice and such rows were judged by path
++# rules ("an address differs between runs"). A rule ignores values, and so it also blessed
++# an arm that shows the address cut to its low 32 bits: netcoredbg prints `nint` and `nuint`
++# through `int*`, and on win-x64 its 0x5d2d543e sat beside hexdbg's and sharpdbg's
++# 0x7ffd5d2d543e under an `expected` rule whose note said both arms read the field the same
++# way (found 2026-11-13). An address that moved is still an address: on a 64-bit target both
++# sides are above 2^32, or (the same truncating arm on two runtimes) both below. One side
++# below and the other above is never "it moved".
++#
++# So a value row of a node either arm types as pointer-sized, whose two values are non-zero
++# decimal integers in different width classes, is marked: `triage` lets no rule judge it,
++# and its fingerprint is taken on the two classes instead of the digits, so the row can be
++# recorded once as an entry -- which matches again in the next process, and stops matching
++# the day the arm shows the whole value (the row is then an address that moved, and the
++# rule's). Zero has no class: a field one arm finds unset is a different disagreement.
++POINTER_SIZED = {"IntPtr", "UIntPtr", "nint", "nuint"}
++NARROW = "<pointer-sized: non-zero, fits in 32 bits>"
++WIDE = "<pointer-sized: needs more than 32 bits>"
++
++
++def _is_pointer_sized(node: Any) -> bool:
++    return isinstance(node, dict) and node.get("type") in POINTER_SIZED
++
++
++def width_class(value: Any) -> str | None:
++    """NARROW or WIDE for a non-zero decimal integer string, None for anything else."""
++    if not isinstance(value, str) or not re.fullmatch(r"-?\d+", value):
++        return None
++    number = int(value)
++    if number == 0:
++        return None
++    return NARROW if -(1 << 31) <= number < (1 << 32) else WIDE
++
+ 
+ def _all_named(items: list, key: str) -> bool:
+     return all(isinstance(item, dict) and isinstance(item.get(key), str) and item[key]
+@@ -120,9 +155,15 @@ def diff(left: Any, right: Any, path: str = "", identity: str | None = None) ->
+     """Every place two normalised captures disagree, as a flat list."""
+     if isinstance(left, dict) and isinstance(right, dict):
+         out = []
++        pointer = _is_pointer_sized(left) or _is_pointer_sized(right)
+         for key in sorted(set(left) | set(right)):
+-            out += diff(left.get(key, MISSING), right.get(key, MISSING), f"{path}.{key}",
+-                        identity=IDENTITY.get(key))
++            found = diff(left.get(key, MISSING), right.get(key, MISSING), f"{path}.{key}",
++                         identity=IDENTITY.get(key))
++            if pointer and key in ("value", "result") and found:
++                widths = [width_class(left.get(key)), width_class(right.get(key))]
++                if None not in widths and widths[0] != widths[1]:
++                    found[0]["widths"] = widths
++            out += found
+         return out
+ 
+     if isinstance(left, list) and isinstance(right, list):
+@@ -195,9 +236,14 @@ def fingerprint(divergence: dict, pair: str) -> str:
+ 
+     Keyed on the pair, the path and both values: if the values change, the old judgement
+     should not silently keep applying to a different disagreement.
++
++    A pointer-sized row whose sides are in different width classes (`widths`, set by
++    `diff`) is keyed on the classes instead: the digits are a process's addresses and
++    never repeat, the classes do, and they change when the truncating arm stops truncating.
+     """
++    left, right = divergence.get("widths") or (divergence["left"], divergence["right"])
+     raw = "|".join(
+-        [pair, divergence["path"], divergence["kind"], divergence["left"], divergence["right"]]
++        [pair, divergence["path"], divergence["kind"], left, right]
+     )
+     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+ 
+@@ -317,11 +363,14 @@ class Adjudications:
+         return before - len(self.entries)
+ 
+     def record(self, key: str, divergence: dict, pair: str, verdict: str, note: str) -> None:
++        # What the key was taken on, so the file says what the entry will match: for a
++        # width-class row that is the two classes, not one process's digits.
++        left, right = divergence.get("widths") or (divergence["left"], divergence["right"])
+         self.entries[key] = {
+             "pair": pair,
+             "path": divergence["path"],
+-            "left": divergence["left"],
+-            "right": divergence["right"],
++            "left": left,
++            "right": right,
+             "verdict": verdict,
+             "note": note,
+         }
+@@ -409,8 +458,16 @@ def triage(divergences: list[dict], pair: str, adjudications: Adjudications) ->
+     for divergence in divergences:
+         key = fingerprint(divergence, pair)
+         entry = dict(divergence, key=key)
+-        verdict = (adjudications.verdict(key)
+-                   or adjudications.rule_for(divergence["path"], pair))
++        # A rule ignores values, which is exactly how a truncated address was blessed as
++        # one that moved; a width-class row is judged by an entry or not at all.
++        verdict = adjudications.verdict(key)
++        if verdict is None and divergence.get("widths"):
++            # An entry recorded on the digits still holds while they do: a constant the
++            # corpus pins (shapes' wideNint), where the digits are the better key.
++            exact = {k: v for k, v in divergence.items() if k != "widths"}
++            verdict = adjudications.verdict(fingerprint(exact, pair))
++        elif verdict is None:
++            verdict = adjudications.rule_for(divergence["path"], pair)
+         if verdict is None:
+             untriaged.append(entry)
+         else:
+diff --git a/difftest/difftest/run.py b/difftest/difftest/run.py
+index 0d34e5a..89df8a5 100644
+--- a/difftest/difftest/run.py
++++ b/difftest/difftest/run.py
+@@ -165,6 +165,11 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
+         print(f"  UNTRIAGED {item['path']}")
+         print(f"      {left_name}: {item['left']}")
+         print(f"      {right_name}: {item['right']}")
++        if item.get("widths"):
++            # Not "an address that differs between runs": one side fits in 32 bits and the
++            # other does not. No rule judges it; an entry is keyed on the two classes.
++            print("      pointer-sized, and only one side fits in 32 bits: judged by width "
++                  "class, by an entry, never by a rule")
+         if not args.accept:
+             continue
+         if args.accept_only and not any(diffing.path_matches(item["path"], glob)
+@@ -173,9 +178,12 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
+         # Two causes can share a path shape and differ only in what an arm answered --
+         # `error: 0xADDR` against no message at all -- so a value glob can narrow a class
+         # where a path glob cannot. Same matcher, applied to the rendered value.
+-        if args.accept_left and not diffing.path_matches(str(item["left"]), args.accept_left):
++        # A width-class row is keyed on its two classes, not on a process's digits, so
++        # that is what a value glob selects it by: --accept-left "<pointer-sized*".
++        shown_left, shown_right = item.get("widths") or (str(item["left"]), str(item["right"]))
++        if args.accept_left and not diffing.path_matches(shown_left, args.accept_left):
+             continue
+-        if args.accept_right and not diffing.path_matches(str(item["right"]), args.accept_right):
++        if args.accept_right and not diffing.path_matches(shown_right, args.accept_right):
+             continue
+         # The same path and values can appear under two pairings for two different reasons
+         # (a frame count that is a runtime difference on one axis and a pool-thread frame
+diff --git a/difftest/tests/test_diffing.py b/difftest/tests/test_diffing.py
+index 87d8390..90bb9c9 100644
+--- a/difftest/tests/test_diffing.py
++++ b/difftest/tests/test_diffing.py
+@@ -807,6 +807,67 @@ def main() -> int:
+                 len(diffing.triage([{"path": ".a.value", "kind": "value", "left": "1",
+                                      "right": "2"}], "p", Store(rule))["untriaged"]) == 1)
+ 
++    # --- a truncated address is not an address that moved (2026-11-13). netcoredbg prints a
++    #     native-sized integer from its low 32 bits; the values are per-process addresses, so
++    #     the rows were judged by a path rule ("a code address differs between runs"), and a
++    #     rule cannot see that one side is 0x5d2d543e and the other 0x7ffd5d2d543e. The win-x64
++    #     archive held 152 such rows, every one blessed `expected`. Magnitude is the evidence
++    #     the digits cannot be: one side in 32 bits and the other not is never "it moved".
++    def thrown(ip, kind="nuint", name="_ipForWatsonBuckets"):
++        return {"stops": [{"scopes": [{"name": "Locals", "variables": [
++            {"name": "error", "value": "{System.Exception}", "type": "System.Exception",
++             "children": [{"name": name, "value": ip, "type": kind}]}]}]}]}
++
++    def values(left, right):
++        # The value rows only: netcoredbg spells the type UIntPtr and the others nuint,
++        # a row of its own with its own judgement.
++        return [f for f in diffing.diff(left, right) if f["path"].endswith(".value")]
++    address_rule = [{"pattern": "*.children[*:_ipForWatsonBuckets].value", "verdict": "expected",
++                     "note": "a code address differs between runs"}]
++    moved = values(thrown("140726166574142"), thrown("140726166705214"))
++    cut = values(thrown("1563251774", "UIntPtr"), thrown("140726166574142"))
++    cut_again = values(thrown("26432978", "UIntPtr"), thrown("140711535980862"))
++    ok &= check("an address that moved between two processes is still the rule's",
++                len(moved) == 1 and len(diffing.triage(moved, "p", Store(address_rule))["judged"]) == 1)
++    ok &= check("an address cut to 32 bits beside a whole one is not: no rule judges it",
++                len(cut) == 1 and len(diffing.triage(cut, "p", Store(address_rule))["untriaged"]) == 1)
++    signed = values(thrown("-2147483647", "IntPtr"), thrown("6442450945", "nint"))
++    ok &= check("nor one that came back negative (0x180000001 read as an int)",
++                len(diffing.triage(signed, "p", Store(address_rule))["untriaged"]) == 1)
++    both_cut = values(thrown("1563251774", "UIntPtr"), thrown("26432978", "UIntPtr"))
++    unset = values(thrown("0", "UIntPtr"), thrown("140726166574142"))
++    ok &= check("two cut addresses, and an unset field beside a set one, are left to the rule",
++                len(diffing.triage(both_cut + unset, "p", Store(address_rule))["judged"]) == 2)
++    counter = values(thrown("4294967000", "long"), thrown("4294968000", "long"))
++    ok &= check("a long is not pointer-sized: a counter either side of 2^32 is left to its rule",
++                len(diffing.triage(counter, "p", Store(address_rule))["judged"]) == 1)
++    ok &= check("its fingerprint is taken on the width classes, so the next process's digits match it",
++                diffing.fingerprint(cut[0], "p") == diffing.fingerprint(cut_again[0], "p"))
++    ok &= check("and on nothing else: the same path with both sides whole is another item",
++                diffing.fingerprint(cut[0], "p") != diffing.fingerprint(moved[0], "p")
++                and diffing.fingerprint(cut[0], "p") != diffing.fingerprint(both_cut[0], "p"))
++    widths = diffing.Adjudications(Path("does-not-exist.json"))
++    widths.rules = list(address_rule)
++    recorded = diffing.triage(cut, "p", widths)["untriaged"][0]
++    widths.record(recorded["key"], recorded, "p", "gap", "netcoredbg shows the low 32 bits")
++    ok &= check("recorded once as a gap, it is judged by its entry in every later process",
++                [j["verdict"] for j in diffing.triage(cut_again, "p", widths)["judged"]] == ["gap"])
++    ok &= check("the entry says what it matches, not one process's digits",
++                widths.entries[recorded["key"]]["left"] == diffing.NARROW
++                and widths.entries[recorded["key"]]["right"] == diffing.WIDE)
++    pinned = diffing.Adjudications(Path("does-not-exist.json"))
++    plain = {k: v for k, v in cut[0].items() if k != "widths"}
++    pinned.record(diffing.fingerprint(plain, "p"), plain, "p", "gap", "a constant the corpus pins")
++    ok &= check("an entry recorded on the values themselves still judges its row, and only its row",
++                [j["verdict"] for j in diffing.triage(cut, "p", pinned)["judged"]] == ["gap"]
++                and len(diffing.triage(cut_again, "p", pinned)["untriaged"]) == 1)
++    widths.matched_entries.clear()
++    widths.seen("p")
++    fixed = diffing.triage(moved, "p", widths)
++    ok &= check("and the day the arm shows the whole value the row is the rule's and the entry stale",
++                [j["verdict"] for j in fixed["judged"]] == ["expected"]
++                and [key for key, _ in widths.stale()["entries"]] == [recorded["key"]])
++
+     # --- the bracket trap. Real paths are full of brackets, and fnmatch reads `[...]` as a
+     #     character class, so a rule can match nothing while looking perfectly correct.
+     #     A rule that matches nothing is indistinguishable from a rule that is not needed,
