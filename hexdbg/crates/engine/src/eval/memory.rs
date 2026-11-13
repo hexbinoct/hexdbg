@@ -3946,6 +3946,29 @@ impl DebuggeeMemory<'_> {
         // overrides by its owner), and the signature an override of it carries.
         let mut holders = vec![module.metadata.type_def_full_name(declared.class).unwrap_or_default()];
         let mut signature = declared.signature.clone();
+        // **The same signature under each side's own type arguments** (2026-11-13). A class
+        // that derives from a *closed* generic base overrides `M(ReadOnlySpan<T>)` as
+        // `M(ReadOnlySpan<char>)`: never the same signature bytes, always the same slot
+        // (the runtime compares signatures under the base's instantiation, II.10.3.4 with
+        // I.8.10.4's substitution). Compared by bytes alone the override was missed and
+        // the *base's* body ran -- `SearchValues<T>.IndexOfAnyExcept`, whose base body is
+        // `throw new UnreachableException()`, under `"abc".LastIndexOf("l")`, reported as a
+        // throw the program never makes. So where the bytes differ, the parameters are
+        // rendered -- the slot holder's under the arguments its type has in the receiver's
+        // hierarchy, the candidate's under its own -- as the interface walk below renders
+        // them. `holder` is the slot holder's module and those arguments' names.
+        let method_names = self.type_names(&inst.method)?;
+        let owner_names = |memory: &Self, level: &ComPtr<ICorDebugType>| -> R<Vec<String>> {
+            let mut names = Vec::new();
+            for argument in types::type_parameters(level)? {
+                names.push(types::type_name(&argument, memory.modules)?);
+            }
+            Ok(names)
+        };
+        let mut holder = (unpack(method).0, match chain.get(top) {
+            Some((level, ..)) => owner_names(self, level)?,
+            None => Vec::new(),
+        });
         for (level_ty, _, module_idx, td) in chain[..top].iter().rev() {
             let Some(candidate) = self.modules.get(*module_idx) else { continue };
             let explicit = candidate
@@ -3958,10 +3981,27 @@ impl DebuggeeMemory<'_> {
             let mut taken = explicit;
             let mut hidden = false;
             if taken.is_none() {
+                let mut level_names: Option<Vec<String>> = None;
                 for md in candidate.metadata.enum_methods(*td).unwrap_or_default() {
                     let Ok(props) = candidate.metadata.method_props(md) else { continue };
-                    if props.name != declared.name || props.signature != signature || props.attrs & MD_VIRTUAL == 0 {
+                    if props.name != declared.name || props.attrs & MD_VIRTUAL == 0 {
                         continue;
+                    }
+                    if props.signature != signature {
+                        let same_shape = types::method_generic_arity(&props.signature) == types::method_generic_arity(&signature)
+                            && types::method_arg_count(&props.signature) == types::method_arg_count(&signature);
+                        let Some(held) = self.modules.get(holder.0) else { continue };
+                        if !same_shape {
+                            continue;
+                        }
+                        if level_names.is_none() {
+                            level_names = Some(owner_names(self, level_ty)?);
+                        }
+                        let wanted = types::method_param_types(&held.metadata, &signature, &holder.1, &method_names);
+                        let offered = types::method_param_types(&candidate.metadata, &props.signature, level_names.as_deref().unwrap_or_default(), &method_names);
+                        if wanted != offered {
+                            continue;
+                        }
                     }
                     if props.attrs & MD_NEWSLOT != 0 {
                         hidden = true;
@@ -3981,6 +4021,7 @@ impl DebuggeeMemory<'_> {
                 holders.push(candidate.metadata.type_def_full_name(*td).unwrap_or_default());
                 if let Ok(props) = candidate.metadata.method_props(md) {
                     signature = props.signature;
+                    holder = (*module_idx, owner_names(self, level_ty)?);
                 }
             }
             if hidden {

@@ -186,6 +186,35 @@ fn split_and_trim_run_through_their_stackalloc_and_fixed_buffers() {
     Stop::at_main("always").check("always", &CORELIB);
 }
 
+/// **An override declared under a closed generic base is the one that runs** (found on the
+/// way, 2026-11-13; `corpus/Extensions/Overrides.cs`). `IntShelf : Shelf<int>` overrides
+/// `Put(T)` as `Put(int)`: two signatures that are never the same bytes. Dispatch compared
+/// bytes, missed the override and ran the base's body -- each base body here answers a
+/// negative number, so until then `Shelves.Put(3)` answered -1 (the program: 103). Reached
+/// through CoreLib once a span over a string could be made: `"abc".LastIndexOf("l")` ran
+/// `SearchValues<T>.IndexOfAnyExcept`'s base body, `throw new UnreachableException()`, and
+/// reported a throw the program never makes. `PutTwo` is not overridden by `IntShelf` and
+/// must stay the base's.
+#[test]
+fn an_override_under_a_closed_generic_base_is_dispatched_to() {
+    Stop::at_main("never").check(
+        "never",
+        &[
+            ("Shelves.Put(3)", "103", "int"),
+            ("Shelves.PutTwo(3)", "-2", "int"),
+            ("Shelves.Pair(3)", "303", "int"),
+            ("Shelves.Plain(3)", "403", "int"),
+            ("Shelves.Top(3)", "3009", "int"),
+            ("Shelves.TopPair(3)", "303", "int"),
+            ("Shelves.Base(3)", "-1", "int"),
+        ],
+    );
+    Stop::at_main("always").check(
+        "always",
+        &[("\"abc\".LastIndexOf(\"l\")", "-1", "int"), ("\"Hello, World\".LastIndexOf(\"l\")", "10", "int")],
+    );
+}
+
 /// Past the three walls, the next one is named: every row here now runs through its
 /// `stackalloc` and stops at a JIT placeholder, which stays refused (`CLAUDE.md`; each
 /// placeholder is admitted by its own decision, `EVALUATOR.md` section 8). No row answers
