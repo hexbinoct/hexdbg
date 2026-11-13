@@ -90,6 +90,14 @@ nothing to triage; `test_diffing` all controls pass; the Windows archive re-diff
 `sourcemap,attach` 16/16 before it. **`captures-linux-x64.zip` re-packed on this code** (46
 scenarios, with `shapes`' native-int locals; gitignored -- sent to the user from the session).
 
+**A function pointer is shown as its address** (`delegate*<int, int> entry` in `corpus/Memory`
+read `{nint}`, typed `nint`; now `0x...`, typed `delegate*<int, int>`), and the signature reader
+reads past the method signature after `ELEMENT_TYPE_FNPTR`, which it did not. `tests/memory.rs`
+fails with the change off. On it: `cargo test --release` 633 of 633; whole suite 45 of 46 with an
+agent building beside it -- `stepping`, six rows, netcoredbg vs sharpdbg only (12 frames against
+4 at stops 4 and 5: the await-continuation race, the inline shape against the dispatched one);
+re-run alone, green; nothing recorded. No row anywhere moved for the change itself.
+
 **vscode-smoke's five Windows failures, addressed from here, not run on Windows** (`suite.js`):
 `sourcemap`'s two checks compared the frame's path to `os.tmpdir()`'s spelling with `===`;
 VS Code spells the drive letter in lower case, so they now compare as Windows does (the read:
