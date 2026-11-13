@@ -64,6 +64,16 @@ public static class Program
         var mutable = new Mutable { A = 1, B = "b" };
         var boxed = (object)mutable;
 
+        // Pointer-sized integers whose value does not fit in 32 bits, and a long beside them as
+        // the control: a debugger that reads a native int as an int shows the low half
+        // (0x56789ABC, 0x76543210, and 0x80000001 with its sign) and still shows the long whole.
+        // Declared last so the locals above keep their slots.
+        nint wideNint = unchecked((nint)0x123456789ABC);
+        nuint wideNuint = unchecked((nuint)0xFEDCBA9876543210);
+        nint highBit = unchecked((nint)0x180000001);
+        long wideLong = 0x123456789ABC;
+        _ = (wideNint, wideNuint, highBit, wideLong);
+
         Console.WriteLine($"[shapes] {money} {person.Full} {bag.Count} {mutable.A} {boxed}"); // BREAK: shapes
     }
 }

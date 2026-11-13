@@ -19,7 +19,11 @@
     "bag.Count",
     "mutable.A",
     "mutable.B",
-    "boxed"
+    "boxed",
+    "wideNint",
+    "wideNuint",
+    "highBit",
+    "wideLong"
   ],
   "arms": [
     {
