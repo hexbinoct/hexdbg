@@ -1,5 +1,81 @@
 # Resume here
 
+## Windows session, 2026-11-13 (win-x64) -- start here
+
+`main` pulled to `8f48a9d` (344 commits; every `ccr-*`, `claude/*` and `mac-2026-10-25` branch
+was already in it). The Windows box had not run anything since 2026-10-04 (41 scenarios; there
+are 46 now). Runtime here is 10.0.1 (the cloud's is 10.0.13, the Mac's 10.0.11). The box was
+not freshly booted (39 hibernate resumes, `tools/bench_ready.py`): no timings taken.
+
+**Built:**
+- **`ppdb::pe::PeFile::codeview` prefers the portable entry.** A ReadyToRun image built on
+  Windows carries two CodeView entries -- `System.Private.CoreLib.ni.pdb` (a Windows PDB) first,
+  the portable PDB second -- and `codeview` returned the first. So on Windows CoreLib's symbols
+  were never looked for on a symbol server (`find_symbols` saw "not portable") and a correct
+  PDB beside it would be refused as a mismatch (`find_for_assembly`). Found by
+  `symbol_server.rs` on win-x64. New `ppdb/tests/runtime_images.rs` reads this box's CoreLib;
+  fails with the change off (`ni.pdb`), passes with it.
+- **Tests that assumed Linux, fixed** (the engine was right in each): `procs` (attach by name is
+  Linux/macOS only; on Windows the test checks the refusal), `throws` ("Unable to load DLL" is
+  Windows' wording), `mcp` (a path joined as `"a/b"` kept its slash), `funceval_threads` (a
+  1 ms `Thread.Sleep` is ~15.6 ms on Windows: 21 ticks in 300 ms; threshold 50 -> 10, the
+  frozen case is still exactly 0), and `nodebug.rs`' test module (all `#[cfg(unix)]`, so an
+  unused import warned on Windows).
+
+**State on Windows:** `cargo test --release` 606 run: all pass but two, below. `test_diffing`
+all controls pass. vscode-smoke **220/225**, below. Whole suite **36 of 46 green, 101 rows in
+ten scenarios untriaged** (captures dumped to `captures-win-x64`; the 2026-10-04 generation
+kept as `captures-win-x64-2026-10-04-dir`/`.zip`). Not triaged yet; the classes:
+
+| Rows | Scenarios | Class (first reading, not yet a verdict) |
+|---:|---|---|
+| 73 | `nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint` | `_ipForWatsonBuckets` (and `_watsonBuckets` paging) against **hexdbg-always**: the onRequest pairing has the per-process rule, the always arm (added after Windows last ran) does not. Watson is Windows-only, which is why Linux was green. |
+| 6 | `graphs` | onRequest offers a call for `InvocationFlags`/`Invoker` (`TypeHandle.GetCorElementType`) and `ReflectedTypeInternal` (`RuntimeType.get_Cache`) where 10.0.13 interprets: an FCall on 10.0.1. |
+| 3 | `comparer`, `nc-evalarraysindexers` | onRequest offers `System.SR`'s type initializer at the first stop (`dict[7]` throwing): not yet run on 10.0.1 there; the second stop is the recorded class. |
+| 2 | `usings` | `touched` (`DateTime.MaxValue`): onRequest offers `TextInfo.ToLowerAsciiInvariant`; always answers `{31/12/9999 11:59:59 PM}` in this machine's culture. |
+| 8 | `linq` | `DateTime` results in this machine's culture (`14/2/2026`), netcoredbg absent: the recorded rows re-opened by the value. |
+| 1 | `members` | sharpdbg's `DllNotFoundException` text in Windows' wording. |
+| 3 | `nodeviews` | netcoredbg net10 vs net9 on `SyncRoot`'s `_ipForWatsonBuckets` (Windows-only field, no rule on that path). |
+| 5 | `nc-nojmcasyncstepping` | netcoredbg vs sharpdbg, not yet read. |
+
+**Found, for the user -- a rule that blinds the harness:** **netcoredbg shows every
+pointer-sized value cut to its low 32 bits, on every platform.** At the same stop on Windows,
+hexdbg `0x7ffd5d2d543e`, netcoredbg `0x5d2d543e` (`_ipForWatsonBuckets`); likewise `m_handle`
+and delegates' `_methodPtr` (79 values on win-x64; the Mac's `0x1095a3408` is netcoredbg's
+`0x0bcb3408`, linux-arm64 the same). hexdbg-always and sharpdbg agree to the bit. Every such row
+is blessed `expected` by per-process "a code address differs between runs" rules (e.g.
+`ported/adjudications/nc-exceptionbreakpoint.json`: "both arms read the same field the same
+way" -- false). A rule cannot tell a moved address from a truncated one. Options: a
+fingerprint on the magnitude (both > 2^32 or neither), or the rules narrowed and the rows
+judged `gap` on netcoredbg; and an upstream draft (not filed).
+
+**Two `cargo test` failures, left for a decision:**
+- `preloaded::a_null_from_an_uninitialised_static_is_an_offer_not_a_throw`: on 10.0.1
+  `EqualityComparer<int>.Default` is already initialised at the stop, so `small[1]` answers
+  `"one"` (correct) and the test's premise does not hold. Same family as the `System.SR` rows.
+- `funceval_dispatch::a_value_type_named_by_a_typedef_is_a_value_type`:
+  `error.TargetSite.InvocationFlags` under `always` is refused: after `LazyCreateSignature` is
+  made in the program the replay takes another path (its call 2 is now
+  `TypeHandle.GetCorElementType`), and the run is refused rather than answered with another
+  call's result. A refusal, not a wrong answer; the replay limit the outermost-escalation patches
+  are about (not tried with either).
+
+**vscode-smoke's five:** `terminal` and `children` time out (both features are Linux-only and
+the sessions are not gated on Windows); `attach` passes its checks but its cleanup's `rmSync` of
+`hexdbg-byname-*` fails EPERM (a file still held open); `sourcemap` (2) reports the frame in the
+mapped copy with a lowercase `c:` and fails -- not read yet.
+
+**Next, in order (the user: continue on a cloud session):**
+1. Triage the 101 rows per class. **A cloud box cannot produce these rows; it needs
+   `captures-win-x64.zip`** (packed 2026-11-13 on this commit's engine, 0.5 MB, gitignored --
+   the user carries it). Unzip it to `difftest/captures-win-x64` and re-diff from the dump
+   (`python -m difftest.run --from-dump ...`, see `difftest/README.md`) to triage; a row whose
+   cause needs Windows to confirm is left for the Windows box, not guessed.
+2. Decide the pointer rules (above) with the user.
+3. Gate or port smoke's `terminal`/`children`/`attach` on Windows and read `sourcemap`
+   (needs the Windows box).
+4. Then the 2026-11-02 list below.
+
 ## Cloud session, 2026-11-02 (linux-x64) -- start here
 
 Branch `claude/gracious-lovelace-ntmrtu`, off `main` at `09ba4c3`, pushed; **not merged to
