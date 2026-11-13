@@ -157,6 +157,10 @@ pub struct DebuggeeMemory<'a> {
     /// 2026-11-01): the frame that took the collection, made whole, never the advanced
     /// enumerator.
     stale: Option<(Ref, Option<usize>)>,
+    /// Set by the read a `*_unchecked` just made, where what it read is a reference to a
+    /// boxed number ([`Self::boxed_number`]): the reference, which the `Memory` method hands
+    /// the interpreter once the number itself has been through the replay check.
+    boxed: Option<Value>,
 }
 
 /// A lambda from the expression being evaluated, kept until the interpreted body calls it.
@@ -202,7 +206,26 @@ impl<'a> DebuggeeMemory<'a> {
             deferred: None,
             from_call: std::collections::HashMap::new(),
             stale: None,
+            boxed: None,
         }
+    }
+
+    /// The reference itself, where a slot of the program's -- a field, an element, a static
+    /// -- holds a **box of a number**, read as `value` (2026-11-13).
+    ///
+    /// Reading unboxes (`peel`), and for a struct that is what the interpreter wants: a copy
+    /// it holds by value, boxed again in its own heap where a call dispatches on it. A
+    /// number cannot go the same way, because on the evaluation stack a number is not a
+    /// reference: `brtrue` on a boxed `0` or `false` took it for null, so
+    /// `xs[0]?.ToString()` over the program's `object[] { 0 }` answered as though the
+    /// element were null (measured: `Gather.FirstText(pzeros)` "null", the program "0"), and
+    /// `x == null` on any boxed number was refused as "comparing a 32-bit integer with an
+    /// object reference" (`Gather.Kind(pobjects)`). As a reference it is never null, is
+    /// compared by identity, is tested by `isinst` and opened by `unbox.any` against the
+    /// type of what it holds (`type_of` reads through the box), and dispatches a `callvirt`
+    /// to that type's override.
+    fn boxed_number(&mut self, read: &ComPtr<ICorDebugValue>, value: &Value) -> Option<Value> {
+        (matches!(value, Value::I32(_) | Value::I64(_) | Value::F(_) | Value::NativeInt(_)) && reference_to_box(read)).then(|| Value::Obj(self.intern(read)))
     }
 
     /// Ready this memory for the next top-level call of one chain on the same interpreter
@@ -256,6 +279,14 @@ impl<'a> DebuggeeMemory<'a> {
         // elements and length, not fields of a type it is not. Said in words (2026-10-26):
         // it was the cast's bare "QueryInterface failed: E_NOINTERFACE".
         let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else {
+            // A box of a number, read through its one field: `m_value` of a boxed `int` is
+            // the number (`Int32.GetHashCode` is `ldarg.0; ldfld m_value` with the box as
+            // `this`), as it is for a number on the stack.
+            if reference_to_box(&value) {
+                if let number @ (Value::I32(_) | Value::I64(_) | Value::F(_) | Value::NativeInt(_)) = self.to_stack(&value)? {
+                    return Ok(number);
+                }
+            }
             return Err(MemoryError(format!(
                 "{}: the code reads the {} as an instance of a type it is not (an 'Unsafe.As' reinterpretation of its memory), and ICorDebug reads no fields of one",
                 self.describe_field_read(&class, token, &peeled.ty),
@@ -272,7 +303,9 @@ impl<'a> DebuggeeMemory<'a> {
             Ok(read) => read,
             Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_field_read(&class, token, &peeled.ty)))),
         };
-        self.to_stack(&read)
+        let value = self.to_stack(&read)?;
+        self.boxed = self.boxed_number(&read, &value);
+        Ok(value)
     }
 
     /// [`Memory::read_static`] before its replay check.
@@ -287,7 +320,9 @@ impl<'a> DebuggeeMemory<'a> {
             Ok(read) => read,
             Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_static_read(&class, token, &ty)))),
         };
-        self.to_stack(&read)
+        let value = self.to_stack(&read)?;
+        self.boxed = self.boxed_number(&read, &value);
+        Ok(value)
     }
 
     /// [`Memory::unbox`] before its replay check.
@@ -1093,9 +1128,12 @@ impl Memory for DebuggeeMemory<'_> {
     type Error = MemoryError;
 
     fn read_field(&mut self, obj: Ref, field: FieldId) -> R<Value> {
+        self.boxed = None;
         let value = self.read_field_unchecked(obj, field)?;
+        let boxed = self.boxed.take();
         let key = u64::from(self.field_at(field)?.token);
-        self.verified(value, key, Some(obj), |m| format!("'{}'", m.describe_field(field)))
+        let checked = self.verified(value, key, Some(obj), |m| format!("'{}'", m.describe_field(field)))?;
+        Ok(boxed.unwrap_or(checked))
     }
 
     /// §8 question 1: an evaluation never writes back, ever. A `stfld` reached here is a
@@ -1108,8 +1146,10 @@ impl Memory for DebuggeeMemory<'_> {
         let value = self.handle(array)?;
         let element = values::array_element_at(&value, index, self.modules)?;
         let read = self.to_stack(&element)?;
+        let boxed = self.boxed_number(&element, &read);
         let key = (0xe1 << 56) | u64::from(index.first().copied().unwrap_or(0));
-        self.verified(read, key, Some(array), |_| "an element of an array the program holds".to_string())
+        let checked = self.verified(read, key, Some(array), |_| "an element of an array the program holds".to_string())?;
+        Ok(boxed.unwrap_or(checked))
     }
 
     fn write_element(&mut self, _array: Ref, _index: &[u32], _value: Value) -> R<()> {
@@ -1135,9 +1175,12 @@ impl Memory for DebuggeeMemory<'_> {
     /// the chain walk's statics there is nothing in the user's expression that says which
     /// field this was.
     fn read_static(&mut self, ty: TypeId, field: FieldId) -> R<Value> {
+        self.boxed = None;
         let value = self.read_static_unchecked(ty, field)?;
+        let boxed = self.boxed.take();
         let key = (0x5 << 56) | u64::from(self.field_at(field)?.token);
-        self.verified(value, key, None, |m| format!("the static '{}'", m.describe_field(field)))
+        let checked = self.verified(value, key, None, |m| format!("the static '{}'", m.describe_field(field)))?;
+        Ok(boxed.unwrap_or(checked))
     }
 
     /// The IL of a method, and enough of its shape to run it.
@@ -1496,7 +1539,13 @@ impl Memory for DebuggeeMemory<'_> {
             }
             (owner, "ToString") if args.len() == 1 => {
                 let Some(ty) = super::intrinsic::primitive_named(owner) else { return Ok(None) };
-                let Some(value) = super::intrinsic::as_primitive(ty, &args[0]) else { return Ok(None) };
+                // The receiver as the number it is: on the stack, or in a box the program
+                // holds, which a `callvirt` dispatched here on (`boxed_number`).
+                let receiver = match &args[0] {
+                    Value::Obj(r) if !r.is_null() => self.unbox(*r)?,
+                    other => other.clone(),
+                };
+                let Some(value) = super::intrinsic::as_primitive(ty, &receiver) else { return Ok(None) };
                 match super::intrinsic::primitive_to_string(&value) {
                     Some(text) => Ok(Some(Value::Str(text))),
                     None => Ok(None),

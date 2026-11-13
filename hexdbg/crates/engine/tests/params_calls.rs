@@ -284,6 +284,35 @@ fn a_watch_under_on_request() {
     assert!(refused.contains("is an object this evaluation built"), "{refused}");
 }
 
+/// **A box the program holds is never null, whatever it holds** (2026-11-13). `pzeros` is
+/// the program's `object[] { 0, false, 0.0, null, 'z' }`, `pobjects` `{ 1, "two", null }`.
+/// An element that is a boxed number used to reach the interpreter's stack as the number:
+/// `xs[0]?.ToString()` and `x is not null` branch on the reference itself (`brtrue`), so a
+/// boxed `0` or `false` was taken for null -- `FirstText(pzeros)` answered `"null"` where
+/// the program says `"0"`, `Present(pzeros)` would have counted 2 of 4 -- and `x == null`
+/// (`ldnull; ceq`) on any boxed number was refused ("comparing a 32-bit integer with an
+/// object reference": `Kind(pobjects)`). It reaches the stack as the reference it is now;
+/// under `never`, so nothing is called for any of these.
+#[test]
+fn a_box_the_program_holds_is_never_null() {
+    Stop::at_main("never").check(
+        "never",
+        &[
+            ("Gather.Present(pzeros)", "4", "int"),
+            ("Gather.FirstText(pzeros)", "\"0\"", "string"),
+            ("Gather.Kind(pzeros)", "\"int\"", "string"),
+            ("Gather.Present(pobjects)", "2", "int"),
+            ("Gather.FirstText(pobjects)", "\"1\"", "string"),
+            ("Gather.Kind(pobjects)", "\"int\"", "string"),
+            // The same through boxes the evaluation makes, as before.
+            ("Gather.Present(0, false, null)", "2", "int"),
+            ("Gather.FirstText(0)", "\"0\"", "string"),
+            ("Gather.FirstText(pzeros[1])", "\"False\"", "string"),
+            ("Gather.Present(pzeros[0], pzeros[3])", "1", "int"),
+        ],
+    );
+}
+
 /// CoreLib's own, under `always` (its bodies read statics): `string.Join` over the program's
 /// array is the normal form, as it always was; `Trim('x')` is `Trim(char)`, not the `params`
 /// overload; `Trim()` gathers nothing. The expanded calls a watch most often writes bind to
