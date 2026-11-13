@@ -35,6 +35,14 @@ below is the state this continues; its item 1 (the 101 rows) is done as far as a
 `comparer` class, `funceval_dispatch::a_value_type_named_by_a_typedef...` the `graphs` one.
 Both tests assume Linux's process state; still the user's decision how to make them hold.
 
+**vscode-smoke's five Windows failures, addressed from here, not run on Windows** (`suite.js`):
+`sourcemap`'s two checks compared the frame's path to `os.tmpdir()`'s spelling with `===`;
+VS Code spells the drive letter in lower case, so they now compare as Windows does (the read:
+the adapter was right, the test was not -- confirm on the box). `attach`'s cleanup retries
+`rmSync` for two seconds (a file still held after that is a real finding). `terminal` and
+`children` are not run on win32 and say so (both features are Unix-only in the adapter).
+Linux: `sourcemap,attach` 16/16 under `xvfb-run -a npm test` (a cloud box has no display).
+
 ## Windows session, 2026-11-13 (win-x64) -- start here
 
 `main` pulled to `8f48a9d` (344 commits; every `ccr-*`, `claude/*` and `mac-2026-10-25` branch
