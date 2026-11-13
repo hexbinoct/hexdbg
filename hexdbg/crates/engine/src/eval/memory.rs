@@ -1320,7 +1320,40 @@ impl Memory for DebuggeeMemory<'_> {
 
     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> R<bool> {
         let (from, to) = (self.type_at(from)?, self.type_at(to)?);
+        // **A type with no class of its own is not a type with no bases** (2026-11-13). The
+        // walk below starts at a class, and a `string`, a primitive or an array has none
+        // (`values::hierarchy` gives an empty chain), so an interpreted `x is string` on a
+        // string the program holds answered **false**, as did `x is int[]` on its array and
+        // `x is object` on anything -- a wrong answer, not a missing one: the body took the
+        // other branch and went on. Found by a `params object[]` method that names what it
+        // was handed (`corpus/Extensions` `Gather.KindOf`; the binder's own `is` asked through
+        // `is_instance_of`, which mapped these first, so `pwords[0] is string` was right).
+        // Now: a type is itself; everything is an `object`; an array is an array of what its
+        // (reference) element is (covariance, I.8.7.1) and its vector interfaces; and a
+        // `string` or a primitive is walked as its framework class.
+        let (from, to) = (if is_array(&from) { from } else { self.class_type_of(&from)? }, if is_array(&to) { to } else { self.class_type_of(&to)? });
         let target = crate::types::type_name(&to, self.modules).unwrap_or_default();
+        if !target.is_empty() && (target == "object" || crate::types::type_name(&from, self.modules).is_ok_and(|own| own == target)) {
+            return Ok(true);
+        }
+        if let Some(element) = sz_array_element(&from) {
+            if let Some(to_element) = sz_array_element(&to) {
+                let reference = |ty: &ComPtr<ICorDebugType>| {
+                    let mut et = 0u32;
+                    com_call!(ty, GetType, &mut et).is_ok() && et != ELEMENT_TYPE_VALUETYPE && (!types::is_primitive(et) || et == ELEMENT_TYPE_STRING)
+                };
+                if !reference(&element) || !reference(&to_element) {
+                    return Ok(false);
+                }
+                let (element, to_element) = (self.intern_type(element), self.intern_type(to_element));
+                return cil::Memory::is_assignable(self, element, to_element);
+            }
+            let element = crate::types::type_name(&element, self.modules).unwrap_or_default();
+            if sz_array_interface_names(&element).contains(&target) {
+                return Ok(true);
+            }
+        }
+        let from = self.class_type_of(&from)?;
         for (t, _, _, _) in values::hierarchy(&from, self.modules)? {
             if crate::types::type_name(&t, self.modules).unwrap_or_default() == target {
                 return Ok(true);
