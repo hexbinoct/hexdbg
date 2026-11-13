@@ -1705,7 +1705,7 @@ fn return_type(candidate: &Candidate, method_inst: &[ComPtr<ICorDebugType>], mod
 fn copy_arg(copy: values::StructCopy, modules: &Modules) -> Arg {
     let type_name = types::type_name(&copy.ty, modules).unwrap_or_else(|_| copy.type_name.clone());
     let assignable_to = boxing_targets(&copy.ty, modules);
-    Arg { type_name, assignable_to, ty: Some(copy.ty.clone()), value: Carried::Copy(copy), constant: false }
+    Arg { type_name, assignable_to, ty: Some(copy.ty.clone()), value: Carried::Copy(copy), constant: false, declared: Declared::Unasked }
 }
 
 /// How the call named its receiver, which C# treats as three different situations.
@@ -1804,6 +1804,100 @@ struct Bound<'a> {
     /// overload and not another -- `Enumerable.Where` declares both `Func<T, bool>` and
     /// `Func<T, int, bool>`, and `n => n > 3` fits exactly one of them.
     param_delegate_arity: Vec<Option<usize>>,
+    /// The form the candidate is considered in (C# §12.6.4.2). In the expanded form `params`
+    /// above is the *expanded* list -- the fixed parameters, then the `params` parameter's
+    /// element type once per argument gathered -- so applicability and betterness read it as
+    /// they read any other parameter list.
+    form: Form,
+}
+
+/// What a C# `params` parameter gathers its arguments into: an array (`[ParamArray]`), or one
+/// of the two spans C# 13's params collections added (`[ParamCollection]`), which CoreLib
+/// declares beside most of its array overloads since .NET 9.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ParamsKind {
+    Array,
+    ReadOnlySpan,
+    Span,
+}
+
+/// The form a candidate is applicable in (C# §12.6.4.2). A method with a `params` parameter is
+/// tried in its **normal form** first -- the collection itself passed, `Sum(numbers)`,
+/// `Sum(null)` -- and in its **expanded form** only where the normal form does not apply.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Form {
+    Normal,
+    /// The normal form, applicable only through a conversion of the last argument to the
+    /// `params` collection that this binder does not carry (an array to a span, a `string`
+    /// to a `ReadOnlySpan<char>`, a user-defined conversion): C# calls the method with the
+    /// one argument converted, so the expanded form -- the argument as one *element* --
+    /// would be another call. It takes part in resolution as applicable, and is refused
+    /// with this sentence where it is the one chosen.
+    Converted(String),
+    /// The expanded form: the arguments from `fixed` on are gathered into a `collection`
+    /// (`int[]`, `System.ReadOnlySpan<object>`) of `element`s, as the compiler emits at the
+    /// call site, and the method is called with that.
+    Expanded { fixed: usize, element: String, collection: String, kind: ParamsKind },
+}
+
+/// The element type and the kind of a `params` parameter's collection type, as it is
+/// rendered (`int[]`, `System.ReadOnlySpan<!!0>`). `None` for a collection this does not
+/// gather -- C# 13 also allows `IEnumerable<T>`, `List<T>` and any type with a collection
+/// initialiser, which the compiler builds by calls of its own -- and for a name that is not
+/// a collection at all.
+fn params_collection(name: &str) -> Option<(String, ParamsKind)> {
+    if let Some((element, 1)) = split_array(name) {
+        return Some((element.to_string(), ParamsKind::Array));
+    }
+    match split_generic(name)? {
+        ("System.ReadOnlySpan", args) if args.len() == 1 => Some((args[0].to_string(), ParamsKind::ReadOnlySpan)),
+        ("System.Span", args) if args.len() == 1 => Some((args[0].to_string(), ParamsKind::Span)),
+        _ => None,
+    }
+}
+
+/// A declared parameter list in the expanded form of its last, `params`, parameter for `count`
+/// gathered arguments, with the form that says so. `None` where the last parameter is not a
+/// collection [`params_collection`] knows.
+fn expand(mut declared: Vec<String>, count: usize) -> Option<(Vec<String>, Form)> {
+    let collection = declared.pop()?;
+    let (element, kind) = params_collection(&collection)?;
+    let fixed = declared.len();
+    declared.extend(std::iter::repeat_n(element.clone(), count));
+    Some((declared, Form::Expanded { fixed, element, collection, kind }))
+}
+
+impl Bound<'_> {
+    /// How argument `i` reaches its parameter: [`conversion`], and for [`Form::Converted`]'s
+    /// last argument the implicit conversion that form stands for.
+    fn conversion(&self, i: usize, arg: &Arg) -> Option<Conversion> {
+        if matches!(self.form, Form::Converted(_)) && i + 1 == self.params.len() {
+            return Some(Conversion::Implicit);
+        }
+        conversion(arg, self.params.get(i)?, *self.param_delegate_arity.get(i)?)
+    }
+
+    /// §12.6.4.2: every argument converts implicitly to its parameter.
+    fn applicable(&self, args: &[Arg]) -> bool {
+        self.params.len() == args.len() && args.iter().enumerate().all(|(i, a)| self.conversion(i, a).is_some())
+    }
+
+    fn expanded(&self) -> bool {
+        matches!(self.form, Form::Expanded { .. })
+    }
+
+    /// The parameter list as the method declares it, for a message: an expanded form is
+    /// spelt `params int[]`, not as the `int, int, int` this call expands it to.
+    fn signature(&self) -> String {
+        match &self.form {
+            Form::Expanded { fixed, collection, .. } => {
+                let mut shown: Vec<String> = self.params[..*fixed].to_vec();
+                shown.push(format!("params {collection}"));
+                shown.join(", ")
+            }
+            _ => self.params.join(", "),
+        }
+    }
 }
 
 /// One evaluated argument, with everything overload resolution needs to ask about it.
@@ -1819,6 +1913,26 @@ struct Arg {
     /// Whether the argument was written as a constant, which §10.2.11 makes the difference
     /// between `Calc(1)` reaching a `byte` parameter and not.
     constant: bool,
+    /// The type its expression is *declared* as, where a `params` call asked ([`Declared`]).
+    declared: Declared,
+}
+
+/// The declared (static) type of an argument's expression, for the one decision this binder
+/// does not leave to the value's own type: **whether a `params` method is handed its
+/// collection or one element of it** (2026-11-13). Overload resolution here reads a live
+/// argument by the type of the value it holds -- the recorded leniency that answers where C#
+/// asks for a cast -- and for every other parameter that picks, at worst, an overload C# would
+/// have needed the cast for. For a `params object[]` it would pick another *call*:
+/// `Objects(boxed)` with `object boxed = words` is one element to C#, and by the value's type
+/// (`string[]`, an `object[]` by covariance) it would be the array itself.
+#[derive(Clone)]
+enum Declared {
+    /// Not asked: the value's own type stands.
+    Unasked,
+    /// Asked, and nothing types the expression statically.
+    Unknown,
+    /// Its static type, and what that converts to.
+    As { type_name: String, assignable_to: Vec<String> },
 }
 
 /// `kept` is [`run_call`]'s: the chain walk's slot for an interpretation kept across links.
@@ -1903,6 +2017,21 @@ fn call_on_type<'a>(
             other => other,
         })?);
     }
+    // A `params` candidate these arguments could be the expanded form of: whether the last
+    // one is the collection or an element is C#'s decision on its *declared* type.
+    let ask_declared = |args: &mut Vec<Arg>, candidates: &[Candidate]| {
+        let (Some(expr), Some(last)) = (arg_exprs.last(), args.last_mut()) else { return };
+        if matches!(last.value, Carried::Live(_))
+            && matches!(last.declared, Declared::Unasked)
+            && candidates.iter().any(|c| takes_params(c, arg_exprs.len() + usize::from(c.extension), modules))
+        {
+            last.declared = match static_argument(expr, source, frame, modules) {
+                Some(typed) => Declared::As { type_name: typed.type_name, assignable_to: typed.assignable_to },
+                None => Declared::Unknown,
+            };
+        }
+    };
+    ask_declared(&mut args, &candidates);
 
     // **No applicable method of the type's own, then its extension methods** (C# §12.8.10.3:
     // "if the normal processing of the invocation finds no applicable methods, an attempt is
@@ -1927,6 +2056,7 @@ fn call_on_type<'a>(
                 return Err(Error::Message(own));
             }
             args.insert(0, receiver_arg);
+            ask_declared(&mut args, &extensions.all);
             match extensions.resolve(&explicit, &args, name, &lead, modules) {
                 Ok(bound) => bound,
                 Err(_) => return Err(Error::Message(own)),
@@ -1976,6 +2106,7 @@ fn extension_receiver_arg(receiver: &Receiver, frame: &FrameInfo, modules: &Modu
             ty: Some(ty.clone()),
             value: Carried::Built { value: value.clone(), ty: ty.clone(), type_name: type_name.clone(), lead: String::new() },
             constant: false,
+            declared: Declared::Unasked,
         }),
         Receiver::Computed(value) => Some(computed_argument(value.clone(), false, modules)),
         Receiver::Implicit(_) | Receiver::None => None,
@@ -2479,9 +2610,18 @@ fn bind<'a>(
     explicit: &[(String, ComPtr<ICorDebugType>)],
     args: &[Arg],
     name: &str,
+    expanded: Option<usize>,
     modules: &Modules,
 ) -> std::result::Result<Bound<'a>, String> {
     let module = modules.get(candidate.module_idx).ok_or_else(|| "module went away".to_string())?;
+    // The expanded form of a `params` parameter (§12.6.4.2) for `count` gathered arguments:
+    // the declared list with its last parameter replaced by that many of its element type,
+    // which is also the list type inference reads (§12.6.3.2 infers from each gathered
+    // argument against the element type).
+    let formed = |declared: Vec<String>| match expanded {
+        None => Ok((declared, Form::Normal)),
+        Some(count) => expand(declared, count).ok_or_else(|| format!("'{}.{name}' has no 'params' parameter this gathers", candidate.declaring)),
+    };
     if candidate.method_arity == 0 {
         if !explicit.is_empty() {
             return Err(format!(
@@ -2489,10 +2629,11 @@ fn bind<'a>(
                 candidate.declaring
             ));
         }
-        let params = candidate.shape.clone();
+        let (params, form) = formed(candidate.shape.clone())?;
         let param_delegate_arity = params.iter().map(|p| delegate_arity(p, modules)).collect();
-        return Ok(Bound { candidate, params, method_args: Vec::new(), method_names: Vec::new(), param_delegate_arity });
+        return Ok(Bound { candidate, params, method_args: Vec::new(), method_names: Vec::new(), param_delegate_arity, form });
     }
+    let (shape, _) = formed(candidate.shape.clone())?;
     let (method_names, method_args): (Vec<String>, Vec<ComPtr<ICorDebugType>>) = if !explicit.is_empty() {
         if explicit.len() != candidate.method_arity {
             return Err(format!(
@@ -2508,20 +2649,35 @@ fn bind<'a>(
                 candidate.declaring
             )
         };
-        if candidate.shape.len() != args.len() {
+        if shape.len() != args.len() {
             return Err(cannot());
         }
         let mut inferred: Vec<Option<(String, ComPtr<ICorDebugType>)>> = vec![None; candidate.method_arity];
-        for (param, arg) in candidate.shape.iter().zip(args) {
+        // The arguments standing where each type parameter itself is declared: its lower
+        // bounds (§12.6.3.9).
+        let mut lower: Vec<Vec<&Arg>> = vec![Vec::new(); candidate.method_arity];
+        for (param, arg) in shape.iter().zip(args) {
             // The parameter *is* the type parameter: `test2(!!0)`. The argument's own type
-            // is the answer, and its live type comes with it.
+            // is the answer, and its live type comes with it. **Several arguments of
+            // different types are several lower bounds, fixed as §12.6.3.12 fixes them**: the
+            // one bound every other converts to implicitly (`Len(vi, vl)` for `Len<T>(params
+            // T[])` is `Len<long>`; until 2026-11-13 any second type was CS0411, which C# says
+            // only where no bound takes the rest -- `Len(1, "a")`).
             if let Some(index) = param.strip_prefix("!!").and_then(|n| n.parse::<usize>().ok()) {
-                let Some(ty) = &arg.ty else { return Err(cannot()) };
-                match &inferred[index] {
-                    Some((seen, _)) if *seen != arg.type_name => return Err(cannot()),
-                    Some(_) => {}
-                    None => inferred[index] = Some((arg.type_name.clone(), ty.clone())),
+                if arg.ty.is_none() {
+                    return Err(cannot());
                 }
+                if let (true, Some((seen, _))) = (lower[index].is_empty(), &inferred[index]) {
+                    if *seen != arg.type_name {
+                        return Err(cannot());
+                    }
+                }
+                lower[index].push(arg);
+                let reaches = |from: &Arg, to: &Arg| {
+                    from.type_name == to.type_name || implicit_between(&from.type_name, &to.type_name) || from.assignable_to.contains(&to.type_name)
+                };
+                let fixed = lower[index].iter().find(|c| lower[index].iter().all(|b| reaches(b, c)));
+                inferred[index] = fixed.and_then(|c| Some((c.type_name.clone(), c.ty.clone()?)));
                 continue;
             }
             if !param.contains("!!") {
@@ -2552,7 +2708,7 @@ fn bind<'a>(
         // another's input.
         loop {
             let mut progress = false;
-            for (param, arg) in candidate.shape.iter().zip(args) {
+            for (param, arg) in shape.iter().zip(args) {
                 let Carried::Lambda(lambda) = &arg.value else { continue };
                 let Some((inputs, output)) = delegate_signature(param, modules) else { continue };
                 if !output.contains("!!") || inputs.len() != lambda.parameters.len() {
@@ -2586,9 +2742,9 @@ fn bind<'a>(
         }
         inferred.into_iter().flatten().unzip()
     };
-    let params = types::method_param_types(&module.metadata, &candidate.signature, &candidate.class_names, &method_names);
+    let (params, form) = formed(types::method_param_types(&module.metadata, &candidate.signature, &candidate.class_names, &method_names))?;
     let param_delegate_arity = params.iter().map(|p| delegate_arity(p, modules)).collect();
-    Ok(Bound { candidate, params, method_args, method_names, param_delegate_arity })
+    Ok(Bound { candidate, params, method_args, method_names, param_delegate_arity, form })
 }
 
 /// The live type an inferred type argument's rendered name denotes: [`named_type_of`], and a
@@ -3184,6 +3340,103 @@ fn named_type_of(spelt: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>
     instantiate::named_type(full, modules).ok()
 }
 
+/// Whether `candidate`'s last parameter is C#'s `params` and `given` arguments could be its
+/// expanded form: every fixed parameter filled, zero or more left to gather. The metadata is
+/// asked only for a last parameter that is spelt as a collection.
+fn takes_params(candidate: &Candidate, given: usize, modules: &Modules) -> bool {
+    let declared = candidate.shape.len();
+    declared > 0
+        && given + 1 >= declared
+        && candidate.shape.last().is_some_and(|last| last.ends_with(']') || last.ends_with('>'))
+        && modules.get(candidate.module_idx).is_some_and(|m| m.metadata.is_params(candidate.token, declared as u32))
+}
+
+/// For a `params` candidate given exactly one argument where its collection goes, which does
+/// not reach the collection by a conversion [`conversion`] models: the conversion by which C#
+/// passes it **in the normal form** all the same, as a sentence, or `None` where there is
+/// none and the argument is an element of the expanded form.
+///
+/// These are what keeps the expanded form from answering for a call that is not one:
+/// `Count(params ReadOnlySpan<object> items)` handed a `string[]` receives its elements (an
+/// array converts to a span of its element type, and of a base of it), not a span of one
+/// array; a type with an `implicit operator int[]` handed to `params int[]` is converted.
+fn uncarried_normal_form(normal: &Bound, args: &[Arg], kind: ParamsKind, modules: &Modules) -> Option<String> {
+    let (last, fixed) = args.split_last()?;
+    if normal.params.len() != args.len() || !fixed.iter().enumerate().all(|(i, a)| normal.conversion(i, a).is_some()) {
+        return None;
+    }
+    let collection = normal.params.last()?;
+    let (element, _) = params_collection(collection)?;
+    // By the argument's declared type where a `params` call asked it ([`Declared`]): an
+    // `object` holding a `string[]` is one element to C#, whatever it holds.
+    let (type_name, assignable_to) = match &last.declared {
+        Declared::As { type_name, assignable_to } => (type_name, assignable_to),
+        _ => (&last.type_name, &last.assignable_to),
+    };
+    if kind != ParamsKind::Array {
+        let array = format!("{element}[]");
+        // An array to a span of its elements (`Span<T>`'s and `ReadOnlySpan<T>`'s
+        // `op_Implicit(T[])`); to a `ReadOnlySpan` of a base of them too (C# 14's span
+        // conversions, over array covariance).
+        if *type_name == array || (kind == ParamsKind::ReadOnlySpan && assignable_to.contains(&array)) {
+            return Some(format!("an array converted to the span ('{type_name}' to '{collection}')"));
+        }
+        if kind == ParamsKind::ReadOnlySpan && element == "char" && type_name == "string" {
+            return Some(format!("a string converted to the span of its characters ('{collection}')"));
+        }
+        // One span to another (`Span<T>` to `ReadOnlySpan<T>`, a span of a derived type):
+        // none of it modelled, so a span argument is never taken for an element.
+        if type_name.starts_with("System.Span<") || type_name.starts_with("System.ReadOnlySpan<") {
+            return Some(format!("a span converted to the span ('{type_name}' to '{collection}')"));
+        }
+    }
+    // A user-defined implicit conversion to the collection type (§10.5.4), which the normal
+    // form's applicability counts (§12.6.4.2 asks for *an* implicit conversion).
+    match user_conversion(&source_of(last), last.ty.as_ref(), collection, modules) {
+        Ok(None) => None,
+        Ok(Some(_)) | Err(_) => Some(format!("converted by a user-defined conversion from '{}' to '{collection}'", last.type_name)),
+    }
+}
+
+/// What the declared type of the one argument standing where a `params` collection goes says
+/// of a normal form that applies by the type of its value.
+enum ByDeclaration {
+    /// The normal form, as the value's type said.
+    Collection,
+    /// Declared as something that does not convert to the collection: to C# the normal form
+    /// does not apply (the sentence is the candidate's reason, should nothing else apply).
+    NotCollection(String),
+    /// `null` where the collection is a span: C#'s normal form, through `null` as an array
+    /// converted to an empty span -- not the null reference a span parameter cannot hold.
+    NullToSpan(String),
+    /// Not known, and both forms would apply: refused with this sentence.
+    Undecided(String),
+}
+
+fn by_declaration(normal: &Bound, args: &[Arg]) -> ByDeclaration {
+    let (Some(last), Some(collection)) = (args.last(), normal.params.last()) else { return ByDeclaration::Collection };
+    let Some((element, kind)) = params_collection(collection) else { return ByDeclaration::Collection };
+    if kind != ParamsKind::Array && last.type_name == "<null>" {
+        return ByDeclaration::NullToSpan(format!("null converted to an empty span ('{collection}')"));
+    }
+    if !matches!(last.value, Carried::Live(_)) {
+        return ByDeclaration::Collection;
+    }
+    match &last.declared {
+        Declared::Unasked => ByDeclaration::Collection,
+        Declared::As { type_name, assignable_to } if type_name == collection || assignable_to.contains(collection) => ByDeclaration::Collection,
+        Declared::As { type_name, .. } => {
+            ByDeclaration::NotCollection(format!("argument {}: cannot convert from '{type_name}' to '{collection}'", args.len() - usize::from(normal.candidate.extension)))
+        }
+        // The value would also do as one element: which call this is, only the declaration says.
+        Declared::Unknown if conversion(last, &element, None).is_some() => ByDeclaration::Undecided(format!(
+            "its last argument holds a '{}', which '{}' takes both as its 'params' collection ('{collection}') and as one element of it; C# decides by the argument's declared type, which is not known here",
+            last.type_name, normal.candidate.declaring
+        )),
+        Declared::Unknown => ByDeclaration::Collection,
+    }
+}
+
 /// C# 12.6.4: the applicable candidates, then the best of them.
 fn resolve_overload<'a>(
     candidates: &'a [Candidate],
@@ -3195,26 +3448,95 @@ fn resolve_overload<'a>(
 ) -> Result<Bound<'a>> {
     let mut bound = Vec::new();
     let mut unbound: Option<String> = None;
+    // A candidate whose `params` parameter gathers into a collection this does not build
+    // (`params IEnumerable<T>`, `params List<T>`: C# 13), where these arguments could be its
+    // expanded form. C# might choose it, so nothing is chosen here: see below.
+    let mut ungathered: Option<&Candidate> = None;
+    // A `params` candidate whose form the declared type of the last argument would decide,
+    // where that type is not known ([`by_declaration`]).
+    let mut undecided: Option<String> = None;
     for candidate in candidates {
-        match bind(candidate, explicit, args, name, modules) {
+        let mut normal = bind(candidate, explicit, args, name, None, modules);
+        // **The expanded form of a `params` parameter, only where the normal form does not
+        // apply** (§12.6.4.2; built 2026-11-13, refused by name since 2026-11-02): `Sum(numbers)`
+        // and `Sum(null)` pass the array; `Sum(1, 2, 3)`, `Sum()` and `"a,b".Split(',')`
+        // gather. Both forms of one candidate never compete.
+        let mut expanded = None;
+        let mut normal_applies = normal.as_ref().is_ok_and(|b| b.applicable(args));
+        // One argument where the collection goes, and the normal form applies *by the type of
+        // the value it holds*: C# asks its declared type ([`Declared`]).
+        if normal_applies && args.len() == candidate.shape.len() && takes_params(candidate, args.len(), modules) {
+            match by_declaration(normal.as_ref().expect("applies"), args) {
+                ByDeclaration::Collection => {}
+                ByDeclaration::NotCollection(why) => {
+                    normal = Err(why);
+                    normal_applies = false;
+                }
+                ByDeclaration::NullToSpan(how) => {
+                    let Ok(b) = normal else { unreachable!() };
+                    bound.push(Bound { form: Form::Converted(how), ..b });
+                    continue;
+                }
+                ByDeclaration::Undecided(why) => {
+                    undecided.get_or_insert(why);
+                    continue;
+                }
+            }
+        }
+        if !normal_applies && takes_params(candidate, args.len(), modules) {
+            let count = args.len() + 1 - candidate.shape.len();
+            match candidate.shape.last().and_then(|last| params_collection(last)) {
+                Some((_, kind)) => {
+                    // One argument where the collection goes, reaching it by a conversion
+                    // this does not carry: C#'s normal form, not an element.
+                    if let (1, Ok(b)) = (count, &normal) {
+                        if let Some(how) = uncarried_normal_form(b, args, kind, modules) {
+                            let Ok(b) = normal else { unreachable!() };
+                            bound.push(Bound { form: Form::Converted(how), ..b });
+                            continue;
+                        }
+                    }
+                    match bind(candidate, explicit, args, name, Some(count), modules) {
+                        Ok(b) => expanded = Some(b),
+                        Err(why) => {
+                            unbound.get_or_insert(why);
+                        }
+                    }
+                }
+                None => {
+                    ungathered.get_or_insert(candidate);
+                }
+            }
+        }
+        match normal {
             Ok(b) => bound.push(b),
             Err(why) => {
                 unbound.get_or_insert(why);
             }
         }
+        bound.extend(expanded);
+    }
+    if let Some(c) = ungathered {
+        return Err(Error::Unsupported(format!(
+            "{lead}'{}.{name}' takes a 'params' argument list of a collection type that is neither an array nor a span ('{}'), and a call in its expanded form is built by the compiler from calls of its own, which is not evaluated",
+            c.declaring,
+            c.shape.last().map(String::as_str).unwrap_or_default()
+        )));
+    }
+    if let Some(why) = undecided {
+        return Err(Error::Unsupported(format!("{lead}{why}")));
     }
     // Indices into `bound`, so the chosen one can be moved out at the end.
-    let applicable: Vec<usize> = (0..bound.len())
-        .filter(|&i| bound[i].params.len() == args.len())
-        .filter(|&i| {
-            bound[i]
-                .params
-                .iter()
-                .zip(&bound[i].param_delegate_arity)
-                .zip(args)
-                .all(|((p, d), a)| conversion(a, p, *d).is_some())
-        })
-        .collect();
+    let applicable: Vec<usize> = (0..bound.len()).filter(|&i| bound[i].applicable(args)).collect();
+    // The one chosen, unless it is the normal form through a conversion that is not carried.
+    let chosen = |bound: Vec<Bound<'a>>, i: usize| match &bound[i].form {
+        Form::Converted(how) => Err(Error::Unsupported(format!(
+            "{lead}its last argument is passed as the 'params' collection of '{}.{name}({})' itself, {how}, and that conversion is not evaluated",
+            bound[i].candidate.declaring,
+            bound[i].params.join(", ")
+        ))),
+        _ => Ok(take(bound, i)),
+    };
 
     match applicable.len() {
         0 => {
@@ -3226,22 +3548,9 @@ fn resolve_overload<'a>(
                     return Err(Error::Message(format!("{lead}{why}")));
                 }
             }
-            // Two different mistakes, and C# has two different messages for them.
-            // A `params` parameter's expanded form (section 12.6.4.2) is not modelled: `"a,b".Split(',')`
-            // and `string.Join(",", a, b)` compile, and refusing them as CS1503/CS1501 would
-            // say C# rejects them (found by the compiler sweep's `strings` set, 2026-11-02). Where
-            // a candidate has one and the arguments could fill it, say what is missing instead.
-            if let Some(c) = candidates.iter().find(|c| {
-                let fixed = c.shape.len();
-                fixed > 0
-                    && args.len() + 1 >= fixed
-                    && modules.get(c.module_idx).is_some_and(|m| m.metadata.is_params(c.token, fixed as u32))
-            }) {
-                return Err(Error::Unsupported(format!(
-                    "{lead}'{}.{name}' takes a 'params' argument list, and a call in its expanded form (the arguments gathered into the array or span the method takes) is not evaluated",
-                    c.declaring
-                )));
-            }
+            // Two different mistakes, and C# has two different messages for them. (A `params`
+            // candidate was tried in its expanded form above, so neither message is said of a
+            // call that only needed gathering -- as both were until 2026-11-02.)
             if let Some(b) = bound.iter().find(|b| b.params.len() == args.len()) {
                 // CS1503, which names *which* argument and both types. "No overload takes
                 // arguments of these types" is true and leaves the reader to work out
@@ -3250,7 +3559,7 @@ fn resolve_overload<'a>(
                     .params
                     .iter()
                     .enumerate()
-                    .find(|(i, p)| conversion(&args[*i], p, b.param_delegate_arity[*i]).is_none())
+                    .find(|(i, _)| b.conversion(*i, &args[*i]).is_none())
                     .map(|(i, p)| (i + 1, p.clone()))
                     .unwrap_or((1, String::new()));
                 // An extension method's first argument is the receiver, which the user
@@ -3278,7 +3587,7 @@ fn resolve_overload<'a>(
                 )))
             }
         }
-        1 => Ok(take(bound, applicable[0])),
+        1 => chosen(bound, applicable[0]),
         _ => {
             // Better than every other, by C# 12.6.4.3: not worse on any argument, and
             // better on at least one.
@@ -3291,12 +3600,25 @@ fn resolve_overload<'a>(
                         .all(|&j| i == j || better(&bound[i], &bound[j], args, modules) == Ordering::Less)
                 });
             match best {
-                Some(i) => Ok(take(bound, i)),
+                Some(i) => chosen(bound, i),
+                // No best among candidates one of which is applicable only through a
+                // conversion this does not model: its rank here is a stand-in (C# 14 ranks
+                // a span conversion by rules of its own), so "ambiguous" would be this
+                // binder's claim about C#, not C#'s. Refused as what it is.
+                None if applicable.iter().any(|&i| matches!(bound[i].form, Form::Converted(_))) => {
+                    let i = applicable.iter().copied().find(|&i| matches!(bound[i].form, Form::Converted(_))).expect("one is");
+                    let Form::Converted(how) = &bound[i].form else { unreachable!() };
+                    Err(Error::Unsupported(format!(
+                        "{lead}which overload of '{name}' C# calls depends on a conversion of its last argument that is not evaluated ('{}.{name}({})' would take it as its 'params' collection itself, {how})",
+                        bound[i].candidate.declaring,
+                        bound[i].params.join(", ")
+                    )))
+                }
                 None => Err(Error::Message(format!(
                     "{lead}the call is ambiguous between {}",
                     applicable
                         .iter()
-                        .map(|&i| format!("'{}.{name}({})'", bound[i].candidate.declaring, bound[i].params.join(", ")))
+                        .map(|&i| format!("'{}.{name}({})'", bound[i].candidate.declaring, bound[i].signature()))
                         .collect::<Vec<_>>()
                         .join(" and ")
                 ))),
@@ -3382,14 +3704,22 @@ fn conversion(arg: &Arg, param: &str, delegate_arity: Option<usize>) -> Option<C
 /// Is `a` a better candidate than `b` for these arguments?
 fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
     let mut any_better = false;
-    for (((pa, pb), (da, db)), arg) in a
-        .params
-        .iter()
-        .zip(&b.params)
-        .zip(a.param_delegate_arity.iter().zip(&b.param_delegate_arity))
-        .zip(args)
-    {
-        let (ca, cb) = (conversion(arg, pa, *da), conversion(arg, pb, *db));
+    for (i, ((pa, pb), arg)) in a.params.iter().zip(&b.params).zip(args).enumerate() {
+        let (ca, cb) = (a.conversion(i, arg), b.conversion(i, arg));
+        // `null` where one candidate takes the array and the other, in its normal form, the
+        // span an array converts to: the array is the better conversion target (§12.6.4.7: it
+        // converts to the span and not back), so `Both(null)` is the array overload handed a
+        // null array.
+        if arg.type_name == "<null>" && i + 1 == a.params.len() {
+            match (&a.form, &b.form) {
+                (Form::Normal, Form::Converted(_)) if split_array(pa).is_some() => {
+                    any_better = true;
+                    continue;
+                }
+                (Form::Converted(_), Form::Normal) if split_array(pb).is_some() => return Ordering::Greater,
+                _ => {}
+            }
+        }
         match (ca, cb) {
             (Some(x), Some(y)) if x < y => any_better = true,
             (Some(x), Some(y)) if x > y => return Ordering::Greater,
@@ -3458,6 +3788,38 @@ fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
         (0, n) if n > 0 => return Ordering::Less,
         (n, 0) if n > 0 => return Ordering::Greater,
         _ => {}
+    }
+    // The next two, **for a `params` parameter** (2026-11-13), where the two parameter lists
+    // these arguments meet are the same: a method applicable in its normal form is better
+    // than one applicable only in its expanded form (`Tell(string, object)` over
+    // `Tell(string, params object[])` for `Tell("x", 1)`); and of two expanded forms, the one
+    // that declares more parameters, i.e. gathers fewer arguments.
+    let same_lists = a.params == b.params;
+    if same_lists {
+        match (a.expanded(), b.expanded()) {
+            (false, true) => return Ordering::Less,
+            (true, false) => return Ordering::Greater,
+            (true, true) => match a.candidate.shape.len().cmp(&b.candidate.shape.len()) {
+                Ordering::Greater => return Ordering::Less,
+                Ordering::Less => return Ordering::Greater,
+                Ordering::Equal => {}
+            },
+            (false, false) => {}
+        }
+    }
+    // And C# 13's, for two expanded forms that differ only in the collection gathered into:
+    // a span is better than an array of the same elements, and `ReadOnlySpan<T>` than
+    // `Span<T>` (the collection-expression rule, which is what makes `string.Join(",", a, b)`
+    // the `params ReadOnlySpan<object?>` overload .NET 9 added beside `params object?[]`).
+    // Collections of different element types are left a tie.
+    if let (true, Form::Expanded { element: ea, kind: ka, .. }, Form::Expanded { element: eb, kind: kb, .. }) = (same_lists, &a.form, &b.form) {
+        if ea == eb {
+            match (ka, kb) {
+                (ParamsKind::ReadOnlySpan, ParamsKind::Span | ParamsKind::Array) | (ParamsKind::Span, ParamsKind::Array) => return Ordering::Less,
+                (ParamsKind::Span | ParamsKind::Array, ParamsKind::ReadOnlySpan) | (ParamsKind::Array, ParamsKind::Span) => return Ordering::Greater,
+                _ => {}
+            }
+        }
     }
     // §12.6.4.3's next tie-break, **more specific parameter types**, compared on the
     // declared shapes -- the ones that still carry `!!n` where the method's own type
@@ -3682,6 +4044,7 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
                 body: (**body).clone(),
             }),
             constant: false,
+            declared: Declared::Unasked,
         });
     }
 
@@ -3815,7 +4178,7 @@ fn typed_arg(typed: Carried, modules: &Modules) -> Arg {
             assignable_to = boxing_targets(&t, modules).into_iter().filter(|n| cs_type(n).is_none() && n != inner).collect();
         }
     }
-    Arg { type_name, assignable_to, ty, value: typed, constant: false }
+    Arg { type_name, assignable_to, ty, value: typed, constant: false, declared: Declared::Unasked }
 }
 
 /// An argument that names a parameter of a lambda whose body is being evaluated
@@ -3927,7 +4290,7 @@ fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &Fram
         Some(t) if !is_reference(t) => boxing_targets(t, modules),
         _ => base_type_names(&value, modules),
     };
-    Ok(Arg { type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
+    Ok(Arg { type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant, declared: Declared::Unasked })
 }
 
 /// A computed value as an argument. Its type for inference is the framework type its C#
@@ -3939,11 +4302,16 @@ fn computed_argument(value: CsValue, constant: bool, modules: &Modules) -> Arg {
     // A number, a `bool`, a `char`, a `decimal`: a value type, which reaches `object`,
     // `System.ValueType` and every interface its framework struct implements by boxing
     // (§10.2.9) -- `Probes.Id<object>(7)` was a false CS1503 until 2026-10-25.
+    // A string the evaluation holds is a `System.String`: it reaches `object` and the
+    // interfaces `string` implements by a reference conversion, as a string the program holds
+    // does (2026-11-13: `Wide("s")` for `Wide(object)` was a false CS1503, and a string was no
+    // element of a `params object[]`).
     let assignable_to = match (&value, &ty) {
+        (CsValue::String(_), Some(t)) => base_type_names_of_type(t, modules),
         (CsValue::Null | CsValue::String(_), _) | (_, None) => Vec::new(),
         (_, Some(t)) => boxing_targets(t, modules),
     };
-    Arg { type_name: name.to_string(), assignable_to, ty, value: Carried::Computed(value), constant }
+    Arg { type_name: name.to_string(), assignable_to, ty, value: Carried::Computed(value), constant, declared: Declared::Unasked }
 }
 
 /// What a value of the value type `ty` converts to by a boxing conversion (C# §10.2.9): the
@@ -4162,6 +4530,19 @@ fn base_type_names_of_type(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Vec
     // that `object` takes any reference was not true. A value type reaches `object` only by
     // boxing, which is not listed here: [`boxing_targets`] lists it for a value type, and the
     // box is made in the call's interpretation ([`to_stack_boxed`]).
+    // **Array covariance** (§10.2.8, 2026-11-13): a `string[]` is an `object[]` -- an array of
+    // any type its element converts to by reference -- which is what makes a `string[]`
+    // handed to `params object[]` the *normal* form, the array itself, and not one element of
+    // an expanded one. Reference elements only: an `int[]` is no `object[]`. Listed after
+    // everything else, so inference still reads the array's own type and interfaces first.
+    if let Some(element) = super::memory::sz_array_element(ty).filter(is_reference) {
+        let own = types::type_name(&element, modules).ok();
+        for base in base_type_names_of_type(&element, modules) {
+            if Some(&base) != own.as_ref() {
+                out.push(format!("{base}[]"));
+            }
+        }
+    }
     if is_reference(ty) {
         out.push("object".to_string());
     }
@@ -4676,7 +5057,7 @@ fn run_operator(
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<Carried> {
-    let chosen = bind(candidate, &[], &args, name, modules).map_err(|why| Error::Message(format!("{lead}{why}")))?;
+    let chosen = bind(candidate, &[], &args, name, None, modules).map_err(|why| Error::Message(format!("{lead}{why}")))?;
     let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame)).with_frame_info(frame);
     let mut interpreter = cil::Interpreter::new(cil::Budget::default());
     let mut values_in = Vec::with_capacity(args.len());
@@ -6047,6 +6428,7 @@ fn static_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
             ty: None,
             value: Carried::Lambda(LambdaArg { parameters: parameters.iter().map(|p| p.name.clone()).collect(), body: (**body).clone() }),
             constant: false,
+            declared: Declared::Unasked,
         });
     }
     if is_constant(expr) {
@@ -6066,7 +6448,7 @@ fn static_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modul
 fn static_type_arg(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Arg {
     let type_name = types::type_name(ty, modules).unwrap_or_default();
     let assignable_to = if is_reference(ty) { base_type_names_of_type(ty, modules) } else { boxing_targets(ty, modules) };
-    Arg { type_name: type_name.clone(), assignable_to, ty: Some(ty.clone()), value: Carried::Typed { value: None, type_name }, constant: false }
+    Arg { type_name: type_name.clone(), assignable_to, ty: Some(ty.clone()), value: Carried::Typed { value: None, type_name }, constant: false, declared: Declared::Unasked }
 }
 
 /// [`declared_type`] for a chain whose root is already typed: `s.Price` from a lambda
@@ -6355,8 +6737,34 @@ fn run_call<'a>(
             }
         }
     }
-    for (arg, param) in args.into_iter().zip(&chosen.params) {
-        values_in.push(to_stack_boxed(arg, param, &mut memory, &mut interpreter, lead, source, modules)?);
+    // **The expanded form of a `params` parameter** (§12.6.4.2, §15.6.2.4; 2026-11-13): the
+    // arguments past the fixed ones are each converted to the element type, as any argument
+    // is to its parameter, and gathered into the collection the compiler would have built at
+    // the call site -- in this call's interpretation, on its heap, like `new[] { .. }` written
+    // in the expression (`EVALUATOR.md` section 8 question 8, stage 1: an object the
+    // evaluation builds, consumed by the interpretation and never the program's).
+    let gathers_from = match &chosen.form {
+        Form::Expanded { fixed, .. } => *fixed,
+        _ => usize::MAX,
+    };
+    let mut gathered = Vec::new();
+    for (i, (mut arg, param)) in args.into_iter().zip(&chosen.params).enumerate() {
+        if i < gathers_from {
+            values_in.push(to_stack_boxed(arg, param, &mut memory, &mut interpreter, lead, source, modules)?);
+            continue;
+        }
+        // A constant reaches a narrower element type by the constant conversion `conversion`
+        // allowed (`Bytes(1, 2)` for `params byte[]`), converted here as an array
+        // initialiser's element is ([`new_array`]).
+        if let (true, Carried::Computed(v), Some(target)) = (arg.constant, &arg.value, cs_type(param)) {
+            if let Ok(converted) = primitive::cast(target, v) {
+                arg.value = Carried::Computed(converted);
+            }
+        }
+        gathered.push(to_stack_boxed(arg, param, &mut memory, &mut interpreter, lead, source, modules)?);
+    }
+    if let Form::Expanded { element, collection, kind, .. } = &chosen.form {
+        values_in.push(gathered_collection(gathered, element, collection, *kind, &mut memory, &mut interpreter, lead, modules)?);
     }
 
     // `invoke` rather than `run`: this must be exactly what a `callvirt` does, or an
@@ -6371,6 +6779,58 @@ fn run_call<'a>(
         }
     }
     Ok(carried)
+}
+
+/// The collection a call in its expanded form hands its `params` parameter: `items`, already
+/// converted to `element`, as the array the compiler would have built -- on the call's own
+/// interpreter heap -- and for a `params ReadOnlySpan<T>` or `Span<T>` the span over that
+/// array.
+///
+/// **The span is the one `T[]` converts to** (`ReadOnlySpan<T>.op_Implicit(T[])`, CoreLib's
+/// own body, interpreted). The compiler gathers a span's arguments into an inline array on
+/// the caller's stack where the runtime has them and into a heap array where it does not;
+/// the callee is handed a span of the same elements either way, and nothing it can read says
+/// which.
+#[allow(clippy::too_many_arguments)]
+fn gathered_collection(
+    items: Vec<cil::Value>,
+    element: &str,
+    collection: &str,
+    kind: ParamsKind,
+    memory: &mut DebuggeeMemory<'_>,
+    interpreter: &mut cil::Interpreter,
+    lead: &str,
+    modules: &Modules,
+) -> Result<cil::Value> {
+    let unsupported = |what: String| Error::Unsupported(format!("{lead}{what}"));
+    let element_ty = inferred_type_of(element, modules)
+        .ok_or_else(|| unsupported(format!("its 'params' arguments are gathered into a '{collection}', and '{element}' is not a type this evaluation builds an array of")))?;
+    let module = modules.iter().next().map(|(_, m)| m).ok_or_else(|| Error::State("no module is loaded".into()))?;
+    let array_ty = instantiate::composite(module, ELEMENT_TYPE_SZARRAY, 1, &element_ty)?;
+    let (array_id, element_id) = (memory.type_id(&array_ty), memory.type_id(&element_ty));
+    let array = interpreter
+        .build_array(array_id, element_id, items)
+        .ok_or_else(|| Error::Message(format!("{lead}the evaluation ran out of heap")))?;
+    if kind == ParamsKind::Array {
+        return Ok(array);
+    }
+    let not_made = || unsupported(format!("its 'params' arguments are gathered into a '{collection}', and the conversion of an array to that span was not found"));
+    let span_ty = inferred_type_of(collection, modules).ok_or_else(not_made)?;
+    let convert = candidates_on_type(&span_ty, "op_Implicit", modules)
+        .into_iter()
+        .find(|c| c.is_static && c.special_name && c.shape.len() == 1 && params_collection(&c.shape[0]).is_some_and(|(_, k)| k == ParamsKind::Array))
+        .ok_or_else(not_made)?;
+    let instantiation = memory.instantiation(&convert.class_args, &[]);
+    let method = super::memory::method_id(convert.module_idx, convert.token);
+    let span = match interpreter.invoke(memory, method, instantiation, vec![array], false) {
+        Ok(Some(span)) => span,
+        Ok(None) => return Err(not_made()),
+        Err(e) => return Err(unsupported(format!("its 'params' arguments are gathered into a '{collection}', and the span over them was not made: {e}"))),
+    };
+    // The conversion was a top-level call of its own; the call it was for starts as any does.
+    memory.next_call();
+    interpreter.next_call();
+    Ok(span)
 }
 
 /// What an interpreted call handed back, as the walk carries it: a refusal for an object
