@@ -15088,6 +15088,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ba85f0f9c0bb0925": {
+      "left": "'{System.TimeSpan}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.nullable_ts1.result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "baacd69a028d87ae": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",

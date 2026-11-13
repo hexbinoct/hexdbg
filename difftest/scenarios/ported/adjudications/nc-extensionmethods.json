@@ -152,6 +152,14 @@
       "right": "{\"lazy\": true}",
       "verdict": "expected"
     },
+    "207c1f4e02f4987f": {
+      "left": "'11'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "218c62668d4121b7": {
       "left": "'int'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
@@ -240,6 +248,14 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
+    "391d6a04d2391989": {
+      "left": "'11'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "3937f30eddcc0bfe": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -271,6 +287,14 @@
       "path": ".stops[0].evaluate.s.WordCount( 1+1 ).result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "42a0171203a16b8c": {
+      "left": "'11'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "42ed298b2f32b3b7": {
       "left": "<absent>",
@@ -368,6 +392,14 @@
       "right": "\"<not evaluated: this needs a call to 'CustomExtensions.StringExtension.WordCount' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "5fd31f0018a22fb1": {
+      "left": "'11'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "6061587e1c0068e5": {
       "left": "'11'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
@@ -447,6 +479,14 @@
       "path": ".stops[0].evaluate.s.WordCount(\"first\").message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "6f84449aab0e27da": {
+      "left": "'13'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "6fa7f8368a306dc4": {
       "left": "<absent>",
@@ -598,6 +638,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1+1).type",
       "right": "''",
+      "verdict": "expected"
+    },
+    "8b592604c05d2cd5": {
+      "left": "'9'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "8f3b1fded5d6fc2a": {
@@ -944,6 +992,14 @@
       "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElemetAt' and no accessible extension method 'ElemetAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
       "verdict": "gap"
     },
+    "e7e2ecfd26f0de7b": {
+      "left": "'11'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "e89f2975346e2895": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -951,6 +1007,14 @@
       "path": ".stops[0].evaluate.s.WordCount(\"first\").success",
       "right": "True",
       "verdict": "gap"
+    },
+    "e9cea7d25675b723": {
+      "left": "'10'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "ea35f322f270a9b2": {
       "left": "'13'",
@@ -999,6 +1063,14 @@
       "path": ".stops[0].evaluate.s.WordCount( 1+1 ).message",
       "right": "\"'s.WordCount( 1+1 )' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret; it is not run in the program instead: 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' returns a reference (a managed pointer), which a func-eval cannot hand back\"",
       "verdict": "gap"
+    },
+    "f3a62666b5b3af93": {
+      "left": "'11'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "f585c93be01c4087": {
       "left": "'9'",

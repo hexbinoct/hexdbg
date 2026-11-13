@@ -14880,6 +14880,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "928dbcab26901e20": {
+      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception_with_catch() in Program.cs:line 38\"'",
+      "note": "hexdbg-always/net10.0 (funcEval always), 2026-11-13: Exception.StackTrace and SerializationStackTraceString, which this arm refused at Unsafe.AsPointer (a JIT placeholder), re-opened by their text. The trace's formatting is interpreted further since the pointer walls came down (EVALUATOR.md, 'three pointer walls') and stops later, at System.SR's resource getter and StackTrace's constructor, each left as an offer naming it (why this arm leaves an offer there instead of making the call was not traced). Still not the text netcoredbg func-evaluates: a gap on hexdbg, as the entry it replaces was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Diagnostics.StackTrace..ctor' run in the program; expand to run it>\"",
+      "verdict": "gap"
+    },
     "9296d42cc71f3a93": {
       "left": "\"Exception thrown: 'System.Exception' in VSCodeTestExceptionBreakpoint.dll\"",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: exceptionInfo's message (and the description that quotes it) is the exception's Message PROPERTY, not only the _message field: interpreted, and here -- a 'new Exception()' stores no _message, and the getter's default 'Exception of type 'X' was thrown.' needs SR's resource lookup, which takes a lock -- the SR property is made in the program (escalation). sharpdbg reads Message the same way and answers the same text; netcoredbg reads _message and reports no message. Under onRequest (exceptionInfo is asked by a client at every exception stop by itself, an implicit read) the property is interpreted with no call and _message kept where it needs one, so the default arm is unchanged; under never, _message. Gap on netcoredbg.",
@@ -24550,6 +24558,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[54].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
       "right": "\"<unavailable: 'System.Exception.IsImmutableAgileException' has no IL body to interpret, and running it would be a func-eval>\"",
+      "verdict": "gap"
+    },
+    "f418d26a78391c99": {
+      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception_with_catch() in Program.cs:line 38\"'",
+      "note": "hexdbg-always/net10.0 (funcEval always), 2026-11-13: Exception.StackTrace and SerializationStackTraceString, which this arm refused at Unsafe.AsPointer (a JIT placeholder), re-opened by their text. The trace's formatting is interpreted further since the pointer walls came down (EVALUATOR.md, 'three pointer walls') and stops later, at System.SR's resource getter and StackTrace's constructor, each left as an offer naming it (why this arm leaves an offer there instead of making the call was not traced). Still not the text netcoredbg func-evaluates: a gap on hexdbg, as the entry it replaces was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
+      "right": "\"<not evaluated: this needs a call to 'System.SR.get_StackTrace_InFileLineNumber' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
     "f421ce510e429efc": {

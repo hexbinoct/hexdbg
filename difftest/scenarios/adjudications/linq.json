@@ -9592,6 +9592,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "9d22716f6ebb8f7f": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: netcoredbg cannot parse a lambda and has no result; hexdbg, which refused this row at the address of the literal \"B\" (a string the evaluation holds), now represents that address (EVALUATOR.md, 'three pointer walls'), runs on into CompareInfo.IsPrefix and offers the first call it cannot answer, RuntimeHelpers.IsReferenceOrContainsReferences (a JIT placeholder under a Span constructor). The always arm answers true, sharpdbg's value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "gap"
+    },
     "9d8c77fe38add8f3": {
       "left": "<absent>",
       "note": "youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
