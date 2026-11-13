@@ -66,15 +66,25 @@ pub fn built_smoke() -> PathBuf {
 }
 
 /// The project in `dir`, whose assembly is `name`, built for `framework`, Debug, if its dll is
-/// missing or older than its `Program.cs`; under [`build_lock`].
+/// missing or older than any of its sources; under [`build_lock`].
 pub fn built_in(dir: &Path, name: &str, framework: &str) -> PathBuf {
     let dll = dir.join("bin").join("Debug").join(framework).join(format!("{name}.dll"));
     let _lock = build_lock();
     // A dll older than its source is a stale build from before a pull, and a breakpoint
     // set from the current source then lands on a line the old PDB does not have (the Mac,
     // 2026-09-25: "No symbols have been loaded for this document yet" at `verified`).
+    // Its newest source: every `.cs` beside the project file, not `Program.cs` alone (a project
+    // of several files -- `Extensions/Params.cs`, 2026-11-13 -- ran a dll without the edit).
     let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
-    let stale = match (modified(&dll), modified(&dir.join("Program.cs"))) {
+    let newest_source = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|e| e == "cs"))
+        .filter_map(|path| modified(&path))
+        .max();
+    let stale = match (modified(&dll), newest_source) {
         (Some(built), Some(edited)) => edited > built,
         _ => true,
     };
