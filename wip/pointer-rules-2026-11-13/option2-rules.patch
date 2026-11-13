@@ -1,0 +1,178 @@
+diff --git a/difftest/scenarios/adjudications/graphs.json b/difftest/scenarios/adjudications/graphs.json
+index 5def986..f552988 100644
+--- a/difftest/scenarios/adjudications/graphs.json
++++ b/difftest/scenarios/adjudications/graphs.json
+@@ -5186,6 +5186,30 @@
+     }
+   },
+   "rules": [
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where sharpdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
++      "pattern": "*.children[*:_ipForWatsonBuckets].value",
++      "verdict": "gap"
++    },
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where hexdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
++      "pattern": "*.children[*:_ipForWatsonBuckets].value",
++      "verdict": "gap"
++    },
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where hexdbg (funcEval always) shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "pattern": "*.children[*:_ipForWatsonBuckets].value",
++      "verdict": "gap"
++    },
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so RuntimeMethodHandle / RuntimeTypeHandle m_handle, a runtime handle is shown cut where sharpdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
++      "pattern": "*.children[*:m_handle].value",
++      "verdict": "gap"
++    },
+     {
+       "note": "Raw native stack-trace bytes inside Exception. Not a debugger contract, and the values differ per run and per runtime, so this can only be judged by path.",
+       "pattern": "*.children[*:_stackTrace]*",
+@@ -5244,16 +5268,16 @@
+       "verdict": "expected"
+     },
+     {
+-      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. m_handle is a MethodDesc pointer: a runtime handle that differs per process and per run (and by width between the arms' spellings), not a value any engine reproduces. A path rule, since a fingerprint would re-open at every run.",
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so RuntimeMethodHandle / RuntimeTypeHandle m_handle, a runtime handle is shown cut where hexdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
+       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+       "pattern": "*.children[*:m_handle].value",
+-      "verdict": "expected"
++      "verdict": "gap"
+     },
+     {
+-      "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. m_handle is a MethodDesc pointer: a runtime handle that differs per process and per run (and by width between the arms' spellings), not a value any engine reproduces. A path rule, since a fingerprint would re-open at every run.",
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so RuntimeMethodHandle / RuntimeTypeHandle m_handle, a runtime handle is shown cut where hexdbg (funcEval always) shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
+       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+       "pattern": "*.children[*:m_handle].value",
+-      "verdict": "expected"
++      "verdict": "gap"
+     },
+     {
+       "note": "graphs, hexdbg-always: $exception's _exceptionMethod field, read after the same listing's TargetSite call wrote it (the listing is one request run again after each call, so the field reads the written RuntimeMethodInfo; netcoredbg reads the field before its own getter fills it, null with no children). The snapshot class, expected -- held as a path rule because this row's value lists the method's members inline, m_handle's per-run MethodDesc pointer among them, so a fingerprint re-opened at every run (measured: the 07:31Z whole-suite run).",
+diff --git a/difftest/scenarios/adjudications/shapes.json b/difftest/scenarios/adjudications/shapes.json
+index ecb3cd2..254218f 100644
+--- a/difftest/scenarios/adjudications/shapes.json
++++ b/difftest/scenarios/adjudications/shapes.json
+@@ -538,6 +538,12 @@
+     }
+   },
+   "rules": [
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so RuntimeMethodHandle / RuntimeTypeHandle m_handle, a runtime handle is shown cut where sharpdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
++      "pattern": "*.children[*:EqualityContract].children[*:m_handle].value",
++      "verdict": "gap"
++    },
+     {
+       "note": "A record's compiler-synthesised EqualityContract is a System.Type, and Type's internals differ between .NET 9 and .NET 10 (IsInterface -> IsActualInterface, member counts, m_handle). Both arms report their runtime faithfully.",
+       "pattern": "*.children[*:EqualityContract]*",
+diff --git a/difftest/scenarios/ported/adjudications/nc-evaluate.json b/difftest/scenarios/ported/adjudications/nc-evaluate.json
+index 23f878f..353c1df 100644
+--- a/difftest/scenarios/ported/adjudications/nc-evaluate.json
++++ b/difftest/scenarios/ported/adjudications/nc-evaluate.json
+@@ -19186,6 +19186,24 @@
+     }
+   },
+   "rules": [
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so a delegate's _methodPtr, its native entry point is shown cut where sharpdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
++      "pattern": "*.children[*:_methodPtr].value",
++      "verdict": "gap"
++    },
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so a delegate's _methodPtr, its native entry point is shown cut where hexdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
++      "pattern": "*.children[*:_methodPtr].value",
++      "verdict": "gap"
++    },
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so a delegate's _methodPtr, its native entry point is shown cut where hexdbg (funcEval always) shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "pattern": "*.children[*:_methodPtr].value",
++      "verdict": "gap"
++    },
+     {
+       "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+diff --git a/difftest/scenarios/ported/adjudications/nc-exceptionbreakpoint.json b/difftest/scenarios/ported/adjudications/nc-exceptionbreakpoint.json
+index cf59563..e16ed8d 100644
+--- a/difftest/scenarios/ported/adjudications/nc-exceptionbreakpoint.json
++++ b/difftest/scenarios/ported/adjudications/nc-exceptionbreakpoint.json
+@@ -25578,6 +25578,12 @@
+     }
+   },
+   "rules": [
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where hexdbg (funcEval always) shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "pattern": "*_ipForWatsonBuckets].value",
++      "verdict": "gap"
++    },
+     {
+       "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+@@ -25609,16 +25615,16 @@
+       "verdict": "expected"
+     },
+     {
+-      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one.",
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where sharpdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
+       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+       "pattern": "*_ipForWatsonBuckets].value",
+-      "verdict": "expected"
++      "verdict": "gap"
+     },
+     {
+-      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address, rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one; the same rule the two oracle pairings have.",
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where hexdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
+       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+       "pattern": "*_ipForWatsonBuckets].value",
+-      "verdict": "expected"
++      "verdict": "gap"
+     }
+   ]
+ }
+diff --git a/difftest/scenarios/ported/adjudications/nc-nojmcexceptionbreakpoint.json b/difftest/scenarios/ported/adjudications/nc-nojmcexceptionbreakpoint.json
+index d626a3e..d20581a 100644
+--- a/difftest/scenarios/ported/adjudications/nc-nojmcexceptionbreakpoint.json
++++ b/difftest/scenarios/ported/adjudications/nc-nojmcexceptionbreakpoint.json
+@@ -21218,6 +21218,12 @@
+     }
+   },
+   "rules": [
++    {
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where hexdbg (funcEval always) shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
++      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
++      "pattern": "*_ipForWatsonBuckets].value",
++      "verdict": "gap"
++    },
+     {
+       "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+@@ -21249,16 +21255,16 @@
+       "verdict": "expected"
+     },
+     {
+-      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one.",
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where sharpdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
+       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+       "pattern": "*_ipForWatsonBuckets].value",
+-      "verdict": "expected"
++      "verdict": "gap"
+     },
+     {
+-      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address, rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one; the same rule the two oracle pairings have.",
++      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so Exception._ipForWatsonBuckets, a code address (Windows only; 0 elsewhere, where nothing diverges) is shown cut where hexdbg shows all of it: on win-x64 at one stop netcoredbg 1563251774 (0x5d2d543e) for the field's 140726166574142 (0x7ffd5d2d543e), and the corpus pins the same with constants (shapes: wideNint, wideNuint, highBit, entries). Gap on netcoredbg, one cause in every store; difftest/upstream-drafts-2026-11-13.md (f), not filed. Until 2026-11-13 these rows were `expected` under 'an address differs between runs'. That is also true, and is why this is still a RULE and not entries: the value is a process address, different in every run, so a fingerprint of it never matches twice. What a rule cannot do: tell this row from any other disagreement at the same path, or re-open when netcoredbg prints the whole value -- that day shapes' wideNint entries go stale, and they are this rule's alarm.",
+       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+       "pattern": "*_ipForWatsonBuckets].value",
+-      "verdict": "expected"
++      "verdict": "gap"
+     }
+   ]
+ }
