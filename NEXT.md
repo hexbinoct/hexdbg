@@ -59,6 +59,30 @@ number, `difftest/upstream-drafts-2026-11-13.md` the four drafts, none filed):**
   lists a `nint` local but cannot evaluate it. **hexdbg, to look at:** a `delegate*<int,int>`
   local renders as `{nint}` with no address (`int*` and `void*` render as `0x...`).
 
+**The `params` expanded form, built (an agent; `346c63b`, EVALUATOR.md's entry, and
+`wip/params-expanded-2026-11-13/README.md` for what is parked).** Binding as C#'s §12.6.4.2:
+normal form first, expanded only where normal does not apply; betterness incl. C# 13's span over
+array. The gathered array lives on the interpreter's heap, as `new[] {..}` already does: nothing
+is allocated in the program and no call is made for it. `compiler_sweep.py --set params` (new,
+318 expressions over `corpus/Extensions/Params.cs`): 302 agree with the compiler, 16 refused, no
+wrong answer; all six sets 12,043 expressions, no wrong answer, 92 refusals (51 before, on 11,683).
+- **The headline rows still do not answer on .NET 9/10.** `Split(',')`, `string.Join(",", a, b)`
+  and `string.Format` with four values now bind, as the compiler does, to the
+  `params ReadOnlySpan<T>` overloads, are interpreted, and stop at interpreter walls: `localloc`
+  (14 rows), the address of a field of a string the evaluation built (10), a JIT placeholder (4),
+  the address of a copy (3). A span cannot be handed to a func-eval, so escalation cannot carry
+  them either. The program's own `params` methods answer.
+- **Fixed on the way, none specific to `params`** (`9ab4278`): an interpreted `x is string` /
+  `is int[]` / `is object` on a live value answered false; a built string reached no `object`
+  parameter (false CS1503); inference took only the first bound (false CS0411).
+- **Parked, the user's:** (A) may a gathered array be made in the program for a call that must
+  be made there (`basket.Locked(1, 2, 3)`; same kind of act as the string and the box)? (B) what
+  a `params ReadOnlySpan<T>` call that must be made in the program does: stay refused, call the
+  array twin (not the method the program's compiler bound), or take the interpreter walls down
+  (no decision needed; `localloc` first).
+- **Not fixed:** `Gather.Kind(pobjects)` refused ("comparing a 32-bit integer with an object
+  reference"): a boxed int element of the program's `object[]` reaches the stack as the number.
+
 **vscode-smoke's five Windows failures, addressed from here, not run on Windows** (`suite.js`):
 `sourcemap`'s two checks compared the frame's path to `os.tmpdir()`'s spelling with `===`;
 VS Code spells the drive letter in lower case, so they now compare as Windows does (the read:
