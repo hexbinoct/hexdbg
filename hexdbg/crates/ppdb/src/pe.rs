@@ -136,25 +136,39 @@ impl<'a> PeFile<'a> {
         out
     }
 
-    /// The `RSDS` CodeView entry: which PDB belongs to this image.
+    /// The `RSDS` CodeView entry: which PDB belongs to this image. The portable PDB's entry
+    /// when there is one, else the first. A ReadyToRun image built on Windows carries two --
+    /// first the native image's Windows PDB (`System.Private.CoreLib.ni.pdb`, not portable),
+    /// then the IL's portable PDB -- so "the first" would name a PDB `ppdb` cannot read and
+    /// whose id no portable PDB has (measured on win-x64's CoreLib, 10.0.1, 2026-11-13).
     pub fn codeview(&self) -> Option<CodeView> {
+        let mut first = None;
         for (kind, size, pointer, minor) in self.debug_entries() {
             if kind != DEBUG_TYPE_CODEVIEW {
                 continue;
             }
-            let bytes = self.data.get(pointer as usize..(pointer + size) as usize)?;
-            let mut r = Reader::new(bytes);
-            if r.u32().ok()? != 0x5344_5352 {
-                continue;
+            let Some(bytes) = self.data.get(pointer as usize..(pointer as usize).saturating_add(size as usize)) else { continue };
+            let Some(cv) = Self::rsds(bytes, minor == 0x504D) else { continue };
+            if cv.portable {
+                return Some(cv);
             }
-            let guid: [u8; 16] = r.bytes(16).ok()?.try_into().ok()?;
-            let age = r.u32().ok()?;
-            let rest = r.bytes(r.remaining()).ok()?;
-            let end = rest.iter().position(|&b| b == 0).unwrap_or(rest.len());
-            let path = String::from_utf8_lossy(&rest[..end]).into_owned();
-            return Some(CodeView { guid, age, path, portable: minor == 0x504D });
+            first.get_or_insert(cv);
         }
-        None
+        first
+    }
+
+    /// One `RSDS` record: signature, GUID, age, NUL-terminated path.
+    fn rsds(bytes: &[u8], portable: bool) -> Option<CodeView> {
+        let mut r = Reader::new(bytes);
+        if r.u32().ok()? != 0x5344_5352 {
+            return None;
+        }
+        let guid: [u8; 16] = r.bytes(16).ok()?.try_into().ok()?;
+        let age = r.u32().ok()?;
+        let rest = r.bytes(r.remaining()).ok()?;
+        let end = rest.iter().position(|&b| b == 0).unwrap_or(rest.len());
+        let path = String::from_utf8_lossy(&rest[..end]).into_owned();
+        Some(CodeView { guid, age, path, portable })
     }
 
     /// The raw bytes of an embedded portable PDB entry (`MPDB` header + deflate stream),

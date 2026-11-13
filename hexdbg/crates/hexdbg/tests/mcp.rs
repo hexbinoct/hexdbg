@@ -79,7 +79,9 @@ impl Client {
 #[test]
 fn an_agent_launches_traces_and_reads_a_program_over_mcp() {
     let dll = built("Agent");
-    let source = repo_root().join("difftest/corpus/Agent/Program.cs");
+    // Joined a component at a time: on Windows a joined "a/b" keeps its forward slash, and the
+    // trace's header names the file with the platform's separator.
+    let source = repo_root().join("difftest").join("corpus").join("Agent").join("Program.cs");
     let file = source.to_string_lossy().into_owned();
     let trace_line = marker_line(&source, "trace");
     let mut client = Client::start();

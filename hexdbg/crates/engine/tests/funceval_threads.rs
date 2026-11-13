@@ -75,5 +75,8 @@ fn other_threads_are_frozen_during_a_func_eval_unless_told_otherwise() {
     let (before, after) = ticks_across_an_evaluation();
     std::env::remove_var("HEXDBG_FUNCEVAL_OTHER_THREADS");
     eprintln!("[measured] others running: Worker.Ticks {before} -> {after} across a 300 ms evaluation");
-    assert!(after - before > 50, "the worker should have counted while the initializer slept: {before} -> {after}");
+    // The worker sleeps 1 ms a tick, which Windows' default timer resolution makes ~15.6 ms:
+    // ~19 ticks in 300 ms there (21 measured on win-x64, 2026-11-13), hundreds on Linux. Ten
+    // is far from the frozen case's zero on both.
+    assert!(after - before > 10, "the worker should have counted while the initializer slept: {before} -> {after}");
 }

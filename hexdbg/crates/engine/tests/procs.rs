@@ -32,6 +32,12 @@ fn start(dll: &std::path::Path) -> Child {
 
 #[test]
 fn a_process_is_found_by_its_assemblys_name() {
+    if cfg!(windows) {
+        // Not built on Windows: the engine says so, and how to attach instead.
+        let e = engine::find_process_by_name("Smoke").unwrap_err().to_string();
+        assert!(e.contains("on Windows give a processId"), "{e}");
+        return;
+    }
     let (dll, name) = copy();
     let mut one = start(&dll);
     std::thread::sleep(Duration::from_millis(300));

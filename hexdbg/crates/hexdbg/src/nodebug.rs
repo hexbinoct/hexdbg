@@ -162,7 +162,8 @@ fn code_of(status: std::process::ExitStatus) -> i32 {
     status.code().unwrap_or(0)
 }
 
-#[cfg(test)]
+// Every test here runs a POSIX shell; on Windows the module would be empty.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

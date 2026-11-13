@@ -124,7 +124,9 @@ fn a_call_that_throws_in_the_program_is_a_throw_with_its_exception_to_open() {
     assert_eq!(children["success"], true, "{children}");
     let rows = children["body"]["variables"].as_array().unwrap();
     let message = rows.iter().find(|v| v["name"] == "_message").unwrap_or_else(|| panic!("no _message in {children}"));
-    assert!(message["value"].as_str().unwrap().contains("Unable to load shared library"), "{message}");
+    // The runtime's own words: "Unable to load shared library '...'" on Linux and macOS,
+    // "Unable to load DLL '...'" on Windows. The library's name is in both.
+    assert!(message["value"].as_str().unwrap().contains("Unable to load") && message["value"].as_str().unwrap().contains("'hexdbg_no_such_library'"), "{message}");
     // `namedVariables` on the throw's reference, as on any object's (the user's decision of
     // 2026-10-31): the count of what its expansion lists.
     assert_eq!(r["body"]["namedVariables"], json!(rows.len()), "{r}");
