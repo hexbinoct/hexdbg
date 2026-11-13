@@ -4985,5 +4985,12 @@
       "verdict": "gap"
     }
   },
-  "rules": []
+  "rules": [
+    {
+      "note": "PLATFORM win-x64 (the field is zero off Windows, so the row agrees there). _ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Here the exception is the NotSupportedException that ICollection.SyncRoot throws on a ConcurrentQueue, ConcurrentStack and ConcurrentBag, which netcoredbg shows as the row's value with its fields beneath. Both arms are netcoredbg, one process per runtime, reading the same field the same way; the value is volatile, not disagreed about. The rule nc-exceptionbreakpoint holds for this pairing, and scoped to this pairing only: that both sides read the field alike is true of one debugger against itself and is NOT claimed for netcoredbg against another debugger (netcoredbg shows the low 32 bits of the address, NEXT.md 2026-11-13). A rule because the value cannot be fingerprinted.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "pattern": "*_ipForWatsonBuckets].value",
+      "verdict": "expected"
+    }
+  ]
 }

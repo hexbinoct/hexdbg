@@ -1,5 +1,40 @@
 # Resume here
 
+## Cloud session, 2026-11-13 (linux-x64) -- start here
+
+Branch `claude/download-file-container-43hxko`, off `main` at `52801da`. The Windows section
+below is the state this continues; its item 1 (the 101 rows) is done as far as a cloud box can.
+
+**Triage of the Windows rows, from `captures-win-x64` (`--from-dump`; nothing launched):
+31 recorded in seven classes, 70 left open on purpose. The archive re-diffs 43 of 46.**
+
+| Rows | Scenarios | Verdict | Cause, as recorded |
+|---:|---|---|---|
+| 8 | `linq` | `gap` on netcoredbg | The Windows twin of the Linux/Mac entries: `DateTime` in the box's culture (`14/2/2026 12:00:00 AM`); sharpdbg and always show the same text. |
+| 1 | `members` | `gap` | sharpdbg's `DllNotFoundException.ToString()` in Windows' wording; the twin of the Linux/Mac entries. |
+| 1 | `usings` (always) | `gap` on netcoredbg | `touched` as `{31/12/9999 11:59:59 PM}`, sharpdbg's text. |
+| 1 | `usings` (onRequest) | `expected` | The offer class. On Windows `CultureInfo` is already initialised, so the wall is one further on: `TextInfo.ToLowerAsciiInvariant(string)` allocates with `string.FastAllocateString` (`TextInfo.cs:377`, v10.0.1). Read from source, not traced. |
+| 6 | `graphs` | `expected` | The offer class, a later wall than Linux's. **Not "an FCall on 10.0.1"** (the first reading below): `TypeHandle.GetCorElementType` is the same QCall in v10.0.1 and v10.0.13. Linux offers these six rows too, at an uninitialised static (`LocalAppContextSwitches`, `nint`); on Windows those are initialised and the interpretation reaches the QCall and `RuntimeType.get_Cache`. Process state, not runtime code. |
+| 3 | `comparer`, `nc-evalarraysindexers` | `expected` | `EqualityComparer<int>.Default` is already initialised at the first stop on 10.0.1, so the missing-key lookup runs on to `System.SR`: the text and cause already recorded one stop later. |
+| 8 | `nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint` | `expected` | The always arm's twin of the onRequest entries: `_watsonBuckets` (5616 bytes) counted in `indexedVariables` where netcoredbg uses `namedVariables`. |
+| 3 | `nodeviews` | `expected`, a rule | `_ipForWatsonBuckets` under `SyncRoot`'s `NotSupportedException`, netcoredbg/net10.0 vs net9.0 only -- one debugger against itself, so "both read it alike" is true there. |
+
+**Left open, and why:**
+- **65 rows, `_ipForWatsonBuckets` netcoredbg vs hexdbg-always** (37 + 28). This is the pointer
+  decision (item 2 below), not a triage class: in all 65 netcoredbg's value is below 2^32 and
+  the always arm's is `0x7ffd........`. Adding the rule the other pairings have would bless a
+  truncation as "an address that moved". They stay untriaged until the rules are decided.
+- **5 rows, `nc-nojmcasyncstepping`, netcoredbg vs sharpdbg**: sharpdbg's second step (a
+  step-in) got no stop within 30 s, then `continue` timed out. That is the README's recorded
+  load class (sharpdbg decompiles CoreLib on its first no-JMC step; "not recorded", README
+  "Keep the box quiet"). **On the Windows box: re-run that scenario alone**; record nothing
+  unless it repeats on a quiet box.
+
+**The two `cargo test` failures on Windows have the same root as two of the classes above**
+(statics that 10.0.1 has already initialised at the stop): `preloaded::a_null_from_...` is the
+`comparer` class, `funceval_dispatch::a_value_type_named_by_a_typedef...` the `graphs` one.
+Both tests assume Linux's process state; still the user's decision how to make them hold.
+
 ## Windows session, 2026-11-13 (win-x64) -- start here
 
 `main` pulled to `8f48a9d` (344 commits; every `ccr-*`, `claude/*` and `mac-2026-10-25` branch

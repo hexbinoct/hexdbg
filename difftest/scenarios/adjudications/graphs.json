@@ -1872,6 +1872,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "55459ec0d736ccbb": {
+      "left": "'Initialized'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[12:InvocationFlags].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "5776e535e4aecb5b": {
       "left": "34",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
@@ -1982,6 +1990,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[0:m_handle].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "5d3a63637d0271da": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[15:ReflectedTypeInternal].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_Cache' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "5d88b9e0818c4e3f": {
@@ -2391,6 +2407,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[18:Data].value",
       "right": "'Count = 0'",
       "verdict": "gap"
+    },
+    "708291ccd2e3ed5a": {
+      "left": "'{System.Reflection.MethodBaseInvoker}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[13:Invoker].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "70870b7fcf725206": {
       "left": "22",
@@ -3648,6 +3672,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b19c4a04df9ea4c9": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[15:ReflectedTypeInternal].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_Cache' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "b1cf6c9debd72720": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
@@ -3671,6 +3703,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[41:ReturnType (System.Reflection.MethodInfo)].value",
       "right": "'<unavailable: the getter threw System.NotImplementedException>'",
       "verdict": "gap"
+    },
+    "b34af176b9cba507": {
+      "left": "'Initialized'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[12:InvocationFlags].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "b38300e885a5e598": {
       "left": "'IL'",
@@ -4399,6 +4439,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[18:Data].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "d6093ac8c76ecbbc": {
+      "left": "'{System.Reflection.MethodBaseInvoker}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[13:Invoker].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "d632f7f90391fe7b": {
       "left": "'false'",

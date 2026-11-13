@@ -1744,6 +1744,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "1cc488d1135f69e5": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).First().result",
+      "right": "'{1/6/2025 12:00:00 AM}'",
+      "verdict": "gap"
+    },
     "1ce86f1e6b25a520": {
       "left": "<absent>",
       "note": "netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', its parser); sharpdbg answers each, the runtime's answer. Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
@@ -2352,6 +2360,14 @@
       "right": "'int?'",
       "verdict": "gap"
     },
+    "262c4c1d5fedc601": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).Last().result",
+      "right": "'14/2/2026 12:00:00 AM'",
+      "verdict": "gap"
+    },
     "26447de2a483b939": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg/net10.0 (funcEval onRequest): the three rows that build no iterator (List<T>.FindIndex, List<T>.Sum with a selector) answered in this mode too, each the runtime's and sharpdbg's; netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!'). Rows added 2026-10-26 for the STRUCT-COPY FOLLOW-UPS (EVALUATOR.md section 8, 'Built 2026-10-26 ... the struct-copy follow-ups'): a copy's decimal member (spots.FindIndex(s => s.Price > 10) 1, spots.Sum(s => s.Price) 27.5), a pattern over it (spots.FindIndex(s => s.Price is > 10) 1), Spot's operator nested in && (spots.FindIndex(s => s > spots[0] && s.X > 3) 1), a lambda answering a struct (spots.Select(s => s).First(), dates.Select(d => d).Last() 01/02/2026), and a method of a computed int (nums.Select(n => n.CompareTo(5)).Sum() 0) -- each the .NET 10 runtime's, from the corpus's own locals. gap on netcoredbg.",
@@ -2463,6 +2479,14 @@
       "path": ".stops[0].evaluate.nums.Any(n => n > 8).type",
       "right": "''",
       "verdict": "expected"
+    },
+    "27449c3aa3e8f1c9": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).First().result",
+      "right": "'1/6/2025 12:00:00 AM'",
+      "verdict": "gap"
     },
     "27466f7e6d3a8c29": {
       "left": "<absent>",
@@ -2598,6 +2622,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Math.PI.result",
       "right": "'3.141592653589793'",
+      "verdict": "gap"
+    },
+    "293ee7f1d1e50987": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start.AddDays(1)).First().result",
+      "right": "'2/6/2025 12:00:00 AM'",
       "verdict": "gap"
     },
     "296e65efff60d166": {
@@ -4119,6 +4151,14 @@
       "path": ".stops[0].evaluate.ratios.Where(r => r > 1).Sum().success",
       "right": "True",
       "verdict": "expected"
+    },
+    "40c643c0bbab44d2": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start).Last().result",
+      "right": "'{14/2/2026 12:00:00 AM}'",
+      "verdict": "gap"
     },
     "40d591548273043c": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
@@ -7776,6 +7816,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "7f1c626208944640": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.trips.Select(t => t.Start.AddDays(1)).First().result",
+      "right": "'{2/6/2025 12:00:00 AM}'",
+      "verdict": "gap"
+    },
     "7f297e1f6b6fae67": {
       "left": "<absent>",
       "note": "PLATFORM osx-arm64. The Mac twin of the Linux entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Mac's ICU culture writes '02/01/2026 12:00:00<U+202F>AM' (day first, a narrow no-break space before AM) where the Linux boxes run invariant ('01/02/2026 00:00:00') -- the same value, 2 January 2026, and the Mac-culture class already recorded for usings (f0ddff1). The engine tests pin DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for these rows (struct_lambda.rs, 2026-11-01); the corpus does not. gap on netcoredbg.",
@@ -11134,6 +11182,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().result",
       "right": "'50'",
+      "verdict": "gap"
+    },
+    "b79c4673d78e0f17": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
+      "right": "'2/1/2026 12:00:00 AM'",
       "verdict": "gap"
     },
     "b7d26c807909d76c": {
@@ -14582,6 +14638,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.maybes.Take(3).Max().type",
       "right": "'int?'",
+      "verdict": "gap"
+    },
+    "f1a83c9b5756bfd2": {
+      "left": "<absent>",
+      "note": "PLATFORM win-x64. The Windows twin of the Linux and Mac entries on these rows, same cause and same verdict: netcoredbg refuses every expression that carries a lambda ('Parameter not implemented!', <absent> here) and the other arm answers the runtime's DateTime. Only the text differs, because the debuggee formats a DateTime in its own culture: the Windows box's culture writes '14/2/2026 12:00:00 AM' (day first, no leading zero, a 12-hour clock with a plain space before AM) where the Linux boxes run invariant ('02/14/2026 00:00:00') and the Mac's ICU culture writes '14/02/2026 12:00:00<U+202F>AM' -- the same four values, 2 January 2026, 1 June 2025, 14 February 2026 and 2 June 2025. sharpdbg and hexdbg-always show the same text on this box (hexdbg in Visual Studio's braces), win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dates.Select(d => d).Last().result",
+      "right": "'{2/1/2026 12:00:00 AM}'",
       "verdict": "gap"
     },
     "f1ceef3ef01edb11": {

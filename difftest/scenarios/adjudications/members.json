@@ -40,6 +40,14 @@
       "right": "2 members; only here: Proxy View",
       "verdict": "expected"
     },
+    "0cfc09dbbb864ab2": {
+      "left": "'{System.DllNotFoundException}'",
+      "note": "PLATFORM win-x64. The Windows twin of entry aa012138410e42b7 (Linux) and 4c5718fd3f55c37b (Mac), same cause and verdict: a property row whose getter throws (raised.Getters.Loaded's P/Invoke into a library that does not exist); netcoredbg shows the exception object '{System.DllNotFoundException}', sharpdbg the exception's ToString(). Only sharpdbg's text differs from the other platforms': the runtime's DllNotFoundException message carries the loader's own diagnostics, and on Windows that is \"Unable to load DLL 'hexdbg-no-such-library' or one of its dependencies: The specified module could not be found. (0xADDR)\" (the HRESULT, as the harness normalises it) where Linux's says 'Unable to load shared library' and lists the dlopen attempts. win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64. Neither oracle's text is Visual Studio's sentence; gap, as recorded: neither is blessed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:raised].children[0:Getters].children[4:Loaded].value",
+      "right": "\"System.DllNotFoundException: Unable to load DLL 'hexdbg-no-such-library' or one of its dependencies: The specified module could not be found. (0xADDR)\\n   at Members.Raising.Missing()\\n   at Members.Raising.get_Loaded() in Program.cs:line 223\"",
+      "verdict": "gap"
+    },
     "0e1c05e8809830a0": {
       "left": "3",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): [DebuggerBrowsable] is metadata; nothing runs for it.",

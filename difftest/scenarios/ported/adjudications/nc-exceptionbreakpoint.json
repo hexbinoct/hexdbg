@@ -13144,6 +13144,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Diagnostics.StackTrace..ctor' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "8181930055107731": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), PLATFORM win-x64: the always arm's twin of the entries the onRequest pairing already holds on these paths (3a73b1ce97ae3c91, cadd9867502960e7, 216b488e2c463544, 559ae916a5d56fcc), same cause and verdict. The exception's Watson buckets -- a byte[] of 5616 elements that only Windows fills (the field is null on Linux and the Mac, which is why this arm, added after Windows last ran, had no entry) -- reached as the field _watsonBuckets and as the property SerializationWatsonBuckets that returns it. Both arms count the same 5616 elements; netcoredbg puts an array's element count in namedVariables, hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].indexedVariables",
+      "right": "5616",
+      "verdict": "expected"
+    },
     "818cebc0ebf5f1c0": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's own property func-evals have written to these private fields, and hexdbg reads them as the program actually has them: null. Not a hexdbg gap - the opposite - and recorded here because the value difference is evidence rather than a defect.\n\nThe already-recorded form of this is the delegate note in nc-evaluate: \"in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.\" M2b makes the same thing visible on System.Exception, on _exceptionMethod (written by TargetSite), _data (written by Data, which also ALLOCATES a ListDictionaryInternal to have something to return) and _source (written by Source).\n\nTwo details this run adds that are worth keeping.\n\nThe effect ACCUMULATES ACROSS STOPS. In graphs, netcoredbg's own capture shows _source as null and Source as \"Graphs\" in the same tree, because the field row is serialised before the property row that writes it. In nc-exceptionbreakpoint, where the suite stops repeatedly on the same exception object, netcoredbg's _source already reads \"VSCodeTestExceptionBreakpoint\" when the field row is captured - the write from an earlier stop is still there. So a debugger doing this does not merely report a computed value, it leaves the object changed for everything that looks at it afterwards, including the user.\n\nThe type rows carry the same evidence independently: netcoredbg reports the RUNTIME type of the object its func-eval put there (RuntimeMethodInfo, ListDictionaryInternal) where hexdbg reports the field's DECLARED type (MethodBase, IDictionary, object), which is what a null field has. Recorded on the same note because it is one cause seen in two columns, not two findings.\n\nThis is netcoredbg#238, which we filed. Verdict gap, on the hexdbg pairing, value-fingerprinted so it re-opens if either arm's answer moves.",
@@ -13279,6 +13287,14 @@
       "path": ".stops[22].scopes[0:Locals].variables[0:$exception].children[18:Data].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "838318c9e088d3b3": {
+      "left": "5616",
+      "note": "hexdbg-always/net10.0 (funcEval always), PLATFORM win-x64: the always arm's twin of the entries the onRequest pairing already holds on these paths (3a73b1ce97ae3c91, cadd9867502960e7, 216b488e2c463544, 559ae916a5d56fcc), same cause and verdict. The exception's Watson buckets -- a byte[] of 5616 elements that only Windows fills (the field is null on Linux and the Mac, which is why this arm, added after Windows last ran, had no entry) -- reached as the field _watsonBuckets and as the property SerializationWatsonBuckets that returns it. Both arms count the same 5616 elements; netcoredbg puts an array's element count in namedVariables, hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     },
     "83aa61cf23c651bc": {
       "left": "'VSCodeTestExceptionBreakpoint.Program.Main()'",
@@ -15256,6 +15272,14 @@
       "right": "'VSCodeTestExceptionBreakpoint.Program.Main(string[] args)'",
       "verdict": "expected"
     },
+    "9638ae9121ed16dd": {
+      "left": "5616",
+      "note": "hexdbg-always/net10.0 (funcEval always), PLATFORM win-x64: the always arm's twin of the entries the onRequest pairing already holds on these paths (3a73b1ce97ae3c91, cadd9867502960e7, 216b488e2c463544, 559ae916a5d56fcc), same cause and verdict. The exception's Watson buckets -- a byte[] of 5616 elements that only Windows fills (the field is null on Linux and the Mac, which is why this arm, added after Windows last ran, had no entry) -- reached as the field _watsonBuckets and as the property SerializationWatsonBuckets that returns it. Both arms count the same 5616 elements; netcoredbg puts an array's element count in namedVariables, hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "9638d3af3893f277": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -15351,6 +15375,14 @@
       "path": ".stops[56].scopes[0:Locals].variables[3:e1].children[0:_exceptionMethod].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "9760f6214b1207ad": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), PLATFORM win-x64: the always arm's twin of the entries the onRequest pairing already holds on these paths (3a73b1ce97ae3c91, cadd9867502960e7, 216b488e2c463544, 559ae916a5d56fcc), same cause and verdict. The exception's Watson buckets -- a byte[] of 5616 elements that only Windows fills (the field is null on Linux and the Mac, which is why this arm, added after Windows last ran, had no entry) -- reached as the field _watsonBuckets and as the property SerializationWatsonBuckets that returns it. Both arms count the same 5616 elements; netcoredbg puts an array's element count in namedVariables, hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule. win-x64 2026-11-13, runtime 10.0.1, from captures-win-x64.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].indexedVariables",
+      "right": "5616",
+      "verdict": "expected"
     },
     "976a9feb09b33078": {
       "left": "48",

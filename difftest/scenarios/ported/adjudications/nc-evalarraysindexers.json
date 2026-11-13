@@ -384,6 +384,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "08dcc27052abb11a": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "nc-evalarraysindexers, hexdbg/net10.0, dictis[5] and dictis[i7] (a key the dictionary does not hold). funcEval onRequest (this arm's mode; EVALUATOR.md section 8 question 3): PLATFORM win-x64, the recorded offer class of a static read that failed, one wall later than on Linux and the Mac. There, at this stop, a Dictionary<int,..> lookup is offered at EqualityComparer<int>.Default, whose statics the program has not touched yet (the sibling entries on this path). On the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) that comparer is already initialised at the stop -- the same fact the engine test preloaded::a_null_from_an_uninitialised_static_is_an_offer_not_a_throw met there, where small[1] answers \"one\" -- so the interpreted lookup runs, misses the key, enters ThrowHelper.ThrowKeyNotFoundException, and formatting the message reaches System.SR's statics, a type the program has not loaded: the offer names System.SR, exactly the text and cause already recorded for the same expression one stop later (comparer .stops[1].evaluate.dict[7], entry 61a0058f0bd9b4e1). An implicit read never runs a type initializer in this mode; taking the offer does, and at the same stop the always arm answers the throw (\"threw an exception of type 'System.Collections.Generic.KeyNotFoundException'\"), as both oracles do. Each arm right for its mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i7].result",
+      "right": "\"<not evaluated: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "0902e94ba7b72a6e": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: dictsi[str[2 + 2]] and slist[str[2 + 2]] in eight spellings. Under onRequest Program.str read null; under always its initializer runs and str[2 + 2] is the program's own string 'four', yet hexdbg refuses with 'taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented' -- the literal-key class's sentence, whose claim about where the string came from is false here (dictsi[str[4]], the same string through a constant index, answers 4 at the same stop in a probe). Both oracles answer 4. An honest refusal with a wrong reason, recorded as a gap on hexdbg and reported for the engine (the computed index appears to route the element through the evaluator's own heap).",
@@ -5206,6 +5214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[str[ 2 + 2]].type",
       "right": "''",
+      "verdict": "expected"
+    },
+    "7b40460239508ad6": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "nc-evalarraysindexers, hexdbg/net10.0, dictis[5] and dictis[i7] (a key the dictionary does not hold). funcEval onRequest (this arm's mode; EVALUATOR.md section 8 question 3): PLATFORM win-x64, the recorded offer class of a static read that failed, one wall later than on Linux and the Mac. There, at this stop, a Dictionary<int,..> lookup is offered at EqualityComparer<int>.Default, whose statics the program has not touched yet (the sibling entries on this path). On the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) that comparer is already initialised at the stop -- the same fact the engine test preloaded::a_null_from_an_uninitialised_static_is_an_offer_not_a_throw met there, where small[1] answers \"one\" -- so the interpreted lookup runs, misses the key, enters ThrowHelper.ThrowKeyNotFoundException, and formatting the message reaches System.SR's statics, a type the program has not loaded: the offer names System.SR, exactly the text and cause already recorded for the same expression one stop later (comparer .stops[1].evaluate.dict[7], entry 61a0058f0bd9b4e1). An implicit read never runs a type initializer in this mode; taking the offer does, and at the same stop the always arm answers the throw (\"threw an exception of type 'System.Collections.Generic.KeyNotFoundException'\"), as both oracles do. Each arm right for its mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[5].result",
+      "right": "\"<not evaluated: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
       "verdict": "expected"
     },
     "7b83fb48c0a7a451": {
