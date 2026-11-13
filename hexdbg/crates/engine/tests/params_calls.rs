@@ -286,11 +286,11 @@ fn a_watch_under_on_request() {
 
 /// CoreLib's own, under `always` (its bodies read statics): `string.Join` over the program's
 /// array is the normal form, as it always was; `Trim('x')` is `Trim(char)`, not the `params`
-/// overload; `Trim()` gathers nothing. The expanded calls a watch most often writes --
-/// `Split(',')`, `string.Join(",", a, b)` -- bind to .NET 9's `params ReadOnlySpan<T>`
-/// overloads and are refused further in, at walls that are not the binding's (`localloc`, a
-/// JIT placeholder, the address of a string the evaluation built), with a sentence that no
-/// longer says `params`.
+/// overload; `Trim()` gathers nothing. The expanded calls a watch most often writes bind to
+/// .NET 9's `params ReadOnlySpan<T>` overloads: `Split(',')` answers since the interpreter
+/// runs its `stackalloc` (2026-11-13, `stackalloc_calls.rs`); `string.Join(",", a, b)` is
+/// refused further in, at a wall that is not the binding's (a JIT placeholder), with a
+/// sentence that no longer says `params`.
 #[test]
 fn corelib_params_methods() {
     let stop = Stop::at_main("always");
@@ -301,9 +301,10 @@ fn corelib_params_methods() {
             ("string.Join(\"-\", pints)", "\"4-5-6\"", "string"),
             ("\"xxabxx\".Trim('x')", "\"ab\"", "string"),
             ("\" ab \".Trim()", "\"ab\"", "string"),
+            ("\"a,b\".Split(',').Length", "2", "int"),
         ],
     );
-    for expression in ["\"a,b\".Split(',').Length", "string.Join(\",\", vi, vd)"] {
+    for expression in ["string.Join(\",\", vi, vd)"] {
         let message = stop.refusal(expression);
         assert!(!message.contains("'params' argument list") && !message.contains("cannot convert") && !message.contains("No overload"), "{expression}: {message}");
         assert!(message.contains("cannot be made in the program in its place"), "{expression}: {message}");

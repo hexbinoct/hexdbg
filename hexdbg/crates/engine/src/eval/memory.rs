@@ -1232,6 +1232,10 @@ impl Memory for DebuggeeMemory<'_> {
             exception_regions,
             arguments,
             placeholder,
+            // The header's own flag, read from the image with the clauses above: what a
+            // `stackalloc` buffer holds before anything is written to it (zeros, or whatever
+            // the stack held -- CoreLib skips the zeroing).
+            zeroes_localloc: module.zeroes_localloc(token),
         })
     }
 
@@ -2257,8 +2261,73 @@ impl Memory for DebuggeeMemory<'_> {
             ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_R4 => Some(4),
             ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_R8 => Some(8),
             ELEMENT_TYPE_I | ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Some(8),
+            // A primitive typed by its class (`System.Char`, as a generic argument this
+            // engine built arrives) or an enum: the size of the one number it is. Was "the
+            // size of 'char' is not known" (`sizeof(T)` under `Span<char>`, 2026-11-13).
+            ELEMENT_TYPE_VALUETYPE => match self.primitive_of_type(&ty).or_else(|| self.enum_underlying_of_type(&ty)) {
+                Some(ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1) => Some(1),
+                Some(ELEMENT_TYPE_CHAR | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2) => Some(2),
+                Some(ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_R4) => Some(4),
+                Some(ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_R8 | ELEMENT_TYPE_I | ELEMENT_TYPE_U) => Some(8),
+                _ => None,
+            },
             _ => None,
         })
+    }
+
+    /// A type that is one number in memory, as the `ldind`/`stind` width that reads it:
+    /// the primitives, a pointer, and an enum as its underlying type.
+    fn scalar(&mut self, ty: TypeId) -> R<Option<cil::opcode::ConvTo>> {
+        use cil::opcode::ConvTo;
+        let ty = self.type_at(ty)?;
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        if et == ELEMENT_TYPE_VALUETYPE {
+            // A primitive this engine typed by its class (`System.Char`), or an enum.
+            et = match self.primitive_of_type(&ty).or_else(|| self.enum_underlying_of_type(&ty)) {
+                Some(underlying) => underlying,
+                None => return Ok(None),
+            };
+        }
+        Ok(match et {
+            ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_U1 => Some(ConvTo::U1),
+            ELEMENT_TYPE_I1 => Some(ConvTo::I1),
+            ELEMENT_TYPE_CHAR | ELEMENT_TYPE_U2 => Some(ConvTo::U2),
+            ELEMENT_TYPE_I2 => Some(ConvTo::I2),
+            ELEMENT_TYPE_I4 => Some(ConvTo::I4),
+            ELEMENT_TYPE_U4 => Some(ConvTo::U4),
+            ELEMENT_TYPE_I8 => Some(ConvTo::I8),
+            ELEMENT_TYPE_U8 => Some(ConvTo::U8),
+            ELEMENT_TYPE_R4 => Some(ConvTo::R4),
+            ELEMENT_TYPE_R8 => Some(ConvTo::R8),
+            ELEMENT_TYPE_I => Some(ConvTo::I),
+            ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Some(ConvTo::U),
+            _ => None,
+        })
+    }
+
+    fn first_char_field(&mut self, field: FieldId) -> R<bool> {
+        let slot = self.field_at(field)?;
+        let (class, token) = (slot.class.clone(), slot.token);
+        Ok(self.string_internal(&class, token) == Some(StringField::FirstChar))
+    }
+
+    /// The characters of a string the program holds, for a pointer moved along them. A text
+    /// that did not survive being read as UTF-16 (an unpaired surrogate reads as U+FFFD) is
+    /// not the program's characters, and is not given.
+    fn string_characters(&mut self, obj: Ref, field: FieldId) -> R<Option<String>> {
+        if obj.is_null() || !self.first_char_field(field)? {
+            return Ok(None);
+        }
+        let live = self.handle(obj)?;
+        let Some(text) = values::string_text(&live)?.filter(|text| !text.contains('\u{fffd}')) else { return Ok(None) };
+        // A read of the program's memory like any other: checked against the same read in
+        // an earlier round of this request's replay, so a string a made call has since
+        // written (CoreLib fills the strings it allocates) is not read at the wrong moment.
+        match self.verified(Value::Str(text), 0xc5 << 56, Some(obj), |_| "the characters of a string the program holds".to_string())? {
+            Value::Str(text) => Ok(Some(text)),
+            _ => Ok(None),
+        }
     }
 
     fn address_of(&mut self, ptr: &cil::value::ManagedPtr) -> R<Option<u64>> {

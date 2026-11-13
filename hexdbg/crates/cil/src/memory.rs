@@ -48,6 +48,14 @@ pub struct Body {
     /// before anything could answer them. Everything the intrinsic declines is refused here,
     /// with this sentence, before a single instruction of the throwing body runs.
     pub placeholder: Option<String>,
+    /// Whether the memory a `localloc` in this body hands out is zeroed (III.3.47: only
+    /// where the method's header carries `CorILMethod_InitLocals`). Read from the header in
+    /// the image, and **kept apart from [`Body::init_locals`]** on purpose: that one answers
+    /// for an unwritten *local*, which valid C# never reads, and is `true` wherever the
+    /// header was not consulted; this one decides whether a read of `stackalloc` memory
+    /// before any write is a zero or is refused, and CoreLib -- compiled with
+    /// `[module: SkipLocalsInit]` -- is exactly where it is `false`.
+    pub zeroes_localloc: bool,
 }
 
 /// The JIT placeholders `EVALUATOR.md` §8 admitted (2026-09-24): `[Intrinsic]` CoreLib
@@ -494,6 +502,31 @@ pub trait Memory {
     /// The size in bytes of a value of this type, for `sizeof`. `None` where the
     /// implementation cannot say, which the interpreter refuses rather than guesses.
     fn type_size(&mut self, _ty: TypeId) -> Result<Option<u32>, Self::Error> {
+        Ok(None)
+    }
+
+    /// How a value of `ty` lies in memory, where it is one number: `bool` and `byte` as
+    /// [`crate::opcode::ConvTo::U1`], `char` as `U2`, an enum as its underlying type, a
+    /// pointer as `U`. `None` for everything else -- a struct, a reference -- whose bytes the
+    /// interpreter does not know. What `ldobj`/`stobj`/`initobj` through a pointer into a
+    /// `localloc` block read and write, and what says how wide an element of an array is
+    /// when a pointer into it is moved by bytes.
+    fn scalar(&mut self, _ty: TypeId) -> Result<Option<crate::opcode::ConvTo>, Self::Error> {
+        Ok(None)
+    }
+
+    /// Whether `field` is `System.String._firstChar`: `ldflda` of it on a string the
+    /// evaluation holds as characters ([`Value::Str`]) is a pointer to the first of them
+    /// ([`ManagedPtr::StrChar`]), which is how a span over the string begins.
+    fn first_char_field(&mut self, _field: FieldId) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
+
+    /// The text of the string `obj`, where `field` is its `_firstChar`: a pointer to that
+    /// field moved by `Unsafe.Add` is a pointer to another of the string's characters, and
+    /// which one it reads is in the text. `None` where `obj` is not a string or `field` not
+    /// that field, and the move stays refused.
+    fn string_characters(&mut self, _obj: Ref, _field: FieldId) -> Result<Option<String>, Self::Error> {
         Ok(None)
     }
 

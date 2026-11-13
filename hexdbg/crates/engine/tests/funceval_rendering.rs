@@ -217,10 +217,20 @@ fn never_renders_as_before_and_the_other_modes_interpret_first() {
     let s = Stop::at("Display", "display", "onRequest");
     let locals = s.locals();
     assert_eq!(row(&locals, "computed").value, "42");
-    // `$"called {Value}"` reaches the interpolation handler's walls: the method is offered,
-    // and made on expansion. A string fragment without `,nq` is quoted (`display.rs`).
+    // `$"called {Value}"` reaches the interpolation handler's walls: a call is offered, and
+    // made on expansion. A string fragment without `,nq` is quoted (`display.rs`). **Which
+    // call the offer names moved 2026-11-13**: it was `Display.Called.Describe`, the nearest
+    // frame that could be made when the handler stopped at the address of the literal
+    // `"called "` (a string the evaluation holds). That address is a pointer the interpreter
+    // represents now, so the interpretation runs on into `int`'s formatting and stops at
+    // the first call it cannot answer -- a JIT placeholder that takes no arguments, which
+    // is offered itself, as the innermost call always is. On x64 that is `Lzcnt.IsSupported`
+    // (`BitOperations.Log2`, under `FormattingHelpers.CountDigits`); another architecture
+    // asks its own, so the name is pinned only here.
     let called = row(&locals, "called");
-    assert_eq!(called.value, "<not evaluated: this needs a call to 'Display.Called.Describe' run in the program; expand to run it>");
+    assert!(called.lazy && called.value.starts_with("<not evaluated: this needs a call to '") && called.value.ends_with("' run in the program; expand to run it>"), "{}", called.value);
+    #[cfg(target_arch = "x86_64")]
+    assert!(called.value.contains("'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported'"), "{}", called.value);
     assert_eq!(s.expand(called.reference)[0].value, "\"called 5\"");
     drop(s);
 

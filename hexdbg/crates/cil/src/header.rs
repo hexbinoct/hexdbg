@@ -16,11 +16,17 @@ pub struct Header {
     pub code_size: u32,
     /// `CorILMethod_MoreSects`: data sections follow the code. Only a fat header can say so.
     pub more_sections: bool,
+    /// `CorILMethod_InitLocals` (II.25.4.4): the runtime zeroes the locals -- and, III.3.47,
+    /// the memory `localloc` hands out. A tiny header has no flags and no locals; a
+    /// `localloc` in such a body gets memory nothing zeroed. CoreLib is compiled with
+    /// `[module: SkipLocalsInit]`, so its `stackalloc` buffers hold whatever the stack held.
+    pub init_locals: bool,
 }
 
 const TINY: u8 = 0x2;
 const FAT: u8 = 0x3;
 const MORE_SECTS: u16 = 0x8;
+const INIT_LOCALS: u16 = 0x10;
 
 const SECTION_EH_TABLE: u8 = 0x01;
 const SECTION_FAT: u8 = 0x40;
@@ -35,7 +41,7 @@ pub fn header(read: &mut Read<'_>) -> Result<Header, String> {
     let first = read(0, 1)?;
     let byte = *first.first().ok_or("the method body is empty")?;
     match byte & 0x3 {
-        TINY => Ok(Header { header_size: 1, code_size: u32::from(byte >> 2), more_sections: false }),
+        TINY => Ok(Header { header_size: 1, code_size: u32::from(byte >> 2), more_sections: false, init_locals: false }),
         FAT => {
             let b = read(0, 12)?;
             if b.len() < 12 {
@@ -47,7 +53,7 @@ pub fn header(read: &mut Read<'_>) -> Result<Header, String> {
                 return Err(format!("the method's fat header says it is {header_size} bytes, less than the 12 II.25.4.3 requires"));
             }
             let code_size = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
-            Ok(Header { header_size, code_size, more_sections: word & MORE_SECTS != 0 })
+            Ok(Header { header_size, code_size, more_sections: word & MORE_SECTS != 0, init_locals: word & INIT_LOCALS != 0 })
         }
         other => Err(format!("the method's header format is 0x{other:x}, neither tiny nor fat")),
     }
@@ -169,8 +175,20 @@ mod tests {
         // 3 bytes of code: 0x0E = (3 << 2) | 2.
         let body = [0x0E, 0x16, 0x2A, 0x00];
         let (h, regions) = exception_regions(&mut over(&body)).unwrap();
-        assert_eq!(h, Header { header_size: 1, code_size: 3, more_sections: false });
+        assert_eq!(h, Header { header_size: 1, code_size: 3, more_sections: false, init_locals: false });
         assert!(regions.is_empty());
+    }
+
+    /// `CorILMethod_InitLocals` is a fat header's 0x10; a tiny header has no flags at all.
+    /// What a `localloc` in the body hands out is zeroed only with it (III.3.47).
+    #[test]
+    fn init_locals_is_the_fat_headers_flag() {
+        let mut with = fat(4, false);
+        with.extend_from_slice(&[0u8; 4]);
+        assert!(header(&mut over(&with)).unwrap().init_locals);
+        let mut without = with.clone();
+        without[0] &= !0x10;
+        assert!(!header(&mut over(&without)).unwrap().init_locals);
     }
 
     #[test]

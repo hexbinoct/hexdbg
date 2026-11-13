@@ -116,11 +116,11 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     // the exact `newobj; throw` match missed. It must never run. Since the user took it
     // (2026-10-31) the interpreter answers `Unsafe.Add` where the result is a pointer it
     // represents (moved by zero: the pointer itself), so index 0 reads `_firstChar` and the
-    // row answers the program's `indexInitialC`; any other index into a string is still
-    // refused by name.
+    // row answers the program's `indexInitialC`. Any other index into a string was refused
+    // by name until 2026-11-13; a pointer moved along a string's characters is one the
+    // interpreter represents now (`funceval_spans.rs`), and "Cyd" is at 2.
     assert_eq!(answer("people.FindIndex(p => p.Initial == 'C')"), answer("indexInitialC"));
-    let err = eval("people.FindIndex(p => p.Name[1] == 'y')").unwrap_err().to_string();
-    assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"), "{err}");
+    assert_eq!(answer("people.FindIndex(p => p.Name[1] == 'y')"), "2");
 
     // A CALL on the parameter (2026-09-25): the binder's chain walk with its root already
     // in hand, the live value the program passed the predicate, so the call binds its
@@ -147,10 +147,12 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     // `StartsWith(string)` reaches `CompareInfo.IsPrefix`, takes the address of the LIVE
     // string's `_firstChar` without trouble, and stops taking the address of the literal
     // "B", a string the evaluation holds as text. The recorded refusal for this row moves
-    // here from "a call on one is not evaluated yet".
+    // here from "a call on one is not evaluated yet". Since 2026-11-13 that address is a
+    // pointer the interpreter represents (`ManagedPtr::StrChar`), and the row stops one wall
+    // further in, at a JIT placeholder under a `Span<T>` constructor, named.
     let err = eval("people.Exists(p => p.Name.StartsWith(\"B\"))").unwrap_err().to_string();
     assert!(err.contains("'p.Name.StartsWith(\"B\")' is not evaluated"), "{err}");
-    assert!(err.contains("a string this evaluation built"), "{err}");
+    assert!(err.contains("'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences'") && err.contains("is a placeholder"), "{err}");
     assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
     // `StartsWith(char)` is `Length != 0 && _firstChar == value`, plain IL. `_firstChar`
     // is a field ICorDebug will not read out of a string (E_INVALIDARG), so it is answered
@@ -159,9 +161,11 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     assert_eq!(answer("people.Exists(p => p.Name.StartsWith('B'))"), "true");
     assert_eq!(answer("people.FindIndex(p => p.Name.StartsWith('C'))"), "2");
     assert_eq!(answer("people.Exists(p => p.Name.StartsWith('Z'))"), "false");
-    // `EndsWith(char)` indexes `this[lastPos]`: `get_Chars`, `Unsafe.Add`, a placeholder.
-    let err = eval("people.FindIndex(p => p.Name.EndsWith('d'))").unwrap_err().to_string();
-    assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"), "{err}");
+    // `EndsWith(char)` indexes `this[lastPos]`: `get_Chars`, `Unsafe.Add` moved off the
+    // first character -- the placeholder's refusal until 2026-11-13, a character pointer the
+    // interpreter represents since ("Cyd").
+    assert_eq!(answer("people.FindIndex(p => p.Name.EndsWith('d'))"), "2");
+    assert_eq!(answer("people.Exists(p => p.Name.EndsWith('z'))"), "false");
 
     // The parameter inside an ARGUMENT (2026-09-28): the binder asks the lambda scope
     // before the frame, which has never heard of `p`. An operator over it, a chain from it,

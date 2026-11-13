@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Settings live in ../Directory.Build.props -->
+  <PropertyGroup>
+    <!-- Stackalloc.cs: raw pointers over stackalloc memory. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
 </Project>

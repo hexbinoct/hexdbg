@@ -49,6 +49,9 @@ pub struct Module {
     /// Each method's exception clauses and the code size its header gave, read once: a
     /// session enters the same CoreLib methods over and over.
     clauses: RefCell<HashMap<u32, (u32, Rc<Vec<ExceptionRegion>>)>>,
+    /// Each method's `CorILMethod_InitLocals`, as its header in the file has it (`false` for
+    /// a tiny header, which has no flags). Filled with `clauses`, by the same read.
+    init_locals: RefCell<HashMap<u32, bool>>,
     /// Every `[Extension]` method the module declares, by name, as (class, method): read once,
     /// because the binder looks for one on every call with a receiver its type does not
     /// answer, and asking each type of each module for the attribute was 46% of an
@@ -107,6 +110,7 @@ impl Module {
             loaded: true,
             image: OnceCell::new(),
             clauses: RefCell::new(HashMap::new()),
+            init_locals: RefCell::new(HashMap::new()),
             extensions: OnceCell::new(),
         })
     }
@@ -146,6 +150,7 @@ impl Module {
                 let (header, regions) = cil::header::exception_regions(&mut read)?;
                 let entry = (header.code_size, Rc::new(regions));
                 self.clauses.borrow_mut().insert(method, entry.clone());
+                self.init_locals.borrow_mut().insert(method, header.init_locals);
                 entry
             }
         };
@@ -156,6 +161,14 @@ impl Module {
             ));
         }
         Ok(regions)
+    }
+
+    /// Whether the method's header zeroes its locals -- and so the memory its `localloc`
+    /// hands out (III.3.47) -- as [`Module::exception_regions`] read it. `false` where the
+    /// header was never read (a placeholder, a body with no RVA): memory nothing is known to
+    /// have zeroed is not assumed zero.
+    pub fn zeroes_localloc(&self, method: u32) -> bool {
+        self.init_locals.borrow().get(&method).copied().unwrap_or(false)
     }
 
     /// Whether this module counts as the user's code: it has symbols we can read, found
