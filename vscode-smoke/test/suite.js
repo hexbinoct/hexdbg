@@ -73,6 +73,15 @@ async function until(what, predicate, timeoutMs) {
 }
 
 /** The first DAP event of a kind the adapter sent at or after traffic index `from`. */
+/**
+ * Whether two paths name one file. VS Code spells a Windows drive letter in lower case
+ * (`Uri.fsPath`), `os.tmpdir()` in upper case, and Windows compares paths without case.
+ */
+function samePath(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
 function eventAfter(kind, from) {
   for (let i = from; i < ext.traffic.length; i++) {
     const t = ext.traffic[i];
@@ -575,7 +584,9 @@ async function attachSession(check) {
     check("the program attached by name exited 0", exit2 === 0 && /\[smoke\] attached True/.test(out2), { exit2, out2 });
   } finally {
     if (exit2 === null) byName.kill();
-    fs.rmSync(copyDir, { recursive: true, force: true });
+    // Windows lets go of an exited program's files a moment after its exit; retried, a file
+    // that is still held after two seconds is a failure worth seeing.
+    fs.rmSync(copyDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 
   // A program started paused for a diagnostics client (2026-10-24 Linux, 2026-10-25 macOS):
@@ -1133,10 +1144,10 @@ async function sourceMapSession(check) {
   const session = vscode.debug.activeDebugSession;
   check("the breakpoint set in the mapped copy is hit", stop.reason === "breakpoint", stop);
   const frame = (await topFrame(session, stop.threadId))[0];
-  check("the frame names the mapped copy", frame.source && frame.source.path === source && frame.line === line0 + 1, frame.source);
-  await until("VS Code to open the mapped copy", () => vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath === source, 15000).catch(() => {});
+  check("the frame names the mapped copy", frame.source && samePath(frame.source.path, source) && frame.line === line0 + 1, frame.source);
+  await until("VS Code to open the mapped copy", () => vscode.window.activeTextEditor && samePath(vscode.window.activeTextEditor.document.uri.fsPath, source), 15000).catch(() => {});
   const shown = vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath;
-  check("VS Code shows the stop in the mapped copy", shown === source, shown);
+  check("VS Code shows the stop in the mapped copy", samePath(shown, source), shown);
   const beforeContinue = ext.traffic.length;
   await session.customRequest("continue", { threadId: stop.threadId });
   await waitForEnd(beforeContinue);
@@ -1551,12 +1562,24 @@ async function locationsSession(check) {
   clearBreakpoints();
 }
 
+/**
+ * Sessions whose feature the adapter builds for Linux and macOS only: a launch in a terminal
+ * (`terminal.rs`: the launcher needs `exec`) and child processes (`engine/src/session.rs`:
+ * "debugging child processes is built for Linux and macOS"). On Windows they would only time
+ * out, so they are not run there, and say so.
+ */
+const UNIX_ONLY = new Set(["terminal", "children"]);
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
   for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession], ["embedded", embeddedSession], ["goto", gotoSession], ["memory", memorySession], ["settings", settingsSession], ["sourcemap", sourceMapSession], ["terminal", terminalSession], ["inline", inlineSession], ["sourcelink", sourceLinkSession], ["disasm", disasmSession], ["children", childrenSession], ["nodebug", noDebugSession], ["locations", locationsSession]].filter(([name]) => !process.env.HEXDBG_SMOKE_ONLY || process.env.HEXDBG_SMOKE_ONLY.split(",").includes(name))) {
+    if (process.platform === "win32" && UNIX_ONLY.has(name)) {
+      console.log(`[hexdbg smoke] ${name}: not run on Windows (the feature is built for Linux and macOS)`);
+      continue;
+    }
     prefix = `${name}: `;
     try {
       await session(check);
