@@ -98,6 +98,41 @@ agent building beside it -- `stepping`, six rows, netcoredbg vs sharpdbg only (1
 4 at stops 4 and 5: the await-continuation race, the inline shape against the dispatched one);
 re-run alone, green; nothing recorded. No row anywhere moved for the change itself.
 
+**Three interpreter walls down (an agent; merged as `4777529`; EVALUATOR.md "three pointer
+walls", `wip/params-expanded-2026-11-13/README.md` for decision B's numbers).** `localloc` as
+bytes, a pointer along a string's characters, the address of an element of an array the
+evaluation built. `"a,b".Split(',')[1]` answers `"b"` and `"xyabyx".Trim('x', 'y')` `"ab"` --
+under `always` only: `Span<T>(void*, int)` runs `IsReferenceOrContainsReferences<T>()` in the
+program, so `never` refuses there. Of the 31 expanded-call rows, 15 answer and 16 are refused,
+every one at a JIT placeholder (`Unsafe.As<TFrom,TTo>` 11, `Type.get_TypeHandle` 3,
+`Unsafe.AsRef` 2): **`string.Join(",", a, b)` and `string.Format` with four values still do not
+answer**, and decision B is still the user's.
+- **Two wrong answers found on the way and fixed, neither the walls' own.** A boxed `0` or
+  `false` the program holds was null to `brtrue` (`Gather.FirstText(pzeros)` answered `"null"`,
+  the program `"0"`; the same root as the `Kind(pobjects)` refusal above, which now answers).
+  An override under a closed generic base was matched by signature bytes, so the base's body ran
+  (`Shelves.Put(3)` -1 for 103; `corpus/Extensions/Overrides.cs`).
+- **For the user to confirm:** `Unsafe.Add` and `IsAddressLessThan`, admitted 2026-10-31 for
+  element pointers, now also answer for a `localloc` pointer and a string-character pointer.
+  The 2026-10-31 text lists "a string's characters" as staying refused; `youngest.Name[1]`
+  answers `'o'` under `never` now, and `funceval_spans.rs` and `linq.rs`, which recorded that
+  refusal, were changed. No new placeholder is answered.
+- **The cost, under `onRequest`:** interpretation goes deeper before it stops, so 21 rows whose
+  offer named e.g. `Shapes.Person.ToString` now name a runtime call (`Lzcnt.get_IsSupported`,
+  `IsReferenceOrContainsReferences`, `ArrayPool<char>`'s initializer) -- judged `expected`, but
+  the fingerprints name `Lzcnt`, so **arm64 will re-open them**. `graphs`' `TargetSite` went from
+  a shown value to an offer (4 `expected`). 1 `gap` in `linq`, 4 `gap` for `StackTrace` under
+  `always` in the two exception-breakpoint scenarios (why `always` leaves an offer there is not
+  traced). Two sweep rows that answered are now refused at the replay limit:
+  `double.Parse("-7.5", InvariantCulture)` and `Convert.ToString(vm)`.
+- `compiler_sweep.py`, seven sets (new `stack`, 46 over `corpus/Extensions/Stackalloc.cs`):
+  12,137 expressions, no wrong answer, 85 refusals (the agent's run, before the merge).
+
+**State on the merge (`4777529`; linux-x64, 10.0.13, a quiet box):** `cargo test --release`
+**646 of 646** (1 ignored); whole suite live **46 of 46**, nothing to triage; `test_diffing` all controls pass.
+**`captures-linux-x64.zip` re-packed on this code** (46 scenarios; gitignored -- sent to the user).
+vscode-smoke not re-run (nothing under `crates/hexdbg` changed).
+
 **vscode-smoke's five Windows failures, addressed from here, not run on Windows** (`suite.js`):
 `sourcemap`'s two checks compared the frame's path to `os.tmpdir()`'s spelling with `===`;
 VS Code spells the drive letter in lower case, so they now compare as Windows does (the read:
