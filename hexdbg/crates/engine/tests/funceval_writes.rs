@@ -234,7 +234,13 @@ fn a_struct_to_string_renders_by_mode() {
         let s = Stop::at("onRequest");
         let offered = s.eval("FuncEval.Writes.Origin", EvalContext::Hover).unwrap();
         assert!(offered.lazy, "{offered:?}");
-        assert!(offered.value.contains("'FuncEval.Spot.ToString'"), "{}", offered.value);
+        // What the offer names moved 2026-11-13. `Spot.ToString` is `$"({X},{Y})"`, and the
+        // interpolation handler stopped at its first step until the interpreter could take
+        // the address of a literal's characters; the whole `ToString` was then the nearest
+        // call to make. Now the handler's constructor runs as far as `ArrayPool<char>.Shared`,
+        // a static of a type whose initializer has not run in this program -- and that is
+        // what is offered first, as for any static read (section 8 question 3).
+        assert!(offered.value.contains("the type initializer of 'System.Buffers.ArrayPool<char>'") && offered.value.contains("expand to run it"), "{}", offered.value);
         let made = s.expand(offered.reference);
         assert_eq!(made[0].value, "{(5,6)}");
         assert_eq!(s.value("FuncEval.Writes.Origin", EvalContext::Repl), "{(5,6)}", "a request makes it");

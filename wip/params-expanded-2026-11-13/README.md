@@ -97,6 +97,58 @@ four values. The choices seen:
 least call". The agent that measured this would do 3's `localloc` first (28 rows of the
 `strings` set end there) and ask about A separately, since A is small and stands alone.
 
+### B3 was built (2026-11-13, later the same day) -- and it does not decide B
+
+EVALUATOR.md, "three pointer walls". The three walls that are interpreter work are down:
+`localloc` (a block of bytes), the address of a string's characters, the address of an
+element of a gathered array. **The sentence above, "no decision needed for any of them", was
+wrong about what lies behind them**: each wall hid a JIT placeholder, and a placeholder is
+admitted one at a time, by the user.
+
+The same 31 rows, `compiler_sweep.py --set strings` under `always`, no wrong answer:
+
+| Rows | Before | Now |
+|---:|---|---|
+| 10 | `localloc` (`Split`) | **answer** (`"a,b".Split(',')[1]` "b", `"a,b,,c".Split(',').Length` 4) |
+| 3 | the address of a copy (`Trim('x', 'y')`, `TrimStart`, `TrimEnd`) | **answer** ("ab") |
+| 2 | a built string's field (`string.Join(",", "a")`, `string.Join(",", vi)`) | **answer** ("a", "-7") |
+| 7 | a built string's field (`Join` of two or more values) | `Unsafe.As<TFrom, TTo>`: `ValueStringBuilder.Append` is `string.CopyTo(Span<char>)`, a `Buffer.Memmove` |
+| 1 | a built string's field (`string.Join(",", "a", "b")`) | `Type.get_TypeHandle` |
+| 3 | `localloc` (`Format` with four values, five, none) | `Unsafe.As<TFrom, TTo>` |
+| 1 | `localloc` (`Path.Combine` of five) | `Unsafe.As<TFrom, TTo>` |
+| 4 | a JIT placeholder | the same: `Unsafe.AsRef` (2), `Type.get_TypeHandle` (2) |
+
+15 answer, 16 are refused at a placeholder (`Unsafe.As<TFrom, TTo>(ref TFrom)` 11,
+`Type.get_TypeHandle` 3, `Unsafe.AsRef<T>(ref readonly T)` 2). `Split` with more than three
+separators stops at `Unsafe.As` too (`ProbabilisticMap`). The 14 `ToString("N2")` rows: the
+four that throw `FormatException` answer so, ten are refused further in.
+
+**"Nothing is made" is not true even for the rows that answer.** `Split` answers under
+`always`: its `Span<int>(void*, int)` constructor asks
+`RuntimeHelpers.IsReferenceOrContainsReferences<int>()`, a JIT placeholder, which is run in
+the program (a pure question, but a call), and its pieces come from `Substring`, which needs
+the program as well (`"abc".Substring(1)` is refused under `never`). Under `never` `Split` is
+refused at that placeholder.
+
+So decision B is still open for `Join` and `Format`, and B3's remainder is a list of
+placeholders, not interpreter work:
+
+- `Unsafe.As<TFrom, TTo>(ref TFrom)` decides the most (11 of the 16, and every interpolated
+  string). Over a `localloc` block it would be the identity -- the block is bytes -- but over
+  a string or an array it is the reinterpretation the 2026-09-24 line refuses, and
+  `Buffer.Memmove`'s body then needs `Unsafe.ByteOffset` between two unrelated pointers, an
+  address question. An honest route is probably not `As` at all but the documented copies
+  themselves (`Span<T>.CopyTo`, `string.CopyTo(Span<char>)`, `Span<char>.ToString()`, `new
+  string(ReadOnlySpan<char>)`) answered over memory the evaluation holds, under
+  `Memory::intrinsic`'s rule ("a pure function of values in hand, fixed by a documented BCL
+  contract"). Not built: it is a list of CoreLib methods answered without their IL, which is
+  the user's call.
+- `IsReferenceOrContainsReferences<T>()` and `Lzcnt.get_IsSupported` (and its family) are
+  the two that now show in most of the `onRequest` offers that moved (30 suite rows
+  re-opened; EVALUATOR.md has the cost). Both are pure questions -- about a type, and about the hardware, the shape
+  `IsHardwareAccelerated` was admitted in.
+- Option 2 above (the array overload) would still answer all 16 with decision A.
+
 ## What a patch for A needs (not built)
 
 The planner that decides whether a frame can be made (`eval/memory.rs` `plan_call`, the

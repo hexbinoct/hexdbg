@@ -181,6 +181,26 @@ pub enum ManagedPtr {
     /// struct: a pointer *into* the box, so a write through it is seen by every holder of
     /// the box.
     BuiltBox { obj: u32 },
+    /// A byte of a block `localloc` made (`stackalloc` in C#), by the block's index in
+    /// [`crate::Interpreter`]'s table and a byte offset into it -- `0..=len`, one past the
+    /// end included because `buffer + length` is how every loop over such a block names its
+    /// end. **It carries no address**: the block exists only in this evaluation, so the
+    /// pointer can be moved within its block, compared with another pointer into the same
+    /// block, and read or written at a width the instruction names; anything that would
+    /// need a number for it -- a conversion to an integer, an offset that leaves the block,
+    /// an ordering against a pointer to something else -- is refused. The CLR's stack type
+    /// for what `localloc` pushes is native int; it is one of these instead, as
+    /// [`Value::Function`] stands for an entry point. The block dies with the frame that made
+    /// it, and a pointer that outlives that frame is not followed.
+    Stack { block: u32, offset: u32 },
+    /// A UTF-16 code unit of a string, by the string's index in [`crate::Interpreter`]'s
+    /// table of texts and the unit's index -- `0..=len`, where `len` is the terminating NUL
+    /// every CLR string carries. What `ldflda String::_firstChar` gives for a string this
+    /// evaluation holds as characters ([`Value::Str`]), and what `Unsafe.Add` makes of the
+    /// same pointer into a string the program holds once it is moved off the first
+    /// character: `span[i]` over a string, and `String.get_Chars`. Read-only: a string is
+    /// immutable, and a store through one is refused.
+    StrChar { text: u32, index: u32 },
 }
 
 /// The stack type, for the checks the interpreter does before an operation.

@@ -29,6 +29,13 @@ parameter in its normal and its expanded form, over `corpus/Extensions/Params.cs
 this tool compiles beside its own expressions so both sides read one text. Run it (and
 `strings`, which holds CoreLib's `params` methods) after changing `eval/binder.rs`'s
 `resolve_overload`, `better` or `bind`.
+
+The `stack` set (2026-11-13) is the interpreter's `localloc`: methods over `stackalloc`
+memory in `corpus/Extensions/Stackalloc.cs`, compiled by both sides, under `never`. Some of
+its rows are *meant* to be refused -- memory read before it is written in a method that does
+not zero its locals, a pointer that leaves its block or outlives its frame -- and what the
+compiled program prints for those is whatever the stack held, so only a hexdbg *answer* that
+differs is a finding. Run it (and `strings`) after changing `cil/src/interp.rs`'s pointers.
 """
 
 from __future__ import annotations
@@ -129,7 +136,7 @@ def strings_set() -> list[str]:
 # The collections `corpus/Extensions` declares at its `main` stop for the `params` set, declared
 # again on the compiler's side (the methods themselves are one file, compiled by both).
 PARAMS_DECLARATIONS = """int[] pints = { 4, 5, 6 }; string[] pwords = { "a", "b", "c" }; object[] pobjects = { 1, "two", null };
-int[] pnone = null; var basket = new Basket(10); object pboxed = pwords;
+int[] pnone = null; var basket = new Basket(10); object pboxed = pwords; object[] pzeros = { 0, false, 0.0, null, 'z' };
 """
 
 
@@ -153,6 +160,10 @@ def params_set() -> list[str]:
                                         "pwords, pwords", "pwords, 1", "vni", "vsi", "null, null", "pboxed", "(object)pwords", "basket", "vc, vm"]]
     # No `params`: the type tests `Kind` answers by, on the program's values and the evaluation's.
     out += [f"{g}KindOf({a})" for a in ["pwords[0]", "pints", "pwords", '"s"', "1", "vl", "basket", "pobjects[1]", "pobjects[2]", "null", "pboxed", "vd"]]
+    # A box is never null, whatever it holds: elements of the program's `object[]` that are
+    # boxed zeros, tested by a branch on the reference (`?.`, `is not null`).
+    for m in ["Present", "FirstText", "Kind"]:
+        out += [f"{g}{m}({a})" for a in ["pzeros", "pobjects", "0", "0, false, null", "false", "0.0, 1", "vz", "pzeros[0]", "pzeros[1], pzeros[2]", "pzeros[3]", "pzeros[4]"]]
     out += [f"{g}Words({a})" for a in ['","', '",", "a"', '"--", "a", "b"', '",", pwords', '",", null', '",", 1', "pwords", '",", pwords, pwords', 'null, "a"']]
     # Overload sets: one rule of betterness each.
     out += [f"{g}Pick({a})" for a in ["", "1", "1, 2", "pints", "vi", "vb", "vl", "null", "vni"]]
@@ -194,10 +205,31 @@ def corelib_params() -> list[str]:
             'string.Format("{0}", vi)', 'string.Format("{0}{1}{2}", 1, 2, 3)', 'string.Format("{0}{1}{2}{3}", 1, 2, 3, 4)', 'string.Format("{0}{1}{2}{3}{4}", vi, vd, vc, vt, "s")',
             'string.Format("{0}{1}", pobjects)', 'string.Format("{0}{1}", pwords)', 'string.Format("{0}", pints)', 'string.Format("x")',
             'System.IO.Path.Combine("a", "b")', 'System.IO.Path.Combine("a", "b", "c", "d", "e")', 'System.IO.Path.Combine(pwords)',
-            'string.IsNullOrEmpty(string.Concat())', 'System.HashCode.Combine(1, 2) == System.HashCode.Combine(1, 2)']
+            'string.IsNullOrEmpty(string.Concat())', 'System.HashCode.Combine(1, 2) == System.HashCode.Combine(1, 2)',
+            # The same calls on a string the program holds (`pwords` is { "a", "b", "c" }) and
+            # on one a call made: a span over its characters, not over a literal's.
+            'pwords[0].Split(\',\').Length', 'pwords[1].Split(\',\', \';\')[0]', 'string.Join("-", pwords).Split(\'-\').Length', 'string.Join("-", pwords).Split(\'-\')[2]',
+            'string.Join("-", pwords).Trim(\'a\', \'c\')', 'pwords[2].Trim(\'c\', \'x\')', 'pwords[2].TrimStart(\'x\', \'y\')', 'string.Join("-", pwords).TrimEnd(\'c\', \'-\')',
+            '"a,b,,c".Split(\',\')[2]', '"a,b,,c".Split(\',\')[3]', '",a,".Split(\',\').Length', '"a b\\tc".Split().Length', '"a,b;c d.e".Split(\',\', \';\', \' \', \'.\').Length',
+            'string.Join(",", pwords[0])', 'string.Join(",", vd)', 'string.Join(null, vi)']
 
 
-SETS = {"operators": operators, "rest": the_rest, "locals": locals_set, "calls": calls_set, "strings": strings_set, "params": params_set}
+def stack_set() -> list[str]:
+    """`stackalloc` memory (IL `localloc`), over `corpus/Extensions/Stackalloc.cs`: what the
+    interpreter models exactly, and the reads and pointers it must refuse instead of guess.
+    Under `never`: the bodies are interpreted and nothing is called in the program."""
+    s = "Stack."
+    out = [f"{s}Sum({a})" for a in ["0", "1", "2", "4", "9", "vi", "vb"]]
+    out += [f"{s}Walk({a})" for a in ["0", "3", "255", "256", "vi"]] + [f"{s}Narrow({a})" for a in ["0", "127", "128", "200", "70000", "-1", "vi", "vmax"]]
+    out += [f"{s}Chars({a})" for a in ['""', '"ab"', '"abcdefghij"', "pwords[1]", '"\\u00e9\\u4e2d"']] + [f"{s}Longs({a})" for a in ["0", "vl", "long.MaxValue", "vi"]]
+    out += [f"{s}{m}()" for m in ["Bytes", "Doubles", "Flags", "Filled", "Written", "Spanned"]]
+    # Refused by name; the compiled program's answer for these is the stack's.
+    out += [f"{s}{m}()" for m in ["Unwritten", "HalfWritten", "Outside", "Before", "Address", "Aligned", "Dangling", "Ordered", "Pair"]]
+    out += [f"{s}Sum(2) + {s}Walk(1)", f"{s}Sum({s}Sum(2))"]
+    return out
+
+
+SETS = {"operators": operators, "rest": the_rest, "locals": locals_set, "calls": calls_set, "strings": strings_set, "params": params_set, "stack": stack_set}
 
 HEAD = """using System;
 using System.Globalization;
@@ -228,9 +260,11 @@ def compile_and_run(exprs: list[str], work: Path) -> tuple[dict[int, str], dict[
     (work / "p").mkdir(exist_ok=True)
     (work / "p" / "p.csproj").write_text(
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>'
-        '<NoWarn>$(NoWarn);CS0162;CS0464;CS0458;CS0652;CS1718;CS8073;CS0675;CS1717;CS8520</NoWarn></PropertyGroup>'
-        # The `params` set's methods are the corpus's own file: both sides compile one text.
-        f'<ItemGroup><Compile Include="../Program.cs"/><Compile Include="{ROOT / "difftest/corpus/Extensions/Params.cs"}"/></ItemGroup></Project>')
+        '<NoWarn>$(NoWarn);CS0162;CS0464;CS0458;CS0652;CS1718;CS8073;CS0675;CS1717;CS8520</NoWarn>'
+        '<AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>'
+        # The `params` and `stack` sets' methods are the corpus's own files: both sides compile one text.
+        f'<ItemGroup><Compile Include="../Program.cs"/><Compile Include="{ROOT / "difftest/corpus/Extensions/Params.cs"}"/>'
+        f'<Compile Include="{ROOT / "difftest/corpus/Extensions/Stackalloc.cs"}"/></ItemGroup></Project>')
     errors: dict[int, str] = {}
     for _ in range(8):
         lines = ["" if i in errors else f"R({i}, () => {e});" for i, e in enumerate(exprs)]
@@ -301,7 +335,7 @@ def main() -> int:
     ap.add_argument("--show", type=int, default=4)
     args = ap.parse_args()
     unexpected = refusals = expressions = 0
-    for name in args.set or ["operators", "rest", "locals", "calls", "strings", "params"]:
+    for name in args.set or ["operators", "rest", "locals", "calls", "strings", "params", "stack"]:
         exprs = SETS[name]()
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

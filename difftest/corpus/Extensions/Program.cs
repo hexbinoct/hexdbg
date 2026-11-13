@@ -63,7 +63,9 @@ public static class Program
         // handed one of these is called in its normal form.
         int[] pints = [4, 5, 6]; string[] pwords = ["a", "b", "c"]; object?[] pobjects = [1, "two", null];
         int[]? pnone = null; var basket = new Basket(10); object pboxed = pwords;
-        GC.KeepAlive(new object?[] { pints, pwords, pobjects, pnone, basket, pboxed });
+        // Boxes whose values are zero: a box is never null, whatever it holds.
+        object?[] pzeros = [0, false, 0.0, null, 'z'];
+        GC.KeepAlive(new object?[] { pints, pwords, pobjects, pnone, basket, pboxed, pzeros });
         Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0} {rounds.Enumerations} {ledger.Reads} {tally.Enumerations}"); // BREAK: main
     }
 }

@@ -3724,6 +3724,137 @@ netcoredbg#239.
    changed no row); `test_diffing` all controls pass. vscode-smoke not run: nothing under
    `crates/hexdbg` changed.
 
+   **Built 2026-11-13 (linux-x64): three pointer walls -- `localloc`, a pointer along a
+   string's characters, the address of an element of an array the evaluation built** (`cil`
+   `interp.rs` `StackBlock`, `Text`, `moved`, `compare_pointers`, `load_number`;
+   `ManagedPtr::Stack`/`StrChar`; `Memory::scalar`, `first_char_field`, `string_characters`).
+   Option B3 of `wip/params-expanded-2026-11-13/README.md`: the walls the expanded `params
+   ReadOnlySpan<T>` calls stopped at. `"a,b".Split(',')` and `"xyabyx".Trim('x', 'y')` answer.
+   `string.Join(",", a, b)` and `string.Format` with four values **do not**: behind each wall
+   is a JIT placeholder, and those stay refused (below).
+
+   *What is modelled, exactly.* None of it is an address; each pointer is something the
+   interpreter holds and an offset into it.
+   - **A `localloc` block is bytes** (the one place the interpreter holds a layout: `localloc`
+     is given a size and no type). Little-endian. A read or write of one number at the width
+     the instruction names (`ldind.*`, `stind.*`), or the width of the one number a type is
+     (`ldobj`/`stobj`/`initobj` of a primitive, an enum, a pointer type); a pointer moved by
+     bytes (`add`, `sub`) or by elements (`Unsafe.Add<T>`, `T` a number) anywhere from the
+     block's first byte to one past its last; two pointers into one block compared, ordered
+     (`clt.un`, what C# emits for `p < end`) or subtracted; `conv.u`/`conv.i`, which leave
+     the pointer what it was.
+   - **A string's characters** are the string and an index, `0..=Length` (the last is the
+     terminating NUL every CLR string carries). `ldflda _firstChar` on a string the evaluation
+     holds as text makes one (`GetRawStringData`, so every span over a literal), and
+     `Unsafe.Add` makes one of the `_firstChar` field pointer of a string the *program* holds
+     once it is moved off the first character -- `String.get_Chars`, `span[i]` over a live
+     string. Read-only. Moved by whole characters only; compared and ordered within one
+     string. A character of a program string still has the program's address for `fixed`.
+   - **An element of an array the evaluation built** keeps its pointer through `conv.u`
+     (`fixed (char* p = &MemoryMarshal.GetReference(span))` over a gathered `params` array:
+     `Trim`), is moved by `add`/`sub` in whole elements, and is read by `ldind` at the
+     element's own width.
+
+   *What is refused, each by a sentence that names it:*
+   - **`localloc` memory read before anything wrote it, where the method's header does not
+     zero locals** (III.3.47). The flag is read from the method header in the image
+     (`cil::header::Header::init_locals`, `Body::zeroes_localloc`); CoreLib is compiled with
+     `[module: SkipLocalsInit]`, so there the read gives whatever the stack held. Measured:
+     the compiled `Stack.Unwritten()` printed 32669. A byte is known once a store wrote it;
+     a read covering one unknown byte is refused.
+   - A move that leaves the block, the string or the array; a read or write that runs past
+     the end; a move or a read that lands inside a value (`ldind.u1` through a `char*` into a
+     string or a built array: a reinterpretation of bytes the interpreter does not hold).
+   - **Any use of such a pointer as a number**: `conv.u8`, `and`, `mul`, a comparison with
+     an integer, an ordering against a pointer into something else. Equality of two pointers
+     into different things is `false`, except where it is not knowable: one past the end of
+     one `localloc` block against another block, and two strings the evaluation holds with
+     the same text (one object or two: a `Value::Str` has no identity).
+   - A pointer into a `localloc` block after the frame that made it has returned.
+   - Anything that is not one number in a block: a struct (no layout), a reference, a
+     pointer the evaluation holds. A block of zero bytes (III.3.47 leaves its pointer
+     unspecified). A write into a string. `cpblk`/`initblk`/`cpobj` are still not
+     implemented.
+   - Still "the address of a copy": `conv.u` on a pointer to a local, an argument, a field of
+     a struct the evaluation holds (`vd.ToString("N2")` now stops there, at "pointer
+     arithmetic on a managed pointer to a field").
+
+   *An extension of two admitted placeholders, for the user to confirm.* `Unsafe.Add` and
+   `Unsafe.IsAddressLessThan` (admitted 2026-10-31 for element pointers, "answered only where
+   the sum is again a pointer the interpreter represents") now also answer for a `localloc`
+   pointer and a string-character pointer. The 2026-10-31 text names "a string's characters"
+   among what stays refused, *because* `_firstChar` was only a field pointer; with an index
+   beside it the argument that admitted arrays applies word for word, but it is a wider
+   answer than was decided: `youngest.Name[1]` answers `'o'` under `never`, where
+   `funceval_spans.rs` recorded the placeholder's refusal. No new placeholder is answered.
+
+   *Also changed, each needed by the rows above:* a value type's constructor called on a
+   local nothing has written (`ldloca; ..; call .ctor`, how C# compiles `Span<int> s =
+   stackalloc ..`) finds the type's zero there; `sizeof` and `Memory::scalar` know a primitive
+   typed by its class (`System.Char` as a generic argument: "the size of 'char' is not
+   known"); arithmetic on a managed pointer is refused (a rule, so the frame is offered for
+   escalation) where it was reported as invalid IL.
+
+   *Two wrong answers found on the way, neither the walls' own, both fixed:*
+   - **A boxed number the program holds was a number on the stack** (`memory.rs`
+     `boxed_number`). `brtrue` took a boxed `0` or `false` read out of an `object[]` or an
+     `object` field for null: `Gather.FirstText(pzeros)` (`xs[0]?.ToString()` over the
+     program's `{ 0, false, 0.0, null, 'z' }`) answered `"null"`, the program `"0"`. The same
+     root made `Gather.Kind(pobjects)` a refusal ("comparing a 32-bit integer with an object
+     reference"). The reference is handed over now (never null, compared by identity,
+     `isinst`/`unbox.any`/`callvirt` by the type of what it holds); a boxed *struct* is still
+     read as a copy.
+   - **An override under a closed generic base was not found** (`override_on_type`). `class
+     IntShelf : Shelf<int>` overrides `Put(T)` as `Put(int)`: never the same signature bytes.
+     The base's body ran -- `Shelves.Put(3)` -1 for 103 -- and through CoreLib, once a span
+     over a string could be made, `"abc".LastIndexOf("l")` ran `SearchValues<T>.
+     IndexOfAnyExcept`'s base body and reported its `UnreachableException` as thrown. Where
+     the bytes differ the parameters are now compared as rendered under each side's type
+     arguments, as the interface walk already did.
+
+   *Measured: `compiler_sweep.py`*, all seven sets (a new `stack` set, 46 expressions over
+   `corpus/Extensions/Stackalloc.cs`; 48 more rows in `strings` and `params`): **12,137
+   expressions, no wrong answer, 85 refusals.** On the 12,043 expressions of the entry above:
+   92 refusals before, 74 after. Of its 31 expanded-call rows, 15 answer (`Split` 10, `Trim`
+   3, `Join` of one value 2) and 16 are refused at a placeholder: `Unsafe.As<TFrom, TTo>` 11
+   (`Join` 7, `Format` 3, `Path.Combine` 1), `Type.get_TypeHandle` 3, `Unsafe.AsRef` 2.
+   The `ToString("N2")` family (14): the four that throw `FormatException` answer so; ten
+   are refused further in. **Two rows that answered are refused now**: `double.Parse("-7.5",
+   InvariantCulture)` and `Convert.ToString(vm)` reach `RuntimeHelpers.
+   IsReferenceOrContainsReferences` on a path the replay did not take the round before
+   ("the run is not the one the answer belongs to").
+
+   *What is still refused, and why -- the placeholders behind the walls.* Each is `[Intrinsic]`
+   IL the JIT replaces, and each needs its own decision (2026-09-24). By name:
+   `Unsafe.As<TFrom, TTo>(ref TFrom)` (every `Span<T>.CopyTo`/`string.CopyTo` through
+   `Buffer.Memmove`, `Span<char>.ToString()`, `ProbabilisticMap` for more than three
+   separators -- so everything that builds text in a buffer: `Join`, `Format`,
+   `Path.Combine`, an interpolated string); `Unsafe.AsRef<T>(ref readonly T)` (`new
+   ReadOnlySpan<char>(in separator)`: `Join(char, ..)`); `Type.get_TypeHandle`;
+   `RuntimeHelpers.IsReferenceOrContainsReferences<T>()` (the `Span<T>(void*, int)`
+   constructor: `Split` answers under `always`, where the placeholder is run in the program,
+   and not under `never`); `Lzcnt.get_IsSupported` and its family (`BitOperations.Log2`,
+   under every integer's formatting; the same shape as the admitted
+   `IsHardwareAccelerated`).
+
+   *The cost, measured in the suite.* Interpreting further changes **which call an
+   `onRequest` row offers**: where a `ToString` stopped at one of these walls and the whole
+   `ToString` was the nearest call to make, it now stops later and offers the innermost call
+   instead -- `Lzcnt.get_IsSupported`, `IsReferenceOrContainsReferences`, the type
+   initializer of `ArrayPool<char>`. True, and smaller, but a worse sentence to read, and
+   under `always` more calls are made for the same answer. 30 rows in 11 scenarios re-opened
+   and were judged in four classes (the offer's name, 21 `expected`; the members of a row
+   that became an offer, `graphs`' `TargetSite`, 4 `expected`; a lambda row that went from a
+   refusal to an offer, 1 `gap`; `StackTrace` under `always`, 4 `gap`).
+
+   *Tests:* `cil/tests/interpret.rs` (six, by hand-assembled IL) and `header.rs` (one);
+   `engine/tests/stackalloc_calls.rs` (five) over `corpus/Extensions/Stackalloc.cs` and
+   `Overrides.cs`; `params_calls.rs` `a_box_the_program_holds_is_never_null`. Six tests that
+   recorded the old walls were moved to what is true now (`funceval_spans`, `linq`,
+   `params_calls`, and the offers in `funceval_rendering`, `funceval_writes`,
+   `funceval_copies`). `cargo test --release` 646 of 646. vscode-smoke not run: nothing
+   under `crates/hexdbg` changed.
+
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`
    `JitIntrinsic::ArrayDataReference`/`AddElements`, `interp.rs` `past_the_end`;

@@ -160,6 +160,14 @@
       "right": "\"<unavailable: its value is of type 'System.Reflection.BindingFlags', which is not rendered yet>\"",
       "verdict": "gap"
     },
+    "083ab71eb4ffd4d6": {
+      "left": "76",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "096fc162e3d57a80": {
       "left": "'System.RuntimeType'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -1047,6 +1055,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].value",
       "right": "'System.InvalidOperationException: boom from node 1\\n   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55\\n   at Graphs.Program.Main() in Program.cs:line 38'",
       "verdict": "gap"
+    },
+    "33f0fe794f7504af": {
+      "left": "51 members; only here: <truncated>, ArgumentTypes, Attributes, Attributes (System.Reflection.MethodBase), BindingFlags, CallingConvention, CallingConvention (System.Reflection.MethodBase), ContainsGenericParameters, DeclaringType, GenericParameterCount (+41 more)",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children",
+      "right": "1 members; only here: TargetSite",
+      "verdict": "expected"
     },
     "346a25ce76ed84d4": {
       "left": "'IntPtr'",
@@ -4248,6 +4264,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "ce567c16267fed45": {
+      "left": "76",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "ce83a1c6f783b2b1": {
       "left": "2",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4487,6 +4511,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[35:IsCollectible].value",
       "right": "'true'",
       "verdict": "gap"
+    },
+    "d82e8f17a2bc1bea": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "d8bc52d0fcdd30d3": {
       "left": "'\"Graphs\"'",
@@ -4784,6 +4816,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "e57c0f6fd2e562de": {
+      "left": "51 members; only here: <truncated>, ArgumentTypes, Attributes, Attributes (System.Reflection.MethodBase), BindingFlags, CallingConvention, CallingConvention (System.Reflection.MethodBase), ContainsGenericParameters, DeclaringType, GenericParameterCount (+41 more)",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children",
+      "right": "1 members; only here: _exceptionMethod",
+      "verdict": "expected"
+    },
     "e5f5e785949c7a0c": {
       "left": "2",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -5039,6 +5079,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[28:MethodHandle].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "f3e78b54334080f1": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "f3eb5bbab152760b": {
       "left": "'System.Reflection.BindingFlags'",

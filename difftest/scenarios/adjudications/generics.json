@@ -856,6 +856,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "6052a7ac35430f7a": {
+      "left": "'{Generics.Point}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:point].value",
+      "right": "\"<not read: this may need the type initializer of 'System.Buffers.ArrayPool<char>' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "607969ffa3c4ad07": {
       "left": "False",
       "note": "object.Equals(noneInt, null), added 2026-10-31 with the fix to a wrong answer (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): a Nullable<int> with no value passed to object boxes to null (C# 10.2.9, ECMA-335 box of a Nullable<T>), so the .NET 10 runtime answers true. Both arms here are worse: netcoredbg's bare 'error: 0xADDR', and sharpdbg answers false -- it boxes the Nullable<int> struct, the defect hexdbg had until this change (hexdbg answers true). Gap on both; a sharpdbg defect to report upstream.",
@@ -1215,6 +1223,14 @@
       "path": ".stops[0].evaluate.(IComparable)someInt.result",
       "right": "'7'",
       "verdict": "gap"
+    },
+    "831e1d480d2519c0": {
+      "left": "'{System.ValueTuple<int, string, Generics.Point>}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].value",
+      "right": "\"<not read: this may need the type initializer of 'System.Buffers.ArrayPool<char>' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "84f9d8251fd271dd": {
       "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int?' and 'int'\"",
@@ -2407,6 +2423,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
       "right": "3 members; Item1, Item2, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
+    },
+    "eeae8b12d62fa592": {
+      "left": "'\"(2,3)\"'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "ef87a2fabe2ff8c1": {
       "left": "<absent>",

@@ -90,6 +90,57 @@ impl Built {
     }
 }
 
+/// One block `localloc` made: `stackalloc` in C# (III.3.47; built 2026-11-13).
+///
+/// **Bytes, not values**, unlike everything else this interpreter holds: `localloc` is
+/// handed a size and no type, and the code that follows reads and writes the block at
+/// whatever width each instruction names -- `stind.i4` through a `Span<int>`, `ldind.u2`
+/// through a `char*` -- so the block is the one place where a width is all there is. Bytes
+/// are little-endian, as on every platform the runtime supports.
+///
+/// **What is modelled, exactly** (the rest is refused by name, never guessed):
+/// - a read or a write of one number at a width the instruction gives (`ldind.*`,
+///   `stind.*`; `ldobj`/`stobj`/`initobj` of a type [`Memory::scalar`] says is one number),
+///   wholly inside the block;
+/// - a pointer moved by bytes with `add`/`sub`, or by elements with `Unsafe.Add<T>` where
+///   `T`'s size is known, to anywhere from the block's first byte to one past its last;
+/// - two pointers into the same block compared, ordered, or subtracted;
+/// - `conv.u`/`conv.i` on such a pointer, which leaves it the pointer it was.
+///
+/// **What is refused:** a read of a byte nothing has written, where the method's header
+/// does not zero `localloc` memory (`written`; CoreLib's does not -- `[module:
+/// SkipLocalsInit]` -- so in the program that read gives whatever the stack held); a move
+/// outside the block; any use of the pointer as a number (it has no address); a value that
+/// is not one number -- a struct, a reference, a pointer the evaluation holds -- stored in
+/// or read out of the block; a block of zero bytes (III.3.47 leaves its pointer
+/// unspecified); and any use at all after the frame that made the block has returned.
+#[derive(Debug, Clone)]
+struct StackBlock {
+    /// The serial number of the frame whose `localloc` made the block; it dies with it.
+    frame: u32,
+    bytes: Vec<u8>,
+    /// Per byte, whether anything defined its value: the header's zeroing, or a store.
+    written: Vec<bool>,
+}
+
+/// The characters of one string a [`ManagedPtr::StrChar`] points into, in UTF-16 code units.
+///
+/// **One entry per string object, as far as that can be known.** A string the program holds
+/// (`owner`) has one entry however often a pointer into it is made, so two pointers into it
+/// compare as the same object's. A string the evaluation holds as characters
+/// ([`Value::Str`]) has no identity -- two of them with the same text may or may not be one
+/// object in the program this stands in for -- so every `ldflda` of one makes a new entry,
+/// and a comparison of pointers into two entries with the same text is refused, not
+/// answered.
+#[derive(Debug, Clone)]
+struct Text {
+    units: std::sync::Arc<[u16]>,
+    /// The program's string and its `_firstChar` field, where this is one: the pointer to
+    /// its first character stays the field pointer it always was, so `conv.u` on it is
+    /// still the address the program has.
+    owner: Option<(Ref, FieldId)>,
+}
+
 /// What a refused store into the program was to, for [`Interpreter::program_store`].
 enum StoreTarget {
     Field(FieldId, Ref),
@@ -318,6 +369,12 @@ pub struct Interpreter {
     /// handler (the catch rule), so the last throw is the one that left, unless a `finally`
     /// raised another -- which is why the reader matches it against the type it was told.
     last_throw: Option<LastThrow>,
+    /// Every block `localloc` made, indexed by what [`ManagedPtr::Stack`] carries. A block
+    /// is never removed: one whose frame has returned is dead, and found dead by the frame's
+    /// serial number, which no later frame is given.
+    blocks: Vec<StackBlock>,
+    /// Every string a [`ManagedPtr::StrChar`] points into.
+    texts: Vec<Text>,
 }
 
 /// An exception the interpretation threw with no object in the program behind it
@@ -350,6 +407,8 @@ impl Interpreter {
             catch_floor: None,
             settled: false,
             last_throw: None,
+            blocks: Vec::new(),
+            texts: Vec::new(),
         }
     }
 
@@ -954,6 +1013,17 @@ impl Interpreter {
                             // `ref entry` inside `Dictionary.FindValue`, and on `this`
                             // inside every struct method that hands a field out by ref.
                             Value::ByRef(base) => ManagedPtr::FieldOf { base: Box::new(base), field },
+                            // `ref _firstChar` of a string the evaluation holds as characters
+                            // (2026-11-13): `GetRawStringData`, which every span over a string
+                            // starts from, and `String.get_Chars`. A pointer to its first
+                            // character, in a table entry of its own ([`Text`]). No other field
+                            // of such a string has an address: there is no object.
+                            // (Not where the text holds U+FFFD: a string read out of the
+                            // program with an unpaired surrogate arrives with that in its
+                            // place, and its characters are then not the program's.)
+                            Value::Str(text) if !text.contains('\u{fffd}') && memory.first_char_field(field).map_err(ExecError::Memory)? => {
+                                ManagedPtr::StrChar { text: self.text(&text, None)?, index: 0 }
+                            }
                             // `describe` already supplies the article ("a 32-bit integer"), so
                             // the sentence must not: "a field of a a managed pointer" reached a
                             // watch window once.
@@ -1097,8 +1167,16 @@ impl Interpreter {
                     }
                 }
 
-                Instr::Add => self.binary_numeric("add")?,
-                Instr::Sub => self.binary_numeric("sub")?,
+                Instr::Add => {
+                    if !self.pointer_arithmetic(memory, false)? {
+                        self.binary_numeric("add")?
+                    }
+                }
+                Instr::Sub => {
+                    if !self.pointer_arithmetic(memory, true)? {
+                        self.binary_numeric("sub")?
+                    }
+                }
                 Instr::Mul => self.binary_numeric("mul")?,
                 Instr::Div => self.binary_numeric("div")?,
                 Instr::Rem => self.binary_numeric("rem")?,
@@ -1210,6 +1288,32 @@ impl Interpreter {
                         // `conv.u` on a managed pointer is how `fixed` turns `&_firstChar`
                         // into a `char*`: the address the pointer refers to, which only the
                         // debuggee's memory has. A pointer into our own frames has none.
+                        // **A pointer into memory only this evaluation has stays the pointer it
+                        // is**: a `localloc` block, an array the evaluation built (`fixed
+                        // (char* p = &MemoryMarshal.GetReference(span))` over a gathered
+                        // `params` array, `Trim('x', 'y')`), a string it holds as characters.
+                        // There is no address to give, and none is needed for what such a
+                        // pointer is then used for -- moved by whole elements and read through
+                        // ([`Interpreter::moved`], the `ldind` arm). Everything else that would
+                        // treat it as a number is refused where it is tried.
+                        (Value::ByRef(ManagedPtr::Stack { .. } | ManagedPtr::BuiltElement { .. }), ConvTo::I | ConvTo::U) => v.clone(),
+                        (Value::ByRef(ManagedPtr::StrChar { text, index }), ConvTo::I | ConvTo::U) => {
+                            match self.texts.get(*text as usize).and_then(|t| t.owner) {
+                                // A character of a string the program holds has the
+                                // program's address: its first character's, and two bytes on
+                                // for each one after.
+                                Some((obj, field)) => match memory.address_of(&ManagedPtr::Field { obj, field }).map_err(ExecError::Memory)? {
+                                    Some(address) => Value::NativeInt((address + 2 * u64::from(*index)) as i64),
+                                    None => v.clone(),
+                                },
+                                None => v.clone(),
+                            }
+                        }
+                        (Value::ByRef(ManagedPtr::Stack { .. } | ManagedPtr::StrChar { .. }), _) => {
+                            return Err(ExecError::Refused(
+                                "converting a pointer the evaluation holds to an integer: it points into memory only the evaluation has, which has no address".to_string(),
+                            ))
+                        }
                         (Value::ByRef(ptr), ConvTo::I | ConvTo::U) => {
                             match memory.address_of(ptr).map_err(ExecError::Memory)? {
                                 Some(address) => Value::NativeInt(address as i64),
@@ -1368,31 +1472,101 @@ impl Interpreter {
                 }
 
                 // ---- value types: the copy, and what reaches into it
+                // Through a pointer into a `localloc` block each of these reads or writes
+                // bytes, at the width the instruction names (`ldind`/`stind`) or the width of
+                // the one number its type is (`ldobj`/`stobj`/`initobj`): [`StackBlock`].
                 Instr::InitObj(token) => {
                     let ptr = self.pop()?;
                     let ty = self.type_token(memory, token)?;
-                    let zero = memory.default_of(ty).map_err(ExecError::Memory)?;
-                    self.store_through(memory, ptr, zero, "initobj")?;
+                    if let Value::ByRef(ManagedPtr::Stack { block, offset }) = ptr {
+                        let to = self.stack_scalar(memory, ty, "zeroing")?;
+                        self.stack_store(block, offset, &vec![0; width_of(to)])?;
+                    } else {
+                        let zero = memory.default_of(ty).map_err(ExecError::Memory)?;
+                        self.store_through(memory, ptr, zero, "initobj")?;
+                    }
                 }
-                Instr::LdObj(_) => {
+                Instr::LdObj(token) => {
                     let ptr = self.pop()?;
-                    let value = self.load_through(memory, ptr, None, "ldobj")?;
+                    let value = match &ptr {
+                        Value::ByRef(ManagedPtr::Stack { block, offset }) => {
+                            let ty = self.type_token(memory, token)?;
+                            let to = self.stack_scalar(memory, ty, "reading")?;
+                            self.stack_read(*block, *offset, to)?
+                        }
+                        Value::ByRef(p @ ManagedPtr::StrChar { .. }) => {
+                            let ty = self.type_token(memory, token)?;
+                            let to = memory.scalar(ty).map_err(ExecError::Memory)?;
+                            let p = p.clone();
+                            self.load_number(memory, &p, to)?
+                        }
+                        _ => self.load_through(memory, ptr, None, "ldobj")?,
+                    };
                     self.push(value);
                 }
-                Instr::StObj(_) => {
+                Instr::StObj(token) => {
                     let value = self.pop()?;
                     let ptr = self.pop()?;
-                    self.store_through(memory, ptr, value, "stobj")?;
+                    if let Value::ByRef(ManagedPtr::Stack { block, offset }) = ptr {
+                        let ty = self.type_token(memory, token)?;
+                        let to = self.stack_scalar(memory, ty, "writing")?;
+                        self.stack_write(block, offset, &value, to)?;
+                    } else {
+                        self.store_through(memory, ptr, value, "stobj")?;
+                    }
                 }
                 Instr::LdInd(kind) => {
                     let ptr = self.pop()?;
-                    let value = self.load_through(memory, ptr, Some(kind), "ldind")?;
+                    let value = match (&ptr, kind) {
+                        (Value::ByRef(ManagedPtr::Stack { block, offset }), Some(to)) => self.stack_read(*block, *offset, to)?,
+                        (Value::ByRef(ManagedPtr::Stack { .. }), None) => {
+                            return Err(ExecError::Refused(
+                                "reading an object reference out of stackalloc memory: a reference is never bytes the interpreter holds".to_string(),
+                            ))
+                        }
+                        (Value::ByRef(p @ (ManagedPtr::StrChar { .. } | ManagedPtr::BuiltElement { .. })), Some(to)) => {
+                            let p = p.clone();
+                            self.load_number(memory, &p, Some(to))?
+                        }
+                        _ => self.load_through(memory, ptr, Some(kind), "ldind")?,
+                    };
                     self.push(value);
                 }
-                Instr::StInd(_) => {
+                Instr::StInd(kind) => {
                     let value = self.pop()?;
                     let ptr = self.pop()?;
-                    self.store_through(memory, ptr, value, "stind")?;
+                    match (&ptr, kind) {
+                        (Value::ByRef(ManagedPtr::Stack { block, offset }), Some(to)) => self.stack_write(*block, *offset, &value, to)?,
+                        (Value::ByRef(ManagedPtr::Stack { .. }), None) => {
+                            return Err(ExecError::Refused(
+                                "storing an object reference into stackalloc memory: a reference is never bytes the interpreter holds".to_string(),
+                            ))
+                        }
+                        _ => self.store_through(memory, ptr, value, "stind")?,
+                    }
+                }
+                // `localloc` (III.3.47): `size` bytes of the frame's own memory, zeroed only
+                // where the method's header says locals are. C#'s `stackalloc`.
+                Instr::LocAlloc => {
+                    let size = self.pop()?;
+                    let size = match size {
+                        Value::I32(n) => u64::from(n as u32),
+                        Value::NativeInt(n) => n as u64,
+                        other => return Err(ExecError::Invalid(format!("localloc of {}, which is not a size", other.kind().describe()))),
+                    };
+                    if size == 0 {
+                        return Err(ExecError::Refused(
+                            "localloc of zero bytes: ECMA-335 III.3.47 leaves the pointer it gives unspecified, so what the program does with it is not known".to_string(),
+                        ));
+                    }
+                    if self.heap_values.saturating_add(size) > self.budget.heap_values {
+                        return Err(ExecError::Budget("heap"));
+                    }
+                    self.heap_values += size;
+                    let frame = self.top_ref();
+                    let (id, zeroed) = (frame.id, frame.body.zeroes_localloc);
+                    self.blocks.push(StackBlock { frame: id, bytes: vec![0; size as usize], written: vec![zeroed; size as usize] });
+                    self.push(Value::ByRef(ManagedPtr::Stack { block: self.blocks.len() as u32 - 1, offset: 0 }));
                 }
                 Instr::Box(token) => {
                     let v = self.pop()?;
@@ -1599,6 +1773,307 @@ impl Interpreter {
         }
     }
 
+    // ------------------------------------------------------------------ raw memory
+
+    /// The block a [`ManagedPtr::Stack`] names, while the frame that made it is still running.
+    fn block<E>(&self, block: u32) -> Exec<&StackBlock, E> {
+        let found = self.blocks.get(block as usize).ok_or_else(|| ExecError::Invalid(format!("stackalloc block {block} does not exist")))?;
+        if self.frame_by_id(found.frame).is_none() {
+            return Err(ExecError::Refused(
+                "a pointer into the stackalloc memory of a method that has already returned is not followed: that memory is gone".to_string(),
+            ));
+        }
+        Ok(found)
+    }
+
+    /// One number read out of a `localloc` block, at the width the instruction named.
+    fn stack_read<E>(&self, block: u32, offset: u32, to: ConvTo) -> Exec<Value, E> {
+        let found = self.block(block)?;
+        let (start, width) = (offset as usize, width_of(to));
+        let Some(bytes) = found.bytes.get(start..start + width) else { return Err(outside_block("read", width, found.bytes.len())) };
+        if !found.written[start..start + width].iter().all(|written| *written) {
+            return Err(ExecError::Refused(
+                "reading stackalloc memory that nothing has written yet, in a method that does not zero its locals (CoreLib is compiled with SkipLocalsInit): in the program that read gives whatever the stack held, which the interpreter does not have"
+                    .to_string(),
+            ));
+        }
+        Ok(from_bytes(bytes, to))
+    }
+
+    /// One number written into a `localloc` block, at the width the instruction named.
+    fn stack_write<E>(&mut self, block: u32, offset: u32, value: &Value, to: ConvTo) -> Exec<(), E> {
+        let bytes = scalar_bytes(value, to)?;
+        self.stack_store(block, offset, &bytes)
+    }
+
+    fn stack_store<E>(&mut self, block: u32, offset: u32, bytes: &[u8]) -> Exec<(), E> {
+        self.block::<E>(block)?;
+        let found = &mut self.blocks[block as usize];
+        let (start, width) = (offset as usize, bytes.len());
+        if start + width > found.bytes.len() {
+            return Err(outside_block("write", width, found.bytes.len()));
+        }
+        found.bytes[start..start + width].copy_from_slice(bytes);
+        found.written[start..start + width].fill(true);
+        Ok(())
+    }
+
+    /// `ldind`/`ldobj` through a pointer to a value the interpreter holds whole -- a
+    /// character of a string, an element of an array the evaluation built -- that an
+    /// unverifiable instruction may name at another type (`ldind.u1` through a `char*`):
+    /// the value where the instruction's width and kind are the value's own, converted
+    /// where only the sign differs, and refused where they are not, since a part of a value
+    /// or two values read as one is a reinterpretation of bytes the interpreter does not have.
+    fn load_number<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr, to: Option<ConvTo>) -> Exec<Value, M::Error> {
+        let held = match ptr {
+            ManagedPtr::StrChar { .. } => Some(ConvTo::U2),
+            ManagedPtr::BuiltElement { array, .. } => match self.heap.get(*array as usize) {
+                Some(Built::Array { element, .. }) => {
+                    let element = *element;
+                    memory.scalar(element).map_err(ExecError::Memory)?
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        let value = self.deref(memory, ptr)?;
+        let float = |kind: ConvTo| matches!(kind, ConvTo::R4 | ConvTo::R8 | ConvTo::RUn);
+        match (held, to) {
+            (Some(held), Some(to)) if held == to => Ok(value),
+            (Some(held), Some(to)) if width_of(held) == width_of(to) && float(held) == float(to) => {
+                if float(to) {
+                    Ok(value)
+                } else {
+                    convert(value, to)
+                }
+            }
+            (Some(_), to) if to.is_some() || matches!(ptr, ManagedPtr::StrChar { .. }) => Err(ExecError::Refused(format!(
+                "reading {} through a pointer to {}: a part of a value, or several read as one, is a reinterpretation of bytes the interpreter does not hold",
+                to.map_or_else(|| "a value that is not one number".to_string(), |to| format!("{} byte(s)", width_of(to))),
+                describe_pointer(ptr),
+            ))),
+            _ => Ok(value),
+        }
+    }
+
+    /// `ldobj`/`stobj`/`initobj` through a pointer into a `localloc` block name a type, not
+    /// a width: the width of the one number a value of that type is, or a refusal naming the
+    /// type -- a struct's bytes are a layout this interpreter does not have.
+    fn stack_scalar<M: Memory>(&self, memory: &mut M, ty: TypeId, doing: &str) -> Exec<ConvTo, M::Error> {
+        match memory.scalar(ty).map_err(ExecError::Memory)? {
+            Some(to) => Ok(to),
+            None => Err(ExecError::Refused(format!(
+                "{doing} a '{}' in stackalloc memory: only a number is read from or written to it, and how a value of that type lies in bytes is not known to the interpreter",
+                memory.describe_type(ty)
+            ))),
+        }
+    }
+
+    /// The entry of [`Interpreter::texts`] for a string: the program's (`owner`), found again
+    /// if it was met before, or one the evaluation holds as characters, new every time
+    /// ([`Text`] says why).
+    fn text<E>(&mut self, text: &str, owner: Option<(Ref, FieldId)>) -> Exec<u32, E> {
+        if owner.is_some() {
+            if let Some(found) = self.texts.iter().position(|t| t.owner == owner) {
+                return Ok(found as u32);
+            }
+        }
+        let units: Vec<u16> = text.encode_utf16().collect();
+        // The same characters are stored once; the entries stay apart.
+        let units = match self.texts.iter().find(|t| *t.units == *units) {
+            Some(same) => same.units.clone(),
+            None => {
+                if self.heap_values + units.len() as u64 > self.budget.heap_values {
+                    return Err(ExecError::Budget("heap"));
+                }
+                self.heap_values += units.len() as u64;
+                std::sync::Arc::from(units)
+            }
+        };
+        self.texts.push(Text { units, owner });
+        Ok(self.texts.len() as u32 - 1)
+    }
+
+    /// A pointer moved by `bytes`, where it is one whose target the interpreter holds as a
+    /// run of numbers of a known width: a `localloc` block (any byte), a string's characters
+    /// (two bytes each) or an array this evaluation built (its element's width). `None` for
+    /// every other pointer, which has no neighbours the interpreter could name.
+    ///
+    /// **The move stays inside what the pointer points into** -- from its first byte to one
+    /// past its last, the end every loop names -- and lands on a whole element; anything else
+    /// is refused, since where it would land is an address question and nothing here has one.
+    fn moved<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr, bytes: i64) -> Exec<Option<ManagedPtr>, M::Error> {
+        let within = |at: i64, len: usize, what: &str| -> Exec<u32, M::Error> {
+            if (0..=len as i64).contains(&at) {
+                Ok(at as u32)
+            } else {
+                Err(ExecError::Refused(format!(
+                    "pointer arithmetic that leaves {what} it started in (to {at} of {len}): where that lands is an address the interpreter does not have"
+                )))
+            }
+        };
+        let whole = |size: i64, what: &str| -> Exec<i64, M::Error> {
+            if bytes % size == 0 {
+                Ok(bytes / size)
+            } else {
+                Err(ExecError::Refused(format!("pointer arithmetic that lands inside {what} ({bytes} bytes, where one is {size}): the interpreter holds whole values, not their bytes")))
+            }
+        };
+        Ok(Some(match ptr {
+            ManagedPtr::Stack { block, offset } => {
+                let len = self.block(*block)?.bytes.len();
+                ManagedPtr::Stack { block: *block, offset: within(i64::from(*offset) + bytes, len, "the stackalloc block")? }
+            }
+            ManagedPtr::StrChar { text, index } => {
+                let entry = self.texts.get(*text as usize).ok_or_else(|| ExecError::Invalid(format!("string {text} does not exist")))?;
+                let index = within(i64::from(*index) + whole(2, "a character of a string")?, entry.units.len(), "the string")?;
+                match entry.owner {
+                    Some((obj, field)) if index == 0 => ManagedPtr::Field { obj, field },
+                    _ => ManagedPtr::StrChar { text: *text, index },
+                }
+            }
+            ManagedPtr::BuiltElement { array, index } => {
+                let Some(Built::Array { element, items, .. }) = self.heap.get(*array as usize) else { return Ok(None) };
+                let (element, len) = (*element, items.len());
+                let Some(kind) = memory.scalar(element).map_err(ExecError::Memory)? else { return Ok(None) };
+                let index = within(i64::from(*index) + whole(width_of(kind) as i64, "an element of the array")?, len, "the array")?;
+                ManagedPtr::BuiltElement { array: *array, index }
+            }
+            _ => return Ok(None),
+        }))
+    }
+
+    /// `add` or `sub` with a pointer the evaluation holds among its operands (unverifiable
+    /// IL: `p + i * sizeof(T)` over a `stackalloc` buffer or a `fixed` array): a pointer
+    /// moved by bytes ([`Interpreter::moved`]), or the distance between two pointers into
+    /// one thing. `false`, with the stack untouched, where neither operand is a pointer.
+    fn pointer_arithmetic<M: Memory>(&mut self, memory: &mut M, subtract: bool) -> Exec<bool, M::Error> {
+        let stack = &self.top_ref().stack;
+        let n = stack.len();
+        if n < 2 || !(matches!(stack[n - 1], Value::ByRef(_)) || matches!(stack[n - 2], Value::ByRef(_))) {
+            return Ok(false);
+        }
+        let b = self.pop()?;
+        let a = self.pop()?;
+        let no_address = |ptr: &ManagedPtr| -> ExecError<M::Error> {
+            ExecError::Refused(format!(
+                "pointer arithmetic on a managed pointer to {}: it has no address the interpreter could move",
+                describe_pointer(ptr)
+            ))
+        };
+        let out = match (&a, &b, subtract) {
+            (Value::ByRef(p), n @ (Value::I32(_) | Value::NativeInt(_)), _) | (n @ (Value::I32(_) | Value::NativeInt(_)), Value::ByRef(p), false) => {
+                let bytes = n.as_i64().unwrap_or_default();
+                let bytes = if subtract { bytes.wrapping_neg() } else { bytes };
+                match self.moved(memory, p, bytes)? {
+                    Some(moved) => Value::ByRef(moved),
+                    None => return Err(no_address(p)),
+                }
+            }
+            (Value::ByRef(p), Value::ByRef(q), true) => match self.pointer_distance(memory, p, q)? {
+                Some(bytes) => Value::NativeInt(bytes),
+                None => {
+                    return Err(ExecError::Refused(
+                        "the distance between two pointers that do not point into the same stackalloc block, string or array: it is a difference of addresses the interpreter does not have"
+                            .to_string(),
+                    ))
+                }
+            },
+            _ => {
+                return Err(ExecError::Refused(format!(
+                    "'{}' on {} and {}: a pointer the evaluation holds is not a number",
+                    if subtract { "sub" } else { "add" },
+                    a.kind().describe(),
+                    b.kind().describe()
+                )))
+            }
+        };
+        self.push(out);
+        Ok(true)
+    }
+
+    /// A pointer to the first character of a string the program holds, as the character
+    /// pointer it is: `ldflda _firstChar` leaves it a field pointer (so `conv.u` on it is
+    /// still the program's address), and a pointer moved off it and back is that field
+    /// pointer again ([`Interpreter::moved`]), so the two spellings never both exist for one
+    /// place -- but a comparison with a pointer further into the same string needs them in
+    /// one vocabulary.
+    fn canonical(&self, ptr: &ManagedPtr) -> ManagedPtr {
+        if let ManagedPtr::Field { obj, field } = ptr {
+            if let Some(text) = self.texts.iter().position(|t| t.owner == Some((*obj, *field))) {
+                return ManagedPtr::StrChar { text: text as u32, index: 0 };
+            }
+        }
+        ptr.clone()
+    }
+
+    /// `p - q` in bytes, for two pointers into the same block, string or built array.
+    fn pointer_distance<M: Memory>(&mut self, memory: &mut M, p: &ManagedPtr, q: &ManagedPtr) -> Exec<Option<i64>, M::Error> {
+        let (p, q) = (&self.canonical(p), &self.canonical(q));
+        Ok(match (p, q) {
+            (ManagedPtr::Stack { block: a, offset: i }, ManagedPtr::Stack { block: b, offset: j }) if a == b => {
+                self.block(*a)?;
+                Some(i64::from(*i) - i64::from(*j))
+            }
+            (ManagedPtr::StrChar { text: a, index: i }, ManagedPtr::StrChar { text: b, index: j }) if a == b => Some((i64::from(*i) - i64::from(*j)) * 2),
+            (ManagedPtr::BuiltElement { array: a, index: i }, ManagedPtr::BuiltElement { array: b, index: j }) if a == b => {
+                let Some(Built::Array { element, .. }) = self.heap.get(*a as usize) else { return Ok(None) };
+                let element = *element;
+                memory.scalar(element).map_err(ExecError::Memory)?.map(|kind| (i64::from(*i) - i64::from(*j)) * width_of(kind) as i64)
+            }
+            _ => None,
+        })
+    }
+
+    /// How two managed pointers compare, where the interpreter can say without an address:
+    /// two pointers into one `localloc` block, one string or one array are ordered as their
+    /// offsets are (`p < end`, which C# compiles to an unsigned comparison). `None` leaves
+    /// the comparison to the rules that were there before -- identity, for every other pair.
+    ///
+    /// Two pointers into *different* things are unequal, with two exceptions that are
+    /// refused: a pointer one past the end of a `localloc` block against the start of
+    /// another (adjacent on the real stack or not: unknown), and pointers into two strings
+    /// the evaluation holds with the same text (one object or two: unknown, [`Text`]). An
+    /// *ordering* of pointers into different things is always refused.
+    fn compare_pointers<E>(&self, x: &ManagedPtr, y: &ManagedPtr, how: Comparison, unsigned: bool) -> Option<Exec<bool, E>> {
+        let (x, y) = (&self.canonical(x), &self.canonical(y));
+        let ordered =|i: u32, j: u32| Some(Ok(compare_ints(i64::from(i), i64::from(j), u64::from(i), u64::from(j), how, unsigned)));
+        match (x, y) {
+            (ManagedPtr::Stack { block: a, offset: i }, ManagedPtr::Stack { block: b, offset: j }) if a == b => match self.block(*a) {
+                Ok(_) => ordered(*i, *j),
+                Err(e) => Some(Err(e)),
+            },
+            (ManagedPtr::StrChar { text: a, index: i }, ManagedPtr::StrChar { text: b, index: j }) if a == b => ordered(*i, *j),
+            (ManagedPtr::BuiltElement { array: a, index: i }, ManagedPtr::BuiltElement { array: b, index: j }) if a == b => ordered(*i, *j),
+            (ManagedPtr::Element { array: a, index: i }, ManagedPtr::Element { array: b, index: j }) if a == b => ordered(*i, *j),
+            (ManagedPtr::Stack { .. } | ManagedPtr::StrChar { .. }, _) | (_, ManagedPtr::Stack { .. } | ManagedPtr::StrChar { .. }) => {
+                if how != Comparison::Equal {
+                    return Some(Err(ExecError::Refused(
+                        "ordering two pointers that do not point into the same stackalloc block or string: which comes first is a question about addresses the interpreter does not have"
+                            .to_string(),
+                    )));
+                }
+                let unknown = match (x, y) {
+                    (ManagedPtr::Stack { block: a, offset: i }, ManagedPtr::Stack { block: b, offset: j }) => {
+                        let end = |block: u32, offset: u32| self.blocks.get(block as usize).is_none_or(|found| offset as usize >= found.bytes.len());
+                        (end(*a, *i) || end(*b, *j)).then_some("a pointer one past the end of a stackalloc block may or may not be the start of another")
+                    }
+                    (ManagedPtr::StrChar { text: a, .. }, ManagedPtr::StrChar { text: b, .. }) => match (self.texts.get(*a as usize), self.texts.get(*b as usize)) {
+                        (Some(s), Some(t)) if s.owner.is_some() && t.owner.is_some() => None,
+                        (Some(s), Some(t)) if s.units != t.units => None,
+                        _ => Some("two strings this evaluation built with the same text may or may not be one object"),
+                    },
+                    _ => None,
+                };
+                Some(match unknown {
+                    Some(why) => Err(ExecError::Refused(format!("comparing two pointers the evaluation holds: {why}"))),
+                    None => Ok(false),
+                })
+            }
+            _ => None,
+        }
+    }
+
     // ------------------------------------------------------------------ pointers
 
     /// Read through a managed pointer.
@@ -1669,6 +2144,24 @@ impl Interpreter {
             // `element_at` checks the index before `ldelema` makes one of these, so one
             // outside its array was made by `GetArrayDataReference` or `Unsafe.Add`.
             ManagedPtr::BuiltElement { array, index } => self.built_items(*array)?.get(*index as usize).cloned().ok_or_else(past_the_end),
+            // A read that names no width: `ldind` and `ldobj` never come here for one of
+            // these (their arms read the block themselves), so this is a pointer handed to
+            // something that takes a reference to a whole value -- a `constrained.` call on a
+            // reference type, an intrinsic's argument -- and how wide that value is, the
+            // pointer does not say.
+            ManagedPtr::Stack { .. } => Err(ExecError::Refused(
+                "reading through a pointer into stackalloc memory where nothing says how many bytes the value is: the block is bytes, not values".to_string(),
+            )),
+            // One UTF-16 code unit, or the terminating NUL every string carries after its
+            // last (`fixed (char* p = s)` loops end on it).
+            ManagedPtr::StrChar { text, index } => {
+                let units = &self.texts.get(*text as usize).ok_or_else(|| ExecError::Invalid(format!("string {text} does not exist")))?.units;
+                match (*index as usize).cmp(&units.len()) {
+                    std::cmp::Ordering::Less => Ok(Value::I32(i32::from(units[*index as usize]))),
+                    std::cmp::Ordering::Equal => Ok(Value::I32(0)),
+                    std::cmp::Ordering::Greater => Err(past_the_end()),
+                }
+            }
         }
     }
 
@@ -1777,6 +2270,14 @@ impl Interpreter {
                 },
                 _ => Err(ExecError::Invalid("an element store into something that is not a built array".to_string())),
             },
+            ManagedPtr::Stack { .. } => Err(ExecError::Refused(
+                "writing through a pointer into stackalloc memory where nothing says how many bytes the value is: the block is bytes, not values".to_string(),
+            )),
+            // A string is immutable. CoreLib does write into one -- the string it has just
+            // allocated -- but that string is the program's, never one of these.
+            ManagedPtr::StrChar { .. } => Err(ExecError::Refused(
+                "writing a character into a string through a pointer: a string the evaluation reads is not written".to_string(),
+            )),
         }
     }
 
@@ -2277,6 +2778,26 @@ impl Interpreter {
         }
         let mut arguments: Vec<Value> = self.top().stack.split_off(stack_len - count);
 
+        // **A value type's constructor called on a local nothing has written yet**: `ldloca;
+        // ..; call .ctor`, which is what C# compiles `Span<int> buffer = stackalloc int[128]`
+        // and `var x = new S(..)` to where it can construct in place. The local holds the
+        // type's zero until the constructor fills it in -- every field, by C#'s rules for a
+        // struct constructor -- so the slot is given that zero for the constructor's stores
+        // to land in; without it the first `stfld` through `this` read a local "that has not
+        // been written" (2026-11-13). Only for a constructor: any other read of an unwritten
+        // local stays what it was.
+        if let Some(Value::ByRef(ManagedPtr::Local { frame, slot })) = arguments.first() {
+            let (frame, slot) = (*frame, *slot as usize);
+            if self.frame_by_id(frame).is_some_and(|f| matches!(f.locals.get(slot), Some(None))) {
+                if let Some(ty) = memory.constructed_value_type(method, &instantiation).map_err(ExecError::Memory)? {
+                    let zero = memory.default_of(ty).map_err(ExecError::Memory)?;
+                    if let Some(f) = self.frame_by_id_mut(frame) {
+                        f.locals[slot] = Some(zero);
+                    }
+                }
+            }
+        }
+
         // `constrained. T callvirt M` (III.2.1): `this` is a pointer to a T. If T is a
         // value type the pointer *is* the receiver and the method is looked up on T; if
         // T is a reference type the pointer is dereferenced and the call is an ordinary
@@ -2512,6 +3033,38 @@ impl Interpreter {
                         _ if offset == 0 => Some(Value::ByRef(ptr.clone())),
                         ManagedPtr::Element { array, index } => moved(*index).map(|index| Value::ByRef(ManagedPtr::Element { array: *array, index })),
                         ManagedPtr::BuiltElement { array, index } => moved(*index).map(|index| Value::ByRef(ManagedPtr::BuiltElement { array: *array, index })),
+                        // **The same placeholder, for two more pointers the interpreter
+                        // represents exactly** (2026-11-13): into a `localloc` block, moved
+                        // by `offset * sizeof(T)` bytes where `T`'s size is known, and to a
+                        // character of a string, moved by whole characters (`T` two bytes
+                        // wide: `span[i]` over a string, `String.get_Chars`). Still never an
+                        // address: the move stays inside the block or the string
+                        // ([`Interpreter::moved`]) or is refused.
+                        ManagedPtr::Stack { .. } | ManagedPtr::StrChar { .. } | ManagedPtr::Field { .. } => {
+                            let ptr = match ptr {
+                                // The first character of a string the program holds: the
+                                // field pointer `ldflda _firstChar` made.
+                                ManagedPtr::Field { obj, field } => match memory.string_characters(*obj, *field).map_err(ExecError::Memory)? {
+                                    Some(text) => Some(ManagedPtr::StrChar { text: self.text(&text, Some((*obj, *field)))?, index: 0 }),
+                                    None => None,
+                                },
+                                other => Some(other.clone()),
+                            };
+                            let size = match instantiation.method.first() {
+                                Some(ty) => memory.scalar(*ty).map_err(ExecError::Memory)?.map(|kind| width_of(kind) as u32),
+                                None => None,
+                            };
+                            match (ptr, size) {
+                                (Some(ptr), Some(size)) => self.moved(memory, &ptr, offset.wrapping_mul(i64::from(size)))?.map(Value::ByRef),
+                                (Some(ptr), None) => {
+                                    return Err(ExecError::Refused(format!(
+                                        "moving a pointer to {} by elements of a type whose size the interpreter does not know",
+                                        describe_pointer(&ptr)
+                                    )))
+                                }
+                                (None, _) => None,
+                            }
+                        }
                         _ => None,
                     }
                 }
@@ -2520,7 +3073,16 @@ impl Interpreter {
                 (JitIntrinsic::AddressLessThan, [Value::ByRef(left), Value::ByRef(right)]) => match (left, right) {
                     (ManagedPtr::Element { array: a, index: i }, ManagedPtr::Element { array: b, index: j }) if a == b => Some(Value::I32(i32::from(i < j))),
                     (ManagedPtr::BuiltElement { array: a, index: i }, ManagedPtr::BuiltElement { array: b, index: j }) if a == b => Some(Value::I32(i32::from(i < j))),
-                    _ => None,
+                    // Two pointers into one `localloc` block, or to characters of one string:
+                    // offsets, as an array's are indices (2026-11-13).
+                    _ => match (self.canonical(left), self.canonical(right)) {
+                        (ManagedPtr::Stack { block: a, offset: i }, ManagedPtr::Stack { block: b, offset: j }) if a == b => {
+                            self.block(a)?;
+                            Some(Value::I32(i32::from(i < j)))
+                        }
+                        (ManagedPtr::StrChar { text: a, index: i }, ManagedPtr::StrChar { text: b, index: j }) if a == b => Some(Value::I32(i32::from(i < j))),
+                        _ => None,
+                    },
                 },
                 // The scalar branch, for the runtime's own code only (the user's request of
                 // 2026-11-01): asked by the user's expression or the user's method, the
@@ -2851,6 +3413,7 @@ impl Interpreter {
             (Value::I32(x), Value::NativeInt(y)) => Value::NativeInt(int_op64(*x as i64, *y, op)?),
             (Value::NativeInt(x), Value::I32(y)) => Value::NativeInt(int_op64(*x, *y as i64, op)?),
             (Value::F(x), Value::F(y)) => Value::F(float_op(*x, *y, op)),
+            (Value::ByRef(_), _) | (_, Value::ByRef(_)) => return Err(pointer_as_number(op)),
             _ => {
                 return Err(ExecError::Invalid(format!(
                     "'{op}' on {} and {}, which the CLR's stack types do not mix",
@@ -2933,6 +3496,7 @@ impl Interpreter {
                     _ => x ^ y,
                 })
             }
+            (Value::ByRef(_), _) | (_, Value::ByRef(_)) => return Err(pointer_as_number(op)),
             _ => {
                 return Err(ExecError::Invalid(format!(
                     "'{op}' on {} and {}",
@@ -3067,14 +3631,20 @@ impl Interpreter {
             // and the branches on `&`), and on a pointer against the null pointer that
             // `Unsafe.NullRef` is: a `&` is never null, so the answer never needs the
             // implementation.
-            (Value::ByRef(x), Value::ByRef(y)) => match (how, unsigned) {
-                (Comparison::Equal, _) => x == y,
-                (Comparison::Greater, true) => x != y,
-                _ => {
-                    return Err(ExecError::Invalid(
-                        "managed pointers can only be compared for equality".to_string(),
-                    ))
-                }
+            // Two pointers into one `localloc` block, string or array are ordered as their
+            // offsets are, which is what `p < end` over a buffer asks (2026-11-13,
+            // [`Interpreter::compare_pointers`]); every other pair is compared as before.
+            (Value::ByRef(x), Value::ByRef(y)) => match self.compare_pointers(x, y, how, unsigned) {
+                Some(answer) => answer?,
+                None => match (how, unsigned) {
+                    (Comparison::Equal, _) => x == y,
+                    (Comparison::Greater, true) => x != y,
+                    _ => {
+                        return Err(ExecError::Invalid(
+                            "managed pointers can only be compared for equality".to_string(),
+                        ))
+                    }
+                },
             },
             (Value::ByRef(_), Value::NativeInt(0)) | (Value::NativeInt(0), Value::ByRef(_)) => match (how, unsigned) {
                 (Comparison::Equal, _) => false,
@@ -3174,6 +3744,60 @@ impl Interpreter {
             }
         };
         Ok(result)
+    }
+}
+
+/// A read or write that would run past the end of a `localloc` block.
+fn outside_block<E>(doing: &str, width: usize, len: usize) -> ExecError<E> {
+    ExecError::Refused(format!(
+        "a {doing} of {width} byte(s) that runs past the end of the stackalloc block it points into ({len} bytes): what lies there in the program is not the block's"
+    ))
+}
+
+/// Arithmetic that would need a pointer's address (`(nint)p & 3`, `p * 2`): unverifiable IL
+/// may do it to any pointer, and no pointer the interpreter holds is a number.
+fn pointer_as_number<E>(op: &str) -> ExecError<E> {
+    ExecError::Refused(format!("'{op}' on a pointer the evaluation holds, as though it were a number: it has no address"))
+}
+
+/// What a managed pointer points at, for a refusal a person reads.
+fn describe_pointer(ptr: &ManagedPtr) -> &'static str {
+    match ptr {
+        ManagedPtr::Field { .. } | ManagedPtr::BuiltField { .. } | ManagedPtr::FieldOf { .. } => "a field",
+        ManagedPtr::Element { .. } => "an element of an array the program holds",
+        ManagedPtr::BuiltElement { .. } => "an element of an array this evaluation built",
+        ManagedPtr::Local { .. } => "a local",
+        ManagedPtr::Argument { .. } => "an argument",
+        ManagedPtr::Temp { .. } | ManagedPtr::Pinned(_) => "a value this evaluation holds",
+        ManagedPtr::Static { .. } => "a static field",
+        ManagedPtr::Unboxed { .. } | ManagedPtr::BuiltBox { .. } => "a boxed value",
+        ManagedPtr::Stack { .. } => "stackalloc memory",
+        ManagedPtr::StrChar { .. } => "a character of a string",
+    }
+}
+
+/// The bytes one number is stored as, at the width `stind` or `stobj` names: little-endian,
+/// truncated to the width as III.1.6 says a store truncates. Only a number is stored: a
+/// reference has no bytes here, and a pointer the evaluation holds has no address to write.
+fn scalar_bytes<E>(value: &Value, to: ConvTo) -> Exec<Vec<u8>, E> {
+    let width = width_of(to);
+    let float = matches!(to, ConvTo::R4 | ConvTo::R8 | ConvTo::RUn);
+    match value {
+        Value::F(f) if float => Ok(if width == 4 { (*f as f32).to_le_bytes().to_vec() } else { f.to_le_bytes().to_vec() }),
+        // An int32 fills one, two or four bytes, or widens to a native int (III.1.6).
+        Value::I32(v) if !float && (width <= 4 || matches!(to, ConvTo::I | ConvTo::U)) => Ok(i64::from(*v).to_le_bytes()[..width].to_vec()),
+        Value::I64(v) if !float && width == 8 => Ok(v.to_le_bytes().to_vec()),
+        Value::NativeInt(v) if !float && width == 8 => Ok(v.to_le_bytes().to_vec()),
+        Value::ByRef(_) | Value::Function(_) => Err(ExecError::Refused(
+            "storing a pointer the evaluation holds into stackalloc memory: there it would be the bytes of an address, and it has none".to_string(),
+        )),
+        Value::Obj(_) | Value::Str(_) | Value::Built(_) | Value::Lambda(_) | Value::TypeHandle(_) | Value::FieldHandle(_) => Err(ExecError::Refused(
+            "storing an object reference into stackalloc memory: a reference is never bytes the interpreter holds".to_string(),
+        )),
+        Value::Struct { .. } => Err(ExecError::Refused(
+            "storing a value type held by value into stackalloc memory: how it lies in bytes is not known to the interpreter".to_string(),
+        )),
+        other => Err(ExecError::Invalid(format!("storing {} into {width} byte(s) of stackalloc memory", other.kind().describe()))),
     }
 }
 

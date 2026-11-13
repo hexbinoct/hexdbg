@@ -18,6 +18,7 @@ fn body(il: Vec<u8>, locals: usize) -> Body {
         exception_regions: Vec::new(),
         arguments: Vec::new(),
         placeholder: None,
+        zeroes_localloc: true,
     }
 }
 
@@ -2467,4 +2468,153 @@ fn a_program_type_compares_with_a_type_handle_by_the_type_it_names() {
         let refused = compare(first, None, CEQ).unwrap_err();
         assert!(refused.contains("type handle"), "{refused}");
     }
+}
+
+// ---------------------------------------------------------------- localloc (2026-11-13)
+
+/// `ldc.i4.s size; conv.u; localloc; stloc.0`, the head of every test below.
+fn stackalloc(size: u8) -> Vec<u8> {
+    vec![0x1F, size, 0xE0, 0xFE, 0x0F, 0x0A]
+}
+
+fn unzeroed(il: Vec<u8>, locals: usize) -> Body {
+    let mut entry = body(il, locals);
+    entry.zeroes_localloc = false;
+    entry
+}
+
+/// A `localloc` block is bytes: what `stind.i4` wrote is read back by `ldind.u1` one byte at
+/// a time, little-endian, and by `ldind.i1` with its sign -- the block is the one place the
+/// interpreter holds a layout, because a width is all `localloc` is ever given.
+#[test]
+fn a_localloc_block_is_read_at_the_width_the_instruction_names() {
+    let read = |offset: u8, load: u8| {
+        // p = localloc 8; *(int*)(p + 4) = 0x81020304; return *(p + offset) at `load`'s width
+        let mut il = stackalloc(8);
+        il.extend_from_slice(&[0x06, 0x1A, 0x58, 0x20]);
+        il.extend_from_slice(&0x8102_0304u32.to_le_bytes());
+        il.extend_from_slice(&[0x54, 0x06, 0x1F, offset, 0x58, load, 0x2A]);
+        run(&mut Arena::new(), unzeroed(il, 1), vec![])
+    };
+    assert_eq!(read(4, 0x47), Ok(Some(Value::I32(0x04)))); // ldind.u1
+    assert_eq!(read(7, 0x47), Ok(Some(Value::I32(0x81))));
+    assert_eq!(read(7, 0x46), Ok(Some(Value::I32(-127)))); // ldind.i1
+    assert_eq!(read(4, 0x49), Ok(Some(Value::I32(0x0304)))); // ldind.u2
+    assert_eq!(read(4, 0x4A), Ok(Some(Value::I32(0x8102_0304u32 as i32)))); // ldind.i4
+}
+
+/// III.3.47: the block is zeroed only where the method's header zeroes locals. Where it does
+/// not -- all of CoreLib, `[SkipLocalsInit]` -- a read before any write is whatever the stack
+/// held in the program, so it is refused; a byte is known once something has stored it, and
+/// a read that covers even one unknown byte is still refused.
+#[test]
+fn localloc_memory_is_zero_only_where_the_header_says_so() {
+    // p = localloc 8; return *(int*)p
+    let mut il = stackalloc(8);
+    il.extend_from_slice(&[0x06, 0x4A, 0x2A]);
+    assert_eq!(run(&mut Arena::new(), body(il.clone(), 1), vec![]), Ok(Some(Value::I32(0))));
+    let err = run(&mut Arena::new(), unzeroed(il, 1), vec![]).unwrap_err();
+    assert!(err.contains("nothing has written yet"), "{err}");
+    // p = localloc 8; *(short*)p = 7; return *(int*)p -- two of the four bytes
+    let mut il = stackalloc(8);
+    il.extend_from_slice(&[0x06, 0x1D, 0x53, 0x06, 0x4A, 0x2A]);
+    let err = run(&mut Arena::new(), unzeroed(il, 1), vec![]).unwrap_err();
+    assert!(err.contains("nothing has written yet"), "{err}");
+    // ... return *(short*)p -- the two that were
+    let mut il = stackalloc(8);
+    il.extend_from_slice(&[0x06, 0x1D, 0x53, 0x06, 0x48, 0x2A]);
+    assert_eq!(run(&mut Arena::new(), unzeroed(il, 1), vec![]), Ok(Some(Value::I32(7))));
+}
+
+/// A pointer into a block moves anywhere from its first byte to one past its last, and no
+/// further: one past the end is a pointer (every loop's `end`), a read through it is not the
+/// block's memory, and a move beyond either end is refused where it is made.
+#[test]
+fn a_pointer_into_a_localloc_block_stays_inside_it() {
+    let moved = |by: i8, then: &[u8]| {
+        // p = localloc 8; q = p + by; ...
+        let mut il = stackalloc(8);
+        il.extend_from_slice(&[0x06, 0x1F, by as u8, 0x58]);
+        il.extend_from_slice(then);
+        run(&mut Arena::new(), body(il, 1), vec![])
+    };
+    // (p + 8) - p, and how p + 8 and p compare (`cgt.un`/`clt.un`, what C# emits for pointers)
+    assert_eq!(moved(8, &[0x06, 0x59, 0x2A]), Ok(Some(Value::NativeInt(8))));
+    assert_eq!(moved(8, &[0x06, 0xFE, 0x03, 0x2A]), Ok(Some(Value::I32(1))));
+    assert_eq!(moved(8, &[0x06, 0xFE, 0x05, 0x2A]), Ok(Some(Value::I32(0))));
+    assert_eq!(moved(0, &[0x06, 0xFE, 0x01, 0x2A]), Ok(Some(Value::I32(1))));
+    let err = moved(8, &[0x47, 0x2A]).unwrap_err();
+    assert!(err.contains("runs past the end of the stackalloc block"), "{err}");
+    let err = moved(6, &[0x4A, 0x2A]).unwrap_err();
+    assert!(err.contains("runs past the end of the stackalloc block"), "{err}");
+    let err = moved(9, &[0x26, 0x16, 0x2A]).unwrap_err();
+    assert!(err.contains("leaves the stackalloc block"), "{err}");
+    let err = moved(-1, &[0x26, 0x16, 0x2A]).unwrap_err();
+    assert!(err.contains("leaves the stackalloc block"), "{err}");
+}
+
+/// The pointer is not a number. `conv.u` leaves it the pointer it is (C# emits it between
+/// `localloc` and every use); a conversion to an integer type, arithmetic on it as one, and
+/// an ordering against a pointer into another block all need an address, and are refused.
+#[test]
+fn a_localloc_pointer_has_no_address() {
+    let after = |then: &[u8]| {
+        let mut il = stackalloc(8);
+        il.push(0x06);
+        il.extend_from_slice(then);
+        run(&mut Arena::new(), body(il, 2), vec![])
+    };
+    // conv.u; ldc.i4.5; stind.i1; ldloc.0; conv.i; ldind.u1
+    assert_eq!(after(&[0xE0, 0x1B, 0x52, 0x06, 0xD3, 0x47, 0x2A]), Ok(Some(Value::I32(5))));
+    let err = after(&[0x6E, 0x2A]).unwrap_err(); // conv.u8
+    assert!(err.contains("has no address"), "{err}");
+    let err = after(&[0x19, 0x5F, 0x2A]).unwrap_err(); // ldc.i4.3; and
+    assert!(err.contains("as though it were a number"), "{err}");
+    let err = after(&[0x18, 0x5A, 0x2A]).unwrap_err(); // ldc.i4.2; mul
+    assert!(err.contains("as though it were a number"), "{err}");
+    // a second block, then p < q
+    let err = after(&[0x1A, 0xE0, 0xFE, 0x0F, 0xFE, 0x05, 0x2A]).unwrap_err();
+    assert!(err.contains("ordering two pointers"), "{err}");
+    // ... and p == q, which two blocks never are
+    assert_eq!(after(&[0x1A, 0xE0, 0xFE, 0x0F, 0xFE, 0x01, 0x2A]), Ok(Some(Value::I32(0))));
+}
+
+/// A block dies with the frame that made it: a pointer the method returned is a pointer into
+/// memory the program has reused, and is not followed. And a block of zero bytes is not
+/// made: III.3.47 leaves its pointer unspecified.
+#[test]
+fn a_localloc_pointer_does_not_outlive_its_frame() {
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0600_0002), Resolved::Method(MethodId(2)));
+    // p = localloc 4; *(int*)p = 5; return p
+    arena.define(MethodId(2), body(vec![0x1A, 0xE0, 0xFE, 0x0F, 0x25, 0x1B, 0x54, 0x2A], 0));
+    // return *(int*)Leak()
+    let mut il = Vec::new();
+    tok(&mut il, &[0x28], 0x0600_0002);
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("a method that has already returned"), "{err}");
+    // the same block read inside the frame that made it
+    let read = vec![0x1A, 0xE0, 0xFE, 0x0F, 0x25, 0x1B, 0x54, 0x16, 0x2A];
+    assert!(run(&mut Arena::new(), body(read, 0), vec![]).is_ok());
+    let err = run(&mut Arena::new(), body(vec![0x16, 0xE0, 0xFE, 0x0F, 0x2A], 0), vec![]).unwrap_err();
+    assert!(err.contains("localloc of zero bytes"), "{err}");
+}
+
+/// Only a number is stored in a block: a reference has no bytes the interpreter holds, and a
+/// pointer the evaluation holds has no address to write there.
+#[test]
+fn only_a_number_is_stored_in_a_localloc_block() {
+    let store = |value: &[u8], op: u8| {
+        let mut il = stackalloc(8);
+        il.push(0x06);
+        il.extend_from_slice(value);
+        il.extend_from_slice(&[op, 0x16, 0x2A]);
+        run(&mut Arena::new(), body(il, 1), vec![])
+    };
+    assert!(store(&[0x1B], 0x54).is_ok()); // ldc.i4.5; stind.i4
+    let err = store(&[0x14], 0x51).unwrap_err(); // ldnull; stind.ref
+    assert!(err.contains("object reference"), "{err}");
+    let err = store(&[0x06], 0xDF).unwrap_err(); // the pointer itself; stind.i
+    assert!(err.contains("storing a pointer the evaluation holds"), "{err}");
 }

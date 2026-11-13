@@ -144,6 +144,14 @@
       "right": "'{3}'",
       "verdict": "gap"
     },
+    "342c6e5062a8a479": {
+      "left": "'{Display.Called}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:called].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "34571ccfa9fad615": {
       "left": "'{Display.Overriding}'",
       "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
@@ -215,6 +223,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[16:boxes].namedVariables",
       "right": "1",
       "verdict": "gap"
+    },
+    "4a1684c60755e374": {
+      "left": "'{Display.Called}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.called.result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "4b1f7fc88be38f34": {
       "left": "'{Display.Empty}'",

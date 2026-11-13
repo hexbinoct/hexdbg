@@ -71,6 +71,18 @@ public static class Gather
         return "other";
     }
 
+    // The elements that are not null, and the first as text: a box is never null, whatever
+    // it holds (`0`, `false`, `0.0`). `?.` and `is not null` compile to a branch on the
+    // reference itself, with no `ldnull` to compare against.
+    public static int Present(params object?[] xs)
+    {
+        int n = 0;
+        foreach (object? x in xs) if (x is not null) n++;
+        return n;
+    }
+
+    public static string FirstText(params object?[] xs) => xs[0]?.ToString() ?? "null";
+
     public static int Words(string separator, params string[] xs) => separator.Length * 100 + xs.Length;
 
     // A non-params overload that is better: the normal form wins where the parameter lists
