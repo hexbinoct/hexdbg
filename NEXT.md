@@ -83,6 +83,13 @@ wrong answer; all six sets 12,043 expressions, no wrong answer, 92 refusals (51 
 - **Not fixed:** `Gather.Kind(pobjects)` refused ("comparing a 32-bit integer with an object
   reference"): a boxed int element of the program's `object[]` reaches the stack as the number.
 
+**State on the merged tree (`855075a`'s code; linux-x64, runtime 10.0.13, a quiet box):**
+`cargo test --release` **633 of 633** (1 ignored, the sweep's own); whole suite live **46 of 46**,
+nothing to triage; `test_diffing` all controls pass; the Windows archive re-diffs 43 of 46 (the
+70 rows above). vscode-smoke not re-run on the merge (nothing under `crates/hexdbg` changed);
+`sourcemap,attach` 16/16 before it. **`captures-linux-x64.zip` re-packed on this code** (46
+scenarios, with `shapes`' native-int locals; gitignored -- sent to the user from the session).
+
 **vscode-smoke's five Windows failures, addressed from here, not run on Windows** (`suite.js`):
 `sourcemap`'s two checks compared the frame's path to `os.tmpdir()`'s spelling with `===`;
 VS Code spells the drive letter in lower case, so they now compare as Windows does (the read:
