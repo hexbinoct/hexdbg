@@ -835,10 +835,22 @@ pub(crate) fn describe_nested(
                 indexed: None,
             })
         }
-        ELEMENT_TYPE_PTR => {
-            let r = peeled.value.cast::<ICorDebugReferenceValue>()?;
-            let mut addr = 0u64;
-            com_call!(r, GetValue, &mut addr)?;
+        // A function pointer is an address as a raw pointer is: the entry point it names.
+        ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => {
+            let addr = match peeled.value.cast::<ICorDebugReferenceValue>() {
+                Ok(r) => {
+                    let mut addr = 0u64;
+                    com_call!(r, GetValue, &mut addr)?;
+                    addr
+                }
+                Err(_) => {
+                    let bytes = read_generic(&peeled.value)?;
+                    let mut wide = [0u8; 8];
+                    let n = bytes.len().min(8);
+                    wide[..n].copy_from_slice(&bytes[..n]);
+                    u64::from_le_bytes(wide)
+                }
+            };
             Ok(Described { value: format!("0x{addr:016x}"), type_name: tname, expand: Expand::No, named: None, indexed: None })
         }
         _ => Ok(Described { value: format!("{{{tname}}}"), type_name: tname, expand: Expand::No, named: None, indexed: None }),

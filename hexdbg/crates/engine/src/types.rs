@@ -170,7 +170,20 @@ pub fn type_name(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<String
             let inner = com_get!(ty, GetFirstTypeParameter => ICorDebugType)?;
             Ok(format!("{}*", type_name(&inner, modules)?))
         }
-        ELEMENT_TYPE_FNPTR => Ok("nint".to_string()),
+        // A function pointer's type parameters are its signature's types, the return type
+        // first; C# writes it last. The calling convention is not in an ICorDebugType, so
+        // an unmanaged one reads as the managed spelling here.
+        ELEMENT_TYPE_FNPTR => {
+            let mut names = Vec::new();
+            for parameter in type_parameters(ty).unwrap_or_default() {
+                names.push(type_name(&parameter, modules)?);
+            }
+            if names.is_empty() {
+                return Ok("delegate*".to_string());
+            }
+            names.rotate_left(1);
+            Ok(format!("delegate*<{}>", names.join(", ")))
+        }
         ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE => {
             let class = com_get!(ty, GetClass => ICorDebugClass)?;
             let (module, token) = modules.for_class(&class)?;
@@ -336,7 +349,27 @@ impl<'a> SigReader<'a> {
                 self.type_name()
             }
             ELEMENT_TYPE_PINNED => self.type_name(),
-            ELEMENT_TYPE_FNPTR => "nint".into(),
+            // A method signature follows (II.23.2.1) and must be read past: calling
+            // convention, a generic arity, the parameter count, the return type, the
+            // parameters. C# writes the return type last.
+            ELEMENT_TYPE_FNPTR => {
+                let convention = self.byte().unwrap_or(0);
+                if convention & 0x10 != 0 {
+                    self.compressed_u32();
+                }
+                let count = self.compressed_u32().unwrap_or(0);
+                let returns = self.type_name();
+                let mut names = Vec::new();
+                for _ in 0..count {
+                    if self.data.get(self.pos) == Some(&0x41) {
+                        self.pos += 1; // SENTINEL, before a vararg signature's optional part
+                    }
+                    names.push(self.type_name());
+                }
+                names.push(returns);
+                let managed = if convention & 0x0f == 0 { "" } else { " unmanaged" };
+                format!("delegate*{managed}<{}>", names.join(", "))
+            }
             _ => format!("<0x{et:x}>"),
         }
     }

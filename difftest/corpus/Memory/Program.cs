@@ -44,6 +44,8 @@ public sealed class Holder
 
 public static class Program
 {
+    private static int Twice(int x) => x * 2;
+
     public static unsafe int Main()
     {
         int[] numbers = { 1, 2, 3 };
@@ -59,9 +61,10 @@ public static class Program
         object boxed = 42;
         string? nothing = null;
         int* pointer = &count;
+        delegate*<int, int> entry = &Twice;
         Bump(ref count);
         Console.WriteLine(
-            $"[memory] numbers={string.Join(",", numbers)} count={count} point={point.X},{point.Y} holder={holder.Count} shade={(short)shade} text={text} points={points[0].X} tagged={tagged.Id} boxed={boxed} none={none.Length} words={words.Length} pointed={pointer == &count}{nothing}");  // BREAK: look
+            $"[memory] numbers={string.Join(",", numbers)} count={count} point={point.X},{point.Y} holder={holder.Count} shade={(short)shade} text={text} points={points[0].X} tagged={tagged.Id} boxed={boxed} none={none.Length} words={words.Length} pointed={pointer == &count} twice={entry(21)}{nothing}");  // BREAK: look
         return 0;
     }
 
