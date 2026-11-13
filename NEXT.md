@@ -35,6 +35,30 @@ below is the state this continues; its item 1 (the 101 rows) is done as far as a
 `comparer` class, `funceval_dispatch::a_value_type_named_by_a_typedef...` the `graphs` one.
 Both tests assume Linux's process state; still the user's decision how to make them hold.
 
+**The pointer finding, nailed down (an agent; `wip/pointer-rules-2026-11-13/README.md` has every
+number, `difftest/upstream-drafts-2026-11-13.md` the four drafts, none filed):**
+- **Cause:** netcoredbg `src/debugger/valueprint.cpp` `PrintValue`, lines 842-848:
+  `ELEMENT_TYPE_I` is read as `*(int*)`, `ELEMENT_TYPE_U` as `*(unsigned int*)`. Pin `9744e1f`;
+  upstream master's file is byte-identical. Scope: `nint`, `nuint`, `IntPtr`, `UIntPtr` only
+  (`nint` sign-extended from bit 31, `nuint` zero-extended); `long`/`ulong` are right. **Not
+  raw pointers** (the Windows note's "every pointer-sized value" is too wide): an invalid `int*`
+  or any `delegate*` fails netcoredbg's whole `variables` request, a `void*` makes it exit.
+- **Pinned in the corpus:** `shapes` has `wideNint`, `wideNuint`, `highBit` and `wideLong`
+  (`4dc8ca7`); netcoredbg shows `1450744508` for `0x123456789ABC`. 39 rows judged in three
+  classes. **The Windows and Mac archives predate these locals: do not prune `shapes` from them.**
+- **Counted:** 15 rules, all `expected`, bless **152 truncated rows on Windows and 39 on Linux**.
+  Rows where both arms show a whole address that merely moved -- the case the rules were written
+  for -- **0 on both platforms**.
+- **Both ways out are built, neither applied** (the user's call; each is `git apply`):
+  option 1, the harness marks a native-int row whose two sides differ in width class, no rule
+  may judge it, and its fingerprint is the width classes (11 new controls; 217 entries, keys
+  the same on both platforms; six rules go dead and should then be deleted); option 2, the rules
+  re-graded to `gap`, still value-blind. Either also judges the 65 open Windows rows (101 -> 36
+  with the 31 above not counted; on this tree 70 -> 5). The agent recommends option 1.
+- **Found on the way:** netcoredbg names a `long`-backed enum from its low 32 bits; sharpdbg
+  lists a `nint` local but cannot evaluate it. **hexdbg, to look at:** a `delegate*<int,int>`
+  local renders as `{nint}` with no address (`int*` and `void*` render as `0x...`).
+
 **vscode-smoke's five Windows failures, addressed from here, not run on Windows** (`suite.js`):
 `sourcemap`'s two checks compared the frame's path to `os.tmpdir()`'s spelling with `===`;
 VS Code spells the drive letter in lower case, so they now compare as Windows does (the read:
