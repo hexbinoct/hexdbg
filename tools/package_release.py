@@ -65,7 +65,8 @@ def find_shim(r: str) -> Path | None:
 
 NOTICE = """hexdbg {version} ({rid}), built from {commit}.
 
-hexdbg is licensed under the MIT License (hexdbg/Cargo.toml).
+hexdbg is licensed under either of the MIT License or the Apache License, Version 2.0, at
+your option (LICENSE-MIT and LICENSE-APACHE, in this archive).
 
 {shim} is from the Microsoft.Diagnostics.DbgShim NuGet package ({shim_from}), built from
 https://github.com/dotnet/diagnostics and licensed under the MIT License, Copyright (c) .NET
@@ -95,6 +96,8 @@ def build_archive(out: Path) -> Path:
             subprocess.run(["strip"] + (["--strip-debug"] if sys.platform != "darwin" else []) + [str(stage / EXE)], check=False)
         shutil.copy2(shim, stage / SHIM)
         shutil.copy2(REPO / "hexdbg" / "CONFIGURATION.md", stage / "CONFIGURATION.md")
+        for licence in ("LICENSE-MIT", "LICENSE-APACHE"):
+            shutil.copy2(REPO / licence, stage / licence)
         (stage / "NOTICE.txt").write_text(NOTICE.format(version=version(), rid=r, commit=commit, shim=SHIM, shim_from=shim))
         out.mkdir(parents=True, exist_ok=True)
         if WIN:

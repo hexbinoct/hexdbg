@@ -4,7 +4,7 @@
   "description": "An open-source debugger for .NET (C#, F#, VB) on Linux, macOS and Windows, for VS Code and the editors built on it.",
   "version": "0.1.0",
   "publisher": "hexdbg",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "private": true,
   "engines": {
     "vscode": "^1.90.0"
