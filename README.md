@@ -21,9 +21,10 @@ went.
 | `tools/netcoredbg/` | netcoredbg 3.2.0-1092: the S0 control and the first differential oracle. Restored by `tools/get_netcoredbg.py`, which picks the build for the host (win64, osx-arm64, linux-amd64, linux-arm64) and pins the version. | ignored |
 | `refs/` | Upstream source fetched for reference, never built against: the CoreCLR debugging headers (`tools/fetch_idl.py`) and a shallow sparse checkout of `dotnet/runtime`'s CoreLib and `coreclr/debug` (`tools/get_runtime_src.py`). Both pinned by `tools/runtime_pin.py` to the runtime the debuggee runs. | ignored |
 | `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between independent debuggers over DAP; netcoredbg and sharpdbg are the oracles, and `hexdbg` is the third arm. The thing that makes model-assisted development safe. | tracked |
-| `hexdbg/` | **The engine (Phase 1), Rust.** Cargo workspace: `icordebug` (bindings generated from the IDL, dbgshim, the managed-callback object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary. `hexdbg/FEATURES.md` says what it can do and where it stops, for a user; `hexdbg/COMPARISON.md` measures it against netcoredbg and sharpdbg, on the corpus and on a real application (Jellyfin, an ASP.NET Core server of about 30 projects, 2026-11-01); `hexdbg/DESIGN.md` records the decisions; `hexdbg/CONFIGURATION.md` lists every launch and attach setting. Milestones 1-3 delivered 2026-09-01; **Phase 1 is finished and Phase 2 (value presentation) has landed `$exception`, `DebuggerDisplay`, `DebuggerBrowsable` and collection views.** The engine is an arm in every difftest scenario. **Phase 3, the expression evaluator**: an IL interpreter that answers getters, calls, lambdas, LINQ and user-defined operators without func-eval, with func-eval under the `funcEval` setting's rules; its design and decisions are `hexdbg/EVALUATOR.md`. **As of 2026-10-24 the DAP surface also has** completions, step-in targets, set next statement and restart frame, modules / loaded sources / embedded and SourceLink sources, a symbol-server client, value formatting, cancel, inline breakpoints, read/write memory, disassembly with instruction stepping and breakpoints, async call stacks, `sourceFileMap`, `envFile`, a program in VS Code's terminal, attach by name or to a process paused at startup, and DAP over TCP (`--server`); since 2026-10-25 also Run Without Debugging (`noDebug`), collection views walked from fields for linked, tree, concurrent and immutable collections, and LINQ chains through their intermediates; `ROADMAP.md` §4 says what each does and does not. | tracked |
+| `hexdbg/` | **The engine (Phase 1), Rust.** Cargo workspace: `icordebug` (bindings generated from the IDL, dbgshim, the managed-callback object), `ppdb` (portable PDB reader), `csharp-expr` (a C# expression parser, diffed against Roslyn offline), `cil` (a CIL interpreter that owns no memory), `engine`, and the `hexdbg` DAP binary. `hexdbg/FEATURES.md` says what it can do and where it stops, for a user; `hexdbg/COMPARISON.md` measures it against netcoredbg and sharpdbg, on the corpus and on a real application (Jellyfin, an ASP.NET Core server of about 30 projects, 2026-11-01); `hexdbg/DESIGN.md` records the decisions; `hexdbg/CONFIGURATION.md` lists every launch and attach setting. Milestones 1-3 delivered 2026-09-01; **Phase 1 is finished and Phase 2 (value presentation) has landed `$exception`, `DebuggerDisplay`, `DebuggerBrowsable` and collection views.** The engine is an arm in every difftest scenario. **Phase 3, the expression evaluator**: an IL interpreter that answers getters, calls, lambdas, LINQ and user-defined operators without func-eval, with func-eval under the `funcEval` setting's rules; its design and decisions are `hexdbg/EVALUATOR.md`. **As of 2026-10-24 the DAP surface also has** completions, step-in targets, set next statement and restart frame, modules / loaded sources / embedded and SourceLink sources, a symbol-server client, value formatting, cancel, inline breakpoints, read/write memory, disassembly with instruction stepping and breakpoints, async call stacks, `sourceFileMap`, `envFile`, a program in VS Code's terminal, attach by name or to a process paused at startup, and DAP over TCP (`--server`); since 2026-10-25 also Run Without Debugging (`noDebug`), collection views walked from fields for linked, tree, concurrent and immutable collections, and LINQ chains through their intermediates; `ROADMAP.md` §4 says what each does and does not. | tracked |
 | `vscode-smoke/` | **The real VS Code debug client against the release build**, as an integration test: a throwaway extension registers the `hexdbg` debug type and records every DAP message, and fifteen sessions (232 checks, 2026-10-25) check what a user does -- among them (breakpoints, conditional, hit-count and function breakpoints, logpoints, stack, locals, watch/hover/REPL evaluate, `setVariable` and `setExpression`, step over/in/out and over an `await`, a first-chance exception, pause, two threads stopping on one breakpoint, restart, attach by pid, exit code). `npm test` downloads a portable VS Code once and never touches the installed one. **Not the Phase 8 extension.** See `vscode-smoke/README.md`. | tracked |
 | `vscode-extension/` | **The Phase 8 extension, first cut (2026-10-25).** The `hexdbg` debug type for VS Code and the Open VSX editors: the launch/attach schema (checked against the adapter's own settings list), the adapter found from a setting, the bundle or `PATH`, a process picker, F5 with no launch.json, a provided `hexdbg: build` task, and `pipeTransport` (ssh / docker exec) with a remote process picker. `npm run package` makes a one-platform `.vsix` with the stripped adapter and dbgshim. Its own VS Code test drives F5, the build task and a pipe session to a breakpoint. Not published. See `vscode-extension/README.md`. | tracked |
+| `wip/` | Work built and parked for a decision of the user's, one dated folder each: a README saying what is decided and what is not, and the patches, not applied. `NEXT.md` names each where it matters. | tracked |
 | `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` ran on the M4 on 2026-08-31 and the arm64 ABI question is answered** — same checksum as Windows and Linux; see `NEXT.md` and `ROADMAP.md` §6.9. | tracked |
 
 ## Conventions
@@ -68,7 +69,7 @@ native arm64) on the M4 — which is what ROADMAP D3 assumed all along. `NEXT.md
 measured numbers and what would justify turning the hosted matrix back on.
 
 ```
-python tools/ci_local.py --controls     # 166 negative-control checks, seconds, no SDK
+python tools/ci_local.py --controls     # 216 negative-control checks (2026-11-15), seconds, no SDK
 python tools/ci_local.py --all          # controls, engine build + tests, full suite
 python tools/ci_local.py --docker       # linux-x64 from a clean clone in a container
 python tools/ci_local.py --crossdiff captures-win-x64 captures-osx-arm64
@@ -80,8 +81,13 @@ guarantee a developer box cannot give: that `get_netcoredbg.py` and `get_sharpdb
 work from a bare checkout. `--pack` zips a capture archive for the trip between machines,
 since `captures-*/` is gitignored.
 
-**`get_netcoredbg.py`** — downloads the official netcoredbg win64 release into
-`tools/netcoredbg/`. Currently 3.2.0-1092, the version ROADMAP §3 baselines against.
+**`get_netcoredbg.py`** — downloads the official netcoredbg release for the host (win64,
+osx-arm64, linux-amd64, linux-arm64) into `tools/netcoredbg/`. Currently 3.2.0-1092, the
+version ROADMAP §3 baselines against.
+
+**`get_sharpdbg.py`** — the second oracle. sharpdbg publishes no plain zip, so this clones
+it into `refs/sharpdbg` and builds it (needs a .NET 10 SDK); the exact commit is recorded in
+`refs/sharpdbg-version.txt`, which difftest reports.
 
 **`netcoredbg_control.py`** — drives that netcoredbg against the spike debuggee, both
 launching and attaching. Written as a control experiment (is a failure ours or the
@@ -96,7 +102,8 @@ showed that `bindings.rs` had been generated from headers ahead of the shipped r
 **`runtime_pin.py`** — the one place `dotnet/runtime` is pinned, shared by the two tools
 that read from it. It must match the runtime the debuggee executes; both tools say so out
 loud when this box's `dotnet` disagrees. **The three machines are on three different
-patches** (win 10.0.1, osx 10.0.11, linux 10.0.12), so the pin is exact on one and close on
+patches** (win 10.0.1, osx 10.0.11, linux 10.0.12 -- a cloud box takes whatever is current,
+10.0.13 on 2026-11-13), so the pin is exact on one and close on
 the others; the warning is not a request to bump it, because it also governs what is
 generated. Read another box's patch with `get_runtime_src.py --version 10.0.11`, which
 lands in its own directory.
@@ -121,6 +128,20 @@ dotnet run --project tools/lowering-oracle -- --ask 'dict["c"]'
 
 A 79-construct corpus of what Phase 3's remaining milestones will meet is committed with its
 answers (`corpus/lowering.jsonl`), so they read on a machine with no .NET SDK.
+
+**`roslyn-oracle/`** — Roslyn's reading of an expression as JSON, one line per expression:
+the parser oracle `csharp-expr` is diffed against, offline and never in the debugger.
+
+**`gen_primitive_corpus.py`** — generates the primitive-evaluation corpus
+(`hexdbg/crates/engine/tests/corpus/primitives.txt`); generated so that it mixes what a
+hand-written corpus did not.
+
+**`pdbdump/`** — sequence points and async stepping information of a built dll's methods,
+read from its portable PDB.
+
+**`package_release.py`** — packages this host's release build for a DAP client other than
+the VS Code extension: the stripped adapter, dbgshim, the licence notices and
+`CONFIGURATION.md`, as `hexdbg-<version>-<rid>.tar.gz` (`.zip` on Windows).
 
 **`idl_vtable.py`** / **`idl_sig.py`** — print COM vtable slot order and full method
 signatures for named interfaces, read from those headers.
