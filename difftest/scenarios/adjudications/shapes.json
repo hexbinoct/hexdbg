@@ -24,6 +24,38 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "05c5d2ae4a8caed5": {
+      "left": "'1985229328'",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.result",
+      "right": "'error: Value does not fall within the expected range.'",
+      "verdict": "gap"
+    },
+    "083957a92dfd4232": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:highBit].type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
+    "0fbb30c15eaa24c2": {
+      "left": "'IntPtr'",
+      "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same local. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:highBit].type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
+    "11376f5acdae5b3f": {
+      "left": "'1985229328'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.result",
+      "right": "'18364758544493064720'",
+      "verdict": "gap"
+    },
     "149b4c1104065251": {
       "left": "'{Shapes.Money}'",
       "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs), so Money's '{Amount} {Currency,nq}' renders '12.5 USD' in Locals and in evaluate, where netcoredbg renders '{Shapes.Money}' because it honours none of the three presentation attributes. This is the same class the sharpdbg pairing already records on these two paths, and the surface is measured shape by shape in the display scenario (difftest/README.md \"DebuggerDisplay\"). Gap on netcoredbg.",
@@ -32,12 +64,44 @@
       "right": "'12.5 USD'",
       "verdict": "gap"
     },
+    "180071a4e2cfc651": {
+      "left": "'1985229328'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:wideNuint].value",
+      "right": "'18364758544493064720'",
+      "verdict": "gap"
+    },
+    "19d3ad0129b9465d": {
+      "left": "'{Shapes.Person}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:person].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "1c2ee53812083b0f": {
+      "left": "'UIntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:wideNuint].type",
+      "right": "'nuint'",
+      "verdict": "expected"
+    },
     "1df8865fa2d2fb04": {
       "left": "2",
       "note": "hexdbg/net10.0 (funcEval onRequest), func-eval's second slice, step 4: a [DebuggerTypeProxy] that applies (a class, no collection view -- the views stay the primary path) is constructed in the program, so on an implicit listing it is OFFERED: the raw members exactly as before, plus one lazy row 'Proxy View' naming the proxy's constructor, whose expansion makes the proxy (NewParameterizedObject) and answers it as one child expanding to its public members. A proxied object's namedVariables is no longer promised (what the expansion lists depends on whether the proxy is made). netcoredbg ignores the attribute. The mode's contract.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:bag].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "28c5bf1a023976c8": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNint.type",
+      "right": "'nint'",
       "verdict": "expected"
     },
     "28d709b451779fb1": {
@@ -72,6 +136,14 @@
       "right": "'12.5 USD'",
       "verdict": "gap"
     },
+    "37db8bbeb57b3078": {
+      "left": "'1985229328'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.result",
+      "right": "'18364758544493064720'",
+      "verdict": "gap"
+    },
     "392d7ee9745fe12d": {
       "left": "5 members; only here: Age, EqualityContract, First, Full, Last",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 4 (rendering; EVALUATOR.md section 8 question 10): a value whose PRESENTATION needs a call in the program is offered by name, never made, on an implicit read -- a listing or a watch is never a request. The ToString override or [DebuggerDisplay] member is interpreted first; where that refuses (Shapes.Person's record ToString reaches StringBuilder, Display.Called.Describe's $\"called {Value}\" the interpolation handler) escalation names the nearest enclosing call that takes only program values, and the row is the first slice's lazy node: '<not evaluated: this needs a call to 'X' run in the program; expand to run it>', the type kept, no namedVariables promised. The harness expands it (that is the request): one child, the value rendered with the call made. netcoredbg shows '{Ns.Type}' and expands the raw members. The mode's contract, as the step 3 offers.",
@@ -79,6 +151,38 @@
       "path": ".stops[0].scopes[0:Locals].variables[1:person].children",
       "right": "1 members; only here: person",
       "verdict": "expected"
+    },
+    "3a5a1befe3bde390": {
+      "left": "'1450744508'",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNint.result",
+      "right": "'error: Value does not fall within the expected range.'",
+      "verdict": "gap"
+    },
+    "3c83aea28d696b0b": {
+      "left": "'UIntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.type",
+      "right": "'nuint'",
+      "verdict": "expected"
+    },
+    "3d4547a73aef0082": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.wideNint.type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
+    "3f5bd33fb432ebc4": {
+      "left": "'1985229328'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:wideNuint].value",
+      "right": "'18364758544493064720'",
+      "verdict": "gap"
     },
     "45ccb749292393ab": {
       "left": "'{Shapes.Money}'",
@@ -88,12 +192,44 @@
       "right": "'12.5 USD'",
       "verdict": "gap"
     },
+    "49661e27518a2d01": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.highBit.type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
     "49abc545f6140495": {
       "left": "2 members; only here: Count, Hidden",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:bag].children",
       "right": "2 members; only here: Raw View, Total",
+      "verdict": "gap"
+    },
+    "4c5046b00ea4e73b": {
+      "left": "'1450744508'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:wideNint].value",
+      "right": "'20015998343868'",
+      "verdict": "gap"
+    },
+    "50235148309f430f": {
+      "left": "'-2147483647'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.highBit.result",
+      "right": "'6442450945'",
+      "verdict": "gap"
+    },
+    "537ab5f5c6504c69": {
+      "left": "'-2147483647'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:highBit].value",
+      "right": "'6442450945'",
       "verdict": "gap"
     },
     "620189075fc17500": {
@@ -104,6 +240,54 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "69226ebe800d0116": {
+      "left": "<absent>",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNint.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "6d552d41c2331383": {
+      "left": "'IntPtr'",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.highBit.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6de634e48f0eb9a6": {
+      "left": "'-2147483647'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:highBit].value",
+      "right": "'6442450945'",
+      "verdict": "gap"
+    },
+    "70e444093e36b4b3": {
+      "left": "'1985229328'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:wideNuint].value",
+      "right": "'18364758544493064720'",
+      "verdict": "gap"
+    },
+    "73a4bb0daaa258b2": {
+      "left": "'UIntPtr'",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7c8dcbc7737eeca5": {
+      "left": "'-2147483647'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.highBit.result",
+      "right": "'6442450945'",
+      "verdict": "gap"
+    },
     "7cb23185eabce985": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a setBreakpoints answer, given before anything is evaluated.",
@@ -112,12 +296,28 @@
       "right": "True",
       "verdict": "expected"
     },
+    "7cfadc3808cc104f": {
+      "left": "'1450744508'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:wideNint].value",
+      "right": "'20015998343868'",
+      "verdict": "gap"
+    },
     "7d28f59430c7f727": {
       "left": "EqualityContract, First, Last, Age, Full",
       "note": "Same members, different order, and the order is a consequence of hexdbg keeping the better row. netcoredbg hides an auto-property's compiler-generated backing field and lists the PROPERTY; hexdbg lists the FIELD, renamed to the property's name by values::display_field_name. The two agree on every name and value -- Link gives _name, Name, Next on both sides and Person gives EqualityContract, First, Last, Age, Full -- they differ only in where the shared members fall, because ours come from the field table and netcoredbg's from the property table.\n\nKeeping the field is deliberate and is what M2b's dedup rule turns on: the backing field IS the auto-property's storage, so its row is a live ICorDebugValue that expands and that setVariable can write through, where a row computed by running get_X is a synthetic that can do neither. Ordering is the price, and DAP does not specify an order.\n\nRecorded expected rather than gap: no member is missing, no value differs, and neither order is wrong. It is listed rather than normalised away because our engine still has to choose one and the choice is user-visible -- the same judgement this suite already records for frame-naming convention.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:person].children",
       "right": "First, Last, Age, EqualityContract, Full",
+      "verdict": "expected"
+    },
+    "806091390e9e1faf": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:wideNint].type",
+      "right": "'nint'",
       "verdict": "expected"
     },
     "80b7a2bdfde271a7": {
@@ -135,6 +335,38 @@
       "path": ".stops[0].scopes[0:Locals].variables[2:bag].children",
       "right": "1 members; Count",
       "verdict": "gap"
+    },
+    "9276f10591de0642": {
+      "left": "'IntPtr'",
+      "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same local. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:wideNint].type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
+    "978241a11fb7150c": {
+      "left": "<absent>",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.highBit.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "98b042c46bea4470": {
+      "left": "'1450744508'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.wideNint.result",
+      "right": "'20015998343868'",
+      "verdict": "gap"
+    },
+    "9b6fd1df9b696081": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.highBit.type",
+      "right": "'nint'",
+      "verdict": "expected"
     },
     "9dd4f4f274b0fdcf": {
       "left": "False",
@@ -160,6 +392,38 @@
       "right": "1",
       "verdict": "gap"
     },
+    "a92b4e51bf58cb1e": {
+      "left": "'UIntPtr'",
+      "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same local. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:wideNuint].type",
+      "right": "'nuint'",
+      "verdict": "expected"
+    },
+    "aa40ab07169f7363": {
+      "left": "'{Shapes.Person}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.person.result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
+    "b74498bf0c2fb2c4": {
+      "left": "<absent>",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "bc769435659e86d7": {
+      "left": "'UIntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:wideNuint].type",
+      "right": "'nuint'",
+      "verdict": "expected"
+    },
     "bcbfd1fb4c1a016d": {
       "left": "'{Shapes.Person}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a record's compiler-generated ToString override, interpreted until StringBuilder's walls and then made whole in the program (Shapes.Person.ToString: a class receiver the program holds), shown in braces as Visual Studio shows a ToString: '{Person { First = Ada, ... }}'. sharpdbg shows the same text without the braces; netcoredbg calls no ToString. Gap on netcoredbg.",
@@ -176,6 +440,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c35a4f508a4c3ac1": {
+      "left": "'IntPtr'",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNint.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c4d4e1126a29815a": {
+      "left": "'1450744508'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:wideNint].value",
+      "right": "'20015998343868'",
+      "verdict": "gap"
+    },
     "c7fe31069e3cd955": {
       "left": "'{Shapes.Person}'",
       "note": "ROADMAP 4C, measured. evaluate() on a DebuggerDisplay-annotated type: netcoredbg returns '{Shapes.Money}', sharpdbg returns '12.5 USD' from [DebuggerDisplay(\"{Amount} {Currency,nq}\")]. On a record, netcoredbg returns '{Shapes.Person}' where sharpdbg returns the synthesised ToString. Same cause as the .value divergences on these locals; recorded separately because a watch expression is the surface an agent actually reads.",
@@ -183,6 +463,14 @@
       "path": ".stops[0].evaluate.person.result",
       "right": "'Person { First = Ada, Last = Lovelace, Age = 36, Full = Ada Lovelace }'",
       "verdict": "gap"
+    },
+    "cb7cc21235e575c7": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:highBit].type",
+      "right": "'nint'",
+      "verdict": "expected"
     },
     "d1f2bdb5ac0e20ff": {
       "left": "'{Shapes.Person}'",
@@ -216,6 +504,22 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "ea32b4cf7572886a": {
+      "left": "'UIntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.type",
+      "right": "'nuint'",
+      "verdict": "expected"
+    },
+    "eb9bd7358f602058": {
+      "left": "'-2147483647'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:highBit].value",
+      "right": "'6442450945'",
+      "verdict": "gap"
+    },
     "f075adef73214831": {
       "left": "'{Shapes.Money}'",
       "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs), so Money's '{Amount} {Currency,nq}' renders '12.5 USD' in Locals and in evaluate, where netcoredbg renders '{Shapes.Money}' because it honours none of the three presentation attributes. This is the same class the sharpdbg pairing already records on these two paths, and the surface is measured shape by shape in the display scenario (difftest/README.md \"DebuggerDisplay\"). Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): the display renders from fields alone (no member with a body), so step 4 runs nothing for it.",
@@ -223,6 +527,30 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:money].value",
       "right": "'12.5 USD'",
       "verdict": "gap"
+    },
+    "f38435c08fd23bc7": {
+      "left": "'1450744508'",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (ELEMENT_TYPE_I / ELEMENT_TYPE_U: nint, nuint, IntPtr, UIntPtr) from its low 32 bits: PrintValue reads the 8-byte value through *(int*) and *(unsigned int*) (src/debugger/valueprint.cpp, the ELEMENT_TYPE_I and ELEMENT_TYPE_U cases), so on a 64-bit target wideNint = 0x123456789ABC reads 1450744508 (0x56789ABC), wideNuint = 0xFEDCBA9876543210 reads 1985229328 (0x76543210) and highBit = 0x180000001 reads -2147483647 (0x80000001, sign-extended from bit 31; the unsigned one is not). The program prints the full values, and wideLong beside them, a long holding the same 0x123456789ABC, is shown whole by every arm. The locals are constants, so these are entries and re-open if netcoredbg's answer changes. Gap on netcoredbg; difftest/upstream-drafts-2026-11-13.md has the report, not filed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNint.result",
+      "right": "'20015998343868'",
+      "verdict": "gap"
+    },
+    "f4fc7cc83c272139": {
+      "left": "'-2147483647'",
+      "note": "Neither arm answers a watch on a native-sized integer local. sharpdbg 0.1.17 lists wideNint, wideNuint and highBit correctly under Locals (20015998343868, 18364758544493064720, 6442450945) but its evaluate of the same name fails with 'Value does not fall within the expected range.' (failedEvaluation, no type); netcoredbg answers with the value cut to its low 32 bits (1450744508, 1985229328, -2147483647 -- its own defect, recorded on the Locals rows of this pairing). wideLong, a long, is answered by both. Two defects on one row, so no arm is blessed: gap on sharpdbg for the refusal, gap on netcoredbg for the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.highBit.result",
+      "right": "'error: Value does not fall within the expected range.'",
+      "verdict": "gap"
+    },
+    "fa8cce9cf32b55a9": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. hexdbg-always/net10.0 (funcEval always): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance); a primitive local is read, never called for, so the mode cannot move the row.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:wideNint].type",
+      "right": "'nint'",
+      "verdict": "expected"
     }
   },
   "rules": [

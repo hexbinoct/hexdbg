@@ -59,6 +59,13 @@ public static class Program
         long vl = -9; ulong vul = 9; char vc = 'c'; float vf = 1.5f; double vd = 2.25; decimal vm = 3.5m;
         bool vt = true; int vz = 0; int vmax = int.MaxValue; int? vni = null; int? vsi = 7; double? vnd = null;
         GC.KeepAlive(new object[] { vsb, vb, vs, vus, vi, vu, vl, vul, vc, vf, vd, vm, vt, vz, vmax, vni, vsi, vnd });
+        // Collections the program holds, for `--set params` (Params.cs): a `params` method
+        // handed one of these is called in its normal form.
+        int[] pints = [4, 5, 6]; string[] pwords = ["a", "b", "c"]; object?[] pobjects = [1, "two", null];
+        int[]? pnone = null; var basket = new Basket(10); object pboxed = pwords;
+        // Boxes whose values are zero: a box is never null, whatever it holds.
+        object?[] pzeros = [0, false, 0.0, null, 'z'];
+        GC.KeepAlive(new object?[] { pints, pwords, pobjects, pnone, basket, pboxed, pzeros });
         Console.WriteLine($"[extensions] {linqAny} {firstAge} {metadataType} {Untyped.Any(numbers)} {countdown.GetHashCode() != 0} {rounds.Enumerations} {ledger.Reads} {tally.Enumerations}"); // BREAK: main
     }
 }

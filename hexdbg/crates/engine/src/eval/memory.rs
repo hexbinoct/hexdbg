@@ -157,6 +157,10 @@ pub struct DebuggeeMemory<'a> {
     /// 2026-11-01): the frame that took the collection, made whole, never the advanced
     /// enumerator.
     stale: Option<(Ref, Option<usize>)>,
+    /// Set by the read a `*_unchecked` just made, where what it read is a reference to a
+    /// boxed number ([`Self::boxed_number`]): the reference, which the `Memory` method hands
+    /// the interpreter once the number itself has been through the replay check.
+    boxed: Option<Value>,
 }
 
 /// A lambda from the expression being evaluated, kept until the interpreted body calls it.
@@ -202,7 +206,26 @@ impl<'a> DebuggeeMemory<'a> {
             deferred: None,
             from_call: std::collections::HashMap::new(),
             stale: None,
+            boxed: None,
         }
+    }
+
+    /// The reference itself, where a slot of the program's -- a field, an element, a static
+    /// -- holds a **box of a number**, read as `value` (2026-11-13).
+    ///
+    /// Reading unboxes (`peel`), and for a struct that is what the interpreter wants: a copy
+    /// it holds by value, boxed again in its own heap where a call dispatches on it. A
+    /// number cannot go the same way, because on the evaluation stack a number is not a
+    /// reference: `brtrue` on a boxed `0` or `false` took it for null, so
+    /// `xs[0]?.ToString()` over the program's `object[] { 0 }` answered as though the
+    /// element were null (measured: `Gather.FirstText(pzeros)` "null", the program "0"), and
+    /// `x == null` on any boxed number was refused as "comparing a 32-bit integer with an
+    /// object reference" (`Gather.Kind(pobjects)`). As a reference it is never null, is
+    /// compared by identity, is tested by `isinst` and opened by `unbox.any` against the
+    /// type of what it holds (`type_of` reads through the box), and dispatches a `callvirt`
+    /// to that type's override.
+    fn boxed_number(&mut self, read: &ComPtr<ICorDebugValue>, value: &Value) -> Option<Value> {
+        (matches!(value, Value::I32(_) | Value::I64(_) | Value::F(_) | Value::NativeInt(_)) && reference_to_box(read)).then(|| Value::Obj(self.intern(read)))
     }
 
     /// Ready this memory for the next top-level call of one chain on the same interpreter
@@ -256,6 +279,14 @@ impl<'a> DebuggeeMemory<'a> {
         // elements and length, not fields of a type it is not. Said in words (2026-10-26):
         // it was the cast's bare "QueryInterface failed: E_NOINTERFACE".
         let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else {
+            // A box of a number, read through its one field: `m_value` of a boxed `int` is
+            // the number (`Int32.GetHashCode` is `ldarg.0; ldfld m_value` with the box as
+            // `this`), as it is for a number on the stack.
+            if reference_to_box(&value) {
+                if let number @ (Value::I32(_) | Value::I64(_) | Value::F(_) | Value::NativeInt(_)) = self.to_stack(&value)? {
+                    return Ok(number);
+                }
+            }
             return Err(MemoryError(format!(
                 "{}: the code reads the {} as an instance of a type it is not (an 'Unsafe.As' reinterpretation of its memory), and ICorDebug reads no fields of one",
                 self.describe_field_read(&class, token, &peeled.ty),
@@ -272,7 +303,9 @@ impl<'a> DebuggeeMemory<'a> {
             Ok(read) => read,
             Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_field_read(&class, token, &peeled.ty)))),
         };
-        self.to_stack(&read)
+        let value = self.to_stack(&read)?;
+        self.boxed = self.boxed_number(&read, &value);
+        Ok(value)
     }
 
     /// [`Memory::read_static`] before its replay check.
@@ -287,7 +320,9 @@ impl<'a> DebuggeeMemory<'a> {
             Ok(read) => read,
             Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_static_read(&class, token, &ty)))),
         };
-        self.to_stack(&read)
+        let value = self.to_stack(&read)?;
+        self.boxed = self.boxed_number(&read, &value);
+        Ok(value)
     }
 
     /// [`Memory::unbox`] before its replay check.
@@ -1093,9 +1128,12 @@ impl Memory for DebuggeeMemory<'_> {
     type Error = MemoryError;
 
     fn read_field(&mut self, obj: Ref, field: FieldId) -> R<Value> {
+        self.boxed = None;
         let value = self.read_field_unchecked(obj, field)?;
+        let boxed = self.boxed.take();
         let key = u64::from(self.field_at(field)?.token);
-        self.verified(value, key, Some(obj), |m| format!("'{}'", m.describe_field(field)))
+        let checked = self.verified(value, key, Some(obj), |m| format!("'{}'", m.describe_field(field)))?;
+        Ok(boxed.unwrap_or(checked))
     }
 
     /// §8 question 1: an evaluation never writes back, ever. A `stfld` reached here is a
@@ -1108,8 +1146,10 @@ impl Memory for DebuggeeMemory<'_> {
         let value = self.handle(array)?;
         let element = values::array_element_at(&value, index, self.modules)?;
         let read = self.to_stack(&element)?;
+        let boxed = self.boxed_number(&element, &read);
         let key = (0xe1 << 56) | u64::from(index.first().copied().unwrap_or(0));
-        self.verified(read, key, Some(array), |_| "an element of an array the program holds".to_string())
+        let checked = self.verified(read, key, Some(array), |_| "an element of an array the program holds".to_string())?;
+        Ok(boxed.unwrap_or(checked))
     }
 
     fn write_element(&mut self, _array: Ref, _index: &[u32], _value: Value) -> R<()> {
@@ -1135,9 +1175,12 @@ impl Memory for DebuggeeMemory<'_> {
     /// the chain walk's statics there is nothing in the user's expression that says which
     /// field this was.
     fn read_static(&mut self, ty: TypeId, field: FieldId) -> R<Value> {
+        self.boxed = None;
         let value = self.read_static_unchecked(ty, field)?;
+        let boxed = self.boxed.take();
         let key = (0x5 << 56) | u64::from(self.field_at(field)?.token);
-        self.verified(value, key, None, |m| format!("the static '{}'", m.describe_field(field)))
+        let checked = self.verified(value, key, None, |m| format!("the static '{}'", m.describe_field(field)))?;
+        Ok(boxed.unwrap_or(checked))
     }
 
     /// The IL of a method, and enough of its shape to run it.
@@ -1232,6 +1275,10 @@ impl Memory for DebuggeeMemory<'_> {
             exception_regions,
             arguments,
             placeholder,
+            // The header's own flag, read from the image with the clauses above: what a
+            // `stackalloc` buffer holds before anything is written to it (zeros, or whatever
+            // the stack held -- CoreLib skips the zeroing).
+            zeroes_localloc: module.zeroes_localloc(token),
         })
     }
 
@@ -1320,7 +1367,40 @@ impl Memory for DebuggeeMemory<'_> {
 
     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> R<bool> {
         let (from, to) = (self.type_at(from)?, self.type_at(to)?);
+        // **A type with no class of its own is not a type with no bases** (2026-11-13). The
+        // walk below starts at a class, and a `string`, a primitive or an array has none
+        // (`values::hierarchy` gives an empty chain), so an interpreted `x is string` on a
+        // string the program holds answered **false**, as did `x is int[]` on its array and
+        // `x is object` on anything -- a wrong answer, not a missing one: the body took the
+        // other branch and went on. Found by a `params object[]` method that names what it
+        // was handed (`corpus/Extensions` `Gather.KindOf`; the binder's own `is` asked through
+        // `is_instance_of`, which mapped these first, so `pwords[0] is string` was right).
+        // Now: a type is itself; everything is an `object`; an array is an array of what its
+        // (reference) element is (covariance, I.8.7.1) and its vector interfaces; and a
+        // `string` or a primitive is walked as its framework class.
+        let (from, to) = (if is_array(&from) { from } else { self.class_type_of(&from)? }, if is_array(&to) { to } else { self.class_type_of(&to)? });
         let target = crate::types::type_name(&to, self.modules).unwrap_or_default();
+        if !target.is_empty() && (target == "object" || crate::types::type_name(&from, self.modules).is_ok_and(|own| own == target)) {
+            return Ok(true);
+        }
+        if let Some(element) = sz_array_element(&from) {
+            if let Some(to_element) = sz_array_element(&to) {
+                let reference = |ty: &ComPtr<ICorDebugType>| {
+                    let mut et = 0u32;
+                    com_call!(ty, GetType, &mut et).is_ok() && et != ELEMENT_TYPE_VALUETYPE && (!types::is_primitive(et) || et == ELEMENT_TYPE_STRING)
+                };
+                if !reference(&element) || !reference(&to_element) {
+                    return Ok(false);
+                }
+                let (element, to_element) = (self.intern_type(element), self.intern_type(to_element));
+                return cil::Memory::is_assignable(self, element, to_element);
+            }
+            let element = crate::types::type_name(&element, self.modules).unwrap_or_default();
+            if sz_array_interface_names(&element).contains(&target) {
+                return Ok(true);
+            }
+        }
+        let from = self.class_type_of(&from)?;
         for (t, _, _, _) in values::hierarchy(&from, self.modules)? {
             if crate::types::type_name(&t, self.modules).unwrap_or_default() == target {
                 return Ok(true);
@@ -1459,7 +1539,13 @@ impl Memory for DebuggeeMemory<'_> {
             }
             (owner, "ToString") if args.len() == 1 => {
                 let Some(ty) = super::intrinsic::primitive_named(owner) else { return Ok(None) };
-                let Some(value) = super::intrinsic::as_primitive(ty, &args[0]) else { return Ok(None) };
+                // The receiver as the number it is: on the stack, or in a box the program
+                // holds, which a `callvirt` dispatched here on (`boxed_number`).
+                let receiver = match &args[0] {
+                    Value::Obj(r) if !r.is_null() => self.unbox(*r)?,
+                    other => other.clone(),
+                };
+                let Some(value) = super::intrinsic::as_primitive(ty, &receiver) else { return Ok(None) };
                 match super::intrinsic::primitive_to_string(&value) {
                     Some(text) => Ok(Some(Value::Str(text))),
                     None => Ok(None),
@@ -2224,8 +2310,73 @@ impl Memory for DebuggeeMemory<'_> {
             ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_R4 => Some(4),
             ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_R8 => Some(8),
             ELEMENT_TYPE_I | ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Some(8),
+            // A primitive typed by its class (`System.Char`, as a generic argument this
+            // engine built arrives) or an enum: the size of the one number it is. Was "the
+            // size of 'char' is not known" (`sizeof(T)` under `Span<char>`, 2026-11-13).
+            ELEMENT_TYPE_VALUETYPE => match self.primitive_of_type(&ty).or_else(|| self.enum_underlying_of_type(&ty)) {
+                Some(ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1) => Some(1),
+                Some(ELEMENT_TYPE_CHAR | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2) => Some(2),
+                Some(ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_R4) => Some(4),
+                Some(ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_R8 | ELEMENT_TYPE_I | ELEMENT_TYPE_U) => Some(8),
+                _ => None,
+            },
             _ => None,
         })
+    }
+
+    /// A type that is one number in memory, as the `ldind`/`stind` width that reads it:
+    /// the primitives, a pointer, and an enum as its underlying type.
+    fn scalar(&mut self, ty: TypeId) -> R<Option<cil::opcode::ConvTo>> {
+        use cil::opcode::ConvTo;
+        let ty = self.type_at(ty)?;
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        if et == ELEMENT_TYPE_VALUETYPE {
+            // A primitive this engine typed by its class (`System.Char`), or an enum.
+            et = match self.primitive_of_type(&ty).or_else(|| self.enum_underlying_of_type(&ty)) {
+                Some(underlying) => underlying,
+                None => return Ok(None),
+            };
+        }
+        Ok(match et {
+            ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_U1 => Some(ConvTo::U1),
+            ELEMENT_TYPE_I1 => Some(ConvTo::I1),
+            ELEMENT_TYPE_CHAR | ELEMENT_TYPE_U2 => Some(ConvTo::U2),
+            ELEMENT_TYPE_I2 => Some(ConvTo::I2),
+            ELEMENT_TYPE_I4 => Some(ConvTo::I4),
+            ELEMENT_TYPE_U4 => Some(ConvTo::U4),
+            ELEMENT_TYPE_I8 => Some(ConvTo::I8),
+            ELEMENT_TYPE_U8 => Some(ConvTo::U8),
+            ELEMENT_TYPE_R4 => Some(ConvTo::R4),
+            ELEMENT_TYPE_R8 => Some(ConvTo::R8),
+            ELEMENT_TYPE_I => Some(ConvTo::I),
+            ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Some(ConvTo::U),
+            _ => None,
+        })
+    }
+
+    fn first_char_field(&mut self, field: FieldId) -> R<bool> {
+        let slot = self.field_at(field)?;
+        let (class, token) = (slot.class.clone(), slot.token);
+        Ok(self.string_internal(&class, token) == Some(StringField::FirstChar))
+    }
+
+    /// The characters of a string the program holds, for a pointer moved along them. A text
+    /// that did not survive being read as UTF-16 (an unpaired surrogate reads as U+FFFD) is
+    /// not the program's characters, and is not given.
+    fn string_characters(&mut self, obj: Ref, field: FieldId) -> R<Option<String>> {
+        if obj.is_null() || !self.first_char_field(field)? {
+            return Ok(None);
+        }
+        let live = self.handle(obj)?;
+        let Some(text) = values::string_text(&live)?.filter(|text| !text.contains('\u{fffd}')) else { return Ok(None) };
+        // A read of the program's memory like any other: checked against the same read in
+        // an earlier round of this request's replay, so a string a made call has since
+        // written (CoreLib fills the strings it allocates) is not read at the wrong moment.
+        match self.verified(Value::Str(text), 0xc5 << 56, Some(obj), |_| "the characters of a string the program holds".to_string())? {
+            Value::Str(text) => Ok(Some(text)),
+            _ => Ok(None),
+        }
     }
 
     fn address_of(&mut self, ptr: &cil::value::ManagedPtr) -> R<Option<u64>> {
@@ -3795,6 +3946,29 @@ impl DebuggeeMemory<'_> {
         // overrides by its owner), and the signature an override of it carries.
         let mut holders = vec![module.metadata.type_def_full_name(declared.class).unwrap_or_default()];
         let mut signature = declared.signature.clone();
+        // **The same signature under each side's own type arguments** (2026-11-13). A class
+        // that derives from a *closed* generic base overrides `M(ReadOnlySpan<T>)` as
+        // `M(ReadOnlySpan<char>)`: never the same signature bytes, always the same slot
+        // (the runtime compares signatures under the base's instantiation, II.10.3.4 with
+        // I.8.10.4's substitution). Compared by bytes alone the override was missed and
+        // the *base's* body ran -- `SearchValues<T>.IndexOfAnyExcept`, whose base body is
+        // `throw new UnreachableException()`, under `"abc".LastIndexOf("l")`, reported as a
+        // throw the program never makes. So where the bytes differ, the parameters are
+        // rendered -- the slot holder's under the arguments its type has in the receiver's
+        // hierarchy, the candidate's under its own -- as the interface walk below renders
+        // them. `holder` is the slot holder's module and those arguments' names.
+        let method_names = self.type_names(&inst.method)?;
+        let owner_names = |memory: &Self, level: &ComPtr<ICorDebugType>| -> R<Vec<String>> {
+            let mut names = Vec::new();
+            for argument in types::type_parameters(level)? {
+                names.push(types::type_name(&argument, memory.modules)?);
+            }
+            Ok(names)
+        };
+        let mut holder = (unpack(method).0, match chain.get(top) {
+            Some((level, ..)) => owner_names(self, level)?,
+            None => Vec::new(),
+        });
         for (level_ty, _, module_idx, td) in chain[..top].iter().rev() {
             let Some(candidate) = self.modules.get(*module_idx) else { continue };
             let explicit = candidate
@@ -3807,10 +3981,27 @@ impl DebuggeeMemory<'_> {
             let mut taken = explicit;
             let mut hidden = false;
             if taken.is_none() {
+                let mut level_names: Option<Vec<String>> = None;
                 for md in candidate.metadata.enum_methods(*td).unwrap_or_default() {
                     let Ok(props) = candidate.metadata.method_props(md) else { continue };
-                    if props.name != declared.name || props.signature != signature || props.attrs & MD_VIRTUAL == 0 {
+                    if props.name != declared.name || props.attrs & MD_VIRTUAL == 0 {
                         continue;
+                    }
+                    if props.signature != signature {
+                        let same_shape = types::method_generic_arity(&props.signature) == types::method_generic_arity(&signature)
+                            && types::method_arg_count(&props.signature) == types::method_arg_count(&signature);
+                        let Some(held) = self.modules.get(holder.0) else { continue };
+                        if !same_shape {
+                            continue;
+                        }
+                        if level_names.is_none() {
+                            level_names = Some(owner_names(self, level_ty)?);
+                        }
+                        let wanted = types::method_param_types(&held.metadata, &signature, &holder.1, &method_names);
+                        let offered = types::method_param_types(&candidate.metadata, &props.signature, level_names.as_deref().unwrap_or_default(), &method_names);
+                        if wanted != offered {
+                            continue;
+                        }
                     }
                     if props.attrs & MD_NEWSLOT != 0 {
                         hidden = true;
@@ -3830,6 +4021,7 @@ impl DebuggeeMemory<'_> {
                 holders.push(candidate.metadata.type_def_full_name(*td).unwrap_or_default());
                 if let Ok(props) = candidate.metadata.method_props(md) {
                     signature = props.signature;
+                    holder = (*module_idx, owner_names(self, level_ty)?);
                 }
             }
             if hidden {

@@ -1,5 +1,146 @@
 # Resume here
 
+## Cloud session, 2026-11-13 (linux-x64) -- start here
+
+Branch `claude/download-file-container-43hxko`, off `main` at `52801da`. The Windows section
+below is the state this continues; its item 1 (the 101 rows) is done as far as a cloud box can.
+
+**Triage of the Windows rows, from `captures-win-x64` (`--from-dump`; nothing launched):
+31 recorded in seven classes, 70 left open on purpose. The archive re-diffs 43 of 46.**
+
+| Rows | Scenarios | Verdict | Cause, as recorded |
+|---:|---|---|---|
+| 8 | `linq` | `gap` on netcoredbg | The Windows twin of the Linux/Mac entries: `DateTime` in the box's culture (`14/2/2026 12:00:00 AM`); sharpdbg and always show the same text. |
+| 1 | `members` | `gap` | sharpdbg's `DllNotFoundException.ToString()` in Windows' wording; the twin of the Linux/Mac entries. |
+| 1 | `usings` (always) | `gap` on netcoredbg | `touched` as `{31/12/9999 11:59:59 PM}`, sharpdbg's text. |
+| 1 | `usings` (onRequest) | `expected` | The offer class. On Windows `CultureInfo` is already initialised, so the wall is one further on: `TextInfo.ToLowerAsciiInvariant(string)` allocates with `string.FastAllocateString` (`TextInfo.cs:377`, v10.0.1). Read from source, not traced. |
+| 6 | `graphs` | `expected` | The offer class, a later wall than Linux's. **Not "an FCall on 10.0.1"** (the first reading below): `TypeHandle.GetCorElementType` is the same QCall in v10.0.1 and v10.0.13. Linux offers these six rows too, at an uninitialised static (`LocalAppContextSwitches`, `nint`); on Windows those are initialised and the interpretation reaches the QCall and `RuntimeType.get_Cache`. Process state, not runtime code. |
+| 3 | `comparer`, `nc-evalarraysindexers` | `expected` | `EqualityComparer<int>.Default` is already initialised at the first stop on 10.0.1, so the missing-key lookup runs on to `System.SR`: the text and cause already recorded one stop later. |
+| 8 | `nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint` | `expected` | The always arm's twin of the onRequest entries: `_watsonBuckets` (5616 bytes) counted in `indexedVariables` where netcoredbg uses `namedVariables`. |
+| 3 | `nodeviews` | `expected`, a rule | `_ipForWatsonBuckets` under `SyncRoot`'s `NotSupportedException`, netcoredbg/net10.0 vs net9.0 only -- one debugger against itself, so "both read it alike" is true there. |
+
+**Left open, and why:**
+- **65 rows, `_ipForWatsonBuckets` netcoredbg vs hexdbg-always** (37 + 28). This is the pointer
+  decision (item 2 below), not a triage class: in all 65 netcoredbg's value is below 2^32 and
+  the always arm's is `0x7ffd........`. Adding the rule the other pairings have would bless a
+  truncation as "an address that moved". They stay untriaged until the rules are decided.
+- **5 rows, `nc-nojmcasyncstepping`, netcoredbg vs sharpdbg**: sharpdbg's second step (a
+  step-in) got no stop within 30 s, then `continue` timed out. That is the README's recorded
+  load class (sharpdbg decompiles CoreLib on its first no-JMC step; "not recorded", README
+  "Keep the box quiet"). **On the Windows box: re-run that scenario alone**; record nothing
+  unless it repeats on a quiet box.
+
+**The two `cargo test` failures on Windows have the same root as two of the classes above**
+(statics that 10.0.1 has already initialised at the stop): `preloaded::a_null_from_...` is the
+`comparer` class, `funceval_dispatch::a_value_type_named_by_a_typedef...` the `graphs` one.
+Both tests assume Linux's process state; still the user's decision how to make them hold.
+
+**The pointer finding, nailed down (an agent; `wip/pointer-rules-2026-11-13/README.md` has every
+number, `difftest/upstream-drafts-2026-11-13.md` the four drafts, none filed):**
+- **Cause:** netcoredbg `src/debugger/valueprint.cpp` `PrintValue`, lines 842-848:
+  `ELEMENT_TYPE_I` is read as `*(int*)`, `ELEMENT_TYPE_U` as `*(unsigned int*)`. Pin `9744e1f`;
+  upstream master's file is byte-identical. Scope: `nint`, `nuint`, `IntPtr`, `UIntPtr` only
+  (`nint` sign-extended from bit 31, `nuint` zero-extended); `long`/`ulong` are right. **Not
+  raw pointers** (the Windows note's "every pointer-sized value" is too wide): an invalid `int*`
+  or any `delegate*` fails netcoredbg's whole `variables` request, a `void*` makes it exit.
+- **Pinned in the corpus:** `shapes` has `wideNint`, `wideNuint`, `highBit` and `wideLong`
+  (`4dc8ca7`); netcoredbg shows `1450744508` for `0x123456789ABC`. 39 rows judged in three
+  classes. **The Windows and Mac archives predate these locals: do not prune `shapes` from them.**
+- **Counted:** 15 rules, all `expected`, bless **152 truncated rows on Windows and 39 on Linux**.
+  Rows where both arms show a whole address that merely moved -- the case the rules were written
+  for -- **0 on both platforms**.
+- **Both ways out are built, neither applied** (the user's call; each is `git apply`):
+  option 1, the harness marks a native-int row whose two sides differ in width class, no rule
+  may judge it, and its fingerprint is the width classes (11 new controls; 217 entries, keys
+  the same on both platforms; six rules go dead and should then be deleted); option 2, the rules
+  re-graded to `gap`, still value-blind. Either also judges the 65 open Windows rows (101 -> 36
+  with the 31 above not counted; on this tree 70 -> 5). The agent recommends option 1.
+- **Found on the way:** netcoredbg names a `long`-backed enum from its low 32 bits; sharpdbg
+  lists a `nint` local but cannot evaluate it. **hexdbg, to look at:** a `delegate*<int,int>`
+  local renders as `{nint}` with no address (`int*` and `void*` render as `0x...`).
+
+**The `params` expanded form, built (an agent; `346c63b`, EVALUATOR.md's entry, and
+`wip/params-expanded-2026-11-13/README.md` for what is parked).** Binding as C#'s §12.6.4.2:
+normal form first, expanded only where normal does not apply; betterness incl. C# 13's span over
+array. The gathered array lives on the interpreter's heap, as `new[] {..}` already does: nothing
+is allocated in the program and no call is made for it. `compiler_sweep.py --set params` (new,
+318 expressions over `corpus/Extensions/Params.cs`): 302 agree with the compiler, 16 refused, no
+wrong answer; all six sets 12,043 expressions, no wrong answer, 92 refusals (51 before, on 11,683).
+- **The headline rows still do not answer on .NET 9/10.** `Split(',')`, `string.Join(",", a, b)`
+  and `string.Format` with four values now bind, as the compiler does, to the
+  `params ReadOnlySpan<T>` overloads, are interpreted, and stop at interpreter walls: `localloc`
+  (14 rows), the address of a field of a string the evaluation built (10), a JIT placeholder (4),
+  the address of a copy (3). A span cannot be handed to a func-eval, so escalation cannot carry
+  them either. The program's own `params` methods answer.
+- **Fixed on the way, none specific to `params`** (`9ab4278`): an interpreted `x is string` /
+  `is int[]` / `is object` on a live value answered false; a built string reached no `object`
+  parameter (false CS1503); inference took only the first bound (false CS0411).
+- **Parked, the user's:** (A) may a gathered array be made in the program for a call that must
+  be made there (`basket.Locked(1, 2, 3)`; same kind of act as the string and the box)? (B) what
+  a `params ReadOnlySpan<T>` call that must be made in the program does: stay refused, call the
+  array twin (not the method the program's compiler bound), or take the interpreter walls down
+  (no decision needed; `localloc` first).
+- **Not fixed:** `Gather.Kind(pobjects)` refused ("comparing a 32-bit integer with an object
+  reference"): a boxed int element of the program's `object[]` reaches the stack as the number.
+
+**State on the merged tree (`855075a`'s code; linux-x64, runtime 10.0.13, a quiet box):**
+`cargo test --release` **633 of 633** (1 ignored, the sweep's own); whole suite live **46 of 46**,
+nothing to triage; `test_diffing` all controls pass; the Windows archive re-diffs 43 of 46 (the
+70 rows above). vscode-smoke not re-run on the merge (nothing under `crates/hexdbg` changed);
+`sourcemap,attach` 16/16 before it. **`captures-linux-x64.zip` re-packed on this code** (46
+scenarios, with `shapes`' native-int locals; gitignored -- sent to the user from the session).
+
+**A function pointer is shown as its address** (`delegate*<int, int> entry` in `corpus/Memory`
+read `{nint}`, typed `nint`; now `0x...`, typed `delegate*<int, int>`), and the signature reader
+reads past the method signature after `ELEMENT_TYPE_FNPTR`, which it did not. `tests/memory.rs`
+fails with the change off. On it: `cargo test --release` 633 of 633; whole suite 45 of 46 with an
+agent building beside it -- `stepping`, six rows, netcoredbg vs sharpdbg only (12 frames against
+4 at stops 4 and 5: the await-continuation race, the inline shape against the dispatched one);
+re-run alone, green; nothing recorded. No row anywhere moved for the change itself.
+
+**Three interpreter walls down (an agent; merged as `4777529`; EVALUATOR.md "three pointer
+walls", `wip/params-expanded-2026-11-13/README.md` for decision B's numbers).** `localloc` as
+bytes, a pointer along a string's characters, the address of an element of an array the
+evaluation built. `"a,b".Split(',')[1]` answers `"b"` and `"xyabyx".Trim('x', 'y')` `"ab"` --
+under `always` only: `Span<T>(void*, int)` runs `IsReferenceOrContainsReferences<T>()` in the
+program, so `never` refuses there. Of the 31 expanded-call rows, 15 answer and 16 are refused,
+every one at a JIT placeholder (`Unsafe.As<TFrom,TTo>` 11, `Type.get_TypeHandle` 3,
+`Unsafe.AsRef` 2): **`string.Join(",", a, b)` and `string.Format` with four values still do not
+answer**, and decision B is still the user's.
+- **Two wrong answers found on the way and fixed, neither the walls' own.** A boxed `0` or
+  `false` the program holds was null to `brtrue` (`Gather.FirstText(pzeros)` answered `"null"`,
+  the program `"0"`; the same root as the `Kind(pobjects)` refusal above, which now answers).
+  An override under a closed generic base was matched by signature bytes, so the base's body ran
+  (`Shelves.Put(3)` -1 for 103; `corpus/Extensions/Overrides.cs`).
+- **For the user to confirm:** `Unsafe.Add` and `IsAddressLessThan`, admitted 2026-10-31 for
+  element pointers, now also answer for a `localloc` pointer and a string-character pointer.
+  The 2026-10-31 text lists "a string's characters" as staying refused; `youngest.Name[1]`
+  answers `'o'` under `never` now, and `funceval_spans.rs` and `linq.rs`, which recorded that
+  refusal, were changed. No new placeholder is answered.
+- **The cost, under `onRequest`:** interpretation goes deeper before it stops, so 21 rows whose
+  offer named e.g. `Shapes.Person.ToString` now name a runtime call (`Lzcnt.get_IsSupported`,
+  `IsReferenceOrContainsReferences`, `ArrayPool<char>`'s initializer) -- judged `expected`, but
+  the fingerprints name `Lzcnt`, so **arm64 will re-open them**. `graphs`' `TargetSite` went from
+  a shown value to an offer (4 `expected`). 1 `gap` in `linq`, 4 `gap` for `StackTrace` under
+  `always` in the two exception-breakpoint scenarios (why `always` leaves an offer there is not
+  traced). Two sweep rows that answered are now refused at the replay limit:
+  `double.Parse("-7.5", InvariantCulture)` and `Convert.ToString(vm)`.
+- `compiler_sweep.py`, seven sets (new `stack`, 46 over `corpus/Extensions/Stackalloc.cs`):
+  12,137 expressions, no wrong answer, 85 refusals (the agent's run, before the merge).
+
+**State on the merge (`4777529`; linux-x64, 10.0.13, a quiet box):** `cargo test --release`
+**646 of 646** (1 ignored); whole suite live **46 of 46**, nothing to triage; `test_diffing` all controls pass.
+**`captures-linux-x64.zip` re-packed on this code** (46 scenarios; gitignored -- sent to the user).
+vscode-smoke not re-run (nothing under `crates/hexdbg` changed).
+
+**vscode-smoke's five Windows failures, addressed from here, not run on Windows** (`suite.js`):
+`sourcemap`'s two checks compared the frame's path to `os.tmpdir()`'s spelling with `===`;
+VS Code spells the drive letter in lower case, so they now compare as Windows does (the read:
+the adapter was right, the test was not -- confirm on the box). `attach`'s cleanup retries
+`rmSync` for two seconds (a file still held after that is a real finding). `terminal` and
+`children` are not run on win32 and say so (both features are Unix-only in the adapter).
+Linux: `sourcemap,attach` 16/16 under `xvfb-run -a npm test` (a cloud box has no display).
+
 ## Windows session, 2026-11-13 (win-x64) -- start here
 
 `main` pulled to `8f48a9d` (344 commits; every `ccr-*`, `claude/*` and `mac-2026-10-25` branch

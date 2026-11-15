@@ -208,7 +208,13 @@ fn a_copy_listed_under_a_generic_base_expands() {
     let set = row(&s.expand(raw.reference), "_set").clone();
     let raw = row(&s.expand(set.reference), "Raw View").clone();
     let min = row(&s.expand(raw.reference), "Min").clone();
-    assert!(min.lazy && min.value.contains("KeyValuePair`2.ToString"), "{}", min.value);
+    // The offer named `KeyValuePair`2.ToString` until 2026-11-13: `PairToString` builds its
+    // text in a `stackalloc char[64]`, where the interpreter stopped, and the whole
+    // `ToString` was the nearest call to make. The `stackalloc` runs now, and the first thing
+    // the interpretation cannot answer is the `Span<char>(void*, int)` constructor's
+    // `RuntimeHelpers.IsReferenceOrContainsReferences<char>()` -- a JIT placeholder with no
+    // arguments, offered itself. Its expansion still ends in the same text.
+    assert!(min.lazy && min.value.contains("'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences'"), "{}", min.value);
     let made = s.expand(min.reference).remove(0);
     assert_eq!((made.value.as_str(), made.type_name.as_str()), ("{[a, 1]}", "System.Collections.Generic.KeyValuePair<string, int>"));
     assert_eq!(shown(&s.expand(made.reference)), vec![("key", "\"a\""), ("value", "1"), ("Key", "\"a\""), ("Value", "1")]);

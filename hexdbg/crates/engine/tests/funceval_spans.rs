@@ -137,13 +137,19 @@ fn a_sort_whose_comparison_throws_reaches_the_catch_rule() {
 /// is `Unsafe.Add(ref _firstChar, (nint)(uint)index)`, so a string's first character is read
 /// with no call -- under `never`, where nothing may be made -- and `linq`'s
 /// `people.FindIndex(p => p.Initial == 'C')` (`Initial => Name[0]`) answers the program's
-/// `indexInitialC`. Any other index into a string would need an address our heap does not
-/// have: still the placeholder, refused by name.
+/// `indexInitialC`. **Any other index too, since 2026-11-13**: a pointer to a string's first
+/// character moved by whole characters is a pointer the interpreter now represents (the
+/// string and an index, `ManagedPtr::StrChar` -- never an address), so `youngest.Name[1]`
+/// (`"Bo"`) reads `'o'` with no call; it was the placeholder's refusal until then. An index
+/// outside the string never reaches the pointer: `String.get_Chars` checks its range first
+/// and throws, and under `never` the throw helper's own walls are what is reported.
 #[test]
-fn a_strings_first_character_needs_no_call() {
+fn a_strings_characters_need_no_call() {
     let s = Stop::at("never");
     assert_eq!(s.answer("people.FindIndex(p => p.Initial == 'C')"), "2");
     assert_eq!(s.answer("youngest.Initial == 'B'"), "true");
-    let e = s.refusal("youngest.Name[1]");
-    assert!(e.contains("Unsafe.Add") && e.contains("placeholder"), "{e}");
+    assert_eq!(s.answer("youngest.Name[1]"), "111 'o'");
+    assert_eq!(s.answer("people.FindIndex(p => p.Name[1] == 'y')"), "2");
+    let e = s.refusal("youngest.Name[2]");
+    assert!(!e.contains("Unsafe.Add"), "{e}");
 }

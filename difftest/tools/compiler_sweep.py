@@ -23,6 +23,19 @@ an integral type, which C# leaves unspecified (Roslyn folds it to 0, the runtime
 Built 2026-11-02, when it found `?:` typed by binary promotion, `&`/`|`/`^` over a lifted
 operand with no value accepting `float`, and a lifted ambiguity reported as CS0019. It is a
 tool, not a gate: run it after changing `eval/primitive.rs` or `eval/fold.rs`.
+
+The `params` set (2026-11-13) is overload resolution rather than arithmetic: a `params`
+parameter in its normal and its expanded form, over `corpus/Extensions/Params.cs`, which
+this tool compiles beside its own expressions so both sides read one text. Run it (and
+`strings`, which holds CoreLib's `params` methods) after changing `eval/binder.rs`'s
+`resolve_overload`, `better` or `bind`.
+
+The `stack` set (2026-11-13) is the interpreter's `localloc`: methods over `stackalloc`
+memory in `corpus/Extensions/Stackalloc.cs`, compiled by both sides, under `never`. Some of
+its rows are *meant* to be refused -- memory read before it is written in a method that does
+not zero its locals, a pointer that leaves its block or outlives its frame -- and what the
+compiled program prints for those is whatever the stack held, so only a hexdbg *answer* that
+differs is a finding. Run it (and `strings`) after changing `cil/src/interp.rs`'s pointers.
 """
 
 from __future__ import annotations
@@ -116,13 +129,111 @@ def strings_set() -> list[str]:
     out += [f"string.Format(\"{{0}}-{{1}}\", {a}, {b})" for a, b in [("vi", "vd"), ("vm", "vc"), ("vt", "vni")]]
     out += [f"string.Join(\",\", {a}, {b})" for a, b in [("vi", "vd"), ("\"x\"", "vc")]]
     out += [f"{a}.ToString()" for a in ["vd", "vf", "vm", "vc", "vt", "vul", "vsb"]] + ["(1.0/3).ToString()", "(0.1f + 0.2f).ToString()", "(1e20).ToString()", "double.NaN.ToString()"]
+    out += corelib_params()
     return list(dict.fromkeys(out))
 
 
-SETS = {"operators": operators, "rest": the_rest, "locals": locals_set, "calls": calls_set, "strings": strings_set}
+# The collections `corpus/Extensions` declares at its `main` stop for the `params` set, declared
+# again on the compiler's side (the methods themselves are one file, compiled by both).
+PARAMS_DECLARATIONS = """int[] pints = { 4, 5, 6 }; string[] pwords = { "a", "b", "c" }; object[] pobjects = { 1, "two", null };
+int[] pnone = null; var basket = new Basket(10); object pboxed = pwords; object[] pzeros = { 0, false, 0.0, null, 'z' };
+"""
+
+
+def params_set() -> list[str]:
+    """A `params` parameter in its normal and its expanded form (C# section 12.6.4.2), over
+    `corpus/Extensions/Params.cs`: which form applies, which overload is better, and what
+    the method is handed. Each method answers what it received. Under `never`: gathering the
+    arguments makes no call in the program."""
+    g = "Gather."
+    out = []
+    # One method, both forms; the traps: the array itself, null, nothing, one argument that is
+    # itself an array, an element that needs converting, one that does not convert.
+    for m in ["Count", "Sum"]:
+        out += [f"{g}{m}({a})" for a in ["", "1", "1, 2, 3", "pints", "vi", "vi, vb, vs", "vsb, vc", "vl", "1, vl", '"a"', "pwords", "vni", "vsi",
+                                        "pints, pints", "pints, 1", "1.5", "2 + 3, vi * 2", "pints[0], pints[2]", "pints.Length", "basket"]]
+    out += [f"{g}Count({a})" for a in ["null", "pnone", "null, null", "(int[])null", "default"]]
+    out += [f"{g}Total({a})" for a in ["", "1", "vi, vl", "vu, vi", "vul", "vl, vul", "vc, vsb", "vd", "1, 2L, vs", "pints", "long.MaxValue, 1"]]
+    out += [f"{g}Bytes({a})" for a in ["", "1, 2", "vb, vb", "vi", "256", "200, 100", "vb, 1", "vc", "-1"]]
+    for m in ["Objects", "Kind"]:
+        out += [f"{g}{m}({a})" for a in ["", "1", '1, "a", null', "pints", "pwords", "pobjects", "null", "pnone", "vi", "vl", "vd, vi", '"s"', "pints, pwords",
+                                        "pwords, pwords", "pwords, 1", "vni", "vsi", "null, null", "pboxed", "(object)pwords", "basket", "vc, vm"]]
+    # No `params`: the type tests `Kind` answers by, on the program's values and the evaluation's.
+    out += [f"{g}KindOf({a})" for a in ["pwords[0]", "pints", "pwords", '"s"', "1", "vl", "basket", "pobjects[1]", "pobjects[2]", "null", "pboxed", "vd"]]
+    # A box is never null, whatever it holds: elements of the program's `object[]` that are
+    # boxed zeros, tested by a branch on the reference (`?.`, `is not null`).
+    for m in ["Present", "FirstText", "Kind"]:
+        out += [f"{g}{m}({a})" for a in ["pzeros", "pobjects", "0", "0, false, null", "false", "0.0, 1", "vz", "pzeros[0]", "pzeros[1], pzeros[2]", "pzeros[3]", "pzeros[4]"]]
+    out += [f"{g}Words({a})" for a in ['","', '",", "a"', '"--", "a", "b"', '",", pwords', '",", null', '",", 1', "pwords", '",", pwords, pwords', 'null, "a"']]
+    # Overload sets: one rule of betterness each.
+    out += [f"{g}Pick({a})" for a in ["", "1", "1, 2", "pints", "vi", "vb", "vl", "null", "vni"]]
+    out += [f"{g}Wide({a})" for a in ["", "1", "1, 2", "pints", "vi", "vb", "vl", '"s"', "null", "vd", "vni", "pwords", "vi, vl"]]
+    out += [f"{g}Tell({a})" for a in ['"x"', '"x", 1', '"x", 1, 2', '"x", pwords', '"x", pobjects', '"x", pints', '"x", null', '"x", "y"', '"x", vni', "1", '"x", pboxed']]
+    out += [f"{g}More({a})" for a in ["", "1", "1, 2", "1, 2, 3", "pints", "1, pints", "vi", "vb, vi", "vl", "null", "1, null"]]
+    out += [f"{g}Mixed({a})" for a in ["", "1", "1, 2", "vl", "vi, vl", "vl, 1", "vu", "vb, vs", "pints", "vul", "null", "vc", "vd"]]
+    out += [f"{g}Len({a})" for a in ["", "1", "1, 2, 3", "pints", "pwords", '"a", "b"', '1, "a"', "vi, vl", "vd", "null", "pints, pints", "vi, vi", "vb, vb, vb"]]
+    out += [f"{g}Len<object>({a})" for a in ["", '1, "a"', "pwords", "pints", "null"]] + [f"{g}Len<int>({a})" for a in ["", "1, 2", "vb", "pints", "vl"]]
+    out += [f"{g}After({a})" for a in ["1", "1, 2", "1, 2, 3", '"a", "b"', "1, pints", "vi, vi, vi", '"a", pwords', "vl, vl"]]
+    # C# 13's params spans.
+    for m in ["Ros", "Spans"]:
+        out += [f"{g}{m}({a})" for a in ["", "1", "1, 2, 3", "pints", "vi, vb", "vl", "null", "pints, 1", "pwords", "vsi"]]
+    out += [f"{g}Chars({a})" for a in ["", "'a'", "'a', 'b'", "vc, vc, vc", '"abc"', "vi", "1"]]
+    out += [f"{g}RosObjects({a})" for a in ["", "1", '1, "a", null', "pints", "pwords", "pobjects", "null", "vi, vd", "pints, pwords", "pboxed"]]
+    for m in ["Both", "Three"]:
+        out += [f"{g}{m}({a})" for a in ["", "1", "1, 2", "pints", "vi", "vb, vi", "vl", "null", "pnone"]]
+    out += [f"{g}BothObjects({a})" for a in ["", "1", '1, "a"', "pints", "pwords", "pobjects", "null", "vi", '"s"', "pboxed", "pwords, pwords"]]
+    out += [f"{g}Listed({a})" for a in ["", "1, 2", "pints"]]
+    # An extension method's receiver, an instance method's `this`.
+    out += [f"{r}.Extra({a})" for r in ['"abc"', "pwords[1]"] for a in ["", "1", "1, 2", "pints", "vi, vb", '"a"', "null"]]
+    out += [f"Gather.Extra({a})" for a in ['"abc"', '"abc", 1, 2', '"abc", pints']]
+    out += [f"basket.Add({a})" for a in ["", "1", "1, 2, 3", "pints", "vi, vb", "vl", "null", "basket"]]
+    # A call's answer as an argument, and a params call as an operand.
+    out += ["Gather.Sum(Gather.Sum(1, 2), Gather.Count())", "Gather.Sum(1, 2) + Gather.Sum(pints)", "Gather.Count(Gather.Count(pints), 2)",
+            "Gather.Sum(1, 2) > 2 ? Gather.Count() : Gather.Count(1)", "Gather.Kind(Gather.Sum(1), 2)", "Gather.Kind(Gather.Total(1), 2)"]
+    return list(dict.fromkeys(out))
+
+
+def corelib_params() -> list[str]:
+    """CoreLib's own `params` methods, in the `strings` set (under `always`): the array
+    overloads, and the `params ReadOnlySpan<T>` ones .NET 9 added beside them."""
+    return ['"a,b;c".Split(\',\', \';\').Length', '"a b".Split().Length', '"a,b".Split(\',\')[1]', '"a,b;c d".Split(\',\', \';\', \' \').Length',
+            '"xxabxx".Trim(\'x\')', '"xyabyx".Trim(\'x\', \'y\')', '"xyab".TrimStart(\'x\', \'y\')', '"abxy".TrimEnd(\'x\', \'y\')', '" ab ".Trim()',
+            'string.Join(",", 1, 2, 3)', 'string.Join(",", "a", "b")', 'string.Join(",", "a")', 'string.Join(",", vi)', 'string.Join(",")',
+            'string.Join("-", pwords)', 'string.Join("-", pints)', 'string.Join("-", pobjects)', 'string.Join(\'-\', "a", "b")', 'string.Join(\'-\', 1, 2)',
+            'string.Join(",", vi, vd, vc, vm)', 'string.Join(", ", "a", vi, null)', 'string.Join(",", pints, pints)', 'string.Join(",", pwords, 1)',
+            'string.Concat("a", "b", "c", "d", "e")', 'string.Concat(1, "a", 2.5, \'c\', 5)', 'string.Concat(pwords)', 'string.Concat(pobjects)', 'string.Concat("a", "b")', 'string.Concat(vi, vd)',
+            'string.Format("{0}", vi)', 'string.Format("{0}{1}{2}", 1, 2, 3)', 'string.Format("{0}{1}{2}{3}", 1, 2, 3, 4)', 'string.Format("{0}{1}{2}{3}{4}", vi, vd, vc, vt, "s")',
+            'string.Format("{0}{1}", pobjects)', 'string.Format("{0}{1}", pwords)', 'string.Format("{0}", pints)', 'string.Format("x")',
+            'System.IO.Path.Combine("a", "b")', 'System.IO.Path.Combine("a", "b", "c", "d", "e")', 'System.IO.Path.Combine(pwords)',
+            'string.IsNullOrEmpty(string.Concat())', 'System.HashCode.Combine(1, 2) == System.HashCode.Combine(1, 2)',
+            # The same calls on a string the program holds (`pwords` is { "a", "b", "c" }) and
+            # on one a call made: a span over its characters, not over a literal's.
+            'pwords[0].Split(\',\').Length', 'pwords[1].Split(\',\', \';\')[0]', 'string.Join("-", pwords).Split(\'-\').Length', 'string.Join("-", pwords).Split(\'-\')[2]',
+            'string.Join("-", pwords).Trim(\'a\', \'c\')', 'pwords[2].Trim(\'c\', \'x\')', 'pwords[2].TrimStart(\'x\', \'y\')', 'string.Join("-", pwords).TrimEnd(\'c\', \'-\')',
+            '"a,b,,c".Split(\',\')[2]', '"a,b,,c".Split(\',\')[3]', '",a,".Split(\',\').Length', '"a b\\tc".Split().Length', '"a,b;c d.e".Split(\',\', \';\', \' \', \'.\').Length',
+            'string.Join(",", pwords[0])', 'string.Join(",", vd)', 'string.Join(null, vi)']
+
+
+def stack_set() -> list[str]:
+    """`stackalloc` memory (IL `localloc`), over `corpus/Extensions/Stackalloc.cs`: what the
+    interpreter models exactly, and the reads and pointers it must refuse instead of guess.
+    Under `never`: the bodies are interpreted and nothing is called in the program."""
+    s = "Stack."
+    out = [f"{s}Sum({a})" for a in ["0", "1", "2", "4", "9", "vi", "vb"]]
+    out += [f"{s}Walk({a})" for a in ["0", "3", "255", "256", "vi"]] + [f"{s}Narrow({a})" for a in ["0", "127", "128", "200", "70000", "-1", "vi", "vmax"]]
+    out += [f"{s}Chars({a})" for a in ['""', '"ab"', '"abcdefghij"', "pwords[1]", '"\\u00e9\\u4e2d"']] + [f"{s}Longs({a})" for a in ["0", "vl", "long.MaxValue", "vi"]]
+    out += [f"{s}{m}()" for m in ["Bytes", "Doubles", "Flags", "Filled", "Written", "Spanned"]]
+    # Refused by name; the compiled program's answer for these is the stack's.
+    out += [f"{s}{m}()" for m in ["Unwritten", "HalfWritten", "Outside", "Before", "Address", "Aligned", "Dangling", "Ordered", "Pair"]]
+    out += [f"{s}Sum(2) + {s}Walk(1)", f"{s}Sum({s}Sum(2))"]
+    return out
+
+
+SETS = {"operators": operators, "rest": the_rest, "locals": locals_set, "calls": calls_set, "strings": strings_set, "params": params_set, "stack": stack_set}
 
 HEAD = """using System;
 using System.Globalization;
+using Extensions;
 static class P {
 static string Name(System.Type t) {
     var u = System.Nullable.GetUnderlyingType(t);
@@ -136,7 +247,7 @@ static void R<T>(int i, System.Func<T> f) {
     } catch (System.Exception e) { System.Console.WriteLine(i + "\\tTHROW\\t" + e.GetType().FullName); }
 }
 static void Main() {
-""" + LOCAL_DECLARATIONS
+""" + LOCAL_DECLARATIONS + PARAMS_DECLARATIONS
 
 CS_NAMES = {"System.Int32": "int", "System.UInt32": "uint", "System.Int64": "long", "System.UInt64": "ulong",
             "System.Single": "float", "System.Double": "double", "System.Decimal": "decimal", "System.Boolean": "bool",
@@ -149,8 +260,11 @@ def compile_and_run(exprs: list[str], work: Path) -> tuple[dict[int, str], dict[
     (work / "p").mkdir(exist_ok=True)
     (work / "p" / "p.csproj").write_text(
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>'
-        '<NoWarn>$(NoWarn);CS0162;CS0464;CS0458;CS0652;CS1718;CS8073;CS0675;CS1717;CS8520</NoWarn></PropertyGroup>'
-        '<ItemGroup><Compile Include="../Program.cs"/></ItemGroup></Project>')
+        '<NoWarn>$(NoWarn);CS0162;CS0464;CS0458;CS0652;CS1718;CS8073;CS0675;CS1717;CS8520</NoWarn>'
+        '<AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>'
+        # The `params` and `stack` sets' methods are the corpus's own files: both sides compile one text.
+        f'<ItemGroup><Compile Include="../Program.cs"/><Compile Include="{ROOT / "difftest/corpus/Extensions/Params.cs"}"/>'
+        f'<Compile Include="{ROOT / "difftest/corpus/Extensions/Stackalloc.cs"}"/></ItemGroup></Project>')
     errors: dict[int, str] = {}
     for _ in range(8):
         lines = ["" if i in errors else f"R({i}, () => {e});" for i, e in enumerate(exprs)]
@@ -187,7 +301,8 @@ def code_of(message: str) -> str:
     for needle, code in [("cannot be applied to operand of", "CS0023"), ("cannot be applied to operands", "CS0019"),
                          ("The call is ambiguous", "CS0121"), ("the call is ambiguous", "CS0121"), ("is ambiguous", "CS0034"), ("Cannot convert type", "CS0030"),
                          ("Type of conditional expression cannot be determined", "CS0173"), (": cannot convert from", "CS1503"),
-                         ("The call is ambiguous between", "CS0121"), ("No overload for method", "CS1501"), ("Division by constant zero", "CS0020")]:
+                         ("The call is ambiguous between", "CS0121"), ("No overload for method", "CS1501"), ("Division by constant zero", "CS0020"),
+                         ("cannot be inferred from the usage", "CS0411")]:
         if needle in m:
             return code
     return "other: " + m[:100]
@@ -219,8 +334,8 @@ def main() -> int:
     ap.add_argument("--set", choices=sorted(SETS), action="append")
     ap.add_argument("--show", type=int, default=4)
     args = ap.parse_args()
-    unexpected = 0
-    for name in args.set or ["operators", "rest", "locals", "calls", "strings"]:
+    unexpected = refusals = expressions = 0
+    for name in args.set or ["operators", "rest", "locals", "calls", "strings", "params", "stack"]:
         exprs = SETS[name]()
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -266,6 +381,10 @@ def main() -> int:
                 print(f"           {text}   C#: {want}   hexdbg: {got}")
             if key[0] == "DIFFERS":
                 unexpected += len(rows)
+            elif key[0] == "refused":
+                refusals += len(rows)
+        expressions += len(exprs)
+    print(f"TOTAL: {expressions} expressions, {refusals} refused by hexdbg where C# answers")
     print("RESULT:", "no wrong answer: agrees with the compiler wherever it answers (expected classes and refusals aside)" if not unexpected else f"{unexpected} unexpected disagreement(s)")
     return 1 if unexpected else 0
 

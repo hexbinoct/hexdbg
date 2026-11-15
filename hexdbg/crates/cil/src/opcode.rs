@@ -125,6 +125,9 @@ pub enum Instr {
     Tail,
     Readonly,
 
+    /// `localloc` (III.3.47): a block of the frame's own memory, `stackalloc` in C#.
+    LocAlloc,
+
     /// An opcode this interpreter does not implement. Carries what it read so the refusal
     /// can name it.
     Unsupported { byte: u16, name: &'static str },
@@ -227,6 +230,7 @@ impl Instr {
             Instr::Volatile => "volatile.",
             Instr::Tail => "tail.",
             Instr::Readonly => "readonly.",
+            Instr::LocAlloc => "localloc",
             Instr::Unsupported { name, .. } => name,
         }
     }
@@ -472,7 +476,7 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
                 0x00 => Instr::Unsupported { byte: 0xFE00, name: "arglist" },
                 0x06 => Instr::LdFtn(r.token()?),
                 0x07 => Instr::LdVirtFtn(r.token()?),
-                0x0F => Instr::Unsupported { byte: 0xFE0F, name: "localloc" },
+                0x0F => Instr::LocAlloc,
                 0x11 => Instr::Unsupported { byte: 0xFE11, name: "endfilter" },
                 0x17 => Instr::Unsupported { byte: 0xFE17, name: "cpblk" },
                 0x18 => Instr::Unsupported { byte: 0xFE18, name: "initblk" },

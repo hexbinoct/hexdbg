@@ -160,6 +160,14 @@
       "right": "\"<unavailable: its value is of type 'System.Reflection.BindingFlags', which is not rendered yet>\"",
       "verdict": "gap"
     },
+    "083ab71eb4ffd4d6": {
+      "left": "76",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "096fc162e3d57a80": {
       "left": "'System.RuntimeType'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -1048,6 +1056,14 @@
       "right": "'System.InvalidOperationException: boom from node 1\\n   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55\\n   at Graphs.Program.Main() in Program.cs:line 38'",
       "verdict": "gap"
     },
+    "33f0fe794f7504af": {
+      "left": "51 members; only here: <truncated>, ArgumentTypes, Attributes, Attributes (System.Reflection.MethodBase), BindingFlags, CallingConvention, CallingConvention (System.Reflection.MethodBase), ContainsGenericParameters, DeclaringType, GenericParameterCount (+41 more)",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children",
+      "right": "1 members; only here: TargetSite",
+      "verdict": "expected"
+    },
     "346a25ce76ed84d4": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -1872,6 +1888,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "55459ec0d736ccbb": {
+      "left": "'Initialized'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[12:InvocationFlags].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "5776e535e4aecb5b": {
       "left": "34",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. onRequest (hexdbg's default arm): the listing is implicit, so a row whose getter needs a call in the program, or a static whose type initializer may not have run, is offered by name as a lazy node (the specified behaviour of this mode, recorded as the offer classes since step 3): the row's value names the call or the initializer, its type is empty and no namedVariables are promised; netcoredbg func-evaluates every getter. Expected for this mode.",
@@ -1982,6 +2006,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[0:m_handle].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "5d3a63637d0271da": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[15:ReflectedTypeInternal].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_Cache' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "5d88b9e0818c4e3f": {
@@ -2391,6 +2423,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[18:Data].value",
       "right": "'Count = 0'",
       "verdict": "gap"
+    },
+    "708291ccd2e3ed5a": {
+      "left": "'{System.Reflection.MethodBaseInvoker}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[13:Invoker].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "70870b7fcf725206": {
       "left": "22",
@@ -3648,6 +3688,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b19c4a04df9ea4c9": {
+      "left": "'{System.RuntimeType}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[15:ReflectedTypeInternal].value",
+      "right": "\"<not evaluated: this needs a call to 'System.RuntimeType.get_Cache' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "b1cf6c9debd72720": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. hexdbg under funcEval onRequest (its default, this arm's mode) offers a read that needs code run in the program, and marks the offer as DAP says to (presentationHint.lazy: true; the client's variables request on it is the request, EVALUATOR.md section 8 question 3/10). netcoredbg runs the code implicitly and sends no hint. The offer itself is judged on this row's result; the hint is how the offer is marked, right for the mode. Expected.",
@@ -3671,6 +3719,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[41:ReturnType (System.Reflection.MethodInfo)].value",
       "right": "'<unavailable: the getter threw System.NotImplementedException>'",
       "verdict": "gap"
+    },
+    "b34af176b9cba507": {
+      "left": "'Initialized'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[12:InvocationFlags].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "b38300e885a5e598": {
       "left": "'IL'",
@@ -4208,6 +4264,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "ce567c16267fed45": {
+      "left": "76",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "ce83a1c6f783b2b1": {
       "left": "2",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4400,6 +4464,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "d6093ac8c76ecbbc": {
+      "left": "'{System.Reflection.MethodBaseInvoker}'",
+      "note": "graphs, hexdbg/net10.0 (funcEval onRequest), rows under TargetSite and _exceptionMethod (a RuntimeMethodInfo): PLATFORM win-x64, the Windows shape of the offers recorded on Linux and the Mac for the same six rows (entries 3ebdb51043251427, 607bc0062fa2ebd4, b7c89fb38e216da1 and their siblings). The listing is implicit, so a getter that needs code run in the program is offered by name as a lazy node -- the specified behaviour of this mode; netcoredbg func-evaluates every getter. Only the name differs: on Linux/Mac the first wall is a static not yet initialised at this stop ('System.LocalAppContextSwitches' for InvocationFlags and Invoker, 'nint' for ReflectedTypeInternal); on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) those are already initialised, the interpretation goes further and stops at a call that only the program can make: System.Runtime.CompilerServices.TypeHandle.GetCorElementType, a QCall with no IL body (RuntimeHelpers.CoreCLR.cs line 1234, identical in v10.0.1 and v10.0.13 -- so this is the process's state at the stop, not a difference between the two runtimes' code), and System.RuntimeType.get_Cache, which reads its GCHandle through GCHandle.InternalGet or creates the cache (RuntimeType.CoreCLR.cs line 2459). Read from the source and the capture, not traced on Windows. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[13:Invoker].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.TypeHandle.GetCorElementType' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "d632f7f90391fe7b": {
       "left": "'false'",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4439,6 +4511,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[35:IsCollectible].value",
       "right": "'true'",
       "verdict": "gap"
+    },
+    "d82e8f17a2bc1bea": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "d8bc52d0fcdd30d3": {
       "left": "'\"Graphs\"'",
@@ -4736,6 +4816,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "e57c0f6fd2e562de": {
+      "left": "51 members; only here: <truncated>, ArgumentTypes, Attributes, Attributes (System.Reflection.MethodBase), BindingFlags, CallingConvention, CallingConvention (System.Reflection.MethodBase), ContainsGenericParameters, DeclaringType, GenericParameterCount (+41 more)",
+      "note": "hexdbg/net10.0 (funcEval onRequest), 2026-11-13: the members of a row that is now an offer. TargetSite and _exceptionMethod (a RuntimeMethodInfo) are presented by RuntimeMethodInfo.ToString, which until now answered '{Void Boom(Int32)}' and since the pointer walls came down (EVALUATOR.md, 'three pointer walls') runs further into its formatting and stops at Lzcnt.get_IsSupported, a JIT placeholder, offered; an offered row lists nothing until it is expanded, where netcoredbg lists the object's members. The always arm still shows the text and the members.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children",
+      "right": "1 members; only here: _exceptionMethod",
+      "verdict": "expected"
+    },
     "e5f5e785949c7a0c": {
       "left": "2",
       "note": "graphs, the hexdbg pairings, rows under TargetSite and _exceptionMethod -- a RuntimeMethodInfo -- which the user's decision on writing calls (EVALUATOR.md section 8 question 10, built 2026-10-20) now lets hexdbg read: always makes TargetSite (it caches _exceptionMethod), onRequest offers it and the harness's expansion of Source makes it, after which the caught error's listing shows the filled field. Until then two unscoped rules ('MethodBase reflection internals') judged this whole subtree expected for every pairing; they are scoped to the oracle pairings now, and these rows are judged entry by entry. hexdbg does not answer these members of a RuntimeMethodInfo where netcoredbg func-evaluates them: under always, offers past the request's call budget, values of types not rendered yet (RuntimeMethodHandleInternal, the reflection enums returned by a getter), refusals of the interpreter -- 'execution ran past the end of the method body' (Attributes, ReturnTypeCustomAttributes: an interpreter bug, not looked into), a refusal whose sentence lost its start ('or on an object reference and a 32-bit integer', InvocationFlags and Invoker: a malformed message, not looked into), a base class's shadowed getter interpreted non-virtually that throws NotImplementedException (ReturnType/ReturnParameter (System.Reflection.MethodInfo)) -- and the layout that follows (no type, no namedVariables, an array's count as indexedVariables, an enum not expanded). Gap on hexdbg: a worklist, CoreLib reflection internals the corpus reaches only through TargetSite.",
@@ -4991,6 +5079,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[28:MethodHandle].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "f3e78b54334080f1": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "f3eb5bbab152760b": {
       "left": "'System.Reflection.BindingFlags'",

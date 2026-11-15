@@ -28,6 +28,8 @@ struct Rows {
     properties: HashMap<u32, PropertyProps>,
     member_refs: HashMap<u32, MemberRefProps>,
     type_refs: HashMap<u32, String>,
+    /// [`Metadata::is_params`], by method and parameter sequence.
+    params: HashMap<(u32, u32), bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -434,7 +436,20 @@ impl Metadata {
 
     /// Whether parameter `sequence` (1-based) of `md` is C#'s `params`: `[ParamArray]` on an
     /// array, or C# 13's `[ParamCollection]` on a span or collection.
+    ///
+    /// Remembered per method and sequence (2026-11-13): overload resolution asks it of every
+    /// candidate whose normal form does not apply, each time the name is called.
     pub fn is_params(&self, md: u32, sequence: u32) -> bool {
+        let Some(rows) = &self.rows else { return self.read_is_params(md, sequence) };
+        if let Some(hit) = rows.borrow().params.get(&(md, sequence)) {
+            return *hit;
+        }
+        let answer = self.read_is_params(md, sequence);
+        rows.borrow_mut().params.insert((md, sequence), answer);
+        answer
+    }
+
+    fn read_is_params(&self, md: u32, sequence: u32) -> bool {
         let Ok(params) = self.enum_params(md) else { return false };
         params.into_iter().any(|pd| {
             let mut method = 0u32;

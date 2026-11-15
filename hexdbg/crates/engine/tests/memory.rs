@@ -160,6 +160,11 @@ fn memory_references_read_and_write_a_values_bytes() {
     assert_eq!(bytes(&engine, at("boxed"), 8, 4), [42, 0, 0, 0]);
     // A pointer's is what it points at.
     assert_eq!(at("pointer"), at("count"));
+    // A function pointer is shown as the address it holds, under the type C# writes
+    // (it read `{nint}`, typed `nint`, with no address).
+    let entry = var(&vars, "entry");
+    assert_eq!(entry.type_name, "delegate*<int, int>");
+    assert!(entry.value.starts_with("0x") && entry.value.len() == 18 && entry.value != "0x0000000000000000", "{}", entry.value);
     // Null has none.
     assert_eq!(var(&vars, "nothing").memory_reference, None);
     // An evaluation answers the same addresses, and an element is where it is.

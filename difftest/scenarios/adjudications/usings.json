@@ -216,6 +216,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "1ea4119b60aad957": {
+      "left": "'{System.DateTime}'",
+      "note": "usings, hexdbg/net10.0 (funcEval onRequest), the DateTime local 'touched' (DateTime.MaxValue): PLATFORM win-x64, the Windows shape of the offer recorded on Linux and the Mac (entries e9d17b4168e85553, b680f4a17bd92b35). The row's value is its ToString() override, interpreted; under onRequest an implicit read never runs program code, so where the interpretation needs it the row is offered by name as a lazy node -- the specified behaviour of this mode. Only the name differs by platform: on Linux/Mac the first wall is CultureInfo's type initializer, not yet run at this stop; on the Windows box (2026-11-13, runtime 10.0.1, captures-win-x64) that is already initialised and the interpretation goes on into the culture's data, where System.Globalization.TextInfo.ToLowerAsciiInvariant(string) allocates its result with string.FastAllocateString (read in the v10.0.1 source, TextInfo.cs line 377) -- a new string in the program, which only a call made there can produce -- so the offer names that call. The cause was read from the 10.0.1 source and the capture, not traced on Windows (the Linux boxes run the invariant culture and never take this path). The always arm at the same stop answers '{31/12/9999 11:59:59 PM}', sharpdbg's text. netcoredbg calls no ToString. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Globalization.TextInfo.ToLowerAsciiInvariant' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "1f07bc6ca99e6e4e": {
       "left": "\"error: The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context\"",
       "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
@@ -1206,6 +1214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.E.result",
       "right": "'2.718281828459045'",
+      "verdict": "gap"
+    },
+    "f3bf543973a7be57": {
+      "left": "'{System.DateTime}'",
+      "note": "usings, hexdbg-always/net10.0 (funcEval always), the DateTime local 'touched' (DateTime.MaxValue) rendered by its ToString() override: PLATFORM win-x64, the Windows shape of the entries recorded on linux-x64 ('{12/31/9999 23:59:59}', invariant culture) and osx-arm64 ('{31/12/9999 11:59:59<U+202F>PM}'). On the Windows box (2026-11-13, runtime 10.0.1, the first run of this arm there, from captures-win-x64) the same call formats in the box's culture, '{31/12/9999 11:59:59 PM}' with an ordinary space before PM -- the text sharpdbg shows at the same stop (entry 99047b43cec84c66), in Visual Studio's braces. Same cause, culture-dependent value, so an entry, not a rule; netcoredbg calls no ToString and shows the type in braces. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'{31/12/9999 11:59:59 PM}'",
       "verdict": "gap"
     },
     "f5c1f52d06596acf": {

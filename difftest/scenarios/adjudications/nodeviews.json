@@ -2632,6 +2632,14 @@
       "right": "22",
       "verdict": "expected"
     },
+    "92a2f913627891da": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sortedDict[\"c\"].result",
+      "right": "\"<not evaluated: this needs a call to 'System.IComparable`1.CompareTo' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "92e979cb45e5b9ed": {
       "left": "'{System.Collections.Concurrent.ConcurrentStack<int>}'",
       "note": "sharpdbg honours the type's [DebuggerDisplay] -- 'Count = N' on the collections, ImmutableArray's '{DebuggerDisplay,nq}' ('Length = 3', 'Uninitialized') -- and netcoredbg honours no display. Gap on netcoredbg, the recorded display class.",
@@ -4985,5 +4993,12 @@
       "verdict": "gap"
     }
   },
-  "rules": []
+  "rules": [
+    {
+      "note": "PLATFORM win-x64 (the field is zero off Windows, so the row agrees there). _ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Here the exception is the NotSupportedException that ICollection.SyncRoot throws on a ConcurrentQueue, ConcurrentStack and ConcurrentBag, which netcoredbg shows as the row's value with its fields beneath. Both arms are netcoredbg, one process per runtime, reading the same field the same way; the value is volatile, not disagreed about. The rule nc-exceptionbreakpoint holds for this pairing, and scoped to this pairing only: that both sides read the field alike is true of one debugger against itself and is NOT claimed for netcoredbg against another debugger (netcoredbg shows the low 32 bits of the address, NEXT.md 2026-11-13). A rule because the value cannot be fingerprinted.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "pattern": "*_ipForWatsonBuckets].value",
+      "verdict": "expected"
+    }
+  ]
 }

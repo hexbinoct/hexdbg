@@ -339,10 +339,11 @@ fn a_primitive_argument_is_converted_to_its_parameter() {
 /// `System.String` as a computed number binds on `System.Int32`. Under `always`: `ToUpper` reads
 /// the current culture, whose type this small program has not initialised (under `never` that is
 /// the type-initializer refusal, as for any read of an uninitialised static).
-/// And a call that needs a `params` argument list's expanded form, which is not modelled, says
-/// so -- it was refused as CS1503/CS1501, i.e. as code C# rejects, though C# compiles it.
+/// (This also held the `params` refusal of 2026-11-02 -- "takes a 'params' argument list, and
+/// a call in its expanded form ... is not evaluated". The expanded form is built since
+/// 2026-11-13; `params_calls.rs` has what `Split(',')` and `string.Join(",", a, b)` say now.)
 #[test]
-fn a_computed_string_is_a_receiver_and_params_is_refused_as_what_it_is() {
+fn a_computed_string_is_a_receiver() {
     let stop = Stop::at_main("always");
     let string = |s: &str| Ok((format!("{s:?}"), "string".to_string()));
     let int = |n: &str| Ok((n.to_string(), "int".to_string()));
@@ -353,8 +354,4 @@ fn a_computed_string_is_a_receiver_and_params_is_refused_as_what_it_is() {
     assert_eq!(stop.eval("(\"ab\" + vi).Length", EvalContext::Repl), int("4"));
     // A member of a literal is the binder's too: Phase 1 refused `"abc".Length` on its shape.
     assert_eq!(stop.eval("\"abc\".Length", EvalContext::Repl), int("3"));
-    let Err(message) = stop.eval("\"a,b\".Split(',')", EvalContext::Repl) else { panic!("Split answered") };
-    assert!(message.contains("'System.String.Split' takes a 'params' argument list"), "{message}");
-    let Err(message) = stop.eval("string.Join(\",\", vi, vd)", EvalContext::Repl) else { panic!("Join answered") };
-    assert!(message.contains("'params'"), "{message}");
 }
