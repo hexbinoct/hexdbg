@@ -27,6 +27,24 @@ went.
 | `wip/` | Work built and parked for a decision of the user's, one dated folder each: a README saying what is decided and what is not, and the patches, not applied. `NEXT.md` names each where it matters. | tracked |
 | `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` ran on the M4 on 2026-08-31 and the arm64 ABI question is answered** — same checksum as Windows and Linux; see `NEXT.md` and `ROADMAP.md` §6.9. | tracked |
 
+## License
+
+Licensed under either of
+
+- the Apache License, Version 2.0 (`LICENSE-APACHE`, or
+  <http://www.apache.org/licenses/LICENSE-2.0>), or
+- the MIT License (`LICENSE-MIT`, or <http://opensource.org/licenses/MIT>)
+
+at your option. That covers everything in this repository that is ours. What is derived
+from elsewhere keeps its own licence and notice: the programs under
+`difftest/corpus/ported/` come from the netcoredbg test-suite (MIT, Samsung; see the
+`NOTICE.md` there). The oracles and the `dotnet/runtime` sources are fetched, never
+committed, and each is under its own licence.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for
+inclusion in this work by you, as defined in the Apache-2.0 license, shall be dual licensed
+as above, without any additional terms or conditions.
+
 ## Conventions
 
 - **One folder per project, one repo for all of them.** Until 2026-08-31 each folder was
