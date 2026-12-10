@@ -1,5 +1,14 @@
 # Outermost escalation -- two variants, built, measured, not merged (2026-11-02)
 
+**Variant B was taken on 2026-12-10** (the user's decision) and is in the engine:
+`DebuggeeMemory::escalate` holds an eligible frame and takes the outermost one, for every
+escalation. `outermost-escalation-all.patch` is applied -- **do not apply either patch
+again** -- and `outermost-escalation.patch` (variant A) is superseded. What the whole suite,
+`cargo test`, vscode-smoke and the benchmarks said with it in is in `hexdbg/EVALUATOR.md`
+(section 8, question 10, "Taken 2026-12-10: outermost escalation") and at the top of
+`NEXT.md`; this file is kept as the measurement the decision was made on, and everything
+below is as written on 2026-11-02, before the decision.
+
 NEXT.md's item 1, the open (ii-b) question, is **the user's call**, so this is parked, not
 landed. Today escalation makes the *innermost* eligible frame whole in the program, one replay
 round each. For `countdown.Last()` (`difftest/corpus/Extensions`) that makes each
