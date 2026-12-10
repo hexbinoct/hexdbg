@@ -259,10 +259,13 @@ fn a_struct_a_call_made_in_the_program_returns_is_answered() {
         refused_for(&stop, "ledger.Window().Length", mode, "'Extensions.Ledger.Window' returns 'System.ReadOnlySpan<int>', a ref struct, which cannot outlive the call: it may point into the frame the call ran on, and the runtime cannot box one to hand it back");
         refused_for(&stop, "ledger.Lanes()", mode, "'Extensions.Ledger.Lanes' returns 'System.Runtime.Intrinsics.Vector128<int>', a hardware vector, and how a func-eval copies one out of the vector registers is not measured");
         assert_eq!(eval("ledger.Reads"), int("10"), "under {mode}");
-        // `Enumerable.Last` made whole on a stale read (finding 5), returning a struct.
+        // `Enumerable.Last` made whole, returning a struct. Until 2026-12-10 it was made on a
+        // stale read, after a `GetEnumerator` and two `MoveNext`s of its own, and this read 4:
+        // two enumerations an evaluation. The outermost frame is made first now, so the
+        // program enumerates once for each, as it would for the call itself.
         assert_eq!(eval("tally.Last()"), Ok(("{[cy, 3]}".into(), "System.Collections.Generic.KeyValuePair<string, int>".into())), "under {mode}");
         assert_eq!(eval("tally.Last().Key"), string("cy"), "under {mode}");
-        assert_eq!(eval("tally.Enumerations"), int("4"), "two an evaluation, as `rounds`, under {mode}");
+        assert_eq!(eval("tally.Enumerations"), int("2"), "one an evaluation, as `rounds`, under {mode}");
     }
     // A watch under `onRequest` offers the call and makes nothing.
     let stop = Stop::at_main("onRequest");
