@@ -247,9 +247,10 @@ impl<'a> DebuggeeMemory<'a> {
         self.release_held();
     }
 
-    /// Prototype (parked, `wip/outermost-escalation-2026-11-02/`, variant "all"): whether
-    /// escalation takes the outermost eligible frame for this refusal rather than the
-    /// innermost -- here, always. Made innermost, a frame is made in one round and a frame
+    /// Whether escalation takes the outermost eligible frame for this refusal rather than
+    /// the innermost: always (built 2026-11-02 as `wip/outermost-escalation-2026-11-02/`'s
+    /// variant "all", taken by the user 2026-12-10; the other variant answered `true` only
+    /// for a refusal that is a store, which is what the parameter is for). Made innermost, a frame is made in one round and a frame
     /// enclosing it may be made whole in a later one, so the inner call's effects run twice
     /// or are left half-done: `_appHost.HttpPort` made `ReferenceCountedProviderManager.
     /// GetReference` (in place of `Monitor`'s lock) and then `AppHost.get_HttpPort` whole,
@@ -266,8 +267,8 @@ impl<'a> DebuggeeMemory<'a> {
         }
     }
 
-    /// Prototype: the frame held for a frame further out, taken at the last frame offered
-    /// because none further out could be made.
+    /// The frame held for a frame further out, taken at the last frame offered because
+    /// none further out could be made.
     fn take_held(&mut self) -> bool {
         let Some((named, call)) = self.held.take() else { return false };
         crate::session::trace(|| format!("FuncEval escalation (outermost): no frame further out can be made, so '{named}' is"));
@@ -1881,7 +1882,7 @@ impl Memory for DebuggeeMemory<'_> {
             // outer frame is offered after it.
             if crate::funceval::call_waiting() {
                 if outer_first && !outermost {
-                    // Prototype: named at the last frame offered, the outermost that can be.
+                    // Named at the last frame offered, the outermost that can be.
                     self.release_held();
                     self.held = Some((named, None));
                     return Ok(());
@@ -1915,8 +1916,8 @@ impl Memory for DebuggeeMemory<'_> {
         let (mark, reads_mark) = ((mark & 0xffff_ffff) as usize, (mark >> 32) as usize);
         call.escalation = Some(crate::funceval::Escalation { mark, shape, inst_names, reads_mark });
         if outer_first && !outermost {
-            // Prototype: an eligible frame, held while a frame further out may be made in its
-            // place; the outermost eligible one is taken.
+            // An eligible frame, held while a frame further out may be made in its place;
+            // the outermost eligible one is taken.
             crate::session::trace(|| format!("FuncEval escalation (outermost): '{name}' could be made in place of: {refusal}; a frame further out is asked first"));
             self.release_held();
             self.held = Some((named, Some(call)));

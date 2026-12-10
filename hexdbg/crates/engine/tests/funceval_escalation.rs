@@ -106,7 +106,7 @@ const LOCK_WALL: &str = "'System.Threading.Monitor.TryEnter_FastPath' has no IL 
 
 /// `always`: a lock the interpreter will not take alone is escalated to a call that
 /// encloses it and takes only program values, made whole in the program -- the outermost
-/// one under the outermost-escalation prototype (variant "all"): `Outer` answers 40 made
+/// one since 2026-12-10 (outermost escalation): `Outer` answers 40 made
 /// whole itself (the offer below shows which), and `ViaBuilt` passes over `Through`, whose
 /// argument is a `Box` only the interpreter made.
 #[test]
@@ -120,7 +120,7 @@ fn always_makes_the_nearest_enclosing_call_the_program_can_take() {
 }
 
 /// `onRequest`: the offer names the call escalation would make -- `Outer`, not `Locked`
-/// (outermost eligible, not nearest: the outermost-escalation prototype, variant "all");
+/// (outermost eligible, not nearest, since 2026-12-10);
 /// `ViaBuilt`, not `Through` (an ineligible frame passed over) -- and the expansion makes it.
 #[test]
 fn on_request_offers_the_escalated_call_by_name() {

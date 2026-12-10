@@ -28,9 +28,9 @@
 //!    inside the frame: `countdown`'s one ticker is what `Last(countdown)` made whole would
 //!    get again, already advanced -- measured, `countdown.Max()` then answered 1 and `Sum()`
 //!    1 where the program's answers are 3 and 6 -- so `countdown` stays refused as in 4.
-//! 6. **The outermost eligible frame for a writing frame** (prototype, parked in
-//!    `wip/outermost-escalation-2026-11-02/`, the user's call): when the frame escalation would
-//!    make writes to the program, the outermost frame that can be made is made instead --
+//! 6. **The outermost eligible frame** (built 2026-11-02, taken by the user 2026-12-10, for
+//!    every escalation and not only a writing one): where escalation would make a frame, the
+//!    outermost frame that can be made is made instead --
 //!    `Enumerable.Last(countdown)` as one real call, before any `MoveNext` is made, so no read
 //!    goes stale: `countdown.Last()` 1, `Max()` 3, `Sum()` 6, as a debugger that makes calls
 //!    answers, and `rounds.Last()` leaves one enumeration, not two.
