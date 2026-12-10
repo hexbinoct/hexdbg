@@ -248,6 +248,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "e0a681cf3e79a21a": {
+      "left": "6 members; bp1, bp3, bp5, bp_cond_fail_1, bp_cond_fail_2, bp_cond_fail_3",
+      "note": "sharpdbg stops at 11 breakpoints where netcoredbg stops at 6: the five extra are BREAK_ATTR1-5, each on the opening brace of a method that [DebuggerStepThrough], [DebuggerNonUserCode] or [DebuggerHidden] (on the method or on its class) takes out of user code, set at bp5 under just-my-code. netcoredbg answers them verified:false and does not stop (hexdbg the same); sharpdbg answers verified:true and stops at lines 62, 67, 72, 80, 88. Its source at c726bb2 marks a whole module just-my-code (ManagedDebugger_EventHandlers.cs, corModule.SetJMCStatus(true, 0, [])) and reads the three attributes only when a step completes, never when a breakpoint binds. The same debugger-attribute class the old pin's entry at this path recorded, unchanged. The other half of that entry is fixed: at 293d77f sharpdbg ran past bp_cond_fail_2 ('a != b', a name that does not exist) and bp_cond_fail_3 ('method_with_exc()', which throws) without a word; at c726bb2 it stops at all three failing conditions and says why on the breakpoint in vsdbg's sentence ('The condition for a breakpoint failed to execute. The condition was ...'), upstream 60b53f3 'stop on failed conditional bp eval'. Those three messages are not compared with netcoredbg's here, because the extra stops put them at different indexes. 2026-12-10, sharpdbg c726bb2. gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "11 members; only here: BREAK_ATTR1, BREAK_ATTR2, BREAK_ATTR3, BREAK_ATTR4, BREAK_ATTR5",
+      "verdict": "gap"
+    },
     "e960bc66e9236c61": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
