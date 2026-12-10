@@ -2195,7 +2195,9 @@ netcoredbg#239.
    `GetArrayDataReference` 1 -- 404 rows. Default arm: placeholders 288, no-IL 9, stores 50,
    `GetArrayDataReference` 9, catch rule 1, and 93 offers (step 2's).
 
-   *The rule, as built.* `cil` offers every interpreted frame a refusal passes through to the
+   *The rule, as built* (**the frame taken changed on 2026-12-10: the outermost eligible one,
+   not the nearest -- the entry "Taken 2026-12-10: outermost escalation" below; the offering
+   order described here is unchanged**). `cil` offers every interpreted frame a refusal passes through to the
    implementation (`Memory::escalate`), **innermost first**, with the frame's own instantiation
    and the arguments it was entered with (kept at entry, `Memory::enter_frame`); the first
    frame the engine takes is the nearest enclosing one it can make, and the refusal is left as
@@ -3854,6 +3856,63 @@ netcoredbg#239.
    `params_calls`, and the offers in `funceval_rendering`, `funceval_writes`,
    `funceval_copies`). `cargo test --release` 646 of 646. vscode-smoke not run: nothing
    under `crates/hexdbg` changed.
+
+   **Taken 2026-12-10 (linux-x64): outermost escalation** -- variant B of
+   `wip/outermost-escalation-2026-11-02`, the user's decision; the rule "as built" above
+   ("innermost first ... the nearest enclosing one it can make") is no longer the rule.
+   `Memory::escalate` is still offered each interpreted frame innermost first, but an eligible
+   frame is now **held**, not taken (`DebuggeeMemory.held`, its `Call` built as before, with
+   its mark), a further-out eligible frame replaces it, and the frame taken is the
+   **outermost eligible one** -- for every escalation, not only a writing one
+   (`prefers_outermost` answers true). Eligibility, the catch rule, the one-call-a-round rule,
+   the modes and `funcEvalCallBudget` are unchanged; so are the replay and the memo. *Why B and
+   not A (writing frames only):* an inner call made in one round and then enclosed by a frame
+   made whole in a later round is wrong for any wall, not only a store -- the leak below went
+   through a lock.
+
+   *What it changes for a user.* An aggregate over a sequence that advances as it is read
+   answers as one real call (`countdown.Last()` 1, `Max()` 3, `Sum()` 6, where each was refused
+   on a stale read), and the program is left as one real call leaves it: one enumeration per
+   aggregate (`rounds`: `Enumerations` 1, 2, 3 where it was 2, 4, 6), and a spent ticker throws
+   on the second evaluation, as in every debugger that makes calls. An `onRequest` offer names
+   the outermost eligible call -- the getter the row is for (`Exception.get_TargetSite`,
+   `Delegate.get_Method`, `RuntimeMethodInfo.get_ReturnType`) where it named the call nearest
+   the wall (`GetExceptionMethodFromStackTrace`, `FindMethodHandle`) -- and that is the call
+   the expansion makes. **The price is the principle**: "interpret as much as possible, make
+   the least call" is given up for a frame that meets a wall; a user method that does visible
+   work and takes a lock somewhere inside now runs whole in the program.
+
+   *Measured, with the patch in* (.NET 10.0.13). `cargo test --release --no-fail-fast` **647
+   passed, 0 failed, 1 ignored** (646 + the patch's
+   `a_writing_frame_makes_the_outermost_eligible_frame_whole`; the three tests the prototype
+   moved, and one more it did not: `a_struct_a_call_made_in_the_program_returns_is_answered`
+   asserted `tally.Enumerations` 4, "two an evaluation" -- it is 2, one an evaluation).
+   vscode-smoke **244 of 244** after one check was moved to the new offer
+   (`needs a call to 'FuncEval.Escalation.Outer'`, was `Locked`). The whole difftest suite: **328
+   rows re-opened in six scenarios**, no wrong answer among them, in two classes. 323 `onRequest`
+   offers renamed (`nc-exceptionbreakpoint` 159, `nc-nojmcexceptionbreakpoint` 118, `graphs`
+   34, `nc-evaluate` 10, `nc-variables` 1, `nodeviews` 1; `expected` -- a refusal changing its
+   sentence; the prototype's seven scenarios had shown 44 of these, the two exception-breakpoint
+   chains were not among them); and 5 `always` rows in `graphs` newly answered `{Void}` /
+   `{System.Void}` within the call budget (the recorded rendering class, `gap` on netcoredbg).
+   Live, 46 of 46 green. `bench_web.py`, 9 reps, `repl`, median ms, before -> after:
+   `_appHost.HttpPort` 9.3 -> **3.9**, `Request.Headers.First().Key` 15.5 -> **8.1**,
+   `Environment.MachineName` 8.4 -> 5.0, `_appHost.FriendlyName` 8.0 -> 6.5, the rest within
+   noise (`Headers.Count` 12.6 -> 12.3, `Headers.Any()` 13.9 -> 12.1). **The reference-count
+   leak is gone**: `_appHost._config._providerManager._refCountedProviders._refCount` reads 1
+   before and 1 after three `HttpPort` evaluations (it read 1 -> 4), each of which is now the
+   one call `AppHost.get_HttpPort`.
+
+   *Not covered, and seen.* A **leaf** call (a placeholder or a no-IL method, made at the leaf
+   without escalation) made in one round and enclosed by a frame escalated in a later round is
+   still made twice: `Environment.MachineName` is `Interop.Sys.SetErrNo` and then
+   `Environment.get_MachineName` whole (`HEXDBG_TRACE`), which is why it is 5.0 ms and not the
+   3.2 the prototype measured before the pointer walls made `SetErrNo` reachable. Harmless
+   there (it sets `errno` to 0); a leaf with an effect would leak as `GetReference` did.
+   The refused `Where(..).Count()` still costs the program an enumeration (the lambda keeps
+   every frame out to `Count` ineligible). And the listing case in the prototype's README
+   (sibling rows' calls dropped below a frame's mark) is untouched. Windows and the Mac have
+   not run with it.
 
    **Built 2026-10-24 (linux-x64), taken by the user 2026-10-31 and ported: a span over the
    program's array -- two more JIT placeholders answered by the interpreter** (`cil`

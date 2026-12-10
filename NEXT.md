@@ -2,8 +2,93 @@
 
 ## Cloud session, 2026-12-10 (linux-x64) -- start here
 
-Branch `claude/tender-fermi-3bhv0i`, off `main` at `3a67256`, pushed; not merged. The
-2026-11-13 sections below are the state this continues.
+Three things were done this day, all on the user's decisions: the pointer rules (option 1) and
+a fresh comparison, both merged to `main` (`53f12b6`); and then -- **read this block first** --
+the sharpdbg re-pin and outermost escalation, **on branch `claude/tender-fermi-3bhv0i`, pushed,
+not merged to `main`** (merging it makes the .NET 11 SDK a requirement on every machine that
+pulls, so it waits for the user's word). The 2026-11-13 sections below are the state this
+continues.
+
+**EVERY MACHINE, BEFORE ITS NEXT SUITE RUN: install a .NET 11 SDK beside the .NET 10 one, then
+`python tools/get_sharpdbg.py`.** sharpdbg upstream has targeted .NET 11 since 2026-11-06 and
+the pin is now `c726bb2` (2026-12-07). Without the SDK the fetch fails with NETSDK1045 and the
+box goes on diffing the *September* sharpdbg against judgements written for December's: about
+a thousand rows red, none of them real. The root `global.json` (new) keeps the corpus on a
+.NET 10 compiler; do not delete it. `CLAUDE.md` says the same. Here the SDK is 11.0.101,
+installed by `.claude/hooks/session-start.sh`.
+
+**The sharpdbg re-pin (`293d77f` -> `c726bb2`, 142 commits).** 989 rows re-opened in its
+pairing and 2 in its self-check, in 22 scenarios; all judged, as entries, in 65 causes (851
+`gap`, 198 `expected`; no rule added). `difftest/README.md`, "sharpdbg `c726bb2`: 142 commits,
+and what they moved" is the record; do not re-derive it.
+- Fixed upstream: `setVariable` (Roslyn-compiled, so refusals carry CS codes and user-defined
+  conversions work), hit counts, logpoints, `modules`, `breakpointLocations`, `gotoTargets`,
+  breakpoints bound by path (`nc-srcbreakpointresolve` walks its chain for the first time),
+  `DebuggerDisplay` (its own parser), `RootHidden` on objects, inner exceptions, an evaluation
+  timeout. Capabilities 8 -> 14. About twice as fast as the September build.
+- **Sixteen new sharpdbg defects, drafted in `difftest/upstream-drafts-2026-12-10.md`, not
+  filed** (the user files them). Shorter than the earlier drafts: no standalone repro was
+  written or run, each "Actual" is the scenario capture's, each cause was read from source.
+  The worst: (j) a `setVariable` through a user-defined conversion writes 254 for an `sbyte`
+  -2 and answers success; (m) a throwing `DebuggerTypeProxy` constructor fails the whole
+  `variables` request; (o) a breakpoint verified in a function nobody calls.
+- **Where sharpdbg is now ahead of hexdbg** (hexdbg backlog, the user's call which):
+  `varNullableDouble = testClass` (a `double?` from a type with `op_Implicit : int`; C#
+  accepts, hexdbg refuses -- a user-defined conversion followed by a lift is not tried);
+  compiler diagnostics in a refused set where hexdbg uses its own words; a tuple rendered
+  `(10, "ten")` where hexdbg shows `{(10, ten)}`; `exceptionInfo.description` carrying the
+  innermost exception's message.
+- **Judgement calls the user may want to reverse** (one note each): decompiled locations on
+  runtime frames and the `SerializationWatsonBuckets` type, both `gap` on sharpdbg; a static
+  named through a struct's reference in `setVariable` (sharpdbg refuses with CS0176),
+  `expected`; `RootHidden` on a scalar, `gap` on sharpdbg. The README lists them.
+- "A netcoredbg async step lost" (README, the 0.1.17 section) is not supported at this pin:
+  sharpdbg now runs to the breakpoint as netcoredbg and hexdbg do. The ten rows still at that
+  step were re-noted as stack shape and left `gap`.
+- **7,366 stale entries on this platform, not pruned** (5,352 before). Prune only from all
+  three archives, after the other two machines have run the new pin.
+- **Not tested:** `tools/ci_local.Dockerfile` and `.github/workflows/difftest.yml` were given
+  the .NET 11 SDK by edit; neither the image nor the workflow has run.
+- Three agents did the triage by scenario group; the stores' notes are theirs, read and
+  committed by the session, eleven `nc-variables` notes and fourteen others re-written by hand.
+
+**Outermost escalation: variant B is in** (`hexdbg/EVALUATOR.md`, "Taken 2026-12-10: outermost
+escalation"; `wip/outermost-escalation-2026-11-02/README.md` is the measurement it was chosen
+on -- **do not apply either patch again**). `cargo test --release --no-fail-fast` 647 passed,
+1 ignored. vscode-smoke 244 of 244. Suite: 328 rows re-opened in six scenarios (323 offers
+renamed, `expected`; 5 `always` rows newly answered, the rendering class), no wrong answer.
+`bench_web`: `HttpPort` 9.3 -> 3.9 ms, `Headers.First().Key` 15.5 -> 8.1, `MachineName` 8.4 ->
+5.0, `FriendlyName` 8.0 -> 6.5; **the reference-count leak is gone** (1 -> 1).
+- Left: a *leaf* call later enclosed by an escalated frame is still made twice
+  (`MachineName`: `SetErrNo`, then `get_MachineName`); the refused `Where(..).Count()` still
+  costs an enumeration; the listing case in the prototype's README.
+- **Windows and the Mac have not run with it.** Expect the same two classes of re-opened rows
+  (the offer's name; `{Void}` under `always`) at whatever paths those platforms list, and the
+  Windows `cargo test` failures already recorded.
+
+**Measured with both in (linux-x64, .NET 10.0.13):** whole suite live **46 of 46**; the dump
+re-diffs 46 of 46; `test_diffing` 227 controls pass. `hexdbg/COMPARISON.md`, "Again the same
+evening", has the efficiency and call tables: hexdbg ahead on every corpus row (by less: the
+new sharpdbg is faster), sharpdbg the fastest arm on five of the eight call rows, hexdbg the
+only arm that answers all eight.
+
+**Next, in order:**
+1. The other two machines: .NET 11 SDK, `get_sharpdbg.py`, `cargo build --release`, the suite,
+   `cargo test`, vscode-smoke. Triage what is per platform (decompiled lines on runtime frames
+   follow CoreLib's IL; the first no-JMC step is slow while sharpdbg decompiles into a cold
+   `SharpIdeSymbolCache` -- re-run that scenario alone before recording anything). On Windows
+   also the option-1 re-diff below. Then prune stale entries from all three archives.
+2. The user: file or drop the sixteen sharpdbg drafts and the earlier ones; which of the four
+   "sharpdbg is ahead" items to build (the `double?` conversion is the one that is a wrong
+   refusal).
+3. The user's open calls, unchanged: `Isa.IsSupported`, the "returned" rows, the
+   interface-typed receiver (2026-11-02 list, item 1 less outermost escalation), `params`
+   decisions A and B and the `Unsafe.Add` confirmation, the two Windows `cargo test` failures.
+4. The `Headers` rows on `bench_web` (12 ms against sharpdbg's 5) and the leaf-call case above
+   are where hexdbg's call path is now measurably behind; not started.
+
+*Earlier the same day, as written then (branch `claude/tender-fermi-3bhv0i`, off `main` at
+`3a67256`):*
 
 **The pointer rules are decided: option 1 (the user, 2026-12-10), and applied.** No rule judges
 a pointer-sized row whose two sides differ in width; such a row is an entry keyed on the two
@@ -51,10 +136,8 @@ every row; agreement tallied per pairing. Three things it found:
 - sharpdbg got no stop within 60 s on one async step of `bench_web.py --steps` (once in three
   runs; the tool has no handling for it and died).
 
-**Next, in order:** the Windows re-diff above; then the user's open calls, unchanged -- item 1
-of the 2026-11-02 list (outermost escalation, `Isa.IsSupported`, the "returned" rows, the
-interface-typed receiver), `params` decisions A and B and the `Unsafe.Add` confirmation
-(2026-11-13 cloud section), the two Windows `cargo test` failures; then the Mac.
+(The "next" list that stood here is replaced by the one at the top of this section; the two
+user calls it named that are now decided are the re-pin and outermost escalation.)
 
 ## Cloud session, 2026-11-13 (linux-x64) -- start here
 

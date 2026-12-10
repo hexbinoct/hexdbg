@@ -5454,6 +5454,108 @@ Sixteen runs of one build (`--dump` each; 8 green) found the others, all at `sto
 One cause, one note, 66 fingerprinted `flaky` entries; no rule. Six live re-runs after: green,
 one of them on a recorded shape.
 
+### sharpdbg `c726bb2`: 142 commits, and what they moved (2026-12-10, linux-x64)
+
+The pin moved from `293d77f` (2026-09-02) to `c726bb2` (upstream's 2026-12-07 commit) on the
+user's decision. **Upstream has targeted .NET 11 since 2026-11-06**, so the oracle now needs a
+.NET 11 SDK beside the .NET 10 one, and a `global.json` at the repository root keeps the
+corpus on a .NET 10 compiler (`CLAUDE.md`, "Fetched, not committed"). The whole suite re-ran:
+**989 rows re-opened in the sharpdbg pairing and 2 in its self-check, in 22 scenarios**;
+every one is judged, as entries, in 65 causes -- 851 `gap`, 198 `expected` (1,049 entries: the
+rows, and the stops this pairing had never reached). No rule was added. Live, 46 of 46 green.
+`upstream-drafts-2026-12-10.md` holds sixteen drafts, none filed.
+
+**What upstream fixed, as the suite saw it:**
+
+- **`setVariable` works** (upstream 0da871c, `supportsSetVariable: true`): the assignment is
+  compiled with Roslyn, so a refusal carries the compiler's diagnostic (CS0266, CS0029,
+  CS0031, CS0664, CS0200) where netcoredbg's message is `''`, and user-defined implicit
+  conversions are performed where netcoredbg refuses them (55 rows, `gap` on netcoredbg).
+  `nc-variables` alone moved 546 rows: the refusal-and-its-consequences note of 0.1.17 matches
+  almost nothing now. `setExpression` is still refused.
+- **Hit counts and logpoints** (8e64005, 8273b38), `breakpointLocations`, `gotoTargets`,
+  `modules`: 14 capabilities advertised, where the old pin had 8.
+- **Breakpoints are bound by path, not by file name** (1d3331d, 89dd7d8; sharpdbg#57):
+  `nc-srcbreakpointresolve` walks its chain for the first time, 30 stops to netcoredbg's 33.
+- **`DebuggerDisplay` has its own parser** (7acd929, f383f49; sharpdbg#51 and #53): nested
+  displays compose, `\{` is honoured, a failed fragment is shown in place, an inherited
+  attribute is found. `RootHidden` lifts an object's members (3b768db; #55). Indexers are no
+  longer listed as `Item` (cb54f12). `exceptionInfo` reports inner exceptions (d9009f9).
+- **The interpreter**: `string.Empty`, a boxed `T?`, a watch on an `nint`, a null receiver
+  reported as `NullReferenceException` rather than an internal CIL error (789bc4e, f383f49);
+  an evaluation that runs too long is aborted after five seconds (722b0a8).
+- **A failed breakpoint condition stops** (sharpdbg#54).
+
+**What is new on sharpdbg's side, `gap` on sharpdbg** (the drafts' letters):
+
+- (j) a `sbyte`/`short` through a user-defined conversion is zero-extended and **written to
+  the program as 254 for -2, with `success: true`**; (k) a struct's listing is stale after a
+  set on its member; (l) `RootHidden` on a scalar drops the value from the tree; (m) a throwing
+  `DebuggerTypeProxy` constructor now fails the whole `variables` request (d10a99b turned #56's
+  wrong children into no children); (n) `PriorityQueue` shows an exception's members as its
+  own.
+- (o)-(q) where on a line a breakpoint binds: the latest-starting sequence point (verified in
+  a function nobody calls; in a lambda's brace instead of the call), a blank line inside a
+  delegate moved up and out of it, a field initialiser bound in one constructor; (r) an
+  unreadable `hitCondition` never fires; (s) a breakpoint in an attributed method stops under
+  just-my-code.
+- (t) a `stepOut` from `async Main` stops in the compiler's `<Main>` at line 0 (ac901e5);
+  (u) a `stepIn` from a `using` block's brace steps over `Dispose()` (8236f13). The attribute
+  gap (#52) is unchanged and still puts both stepping chains out of phase from the same steps.
+- (v) a timed-out evaluation is `success: true`; (w) an `nint` watch is typed `long`; (x) a
+  null read through a trivial getter is typed by its backing field (45 rows: `Exception`'s
+  `SerializationWatsonBuckets` as `byte[]`); (y) decompiled runtime frames name a source no
+  standard client can open.
+
+**"A netcoredbg async step lost" (the 0.1.17 section above) is not supported at this pin.**
+The `stepOver` from `nc-asyncstepping`'s `test_async_void2` ends at the `test_async_void3`
+breakpoint on netcoredbg, on hexdbg and now on sharpdbg too (upstream ca1b88a changed its
+walk); only sharpdbg 0.1.17 stopped on line 73 first. Three arms agreeing does not settle
+whether line 73 was the right landing, so the ten stack-shape rows still at that step stay
+`gap` and are not blessed, under a note that says this.
+
+**Judgement calls a reader may want to reverse** (each is one note in one store): the
+decompiled location on runtime frames, `gap` on sharpdbg (y); the `SerializationWatsonBuckets`
+type, `gap` on sharpdbg (x); `RootHidden` on a scalar, `gap` on sharpdbg (l); a static named
+through a struct's reference in `setVariable`, refused by sharpdbg with CS0176, `expected`
+(both defensible; netcoredbg's own test drives it the other way); a jagged array's text,
+`expected`; the order of a lambda's lifted captures, `expected`.
+
+**Where this pin is ahead of hexdbg** (the drafts' last section): `double? = <a type with an
+implicit operator to int>` is performed (hexdbg and netcoredbg refuse it; C# accepts it), a
+refused set carries the compiler's diagnostic, a tuple is rendered element by element with
+quoted strings, and `exceptionInfo.description` names the innermost exception's message.
+
+**Stale entries.** `python -m difftest.stale captures-linux-x64` reports 7,366 entries nothing
+matches on this platform (5,352 before the day's changes); `nc-variables` holds 1,394 of them.
+**Not pruned**: one platform's view, and the other two machines have not run the new pin.
+Prune from all three archives once they have.
+
+**Notes re-written, not rows re-judged** (14 entries): the ten `nc-asyncstepping` rows above;
+`nc-nojmcasyncstepping`'s step-13 `reason` (the stop is (t) now, not a landing in the
+runtime); `nc-evaluate`'s `TestTimeOut()` `success` and `message`, which had sat under a
+generic-invocation note that never described them. Ninety `nc-nojmcasyncstepping` entries keep
+the 0.1.17 chain note: its class and verdict hold, and the `Object..ctor()` landing it names
+is Windows' (this platform lands on `Program.cs:54`, as the 2026-10-19 linux note says).
+
+**For the other machines.** Install a .NET 11 SDK, run `python tools/get_sharpdbg.py`, then
+the suite. Expect rows this box did not see wherever a value is per platform -- above all the
+decompiled lines on runtime frames, which follow CoreLib's IL -- and expect the first no-JMC
+step to be slow while sharpdbg decompiles CoreLib into a cold `SharpIdeSymbolCache` (the
+recorded load class: re-run that scenario alone before recording anything).
+
+### Outermost escalation in the suite (2026-12-10, linux-x64)
+
+hexdbg's escalation now makes the outermost eligible frame, not the nearest
+(`hexdbg/EVALUATOR.md`, "Taken 2026-12-10: outermost escalation"). In the harness that is
+**328 re-opened rows in six scenarios and no wrong answer**: 323 `onRequest` offers that name
+a different call -- the getter the row is for (`Exception.get_TargetSite`,
+`Delegate.get_Method`) where they named the call nearest the wall -- `expected`, one note; and
+5 `always` rows in `graphs` answered `{Void}` / `{System.Void}` where the call budget used to
+run out, the recorded rendering class, `gap` on netcoredbg. The two exception-breakpoint
+chains carry 277 of the 323: every stop lists an exception whose `TargetSite` and `StackTrace`
+rows are offers.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

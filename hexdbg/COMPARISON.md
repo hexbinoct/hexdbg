@@ -13,6 +13,86 @@ linux-x64 (a 4-core, 15 GB cloud container, .NET 10.0.12), the program run under
 
 ## Re-measured 2026-12-10 (read this first; the sections below are the record it updates)
 
+### Again the same evening: sharpdbg at `c726bb2`, hexdbg with outermost escalation (read this before the rest of the section)
+
+Two things changed after the measurements below were taken, both the user's decisions: the
+sharpdbg oracle was re-pinned to upstream's 2026-12-07 commit (`c726bb2`, 142 commits on, built
+with .NET SDK 11; the programs still run on .NET 10.0.13), and hexdbg's escalation makes the
+outermost eligible frame (`EVALUATOR.md`, "Taken 2026-12-10: outermost escalation"). netcoredbg
+is the same build. Same box, quiet; each tool run as before. **Where a figure here and one
+below disagree, this one is current.**
+
+**Corpus efficiency** (`bench_adapters.py`, the second of two runs; the first was the
+cold one after the box restarted):
+
+| | hexdbg | netcoredbg | sharpdbg `c726bb2` | sharpdbg `293d77f`, this morning |
+|---|---:|---:|---:|---:|
+| launch to first stop, ms | 34 | 107 | 313 | 584 |
+| `stackTrace`, ms | 0.14 | 0.35 | 0.29 | 1.12 |
+| `scopes` + Locals, ms | 0.57 | 0.91 | 2.47 | 14.9 |
+| step over, ms | 1.2 | 1.7 | 1.6 | 3.0 |
+| 10,000 conditional hits, s | 7.3 | 9.6 | 22.7 | 25.1 |
+| RSS at the first stop / after the hits, MB | 27 / 27 | 63 / 285 | 179 / 335 | 227 / 371 |
+| `numbers[2]`, ms | 0.18 | 0.40 | 1.16 | 2.05 |
+| `chain.Next.Name`, ms | 0.27 | 0.32 | 1.56 | 3.31 |
+| `text.Length`, ms | 0.23 | refused | 2.56 | 4.6 |
+| `numbers.Length * 2 + 1`, ms | 0.19 | refused | 1.13 | 2.82 |
+
+**sharpdbg is faster than its September build on every row: about twice on most, four times
+on `stackTrace`, six on listing locals, and barely on the 10,000 hits.** hexdbg is still ahead on every row, by less: a first stop in a ninth of
+sharpdbg's time (was a tenth), round trips 1.3 to 11 times faster (was 1.7 to 38). hexdbg's
+and netcoredbg's own figures moved only by run-to-run noise (this morning's 58 ms first stop
+against 34 now is the box, not the engine).
+
+**Capabilities advertised: hexdbg 29, netcoredbg 10, sharpdbg 14** (was 8). sharpdbg added
+`setVariable`, logpoints, `gotoTargets`, `breakpointLocations`, `modules` and
+single-thread execution requests. So "only hexdbg, of the three" in "Protocol surface" below
+now holds for: completions, delayed stack loading, disassembly, instruction breakpoints, loaded
+sources, read and write memory, restart and restart frame, `setExpression` (netcoredbg too),
+step-in targets, stepping granularity, value formatting, variable paging. In "Behaviour" below,
+sharpdbg's "Set next statement" is now advertised (not exercised by the suite), and its six
+`DebuggerDisplay` defects (sharpdbg#51) are fixed upstream.
+
+**An evaluate that makes a call** (`bench_web.py`, 9 round trips, `repl`; ms, median):
+
+| | hexdbg this morning | hexdbg now | netcoredbg | sharpdbg `c726bb2` |
+|---|---:|---:|---:|---:|
+| `_appHost.HttpPort` | 9.3 | **3.9** | 3.4 | 3.3 |
+| `_appHost.FriendlyName` | 8.0 | 6.5 | 3.4 | 3.1 |
+| `_appHost.ApplicationVersion.Major` | 3.4 | 2.9 | 5.2 | 3.5 |
+| `Request.Path.Value` | 2.5 | 2.4 | 8.3 | 4.4 |
+| `HttpContext.Request.Headers.Count` | 12.6 | 12.3 | 10.0 | throws `TypeLoadException` |
+| `Request.Headers.Any()` | 13.9 | 12.1 | 18.4 (answers an exception) | 4.8 |
+| `Request.Headers.First().Key` | 15.5 | **8.1** | refused | 5.6 |
+| `Environment.MachineName` | 8.4 | 5.0 | refused | 2.7 |
+
+Every value two arms answered is the same. Outermost escalation halves the two rows whose
+cost was an inner call made and then enclosed (`HttpPort`: one call, `AppHost.get_HttpPort`,
+where there were two), and **the reference count it used to leak in the program is no longer
+leaked** (`_refCount` 1 before and 1 after three evaluations; it read 1 -> 4).
+`Environment.MachineName` is still two calls (`Interop.Sys.SetErrNo` at the leaf, then
+`get_MachineName` whole): the case the change does not cover. **sharpdbg is the fastest arm on
+five of the eight rows** and wrong on one; hexdbg is fastest on two (`ApplicationVersion.Major`,
+`Request.Path.Value`, both interpreted with no call) and is the only arm that answers all
+eight. The `Headers` rows are where hexdbg is slowest: 12 ms against sharpdbg's 5.
+
+**The async step** (`bench_web.py --steps`, eight step-overs, median ms; two runs): hexdbg 9.0
+and 7.2, netcoredbg 10.1 and 8.3, sharpdbg 5.8 and 5.9. Noisier than this morning's run (each
+arm has one or two steps of 30 to 120 ms among the eight); sharpdbg completed both runs.
+
+**Agreement.** The whole suite is green with both changes, 46 of 46 live. The netcoredbg-vs-sharpdbg
+pairing gained 1,049 judged entries (851 `gap`, 198 `expected`, 65 causes; `difftest/README.md`,
+"sharpdbg `c726bb2`: 142 commits, and what they moved"), and the tally table below predates
+them: its sharpdbg row counts entries of both pins, most of the old pin's now matching nothing.
+What the re-pin shows about hexdbg: **four places where sharpdbg is now ahead** -- a `double?`
+set from a type with an implicit operator (C# accepts it; hexdbg refuses), compiler diagnostics
+in a refused set, a tuple's elements rendered as values, the innermost exception's message in
+`exceptionInfo` -- and sixteen new sharpdbg defects where hexdbg is right
+(`difftest/upstream-drafts-2026-12-10.md`), the worst of them a `setVariable` that writes 254
+for -2 and reports success.
+
+### This morning's measurements (sharpdbg `293d77f`, hexdbg before outermost escalation)
+
 hexdbg at `1148883` (the engine is `4777529`'s code), netcoredbg 3.2.0-1092, sharpdbg `293d77f`;
 linux-x64, a quiet 4-core cloud box, .NET 10.0.13. Each tool run as its section below says.
 
