@@ -28,6 +28,12 @@
 //!    inside the frame: `countdown`'s one ticker is what `Last(countdown)` made whole would
 //!    get again, already advanced -- measured, `countdown.Max()` then answered 1 and `Sum()`
 //!    1 where the program's answers are 3 and 6 -- so `countdown` stays refused as in 4.
+//! 6. **The outermost eligible frame for a writing frame** (prototype, parked in
+//!    `wip/outermost-escalation-2026-11-02/`, the user's call): when the frame escalation would
+//!    make writes to the program, the outermost frame that can be made is made instead --
+//!    `Enumerable.Last(countdown)` as one real call, before any `MoveNext` is made, so no read
+//!    goes stale: `countdown.Last()` 1, `Max()` 3, `Sum()` 6, as a debugger that makes calls
+//!    answers, and `rounds.Last()` leaves one enumeration, not two.
 //!
 //! Needs `dotnet` and dbgshim (NuGet `Microsoft.Diagnostics.DbgShim.<rid>`); fails rather
 //! than skips without them.
@@ -129,24 +135,36 @@ fn assert_stale(stop: &Stop, expression: &str, mode: &str) {
     assert_eq!(message, &format!("'{expression}' is not evaluated: {STALE}"), "{expression} under {mode}");
 }
 
-/// Findings 4 and 5, over `countdown`, whose one ticker the program holds. Each expression on
-/// a fresh debuggee: a call made in the program advances that ticker for good.
+/// Findings 4 and 6, over `countdown`, whose one ticker the program holds. Each expression on
+/// a fresh debuggee: a call made in the program advances that ticker for good. `MoveNext`
+/// writes, so the frame made is the outermost eligible one -- the aggregate itself, one call,
+/// which enumerates the ticker once from the start: the program's own answers (the source: a
+/// countdown from 3). Before finding 6, `Max()` and `Sum()` were refused as stale reads
+/// (finding 4) after two `MoveNext`s made in the program.
 #[test]
 fn a_replay_does_not_read_what_a_later_call_left_behind() {
     for mode in ["onRequest", "always"] {
-        // One `MoveNext`, and `Current` read after it: nothing made later, so it answers.
-        let stop = Stop::at_main(mode);
-        assert_eq!(stop.eval("countdown.First()", EvalContext::Repl), Ok(("3".into(), "int".into())), "First() under {mode}");
-        drop(stop);
-        // Four, with `Current` read between them: refused, naming the call -- never the 0 the
-        // ticker holds once the last `MoveNext` has run. And not made whole either (finding 5):
-        // the ticker was read out of the program (`Countdown._ticker`), so `Last(countdown)`
-        // would get it again, advanced. Its 1 would be right only by luck: `Max()` and `Sum()`
-        // made whole the same way answered 1 and 1 (measured), where the program's are 3 and 6.
-        for expression in ["countdown.Last()", "countdown.Max()", "countdown.Sum()"] {
+        for (expression, value) in [("countdown.First()", "3"), ("countdown.Max()", "3"), ("countdown.Sum()", "6")] {
             let stop = Stop::at_main(mode);
-            assert_stale(&stop, expression, mode);
+            assert_eq!(stop.eval(expression, EvalContext::Repl), Ok((value.into(), "int".into())), "{expression} under {mode}");
         }
+    }
+}
+
+/// Finding 6: `countdown.Last()` is one real `Enumerable.Last` and answers 1; the ticker is
+/// then spent, as after one call in the program, so a second evaluation throws what the
+/// program would ("Sequence contains no elements"). Fails with the change off: the first
+/// answer is the stale read's refusal.
+#[test]
+fn a_writing_frame_makes_the_outermost_eligible_frame_whole() {
+    for mode in ["onRequest", "always"] {
+        let stop = Stop::at_main(mode);
+        assert_eq!(stop.eval("countdown.Last()", EvalContext::Repl), Ok(("1".into(), "int".into())), "countdown.Last() under {mode}");
+        let again = stop.eval("countdown.Last()", EvalContext::Repl);
+        assert!(
+            matches!(&again, Ok((value, _)) if value == "'countdown.Last()' threw an exception of type 'System.InvalidOperationException'"),
+            "countdown.Last() again under {mode}: {again:?}"
+        );
     }
 }
 
@@ -161,14 +179,15 @@ fn on_a_stale_read_the_frame_that_took_the_collection_is_made_whole() {
         let int = |n: &str| Ok((n.to_string(), "int".to_string()));
         assert_eq!(eval("rounds.Enumerations"), int("0"), "under {mode}");
         assert_eq!(eval("rounds.Last()"), int("1"), "rounds.Last() under {mode}");
-        // Two enumerations: the `GetEnumerator` the interpretation made before the read went
-        // stale (its ticker is abandoned, two `MoveNext`s in), and the one inside the single
-        // `Enumerable.Last` made whole. Two `Last`s made would have left three.
-        assert_eq!(eval("rounds.Enumerations"), int("2"), "after rounds.Last() under {mode}");
+        // One enumeration, as one real call leaves: `GetEnumerator` writes, so (finding 6) the
+        // outermost eligible frame, `Enumerable.Last(rounds)`, is made in its place and nothing
+        // inside it first. (Before finding 6: two -- the `GetEnumerator` made before the read
+        // went stale, abandoned two `MoveNext`s in, and the one inside `Last` made whole.)
+        assert_eq!(eval("rounds.Enumerations"), int("1"), "after rounds.Last() under {mode}");
         // Every enumeration is fresh, so a second evaluation answers the same, as the program
         // would: what the made frame did is the program's own, not a second answer's input.
         assert_eq!(eval("rounds.Last()"), int("1"), "rounds.Last() again under {mode}");
-        assert_eq!(eval("rounds.Enumerations"), int("4"), "under {mode}");
+        assert_eq!(eval("rounds.Enumerations"), int("2"), "under {mode}");
         // Aggregates that read `Current` between `MoveNext`s, where a frame made against the
         // advanced ticker would answer what was left (`countdown`'s 1 and 1).
         assert_eq!(eval("rounds.Max()"), int("3"), "rounds.Max() under {mode}");
@@ -178,12 +197,13 @@ fn on_a_stale_read_the_frame_that_took_the_collection_is_made_whole() {
         // the stale read's sentence as before.
         assert_stale(&stop, "rounds.Where(x => x > 1).Count()", mode);
     }
-    // A watch under `onRequest` makes nothing: the writing `GetEnumerator` is offered, so no
-    // read goes stale and the program is untouched.
+    // A watch under `onRequest` makes nothing: the call that would be made is offered -- the
+    // outermost eligible frame, `Enumerable.Last`, named with the store found inside it (finding
+    // 6; it offered the writing `GetEnumerator` before) -- and the program is untouched.
     let stop = Stop::at_main("onRequest");
     assert_eq!(
         stop.eval("rounds.Last()", EvalContext::Watch),
-        Ok(("<not evaluated: this needs a call to 'Extensions.Rounds.GetEnumerator' (which writes to the program: a store to 'Extensions.Rounds._enumerations') run in the program; expand to run it>".into(), String::new()))
+        Ok(("<not evaluated: this needs a call to 'System.Linq.Enumerable.Last' (which writes to the program: a store to 'Extensions.Rounds._enumerations') run in the program; expand to run it>".into(), String::new()))
     );
     assert_eq!(stop.eval("rounds.Enumerations", EvalContext::Repl), Ok(("0".into(), "int".into())));
     drop(stop);

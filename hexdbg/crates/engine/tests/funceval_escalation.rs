@@ -104,10 +104,11 @@ impl Drop for Stop {
 
 const LOCK_WALL: &str = "'System.Threading.Monitor.TryEnter_FastPath' has no IL body to interpret, and running it would be a func-eval";
 
-/// `always`: a lock the interpreter will not take alone is escalated to the nearest call
-/// that encloses it and takes only program values, made whole in the program. `Outer`
-/// answers 40 with only `Locked` made (the offer below shows which), and `ViaBuilt` passes
-/// over `Through`, whose argument is a `Box` only the interpreter made.
+/// `always`: a lock the interpreter will not take alone is escalated to a call that
+/// encloses it and takes only program values, made whole in the program -- the outermost
+/// one under the outermost-escalation prototype (variant "all"): `Outer` answers 40 made
+/// whole itself (the offer below shows which), and `ViaBuilt` passes over `Through`, whose
+/// argument is a `Box` only the interpreter made.
 #[test]
 fn always_makes_the_nearest_enclosing_call_the_program_can_take() {
     let s = Stop::at("always");
@@ -118,14 +119,14 @@ fn always_makes_the_nearest_enclosing_call_the_program_can_take() {
     assert_eq!(s.answer("FuncEval.Escalation.Locked(holder) + local", EvalContext::Watch), "5");
 }
 
-/// `onRequest`: the offer names the call escalation would make -- `Locked`, not `Outer`
-/// (nearest, not outermost); `ViaBuilt`, not `Through` (an ineligible frame passed over)
-/// -- and the expansion makes it.
+/// `onRequest`: the offer names the call escalation would make -- `Outer`, not `Locked`
+/// (outermost eligible, not nearest: the outermost-escalation prototype, variant "all");
+/// `ViaBuilt`, not `Through` (an ineligible frame passed over) -- and the expansion makes it.
 #[test]
 fn on_request_offers_the_escalated_call_by_name() {
     let s = Stop::at("onRequest");
     let offered = s.offer("FuncEval.Escalation.Outer(holder)");
-    assert_eq!(offered.value, "<not evaluated: this needs a call to 'FuncEval.Escalation.Locked' run in the program; expand to run it>");
+    assert_eq!(offered.value, "<not evaluated: this needs a call to 'FuncEval.Escalation.Outer' run in the program; expand to run it>");
     assert_eq!(s.expand(offered.reference)[0].value, "40");
     let offered = s.offer("FuncEval.Escalation.ViaBuilt(holder)");
     assert_eq!(offered.value, "<not evaluated: this needs a call to 'FuncEval.Escalation.ViaBuilt' run in the program; expand to run it>");

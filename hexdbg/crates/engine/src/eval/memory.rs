@@ -161,6 +161,11 @@ pub struct DebuggeeMemory<'a> {
     /// boxed number ([`Self::boxed_number`]): the reference, which the `Memory` method hands
     /// the interpreter once the number itself has been through the replay check.
     boxed: Option<Value>,
+    /// Outermost escalation (built 2026-11-02, taken 2026-12-10): an eligible frame
+    /// passed over because a frame further out may be made instead -- its name as an offer
+    /// shows it, and the call recorded for it when this round may make one. Taken at the
+    /// last frame offered if no frame further out was eligible.
+    held: Option<(String, Option<crate::funceval::Call>)>,
 }
 
 /// A lambda from the expression being evaluated, kept until the interpreted body calls it.
@@ -207,6 +212,7 @@ impl<'a> DebuggeeMemory<'a> {
             from_call: std::collections::HashMap::new(),
             stale: None,
             boxed: None,
+            held: None,
         }
     }
 
@@ -238,6 +244,39 @@ impl<'a> DebuggeeMemory<'a> {
         self.settled = false;
         self.deferred = None;
         self.stale = None;
+        self.release_held();
+    }
+
+    /// Prototype (parked, `wip/outermost-escalation-2026-11-02/`, variant "all"): whether
+    /// escalation takes the outermost eligible frame for this refusal rather than the
+    /// innermost -- here, always. Made innermost, a frame is made in one round and a frame
+    /// enclosing it may be made whole in a later one, so the inner call's effects run twice
+    /// or are left half-done: `_appHost.HttpPort` made `ReferenceCountedProviderManager.
+    /// GetReference` (in place of `Monitor`'s lock) and then `AppHost.get_HttpPort` whole,
+    /// and the first `GetReference`'s count was never released (bench_web, 1 -> 4 after three
+    /// evaluations). A writing frame made innermost is the stale read (`countdown.Last()`).
+    /// Made outermost, the first escalation makes the frame nearest what was asked, once.
+    fn prefers_outermost(_wrote: Option<&str>) -> bool {
+        true
+    }
+
+    fn release_held(&mut self) {
+        if let Some((_, Some(call))) = self.held.take() {
+            call.release();
+        }
+    }
+
+    /// Prototype: the frame held for a frame further out, taken at the last frame offered
+    /// because none further out could be made.
+    fn take_held(&mut self) -> bool {
+        let Some((named, call)) = self.held.take() else { return false };
+        crate::session::trace(|| format!("FuncEval escalation (outermost): no frame further out can be made, so '{named}' is"));
+        crate::funceval::wanted(&named);
+        if let Some(call) = call {
+            crate::funceval::record(call);
+        }
+        self.settled = true;
+        true
     }
 
     /// [`Memory::read_field`] before its replay check.
@@ -1756,8 +1795,12 @@ impl Memory for DebuggeeMemory<'_> {
     #[allow(clippy::too_many_arguments)]
     fn escalate(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], mark: u64, refusal: &str, wrote: Option<&str>, outermost: bool) -> R<()> {
         if self.settled || !crate::funceval::replaying() {
+            if outermost {
+                self.release_held();
+            }
             return Ok(());
         }
+        let outer_first = Self::prefers_outermost(wrote);
         let name = self.method_name(method);
         // What an offer shows for this frame: the call, and the store it was seen to make.
         let named = match wrote {
@@ -1775,6 +1818,9 @@ impl Memory for DebuggeeMemory<'_> {
             Ok(planned) => planned,
             Err(why) => {
                 crate::session::trace(|| format!("FuncEval escalation passes over '{name}': {why}"));
+                if outermost && self.take_held() {
+                    return Ok(());
+                }
                 if outermost && crate::funceval::escalation_open() {
                     // Step 5: no frame could be made without a string or a box the request has
                     // to make first, so the innermost that can be made with one is.
@@ -1809,6 +1855,9 @@ impl Memory for DebuggeeMemory<'_> {
         // caller's next interpreted store into that builder as a write, where making
         // `StackTrace.ToString` whole answers (measured on `$exception.StackTrace`).
         if let Some(needs) = planned.iter().find_map(Planned::prerequisite) {
+            if outermost && self.take_held() {
+                return Ok(());
+            }
             if self.deferred.is_none() {
                 self.deferred = Some((named.clone(), needs));
             }
@@ -1831,6 +1880,13 @@ impl Memory for DebuggeeMemory<'_> {
             // call -- as it does a leaf call -- and is recorded in a round of its own. No
             // outer frame is offered after it.
             if crate::funceval::call_waiting() {
+                if outer_first && !outermost {
+                    // Prototype: named at the last frame offered, the outermost that can be.
+                    self.release_held();
+                    self.held = Some((named, None));
+                    return Ok(());
+                }
+                self.release_held();
                 self.settled = true;
                 crate::funceval::wanted(&named);
             }
@@ -1850,11 +1906,23 @@ impl Memory for DebuggeeMemory<'_> {
             }
             Err(e) => {
                 crate::session::trace(|| format!("FuncEval escalation could not record '{name}': {e}"));
+                if outermost {
+                    self.take_held();
+                }
                 return Ok(());
             }
         };
         let (mark, reads_mark) = ((mark & 0xffff_ffff) as usize, (mark >> 32) as usize);
         call.escalation = Some(crate::funceval::Escalation { mark, shape, inst_names, reads_mark });
+        if outer_first && !outermost {
+            // Prototype: an eligible frame, held while a frame further out may be made in its
+            // place; the outermost eligible one is taken.
+            crate::session::trace(|| format!("FuncEval escalation (outermost): '{name}' could be made in place of: {refusal}; a frame further out is asked first"));
+            self.release_held();
+            self.held = Some((named, Some(call)));
+            return Ok(());
+        }
+        self.release_held();
         crate::session::trace(|| format!("FuncEval escalation: '{name}' is to be made in place of: {refusal}{}", wrote.map(|w| format!(" (it writes to the program: {w})")).unwrap_or_default()));
         crate::funceval::wanted(&named);
         crate::funceval::record(call);
