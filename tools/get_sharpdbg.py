@@ -32,9 +32,10 @@ import sys
 
 REPO = "https://github.com/MattParkerDev/sharpdbg.git"
 # The oracle. Every recorded judgement on a sharpdbg pairing is against this commit
-# (0.1.17, "⬆️ Bump version", 2026-09-02). Bump it deliberately, with `--update`, and say so
-# in NEXT.md: entries whose values move re-open by themselves, which is the point.
-PIN = "293d77f008e3347e37c71a348e73003c3c094904"
+# ("⬆️ Bump version", 2026-12-07; re-pinned 2026-12-10 from 293d77f, 0.1.17 of 2026-09-02,
+# 142 commits earlier). Bump it deliberately, with `--update`, and say so in NEXT.md: entries
+# whose values move re-open by themselves, which is the point.
+PIN = "c726bb2345d2314dcea43ad48eb20a4826138faa"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(ROOT, "refs", "sharpdbg")
 VERSION_FILE = os.path.join(ROOT, "refs", "sharpdbg-version.txt")
@@ -66,7 +67,7 @@ def main():
     if not shutil.which("git"):
         sys.exit("git not found on PATH")
     if not shutil.which("dotnet"):
-        sys.exit("dotnet not found on PATH; sharpdbg needs the .NET 10 SDK")
+        sys.exit("dotnet not found on PATH; sharpdbg needs a .NET 11 SDK (beside the .NET 10 one)")
 
     if not os.path.isdir(os.path.join(DEST, ".git")):
         os.makedirs(os.path.dirname(DEST), exist_ok=True)
@@ -94,8 +95,12 @@ def main():
 
     # Build only the CLI. `dotnet build` at the root also builds the test projects, which
     # pull a second copy of the adapter and take noticeably longer for no benefit here.
-    run(["dotnet", "build", os.path.join(DEST, "src", "SharpDbg.Cli", "SharpDbg.Cli.csproj"),
-         "-c", "Debug", "-v", "q", "--nologo"])
+    # From inside the clone, so that sharpdbg's own global.json chooses the SDK. Upstream has
+    # targeted .NET 11 since 2026-11-06 and asks for SDK 11.0.100; this repo's global.json
+    # keeps everything else (the corpus above all) on a .NET 10 SDK, and a build started
+    # from the repo root would be given that one and fail with NETSDK1045.
+    run(["dotnet", "build", os.path.join("src", "SharpDbg.Cli", "SharpDbg.Cli.csproj"),
+         "-c", "Debug", "-v", "q", "--nologo"], cwd=DEST)
 
     exe = None
     for root, _, files in os.walk(os.path.join(DEST, "artifacts", "bin", "SharpDbg.Cli")):
