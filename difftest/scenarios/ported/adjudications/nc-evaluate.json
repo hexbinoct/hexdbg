@@ -9008,6 +9008,14 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
+    "7491ec0004c4c04e": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "74dead9b0c6781fd": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -10440,6 +10448,14 @@
       "right": "\"error: Operator '??' cannot be applied to operands of type 'int' and 'string'\"",
       "verdict": "gap"
     },
+    "86f4dd3371e92265": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "8723f23295118913": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'decimal'\"",
       "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
@@ -11206,6 +11222,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[2].evaluate.test_static_class1_t.static_property_i2.presentationHint",
       "right": "{\"lazy\": true}",
+      "verdict": "expected"
+    },
+    "8ffa23e56bf759fd": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "90467b2de79441b9": {
@@ -12568,6 +12592,14 @@
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
     },
+    "a0d149dd7ebf5149": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "a0db8b522e83c193": {
       "left": "'66'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -13215,6 +13247,14 @@
       "path": ".stops[0].evaluate.this.int_i.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "a9f3cb4ebc0bf73b": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "aa5190ac843a882d": {
       "left": "'102'",
@@ -14776,6 +14816,14 @@
       "right": "\"'VSCodeTestEvaluate.test_static_class1_t' does not contain a definition for 'not_declared'\"",
       "verdict": "expected"
     },
+    "beacbc748b13a515": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "beafa26ae967f556": {
       "left": "False",
       "note": "cl.cl, cl.st: a static field read through an instance expression. C# forbids it (CS0176) and netcoredbg refuses ('does not exist'); Visual Studio's evaluator allows it and hexdbg does too. Both defensible.",
@@ -15440,6 +15488,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "c88ef8243d3e27a2": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "c93766d25af8486e": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -15447,6 +15503,14 @@
       "path": ".stops[1].evaluate.true / 2.result",
       "right": "\"error: Operator '/' cannot be applied to operands of type 'bool' and 'int'\"",
       "verdict": "gap"
+    },
+    "c941dfe8d54c45a7": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "c94f100c6c04e459": {
       "left": "False",
@@ -15775,6 +15839,14 @@
       "path": ".stops[4].evaluate.test_nested.test_nested_1.test_nested_2.nested_i.presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "ce7b6cce524a7ffb": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "ce8bfed43db03a60": {
       "left": "'0'",
@@ -16711,6 +16783,14 @@
       "path": ".stops[13].evaluate.test_null??test_null??test_null.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "dcb0950dc9fdaac8": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (wip/outermost-escalation-2026-11-02 variant B, taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'). The offer names the outermost call the request can make in the program -- the getter the row is for (Exception.get_TargetSite, get_Source, get_StackTrace, get_SerializationStackTraceString, get_Message, RuntimeMethodInfo.get_<the property>, Delegate.get_Method, SortedSet.get_Count) or the ToString that renders the row (RuntimeType.ToString, DateTime.ToString) -- where until this change it named the call nearest the wall the interpretation stopped at (StackTrace..ctor, Exception.GetExceptionMethodFromStackTrace, RuntimeMethodHandle.GetMethodDef, Delegate.FindMethodHandle, Lzcnt.get_IsSupported, a type initializer). The row, the mode and the contract are what they were: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates every getter. Where the call stores into the program the offer says so and names the store (nodeviews' TreeSubSet: SortedSet.get_Count runs VersionCheck). The entry each of these replaces was expected for the same reason, and only the name moved; it is now the call the expansion makes, and it no longer names a CPU intrinsic, so the text is the same on x64 and arm64. In graphs the caught error's TargetSite and _exceptionMethod are listed again under this mode (the harness's expansion of an earlier row makes Exception.get_TargetSite whole, which fills the method's caches; since the pointer walls of 2026-11-13 the value had been an offer naming Lzcnt and the members were not listed), so 28 of these rows are the members' offers back at their paths. Expected for this mode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.get_Method' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "dcb5fe6da75b0087": {
       "left": "'null'",
