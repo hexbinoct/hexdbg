@@ -374,6 +374,20 @@ Two kinds, because one is not enough:
   the two netcoredbg arms. Entries were always keyed on the pair; rules being pair-blind
   was an asymmetry a broad rule could hide behind.
 
+**A rule never judges a pointer-sized row whose two sides differ in width** (2026-11-13).
+A code address differs in every process, which is why such rows are rules; but an address
+that moved is above 2^32 on both sides, and netcoredbg prints `nint`/`nuint` from their low
+32 bits, so its `0x5d2d543e` beside another arm's `0x7ffd5d2d543e` was blessed by "a code
+address differs between runs" -- 152 rows of the win-x64 archive. So `diff` marks a `value`
+or `result` whose node either arm types `IntPtr`/`UIntPtr`/`nint`/`nuint` when the two are
+non-zero decimal integers and exactly one fits in 32 bits; `triage` lets no rule match a
+marked row, and its fingerprint is taken on the two width classes instead of the digits.
+It is therefore recorded as an entry (`--accept-left "<pointer-sized*"` selects the class),
+which matches in every later process and goes stale the day the arm prints the whole value,
+when the row falls back to the address rule. An entry recorded on the values themselves
+is still honoured (a constant the corpus pins: `shapes`' `wideNint`). What magnitude cannot see: two arms that both
+truncate (netcoredbg on .NET 10 against .NET 9), and a field one arm reads as 0.
+
 Triage is per-class work — one cause, one note, one verdict — so `--accept` takes
 `--accept-only GLOB` to record just the divergences matching a pattern, `--verdict` to say
 which verdict, and `--as-rule` to write one rule instead of an entry per divergence.
@@ -1904,6 +1918,14 @@ delegate's `_methodPtr`, and `nc-variables`' `DateTime.Now` and `Guid.NewGuid()`
 (the clock, a fresh Guid, and on macOS ICU's U+202F before "AM"). None can repeat between
 two processes, so no fingerprint could ever match twice; they carry no `pair`, because
 every arm reads a different address on another machine. 444 of the 548, judged by rule.
+**That holds on this axis only** (added 2026-12-10). Here each arm is compared with itself
+on another machine, so both sides are read the same way, and of 395 pointer rows under these
+rules none sets a cut address beside a whole one (win-x64 against linux-x64, 2026-11-13).
+Between two arms on one machine it was false: netcoredbg prints `nint`/`nuint` from their
+low 32 bits, and the per-process rules there blessed 152 such rows on Windows and 39 on
+Linux as addresses that moved. Those rows are entries keyed on width class now, and the six
+rules that matched nothing else are deleted ("A rule never judges a pointer-sized row whose
+two sides differ in width", under Adjudications).
 
 **Windows-only Watson state** (26 entries, `expected`): at the unhandled stop
 `_watsonBuckets` is a `byte[5616]` on Windows and null on macOS, `SerializationWatsonBuckets`

@@ -54,6 +54,41 @@ IDENTITY = {"variables": "name", "children": "name", "scopes": "name", "stops": 
 
 MAX_NAMES = 10
 
+# A pointer-sized integer is the one kind of value whose *magnitude* is evidence when its
+# digits are not. A code address, a method handle, a delegate's entry point differ in every
+# process, so no fingerprint of the digits matches twice and such rows were judged by path
+# rules ("an address differs between runs"). A rule ignores values, and so it also blessed
+# an arm that shows the address cut to its low 32 bits: netcoredbg prints `nint` and `nuint`
+# through `int*`, and on win-x64 its 0x5d2d543e sat beside hexdbg's and sharpdbg's
+# 0x7ffd5d2d543e under an `expected` rule whose note said both arms read the field the same
+# way (found 2026-11-13). An address that moved is still an address: on a 64-bit target both
+# sides are above 2^32, or (the same truncating arm on two runtimes) both below. One side
+# below and the other above is never "it moved".
+#
+# So a value row of a node either arm types as pointer-sized, whose two values are non-zero
+# decimal integers in different width classes, is marked: `triage` lets no rule judge it,
+# and its fingerprint is taken on the two classes instead of the digits, so the row can be
+# recorded once as an entry -- which matches again in the next process, and stops matching
+# the day the arm shows the whole value (the row is then an address that moved, and the
+# rule's). Zero has no class: a field one arm finds unset is a different disagreement.
+POINTER_SIZED = {"IntPtr", "UIntPtr", "nint", "nuint"}
+NARROW = "<pointer-sized: non-zero, fits in 32 bits>"
+WIDE = "<pointer-sized: needs more than 32 bits>"
+
+
+def _is_pointer_sized(node: Any) -> bool:
+    return isinstance(node, dict) and node.get("type") in POINTER_SIZED
+
+
+def width_class(value: Any) -> str | None:
+    """NARROW or WIDE for a non-zero decimal integer string, None for anything else."""
+    if not isinstance(value, str) or not re.fullmatch(r"-?\d+", value):
+        return None
+    number = int(value)
+    if number == 0:
+        return None
+    return NARROW if -(1 << 31) <= number < (1 << 32) else WIDE
+
 
 def _all_named(items: list, key: str) -> bool:
     return all(isinstance(item, dict) and isinstance(item.get(key), str) and item[key]
@@ -120,9 +155,15 @@ def diff(left: Any, right: Any, path: str = "", identity: str | None = None) -> 
     """Every place two normalised captures disagree, as a flat list."""
     if isinstance(left, dict) and isinstance(right, dict):
         out = []
+        pointer = _is_pointer_sized(left) or _is_pointer_sized(right)
         for key in sorted(set(left) | set(right)):
-            out += diff(left.get(key, MISSING), right.get(key, MISSING), f"{path}.{key}",
-                        identity=IDENTITY.get(key))
+            found = diff(left.get(key, MISSING), right.get(key, MISSING), f"{path}.{key}",
+                         identity=IDENTITY.get(key))
+            if pointer and key in ("value", "result") and found:
+                widths = [width_class(left.get(key)), width_class(right.get(key))]
+                if None not in widths and widths[0] != widths[1]:
+                    found[0]["widths"] = widths
+            out += found
         return out
 
     if isinstance(left, list) and isinstance(right, list):
@@ -195,9 +236,14 @@ def fingerprint(divergence: dict, pair: str) -> str:
 
     Keyed on the pair, the path and both values: if the values change, the old judgement
     should not silently keep applying to a different disagreement.
+
+    A pointer-sized row whose sides are in different width classes (`widths`, set by
+    `diff`) is keyed on the classes instead: the digits are a process's addresses and
+    never repeat, the classes do, and they change when the truncating arm stops truncating.
     """
+    left, right = divergence.get("widths") or (divergence["left"], divergence["right"])
     raw = "|".join(
-        [pair, divergence["path"], divergence["kind"], divergence["left"], divergence["right"]]
+        [pair, divergence["path"], divergence["kind"], left, right]
     )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -317,11 +363,14 @@ class Adjudications:
         return before - len(self.entries)
 
     def record(self, key: str, divergence: dict, pair: str, verdict: str, note: str) -> None:
+        # What the key was taken on, so the file says what the entry will match: for a
+        # width-class row that is the two classes, not one process's digits.
+        left, right = divergence.get("widths") or (divergence["left"], divergence["right"])
         self.entries[key] = {
             "pair": pair,
             "path": divergence["path"],
-            "left": divergence["left"],
-            "right": divergence["right"],
+            "left": left,
+            "right": right,
             "verdict": verdict,
             "note": note,
         }
@@ -409,8 +458,16 @@ def triage(divergences: list[dict], pair: str, adjudications: Adjudications) -> 
     for divergence in divergences:
         key = fingerprint(divergence, pair)
         entry = dict(divergence, key=key)
-        verdict = (adjudications.verdict(key)
-                   or adjudications.rule_for(divergence["path"], pair))
+        # A rule ignores values, which is exactly how a truncated address was blessed as
+        # one that moved; a width-class row is judged by an entry or not at all.
+        verdict = adjudications.verdict(key)
+        if verdict is None and divergence.get("widths"):
+            # An entry recorded on the digits still holds while they do: a constant the
+            # corpus pins (shapes' wideNint), where the digits are the better key.
+            exact = {k: v for k, v in divergence.items() if k != "widths"}
+            verdict = adjudications.verdict(fingerprint(exact, pair))
+        elif verdict is None:
+            verdict = adjudications.rule_for(divergence["path"], pair)
         if verdict is None:
             untriaged.append(entry)
         else:

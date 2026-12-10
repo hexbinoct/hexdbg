@@ -807,6 +807,67 @@ def main() -> int:
                 len(diffing.triage([{"path": ".a.value", "kind": "value", "left": "1",
                                      "right": "2"}], "p", Store(rule))["untriaged"]) == 1)
 
+    # --- a truncated address is not an address that moved (2026-11-13). netcoredbg prints a
+    #     native-sized integer from its low 32 bits; the values are per-process addresses, so
+    #     the rows were judged by a path rule ("a code address differs between runs"), and a
+    #     rule cannot see that one side is 0x5d2d543e and the other 0x7ffd5d2d543e. The win-x64
+    #     archive held 152 such rows, every one blessed `expected`. Magnitude is the evidence
+    #     the digits cannot be: one side in 32 bits and the other not is never "it moved".
+    def thrown(ip, kind="nuint", name="_ipForWatsonBuckets"):
+        return {"stops": [{"scopes": [{"name": "Locals", "variables": [
+            {"name": "error", "value": "{System.Exception}", "type": "System.Exception",
+             "children": [{"name": name, "value": ip, "type": kind}]}]}]}]}
+
+    def values(left, right):
+        # The value rows only: netcoredbg spells the type UIntPtr and the others nuint,
+        # a row of its own with its own judgement.
+        return [f for f in diffing.diff(left, right) if f["path"].endswith(".value")]
+    address_rule = [{"pattern": "*.children[*:_ipForWatsonBuckets].value", "verdict": "expected",
+                     "note": "a code address differs between runs"}]
+    moved = values(thrown("140726166574142"), thrown("140726166705214"))
+    cut = values(thrown("1563251774", "UIntPtr"), thrown("140726166574142"))
+    cut_again = values(thrown("26432978", "UIntPtr"), thrown("140711535980862"))
+    ok &= check("an address that moved between two processes is still the rule's",
+                len(moved) == 1 and len(diffing.triage(moved, "p", Store(address_rule))["judged"]) == 1)
+    ok &= check("an address cut to 32 bits beside a whole one is not: no rule judges it",
+                len(cut) == 1 and len(diffing.triage(cut, "p", Store(address_rule))["untriaged"]) == 1)
+    signed = values(thrown("-2147483647", "IntPtr"), thrown("6442450945", "nint"))
+    ok &= check("nor one that came back negative (0x180000001 read as an int)",
+                len(diffing.triage(signed, "p", Store(address_rule))["untriaged"]) == 1)
+    both_cut = values(thrown("1563251774", "UIntPtr"), thrown("26432978", "UIntPtr"))
+    unset = values(thrown("0", "UIntPtr"), thrown("140726166574142"))
+    ok &= check("two cut addresses, and an unset field beside a set one, are left to the rule",
+                len(diffing.triage(both_cut + unset, "p", Store(address_rule))["judged"]) == 2)
+    counter = values(thrown("4294967000", "long"), thrown("4294968000", "long"))
+    ok &= check("a long is not pointer-sized: a counter either side of 2^32 is left to its rule",
+                len(diffing.triage(counter, "p", Store(address_rule))["judged"]) == 1)
+    ok &= check("its fingerprint is taken on the width classes, so the next process's digits match it",
+                diffing.fingerprint(cut[0], "p") == diffing.fingerprint(cut_again[0], "p"))
+    ok &= check("and on nothing else: the same path with both sides whole is another item",
+                diffing.fingerprint(cut[0], "p") != diffing.fingerprint(moved[0], "p")
+                and diffing.fingerprint(cut[0], "p") != diffing.fingerprint(both_cut[0], "p"))
+    widths = diffing.Adjudications(Path("does-not-exist.json"))
+    widths.rules = list(address_rule)
+    recorded = diffing.triage(cut, "p", widths)["untriaged"][0]
+    widths.record(recorded["key"], recorded, "p", "gap", "netcoredbg shows the low 32 bits")
+    ok &= check("recorded once as a gap, it is judged by its entry in every later process",
+                [j["verdict"] for j in diffing.triage(cut_again, "p", widths)["judged"]] == ["gap"])
+    ok &= check("the entry says what it matches, not one process's digits",
+                widths.entries[recorded["key"]]["left"] == diffing.NARROW
+                and widths.entries[recorded["key"]]["right"] == diffing.WIDE)
+    pinned = diffing.Adjudications(Path("does-not-exist.json"))
+    plain = {k: v for k, v in cut[0].items() if k != "widths"}
+    pinned.record(diffing.fingerprint(plain, "p"), plain, "p", "gap", "a constant the corpus pins")
+    ok &= check("an entry recorded on the values themselves still judges its row, and only its row",
+                [j["verdict"] for j in diffing.triage(cut, "p", pinned)["judged"]] == ["gap"]
+                and len(diffing.triage(cut_again, "p", pinned)["untriaged"]) == 1)
+    widths.matched_entries.clear()
+    widths.seen("p")
+    fixed = diffing.triage(moved, "p", widths)
+    ok &= check("and the day the arm shows the whole value the row is the rule's and the entry stale",
+                [j["verdict"] for j in fixed["judged"]] == ["expected"]
+                and [key for key, _ in widths.stale()["entries"]] == [recorded["key"]])
+
     # --- the bracket trap. Real paths are full of brackets, and fnmatch reads `[...]` as a
     #     character class, so a rule can match nothing while looking perfectly correct.
     #     A rule that matches nothing is indistinguishable from a rule that is not needed,

@@ -165,6 +165,11 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
         print(f"  UNTRIAGED {item['path']}")
         print(f"      {left_name}: {item['left']}")
         print(f"      {right_name}: {item['right']}")
+        if item.get("widths"):
+            # Not "an address that differs between runs": one side fits in 32 bits and the
+            # other does not. No rule judges it; an entry is keyed on the two classes.
+            print("      pointer-sized, and only one side fits in 32 bits: judged by width "
+                  "class, by an entry, never by a rule")
         if not args.accept:
             continue
         if args.accept_only and not any(diffing.path_matches(item["path"], glob)
@@ -173,9 +178,12 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
         # Two causes can share a path shape and differ only in what an arm answered --
         # `error: 0xADDR` against no message at all -- so a value glob can narrow a class
         # where a path glob cannot. Same matcher, applied to the rendered value.
-        if args.accept_left and not diffing.path_matches(str(item["left"]), args.accept_left):
+        # A width-class row is keyed on its two classes, not on a process's digits, so
+        # that is what a value glob selects it by: --accept-left "<pointer-sized*".
+        shown_left, shown_right = item.get("widths") or (str(item["left"]), str(item["right"]))
+        if args.accept_left and not diffing.path_matches(shown_left, args.accept_left):
             continue
-        if args.accept_right and not diffing.path_matches(str(item["right"]), args.accept_right):
+        if args.accept_right and not diffing.path_matches(shown_right, args.accept_right):
             continue
         # The same path and values can appear under two pairings for two different reasons
         # (a frame count that is a runtime difference on one axis and a pool-thread frame
