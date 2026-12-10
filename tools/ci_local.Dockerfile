@@ -36,8 +36,13 @@ RUN set -e; \
     rm /tmp/dbgshim.nupkg
 ENV HEXDBG_DBGSHIM=/opt/dbgshim/libdbgshim.so
 
+# The .NET 9 runtime runs the corpus's net9.0 arm. The .NET 11 SDK is for sharpdbg alone
+# (upstream targets .NET 11 since 2026-11-06; its own global.json asks for it), and the
+# repo's global.json keeps every other build on the image's .NET 10 SDK. Added 2026-12-10
+# with the re-pin; this image has not been rebuilt since.
 RUN curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
  && bash /tmp/dotnet-install.sh --channel 9.0 --runtime dotnet --install-dir /usr/share/dotnet \
+ && bash /tmp/dotnet-install.sh --channel 11.0 --install-dir /usr/share/dotnet \
  && rm /tmp/dotnet-install.sh
 
 # The suite launches debuggees and drives them over DAP; keep the SDK quiet and offline-ish

@@ -20,7 +20,7 @@ A fresh checkout needs these before `difftest` will run:
 
 ```
 python tools/get_netcoredbg.py     # first oracle; picks the build for the host
-python tools/get_sharpdbg.py       # second oracle; builds from source, needs a .NET 10 SDK
+python tools/get_sharpdbg.py       # second oracle; builds from source, needs a .NET 11 SDK
 git clone --depth 1 https://github.com/Samsung/netcoredbg.git refs/netcoredbg   # porter only
 python tools/fetch_idl.py          # ICorDebug headers, for the spike's vtable tooling
 python tools/get_runtime_src.py    # CoreLib and coreclr/debug source, to read; ~39 MB
@@ -37,6 +37,15 @@ it** — it also governs `fetch_idl.py` and therefore the committed `bindings.rs
 does.** When a CoreLib body turns out to be a placeholder the JIT rewrites — and several
 are — the right answer is to refuse and say so, not to reimplement what the JIT would have
 done.
+
+**sharpdbg needs a .NET 11 SDK installed beside the .NET 10 one** (upstream has targeted
+.NET 11 since 2026-11-06; re-pinned 2026-12-10). `global.json` at the root keeps every build
+of ours -- the corpus above all -- on a .NET 10 SDK, so installing 11 does not change the
+compiler the debuggees are built with; `get_sharpdbg.py` builds from inside its clone, where
+sharpdbg's own `global.json` asks for 11. **Do not delete the root `global.json`**: without
+it the newest SDK compiles the corpus and every capture moves. A box without the .NET 11
+SDK fails `get_sharpdbg.py` with NETSDK1045 and keeps running the *old* sharpdbg build
+against judgements recorded for the new one.
 
 `refs/` and `tools/netcoredbg/` are gitignored. The corpus multi-targets `net10.0;net9.0`,
 so the `net9.0` arm needs the .NET 9 **runtime** as well as the .NET 10 SDK — without it

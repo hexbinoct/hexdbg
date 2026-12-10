@@ -19,6 +19,7 @@ cd "$ROOT"
 
 DOTNET_SDK=10.0.402        # carries runtime 10.0.13
 DOTNET9_RUNTIME=9.0.21     # the corpus's net9.0 arm
+DOTNET11_SDK=11.0.101      # sharpdbg only: upstream targets .NET 11 since 2026-11-06
 BOX_RUNTIME=10.0.13
 DOTNET_DIR=/root/.dotnet
 
@@ -40,6 +41,16 @@ if [ ! -d "$DOTNET_DIR/sdk/$DOTNET_SDK" ] || [ ! -d "$DOTNET_DIR/shared/Microsof
   curl -sSL https://dot.net/v1/dotnet-install.sh -o "$installer"
   bash "$installer" --version "$DOTNET_SDK" --install-dir "$DOTNET_DIR" >&2
   bash "$installer" --runtime dotnet --version "$DOTNET9_RUNTIME" --install-dir "$DOTNET_DIR" >&2
+  rm -f "$installer"
+fi
+# The .NET 11 SDK, beside the .NET 10 one, for building and running sharpdbg and nothing
+# else: the repo's global.json keeps every other build on the .NET 10 SDK, and a net10.0
+# debuggee does not roll forward to the 11 runtime.
+if [ ! -d "$DOTNET_DIR/sdk/$DOTNET11_SDK" ]; then
+  step "installing .NET SDK $DOTNET11_SDK (for sharpdbg)"
+  installer=$(mktemp)
+  curl -sSL https://dot.net/v1/dotnet-install.sh -o "$installer"
+  bash "$installer" --version "$DOTNET11_SDK" --install-dir "$DOTNET_DIR" >&2
   rm -f "$installer"
 fi
 ln -sf "$DOTNET_DIR/dotnet" /usr/local/bin/dotnet

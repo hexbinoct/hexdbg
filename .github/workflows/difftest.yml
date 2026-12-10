@@ -78,12 +78,15 @@ jobs:
 
       # The SDK builds the corpus for both target frameworks; the .NET 9 *runtime* is what
       # actually runs the net9.0 arm, and without it that arm reports unavailable rather
-      # than failing — a thinner matrix that still looks green.
+      # than failing — a thinner matrix that still looks green. The .NET 11 SDK is for
+      # sharpdbg alone (it targets .NET 11 since 2026-11-06); global.json keeps the corpus
+      # on the .NET 10 SDK.
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
             9.0.x
             10.0.x
+            11.0.x
 
       - name: restore netcoredbg (first oracle)
         run: python tools/get_netcoredbg.py
