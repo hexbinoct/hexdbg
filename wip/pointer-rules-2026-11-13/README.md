@@ -1,5 +1,9 @@
 # The pointer rules that bless netcoredbg's truncation -- both ways out built and measured, neither applied (2026-11-13)
 
+**Option 1 was taken on 2026-12-10** (the user's decision; NEXT.md's section of that day has what was
+applied and measured). The rest of this file is the record as written, and the patches are kept
+as the record of what was offered; do not apply them again.
+
 NEXT.md, the Windows session of 2026-11-13, "a rule that blinds the harness", item 2 of its
 list: **the user's call**, so this is parked. What is here: the evidence, the count, and each
 option as patches with what it re-opens. Measured on linux-x64 (runtime 10.0.13, 9.0.21 for the

@@ -21963,7 +21963,7 @@
       "verdict": "expected"
     },
     {
-      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one.",
+      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one. Added 2026-12-10: both arms here are netcoredbg, and 'the same way' is its way -- the field's low 32 bits (PrintValue, valueprint.cpp; difftest/upstream-drafts-2026-11-13.md (f)). Two cut addresses are in one width class, so the harness cannot mark these rows and this rule still judges them; against the other debuggers the row is a gap entry keyed on width class, and the rules that judged it expected there are deleted.",
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "pattern": "*_ipForWatsonBuckets].value",
       "verdict": "expected"

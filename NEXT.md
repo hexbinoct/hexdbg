@@ -1,5 +1,48 @@
 # Resume here
 
+## Cloud session, 2026-12-10 (linux-x64) -- start here
+
+Branch `claude/tender-fermi-3bhv0i`, off `main` at `3a67256`, pushed; not merged. The
+2026-11-13 sections below are the state this continues.
+
+**The pointer rules are decided: option 1 (the user, 2026-12-10), and applied.** No rule judges
+a pointer-sized row whose two sides differ in width; such a row is an entry keyed on the two
+width classes (`difftest/README.md`, "A rule never judges a pointer-sized row ...").
+- `option1-harness.patch` applied as cut. `option1-entries.patch` did not apply to two stores
+  (`graphs`, `nc-nojmcexceptionbreakpoint` had gained entries since `4dc8ca7`); its entries were
+  merged in by key: 217 new, none changed, none already present.
+- **The six rules that matched only truncated rows are deleted**: `graphs`' two `m_handle`
+  rules (the hexdbg pairings) and, in each exception-breakpoint store, `_ipForWatsonBuckets`
+  against sharpdbg and against hexdbg. The netcoredbg-against-netcoredbg rule in those two
+  stores stays (both sides cut, one width class: the harness cannot see it) and its note now
+  says so.
+- **Measured here (runtime 10.0.13):** `test_diffing` 227 controls, all pass. Whole suite live
+  **45 of 46**: `nc-nojmcasyncstepping`, 4 rows, netcoredbg vs sharpdbg only -- sharpdbg's first
+  step got no stop within 30 s (a commit and push ran beside it; the recorded load class);
+  re-run alone, green; nothing recorded. The dump re-diffs **46 of 46**. 52 rows are judged
+  `gap` under the truncation note: 37 by width class (30 `_methodPtr`, 7 `m_handle`) and
+  `shapes`' 15 constant rows by their digits.
+- **37, not the 39 of 2026-11-13:** `graphs`' two `m_handle` entries under netcoredbg vs hexdbg
+  (onRequest) match nothing on Linux now -- `TargetSite` has been an offer in that mode since
+  the pointer walls, so its members are not listed. Stale here; whether Windows still lists
+  them needs the Windows box. Not pruned (one platform).
+- **Not measured: Windows.** `captures-win-x64` is not on a cloud box, so "70 untriaged -> 5"
+  is the 2026-11-13 figure (on `4dc8ca7`), and the four deleted Watson rules rest on that
+  day's `stale` run. **On the Windows box:** pull, re-diff the archive (`--from-dump
+  captures-win-x64`) and expect 5 rows, all `nc-nojmcasyncstepping`; anything else under
+  `_ipForWatsonBuckets` is a row a deleted rule used to take.
+- **The Mac and linux-arm64** will show their own re-opened rows if they list a pointer at a
+  path these two platforms do not: `--accept NOTE --accept-left "<pointer-sized*" --verdict gap`
+  per pairing records exactly that class.
+- Not run: `cargo test` and vscode-smoke (nothing under `hexdbg/` changed; the binary is
+  `4777529`'s code, so the 2026-11-13 `captures-linux-x64.zip` is still this engine's).
+  Not filed: `difftest/upstream-drafts-2026-11-13.md` (f).
+
+**Next, in order:** the Windows re-diff above; then the user's open calls, unchanged -- item 1
+of the 2026-11-02 list (outermost escalation, `Isa.IsSupported`, the "returned" rows, the
+interface-typed receiver), `params` decisions A and B and the `Unsafe.Add` confirmation
+(2026-11-13 cloud section), the two Windows `cargo test` failures; then the Mac.
+
 ## Cloud session, 2026-11-13 (linux-x64) -- start here
 
 Branch `claude/download-file-container-43hxko`, off `main` at `52801da`. The Windows section
