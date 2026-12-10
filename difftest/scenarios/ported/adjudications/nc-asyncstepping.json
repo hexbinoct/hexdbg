@@ -3528,6 +3528,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "verdict": "expected"
     },
+    "58d62b99a0f101d4": {
+      "left": "<absent>",
+      "note": "Step 44, the chain's last: a stepOut from async Main stopped on its last statement (line 74, the breakpoint test_async_void3, reached on a pool thread after 'await Task.Delay(5000)'). No user code is left to return to: netcoredbg lets the program run to its end and the step ends '<exited>', which is what Samsung's test asserts (WasExit) and what hexdbg does. sharpdbg c726bb2 reports a stop, reason 'step', with one frame, 'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.<Main>(string[] args)', line 0, column 0, no source: the entry point the compiler synthesises to block on Main's task. Its async step out waits in Task.NotifyDebuggerOfWaitCompletion, then steps out to the first frame of a user module with symbols (TryCreateStepOutToAwaitingUserFrame, a per-module test, and <Main> is in the user module) and reports the stop without asking whether the frame has a source line (HandleStepComplete: StepOutToAwaitingUserFrame -> ReportStopAtActiveFrame); every other step completion in that method steps on when there is none. Upstream ac901e5 'align where async step outs land' (2026-11-14) made that arrival a stop; before it the arrival was followed by a step over. A stop the client cannot show, under just-my-code, in code the user did not write: gap on sharpdbg. At the old pin 293d77f this step was a different one (sharpdbg stood on line 73 and its stepOut hit the breakpoint on 74), the consequence of step 43, where the two arms now agree since upstream ca1b88a 'async void after await step out'. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[44].frames",
+      "right": "[{\"column\": 0, \"line\": 0, \"name\": \"VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.<Main>(string[] args)\"}]",
+      "verdict": "gap"
+    },
     "59190b4d8b311fe3": {
       "left": "19 items",
       "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 45 steps of this chain lands on the same marker with the same reason on both arms.",
@@ -8191,6 +8199,14 @@
       "path": ".stops[0].steps[5].frames[11:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
+    },
+    "c13f8b0612b119de": {
+      "left": "'<exited>'",
+      "note": "Step 44, the chain's last: a stepOut from async Main stopped on its last statement (line 74, the breakpoint test_async_void3, reached on a pool thread after 'await Task.Delay(5000)'). No user code is left to return to: netcoredbg lets the program run to its end and the step ends '<exited>', which is what Samsung's test asserts (WasExit) and what hexdbg does. sharpdbg c726bb2 reports a stop, reason 'step', with one frame, 'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.<Main>(string[] args)', line 0, column 0, no source: the entry point the compiler synthesises to block on Main's task. Its async step out waits in Task.NotifyDebuggerOfWaitCompletion, then steps out to the first frame of a user module with symbols (TryCreateStepOutToAwaitingUserFrame, a per-module test, and <Main> is in the user module) and reports the stop without asking whether the frame has a source line (HandleStepComplete: StepOutToAwaitingUserFrame -> ReportStopAtActiveFrame); every other step completion in that method steps on when there is none. Upstream ac901e5 'align where async step outs land' (2026-11-14) made that arrival a stop; before it the arrival was followed by a step over. A stop the client cannot show, under just-my-code, in code the user did not write: gap on sharpdbg. At the old pin 293d77f this step was a different one (sharpdbg stood on line 73 and its stepOut hit the breakpoint on 74), the consequence of step 43, where the two arms now agree since upstream ca1b88a 'async void after await step out'. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[44].reason",
+      "right": "'step'",
+      "verdict": "gap"
     },
     "c16215eb949cb3ee": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
