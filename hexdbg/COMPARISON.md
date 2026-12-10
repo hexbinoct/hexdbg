@@ -1,4 +1,4 @@
-# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured and Jellyfin measured 2026-11-01; calls made in the program and the async step on an ASP.NET stand-in, 2026-11-02)
+# hexdbg, netcoredbg and sharpdbg, compared (2026-10-25; efficiency re-measured and Jellyfin measured 2026-11-01; calls made in the program and the async step on an ASP.NET stand-in, 2026-11-02; everything on linux-x64 re-measured 2026-12-10)
 
 Measured, not recalled. Efficiency and the advertised protocol surface come from
 `difftest/tools/bench_adapters.py` (rerun it; the first launch on a cold machine is slower for
@@ -10,6 +10,71 @@ from ROADMAP §1 and §3, read from their sources on 2026-08-30, and says so.
 3.2.0-1092 (Samsung's release, `tools/get_netcoredbg.py`); sharpdbg at `293d77f` (2026-09-02,
 `tools/get_sharpdbg.py` -- sharpdbg moves daily, so upstream is likely ahead of this pin). On
 linux-x64 (a 4-core, 15 GB cloud container, .NET 10.0.12), the program run under .NET 10.
+
+## Re-measured 2026-12-10 (read this first; the sections below are the record it updates)
+
+hexdbg at `1148883` (the engine is `4777529`'s code), netcoredbg 3.2.0-1092, sharpdbg `293d77f`;
+linux-x64, a quiet 4-core cloud box, .NET 10.0.13. Each tool run as its section below says.
+
+**The oracles' pins.** netcoredbg 3.2.0-1092 is still Samsung's newest release. **sharpdbg
+upstream is 142 commits past the pin** (`c726bb2`, 2026-12-07) and has added, among other things,
+`modules` and `breakpointLocations` requests: every sharpdbg figure here is the September build's,
+and its "8 capabilities" is no longer upstream's count. Not re-pinned (a re-pin re-opens its
+entries; `tools/get_sharpdbg.py`).
+
+**Corpus efficiency** (`bench_adapters.py`, the second of two runs), hexdbg / netcoredbg /
+sharpdbg: first stop 58 / 109 / 584 ms; `stackTrace` 0.26 / 0.37 / 1.12; `scopes` + Locals 0.63 /
+0.91 / 14.9; step over 1.4 / 2.3 / 3.0; 10,000 conditional hits 8.8 / 12.7 / 25.1 s; RSS 27 / 63 /
+227 MB, and 27 / 285 / 371 after the hits; `numbers[2]` 0.20 / 0.39 / 2.05; `chain.Next.Name` 0.29
+/ 0.40 / 3.31; `text.Length` 0.29 / refused / 4.6; `numbers.Length * 2 + 1` 0.23 / refused / 2.82.
+No row moved against hexdbg. Capabilities 29 / 10 / 8, unchanged.
+
+**An evaluate that makes a call** (`bench_web.py`, 9 round trips, `repl`; ms, median):
+
+| | hexdbg 2026-11-02 | hexdbg now | netcoredbg | sharpdbg |
+|---|---:|---:|---:|---:|
+| `_appHost.HttpPort` | 9.2 | 9.3 | 3.9 | 4.4 |
+| `_appHost.FriendlyName` | 4.3 | **8.0** | 3.4 | 4.2 |
+| `_appHost.ApplicationVersion.Major` | 3.1 | 3.4 | 5.1 | 5.4 |
+| `Request.Path.Value` | 5.3 | **2.5** | 7.9 | 6.2 |
+| `HttpContext.Request.Headers.Count` | 13.0 | 12.6 | 10.9 | throws `TypeLoadException` |
+| `Request.Headers.Any()` | 16.2 | 13.9 | 23.6 (answers an exception) | 6.4 |
+| `Request.Headers.First().Key` | 18.8 | 15.5 | refused | 9.4 |
+| `Environment.MachineName` | 5.4 | **8.4** | refused | 3.3 |
+
+Every value two arms answered is the same. **Two rows are slower than on 2026-11-02, and the
+cause is the pointer walls** (2026-11-13): `Environment.MachineName` used to stop at
+`Interop.Sys.GetHostName`'s `stackalloc` and make that one call; `localloc` is interpreted now,
+so the evaluation goes on to `Interop.Sys.SetErrNo`, makes it, meets the P/Invoke with a pointer
+it cannot hand over and then makes `GetHostName` whole after all -- two calls and three rounds
+where there was one and two (`HEXDBG_TRACE`). `FriendlyName` reaches the same code. The price
+EVALUATOR.md's "three pointer walls" entry records for offers, seen here as time; the parked
+outermost-escalation patch (`wip/outermost-escalation-2026-11-02`) is the kind of change that
+removes it. `Request.Path.Value` is faster for the same reason turned round: it is interpreted
+all the way and makes no call.
+
+**The async step** (`bench_web.py --steps`, eight step-overs, median ms; two runs): hexdbg 8.5
+and 13.0, netcoredbg 5.0, sharpdbg 6.4 and 8.3. Still the row hexdbg is behind on, for the
+"returned" rows' reason below. In the first run sharpdbg got no stop within 60 s on one step and
+the tool died; alone, and again beside hexdbg, it ran clean.
+
+**Agreement** (the whole suite of 2026-12-10, 46 scenarios, every row judged; the side a `gap`
+is recorded against is read from the notes' wording, so the split is approximate):
+
+| pairing | scenarios | `expected` | `gap` | recorded against |
+|---|---:|---:|---:|---|
+| netcoredbg vs hexdbg (`onRequest`) | 46 | 3,176 | 1,439 | netcoredbg ~1,225, hexdbg ~111, both 24, not named 79 |
+| netcoredbg vs hexdbg (`always`) | 19 | 989 | 1,451 | netcoredbg ~1,173, hexdbg ~163, both 40, not named 75 |
+| netcoredbg vs sharpdbg | 46 | 1,134 | 4,547 | sharpdbg ~1,007, netcoredbg ~454, not named ~3,000 (paging hints, rendering, wording) |
+
+hexdbg is not diffed against sharpdbg directly: netcoredbg is every pairing's base. **What is
+recorded against hexdbg**, by count: `graphs`' reflection internals (a `RuntimeMethodInfo`'s
+members and counts, 57 rows, 100 more under `always`), an error that carries no CS code where
+netcoredbg's does (36), a refusal less specific than netcoredbg's (10), `StackTrace` left as an
+offer under `always` (4), an indexer row, two extension-method bindings and one lambda refusal.
+**Against netcoredbg**, the large classes are the ones in "Behaviour" below (no display
+attributes, raw collections, no lambdas, expressions it cannot parse, `error: 0xADDR`), and since
+2026-12-10 its 32-bit `nint`/`nuint`.
 
 ## Efficiency
 

@@ -38,6 +38,19 @@ width classes (`difftest/README.md`, "A rule never judges a pointer-sized row ..
   `4777529`'s code, so the 2026-11-13 `captures-linux-x64.zip` is still this engine's).
   Not filed: `difftest/upstream-drafts-2026-11-13.md` (f).
 
+**Merged to `main` the same day** (fast-forward, the user's request). **Then a fresh comparison**
+(`hexdbg/COMPARISON.md`, "Re-measured 2026-12-10"): corpus efficiency unchanged, hexdbg ahead on
+every row; agreement tallied per pairing. Three things it found:
+- **Two call rows are slower than on 2026-11-02, by the pointer walls:** `Environment.MachineName`
+  5.4 -> 8.4 ms and `_appHost.FriendlyName` 4.3 -> 8.0 on `bench_web` -- `localloc` is interpreted
+  now, so the evaluation makes `SetErrNo` and then `GetHostName` whole, two calls where there was
+  one. Outermost escalation (parked, the user's call) is the kind of change that removes it.
+- **sharpdbg upstream is 142 commits past the pin** (`c726bb2`, 2026-12-07; `modules`,
+  `breakpointLocations`, many fixes). Every sharpdbg judgement is the September build's. A re-pin
+  is a re-triage of its pairing: the user's call when.
+- sharpdbg got no stop within 60 s on one async step of `bench_web.py --steps` (once in three
+  runs; the tool has no handling for it and died).
+
 **Next, in order:** the Windows re-diff above; then the user's open calls, unchanged -- item 1
 of the 2026-11-02 list (outermost escalation, `Isa.IsSupported`, the "returned" rows, the
 interface-typed receiver), `params` decisions A and B and the `Unsafe.Add` confirmation
