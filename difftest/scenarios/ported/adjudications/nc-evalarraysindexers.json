@@ -2800,6 +2800,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4302904991fe47d5": {
+      "left": "8 members; only here: Item, Item (VSCodeTestEvalArraysIndexers.SimpleInt), Item (VSCodeTestEvalArraysIndexers.TwoDimInt)",
+      "note": "Indexer properties in the variables tree (2026-12-10, sharpdbg c726bb2). netcoredbg lists every indexer as a child named 'Item' (an overload as 'Item (Declaring.Type)', an explicit interface one as 'System.Runtime.CompilerServices.ITuple.Item') and calls its getter with no argument, so the child's value is '{System.Reflection.TargetParameterCountException}' (netcoredbg#241). sharpdbg since upstream cb54f12 (2026-11-07, 'hide indexer properties') skips a property whose getter takes parameters ('Indexers need arguments, so are not listed', ManagedDebugger_VariableInfo.cs), as hexdbg does; every other member is in both lists. At 293d77f sharpdbg listed them too, each named plain 'Item' with the exception's text as its value, which is what the older entries at these paths record (the overload-naming class in nc-evalarraysindexers; in generics both arms listed ITuple.Item and the membership did not differ). A child that can only ever show an exception about the debugger's own call is noise: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children",
+      "right": "5 members; ints2dim, intLength, ints, flLength, Static members",
+      "verdict": "gap"
+    },
     "431a6a1577f0dddc": {
       "left": "8",
       "note": "The child COUNT that the missing indexer rows account for: netcoredbg 3/6/8 against hexdbg 2/4/5 on the types in this scenario that declare an indexer. Same single cause as the .children membership entries recorded beside them -- netcoredbg lists a type's indexer as an Item row (and a base type's again, qualified), and hexdbg's property walk skips a property that takes arguments because there is no receiver-only reading of one. An indexer is M4's work. Recorded separately only because difftest keys on the path; the .children note carries the reasoning.",
@@ -3046,6 +3054,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i1+i2 ].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "473319ef9a83d006": {
+      "left": "'{System.NullReferenceException}'",
+      "note": "AN EXPRESSION THAT THROWS, the recorded class (netcoredbg#239), with sharpdbg's new wording for a null receiver (2026-12-10, sharpdbg c726bb2). A call or an indexer on a null reference -- methodCallTest1Null.Calc2(), sinull[0] -- raises NullReferenceException. netcoredbg answers success:true with the exception object as the value: result '{System.NullReferenceException}', type 'System.NullReferenceException', no presentationHint. sharpdbg answers success:true, result 'error: Evaluation threw System.NullReferenceException', presentationHint failedEvaluation. At 293d77f sharpdbg's text for this one exception was its interpreter's own failure, 'error: CIL execution failed at IL_0002 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'; upstream f383f49 (2026-11-07, 'better DebuggerDisplay 2') made the interpreter raise its own EvalException for a null receiver (CilInterpreter.cs, NullReference()), so a NullReferenceException now reads as every other thrown exception does on this arm. No verdict changed: neither arm's contract is the settled one (EVALUATOR.md section 8 question 4, vsdbg's: success:true, a result naming the expression and the exception type, failedEvaluation). netcoredbg's exception-as-the-value is the more dangerous of the two; sharpdbg marks the failure but does not name the expression. Gap on both.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sinull[0].result",
+      "right": "'error: Evaluation threw System.NullReferenceException'",
       "verdict": "gap"
     },
     "4733e61e0084d1cb": {
@@ -6416,6 +6432,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "98540d59e9922813": {
+      "left": "'{System.NullReferenceException}'",
+      "note": "AN EXPRESSION THAT THROWS, the recorded class (netcoredbg#239), with sharpdbg's new wording for a null receiver (2026-12-10, sharpdbg c726bb2). A call or an indexer on a null reference -- methodCallTest1Null.Calc2(), sinull[0] -- raises NullReferenceException. netcoredbg answers success:true with the exception object as the value: result '{System.NullReferenceException}', type 'System.NullReferenceException', no presentationHint. sharpdbg answers success:true, result 'error: Evaluation threw System.NullReferenceException', presentationHint failedEvaluation. At 293d77f sharpdbg's text for this one exception was its interpreter's own failure, 'error: CIL execution failed at IL_0002 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'; upstream f383f49 (2026-11-07, 'better DebuggerDisplay 2') made the interpreter raise its own EvalException for a null receiver (CilInterpreter.cs, NullReference()), so a NullReferenceException now reads as every other thrown exception does on this arm. No verdict changed: neither arm's contract is the settled one (EVALUATOR.md section 8 question 4, vsdbg's: success:true, a result naming the expression and the exception type, failedEvaluation). netcoredbg's exception-as-the-value is the more dangerous of the two; sharpdbg marks the failure but does not name the expression. Gap on both.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.siq[0].result",
+      "right": "'error: Evaluation threw System.NullReferenceException'",
+      "verdict": "gap"
+    },
     "98ca1f1e41198c42": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6806,6 +6830,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].children[2:Item].value",
       "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
+      "verdict": "gap"
+    },
+    "a1fd775c12344f7b": {
+      "left": "6 members; only here: Item, Item (VSCodeTestEvalArraysIndexers.SimpleInt)",
+      "note": "Indexer properties in the variables tree (2026-12-10, sharpdbg c726bb2). netcoredbg lists every indexer as a child named 'Item' (an overload as 'Item (Declaring.Type)', an explicit interface one as 'System.Runtime.CompilerServices.ITuple.Item') and calls its getter with no argument, so the child's value is '{System.Reflection.TargetParameterCountException}' (netcoredbg#241). sharpdbg since upstream cb54f12 (2026-11-07, 'hide indexer properties') skips a property whose getter takes parameters ('Indexers need arguments, so are not listed', ManagedDebugger_VariableInfo.cs), as hexdbg does; every other member is in both lists. At 293d77f sharpdbg listed them too, each named plain 'Item' with the exception's text as its value, which is what the older entries at these paths record (the overload-naming class in nc-evalarraysindexers; in generics both arms listed ITuple.Item and the membership did not differ). A child that can only ever show an exception about the debugger's own call is noise: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children",
+      "right": "4 members; ints2dim, intLength, ints, flLength",
       "verdict": "gap"
     },
     "a22be8f3d937d681": {
@@ -7534,6 +7566,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[ 2+2 ]].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b653d57dd7c4dad4": {
+      "left": "3 members; only here: Item",
+      "note": "Indexer properties in the variables tree (2026-12-10, sharpdbg c726bb2). netcoredbg lists every indexer as a child named 'Item' (an overload as 'Item (Declaring.Type)', an explicit interface one as 'System.Runtime.CompilerServices.ITuple.Item') and calls its getter with no argument, so the child's value is '{System.Reflection.TargetParameterCountException}' (netcoredbg#241). sharpdbg since upstream cb54f12 (2026-11-07, 'hide indexer properties') skips a property whose getter takes parameters ('Indexers need arguments, so are not listed', ManagedDebugger_VariableInfo.cs), as hexdbg does; every other member is in both lists. At 293d77f sharpdbg listed them too, each named plain 'Item' with the exception's text as its value, which is what the older entries at these paths record (the overload-naming class in nc-evalarraysindexers; in generics both arms listed ITuple.Item and the membership did not differ). A child that can only ever show an exception about the debugger's own call is noise: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].children",
+      "right": "2 members; ints, flLength",
       "verdict": "gap"
     },
     "b7f48415950f4c46": {

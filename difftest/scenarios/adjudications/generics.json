@@ -80,6 +80,14 @@
       "right": "3 members; Item1, Item2, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
     },
+    "08078287a28684d6": {
+      "left": "<absent>",
+      "note": "object.Equals(noneInt, null) (2026-12-10, sharpdbg c726bb2). A Nullable<int> with no value passed as object boxes to null, so the runtime answers true. sharpdbg answers 'true', hexdbg's answer; netcoredbg fails with a bare 'error: 0xADDR' and has no result. At 293d77f sharpdbg answered false, boxing the Nullable<int> struct itself, and the entry at this path was a gap on both; upstream 789bc4e (2026-11-07, 'interpreter fixes': 'Boxing a Nullable<T> boxes its value, or yields null', CilInterpreter.cs) fixed it. Gap on netcoredbg alone now.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.Equals(noneInt, null).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "0bebfc5a30536880": {
       "left": "4",
       "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
@@ -134,6 +142,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "12a2f7ef22420d73": {
+      "left": "5 members; only here: System.Runtime.CompilerServices.ITuple.Item",
+      "note": "Indexer properties in the variables tree (2026-12-10, sharpdbg c726bb2). netcoredbg lists every indexer as a child named 'Item' (an overload as 'Item (Declaring.Type)', an explicit interface one as 'System.Runtime.CompilerServices.ITuple.Item') and calls its getter with no argument, so the child's value is '{System.Reflection.TargetParameterCountException}' (netcoredbg#241). sharpdbg since upstream cb54f12 (2026-11-07, 'hide indexer properties') skips a property whose getter takes parameters ('Indexers need arguments, so are not listed', ManagedDebugger_VariableInfo.cs), as hexdbg does; every other member is in both lists. At 293d77f sharpdbg listed them too, each named plain 'Item' with the exception's text as its value, which is what the older entries at these paths record (the overload-naming class in nc-evalarraysindexers; in generics both arms listed ITuple.Item and the membership did not differ). A child that can only ever show an exception about the debugger's own call is noise: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
+      "right": "4 members; Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
     },
     "1464bdc6272c1031": {
@@ -720,6 +736,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "5071c8332a28e47d": {
+      "left": "'{System.ValueTuple<int, string, Generics.Point>}'",
+      "note": "A ValueTuple's value text, the recorded value-summary class (ROADMAP 4C) (2026-12-10, sharpdbg c726bb2). netcoredbg renders the type in braces, '{System.ValueTuple<int, string>}'; sharpdbg renders the elements, '(10, \"ten\")' and '(1, \"one\", (2,3))', each element as it renders any value, so a string is quoted and the Point shows its own ToString(). At 293d77f the strings were bare, '(10, ten)', the same text as the runtime's ValueTuple.ToString(); upstream 2ded220 (2026-09-15, 'better tuple variable display') formats the elements itself. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].value",
+      "right": "'(1, \"one\", (2,3))'",
+      "verdict": "gap"
+    },
     "52534209d14536aa": {
       "left": "5 members; only here: System.Runtime.CompilerServices.ITuple.Item",
       "note": "hexdbg-always/net10.0 (funcEval always): the tuples' ToString is made (step 5), so their expansion is their members, and the indexer class recorded for the onRequest arm before step 5 shows again under this pairing: netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a ValueTuple) and hexdbg does not -- an indexer is a property that takes arguments, so the property walk skips it by design (it has no receiver-only reading); one fewer child, one fewer in namedVariables. sharpdbg lists it for plain (as a TargetParameterCountException) and not for named. Gap on hexdbg, the M4 work, as recorded.",
@@ -920,6 +944,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "6469b692f3dfe728": {
+      "left": "'{System.ValueTuple<int, string>}'",
+      "note": "A ValueTuple's value text, the recorded value-summary class (ROADMAP 4C) (2026-12-10, sharpdbg c726bb2). netcoredbg renders the type in braces, '{System.ValueTuple<int, string>}'; sharpdbg renders the elements, '(10, \"ten\")' and '(1, \"one\", (2,3))', each element as it renders any value, so a string is quoted and the Point shows its own ToString(). At 293d77f the strings were bare, '(10, ten)', the same text as the runtime's ValueTuple.ToString(); upstream 2ded220 (2026-09-15, 'better tuple variable display') formats the elements itself. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].value",
+      "right": "'(10, \"ten\")'",
+      "verdict": "gap"
+    },
     "661acce04a0f9a02": {
       "left": "<absent>",
       "note": "A cast of a T? the program holds to object or an interface, and (string)null, added 2026-10-31 for the T? family (EVALUATOR.md section 8, 'Built 2026-10-31 ... the T? family'): netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!). The .NET 10 runtime boxes someInt to the int 7 and noneInt to null; hexdbg answers 7 'int' (the box's type, as for (object)5) and null 'object'/'string' (the static type); sharpdbg answers the same values typed 'int?' and (string)null typed 'object'. Gap on netcoredbg.",
@@ -1006,6 +1038,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.object.Equals(noneInt, null).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "6c8be63bdf67e6eb": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface: (object)someInt, (IComparable)someInt, (object)noneInt (2026-12-10, sharpdbg c726bb2). netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!), so it has no type. sharpdbg answers 7 typed 'int' and null typed 'object' -- the box's type and the static type, hexdbg's answers. At 293d77f it typed all three 'int?', the Nullable<int> it had not boxed; upstream 789bc4e (2026-11-07, 'interpreter fixes': 'Boxing a Nullable<T> boxes its value, or yields null', CilInterpreter.cs) fixed that. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)someInt.type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "6f177bb1ddecb14f": {
@@ -1175,6 +1215,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children[3:System.Runtime.CompilerServices.ITuple.Item].children[10:_ipForWatsonBuckets].type",
       "right": "'nuint'",
       "verdict": "expected"
+    },
+    "7de11e7b313ffab5": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface: (object)someInt, (IComparable)someInt, (object)noneInt (2026-12-10, sharpdbg c726bb2). netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!), so it has no type. sharpdbg answers 7 typed 'int' and null typed 'object' -- the box's type and the static type, hexdbg's answers. At 293d77f it typed all three 'int?', the Nullable<int> it had not boxed; upstream 789bc4e (2026-11-07, 'interpreter fixes': 'Boxing a Nullable<T> boxes its value, or yields null', CilInterpreter.cs) fixed that. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(object)noneInt.type",
+      "right": "'object'",
+      "verdict": "gap"
     },
     "7f9384bc5e2c2b54": {
       "left": "\"error: The name 'named.Where.Y' does not exist in the current context\"",
@@ -1422,6 +1470,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].indexedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "9615bf8a9c22df74": {
+      "left": "<absent>",
+      "note": "A cast of a T? the program holds to object or an interface: (object)someInt, (IComparable)someInt, (object)noneInt (2026-12-10, sharpdbg c726bb2). netcoredbg parses no cast (SyntaxKindNotImplementedException: CastExpression not implemented!), so it has no type. sharpdbg answers 7 typed 'int' and null typed 'object' -- the box's type and the static type, hexdbg's answers. At 293d77f it typed all three 'int?', the Nullable<int> it had not boxed; upstream 789bc4e (2026-11-07, 'interpreter fixes': 'Boxing a Nullable<T> boxes its value, or yields null', CilInterpreter.cs) fixed that. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.(IComparable)someInt.type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "9644a86293f577eb": {
@@ -1822,6 +1878,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.object.Equals(someInt + 1, 8).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "be99673dffdb0937": {
+      "left": "4 members; only here: System.Runtime.CompilerServices.ITuple.Item",
+      "note": "Indexer properties in the variables tree (2026-12-10, sharpdbg c726bb2). netcoredbg lists every indexer as a child named 'Item' (an overload as 'Item (Declaring.Type)', an explicit interface one as 'System.Runtime.CompilerServices.ITuple.Item') and calls its getter with no argument, so the child's value is '{System.Reflection.TargetParameterCountException}' (netcoredbg#241). sharpdbg since upstream cb54f12 (2026-11-07, 'hide indexer properties') skips a property whose getter takes parameters ('Indexers need arguments, so are not listed', ManagedDebugger_VariableInfo.cs), as hexdbg does; every other member is in both lists. At 293d77f sharpdbg listed them too, each named plain 'Item' with the exception's text as its value, which is what the older entries at these paths record (the overload-naming class in nc-evalarraysindexers; in generics both arms listed ITuple.Item and the membership did not differ). A child that can only ever show an exception about the debugger's own call is noise: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
+      "right": "3 members; Item1, Item2, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
     },
     "bf620784e9a1bc9b": {

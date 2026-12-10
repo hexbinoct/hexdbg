@@ -344,6 +344,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "03f4d75a7e4870a0": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "03f60291fd26b920": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -1318,6 +1326,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[29].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "0e8331ad51f119f7": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "0e89c169ca05e4c2": {
@@ -2776,6 +2792,14 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
+    "1e83a4dde462475f": {
+      "left": "\"Exception thrown: 'System.ArgumentOutOfRangeException' in VSCodeTestNoJMCExceptionBreakpoint.dll: 'Message3'\\n Inner exceptions found, see $exception in variables window for more details.\\n Innermost exception: System.NullReferenceException\"",
+      "note": "exceptionInfo.description's 'Innermost exception' line with a chain of two (2026-12-10, sharpdbg c726bb2). At bp_test_15, ArgumentOutOfRangeException 'Message3' wrapping NullReferenceException 'Message2' wrapping Exception 'Message1', netcoredbg says 'Innermost exception: System.NullReferenceException' -- the direct inner one (breakpoints_exception.cpp reads details.innerException->fullTypeName one level down; netcoredbg#249). sharpdbg walks the chain and says 'Innermost exception \\t System.Exception : Message1', which is what the word means and what hexdbg says. details.innerException agrees on both arms. At 293d77f sharpdbg reported no inner exceptions (the gap entry at this path); upstream d9009f9 (2026-11-07, 'exceptionInfo inner exceptions') fixed it. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[48].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.ArgumentOutOfRangeException' in VSCodeTestNoJMCExceptionBreakpoint.dll: 'Message3'\\n Inner exceptions found, see $exception in variables window for more details.\\n Innermost exception \\t System.Exception : Message1\"",
+      "verdict": "gap"
+    },
     "1eb098ea07bbf5b8": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -3382,6 +3406,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "249b418089ac3f49": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
+    "24ab9f0ea86b7cac": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "24b4c1ec5c960391": {
@@ -4774,6 +4814,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<unavailable: 'System.Exception.get_TargetSite' writes to the program (a store to 'System.Exception._exceptionMethod'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
+    "33449d2d56560985": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "334aacb9ca4e64ea": {
@@ -6576,6 +6624,14 @@
       "right": "31 members; _actualValue, Message, ActualValue, _paramName, Message (System.ArgumentException), ParamName, _exceptionMethod, _message, _data, _innerException (+21 more)",
       "verdict": "gap"
     },
+    "46ed3b3603b1bea2": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "46f1b7438b68c800": {
       "left": "48",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -7296,6 +7352,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "4e1afdd63372e44b": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "4e1d1e4004b1c62c": {
       "left": "<absent>",
       "note": "exceptionInfo.details.innerException is optional; netcoredbg omits it when there is no inner exception and sharpdbg sends an empty array. Both legal.",
@@ -7896,6 +7960,22 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "561191bfd1979e8f": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
+    "562a515ce078db9e": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "562a82afb91de4bb": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -7982,6 +8062,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "5754aa93f182d464": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "5767a6aa94611240": {
@@ -8440,6 +8528,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "5c67c38f225a2c36": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "5c92d0b9c219a00b": {
       "left": "<pointer-sized: non-zero, fits in 32 bits>",
       "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
@@ -8647,6 +8743,14 @@
       "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "\"<not evaluated: this needs a call to 'System.Exception.GetExceptionMethodFromStackTrace' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "5ea568f1957d9be4": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
     },
     "5eba992ffe76fe3c": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 216\"'",
@@ -10760,6 +10864,14 @@
       "right": "\"<unavailable: 'System.Threading.Monitor.TryEnter_FastPath' has no IL body to interpret, and running it would be a func-eval>\"",
       "verdict": "gap"
     },
+    "7767cc67e6dd160b": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "77cad70a02463328": {
       "left": "76",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -11168,6 +11280,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Exception.GetExceptionMethodFromStackTrace' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "7c74bfcfc978d54a": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[2:e1].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "7c86bf081bf6a504": {
       "left": "26",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: The child count that the missing 'Static members' node accounts for: netcoredbg 26 against hexdbg 25 on System.Exception, and 32 against 31 where the exception type adds members of its own. Same cause as the membership entry recorded on the .children path of these same objects -- netcoredbg lists const fields under Static members (EXCEPTION_COMPLUS, InnerExceptionPrefix) and hexdbg skips fdLiteral because a const has no storage in the running program, which leaves the node empty and therefore omitted. Exactly one member of difference, which is what the counts say. Recorded separately from the membership entry only because difftest keys on the path; it is one finding, and the .children note is the one that carries the reasoning.",
@@ -11239,6 +11359,14 @@
       "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "7cea739d6f173760": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[21].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
     },
     "7cf3fa52c2560b93": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
@@ -11526,6 +11654,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[27:Source].value",
       "right": "\"<unavailable: 'System.Exception.get_TargetSite' writes to the program (a store to 'System.Exception._exceptionMethod'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
+    "808cafb8c849c92b": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "80cba574261c7dc3": {
@@ -12120,6 +12256,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "88da5db4d1a5aae5": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "88da8507a2d9006c": {
       "left": "11",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -12264,6 +12408,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8a3c3674449480b6": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "8a50fe9e4bd8d392": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
@@ -12334,6 +12486,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[0:_exceptionMethod].value",
       "right": "'{Void Main(System.String[])}'",
+      "verdict": "gap"
+    },
+    "8ae473fcd10bf88c": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "8ae735c9b62cc69e": {
@@ -13560,6 +13720,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9820a3f15862637f": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "982b90ea467d652d": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -13878,6 +14046,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[11].exceptionInfo.description",
       "right": "\"Exception thrown: 'System.Exception' in VSCodeTestNoJMCExceptionBreakpoint.dll: 'Exception of type 'System.Exception' was thrown.'\"",
+      "verdict": "gap"
+    },
+    "9bef630d2baa6206": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "9bfb1036488da552": {
@@ -14366,6 +14542,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "'Void throw_NullReferenceException()'",
+      "verdict": "gap"
+    },
+    "a106c90a7d443f20": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "a1078b8c5d909816": {
@@ -16312,6 +16496,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "b68f93833b79ae4f": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "b6986a2d9b9aa2f5": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -17480,6 +17672,14 @@
       "right": "25",
       "verdict": "gap"
     },
+    "c1e3206843831be0": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "c217207086573f1a": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
@@ -18520,6 +18720,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "ce6e70b56ded5c2c": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "ce96aa9325eef34c": {
       "left": "76",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -19072,6 +19280,14 @@
       "right": "'{Void Main(System.String[])}'",
       "verdict": "gap"
     },
+    "d5c541a0c31ca427": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "d5e0813d0ecb1bab": {
       "left": "'null'",
       "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (EVALUATOR.md section 8 question 10, decided and built 2026-10-20): a call the interpreter has proved writes to the program -- Exception.Data creating _data, Source/TargetSite caching _source and _exceptionMethod, Delegate.Method caching _methodBase -- is now made under always, as both oracles make it (netcoredbg#238). A listing is one request, run again after each call it makes, so every row is read from the program as the request leaves it: a backing field listed before the property whose getter writes it reads the written value (a ListDictionaryInternal of its runtime type, the assembly name, the RuntimeMethodInfo). netcoredbg reads the field first and runs the getter after, so its row shows the field as it was a moment before (null, typed as declared) and its own later reads show the write. The program state after both is the same; hexdbg's listing is one consistent reading of it. Expected.",
@@ -19616,6 +19832,14 @@
       "right": "'{Void Main(System.String[])}'",
       "verdict": "gap"
     },
+    "db6aa67762d36344": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
+    },
     "db706340233ceeb2": {
       "left": "11",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -20072,6 +20296,14 @@
       "right": "'Count = 0'",
       "verdict": "expected"
     },
+    "e16db077c288a1e9": {
+      "left": "\"Exception thrown: 'System.NullReferenceException' in VSCodeTestNoJMCExceptionBreakpoint.dll: 'Message2'\\n Inner exceptions found, see $exception in variables window for more details.\\n Innermost exception: System.Exception\"",
+      "note": "exceptionInfo.description with one inner exception (2026-12-10, sharpdbg c726bb2). At bp_test_14, a NullReferenceException 'Message2' wrapping an Exception 'Message1', both arms add the inner-exception lines and name the same innermost exception; the last line is worded 'Innermost exception: System.Exception' by netcoredbg and 'Innermost exception \\t System.Exception : Message1' by sharpdbg, which adds a tab and the message. details.innerException agrees. At 293d77f sharpdbg reported no inner exceptions at all (the gap entry at this path); upstream d9009f9 (2026-11-07, 'exceptionInfo inner exceptions') fixed it. DAP leaves description free-form. Expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[46].exceptionInfo.description",
+      "right": "\"Exception thrown: 'System.NullReferenceException' in VSCodeTestNoJMCExceptionBreakpoint.dll: 'Message2'\\n Inner exceptions found, see $exception in variables window for more details.\\n Innermost exception \\t System.Exception : Message1\"",
+      "verdict": "expected"
+    },
     "e184a7edd9108869": {
       "left": "1",
       "note": "netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
@@ -20519,6 +20751,14 @@
       "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
       "right": "'System.Collections.ListDictionaryInternal'",
       "verdict": "expected"
+    },
+    "e5f7adcfdef40969": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
+      "verdict": "gap"
     },
     "e61bf4ed8b4d99c6": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
@@ -22742,6 +22982,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "fea97baeb8734fc7": {
+      "left": "'object'",
+      "note": "SerializationWatsonBuckets, a null typed two ways (2026-12-10, sharpdbg c726bb2). System.Exception declares 'private object? SerializationWatsonBuckets => _watsonBuckets;' and _watsonBuckets is a byte[] field, null in every row here. netcoredbg calls the getter and types the null by the property's declared type, 'object' (hexdbg answers the same). sharpdbg since upstream 24c35a2 (2026-11-27, 'read trivial getter fields instead of func evaling them') recognises a getter that only returns a field, reads the field instead of calling the getter (ManagedDebugger_TrivialGetters.cs, TryReadTrivialGetter), and types the null by the field's declared type, 'byte[]'. The value agrees (null); only the type differs. At 293d77f sharpdbg called the getter and answered 'object', so the row did not exist. The row is the property and its type is the property's: gap on sharpdbg, a small one, a side effect of its fast path rather than a decision.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[16:SerializationWatsonBuckets].type",
+      "right": "'byte[]'",
       "verdict": "gap"
     },
     "feb92bdee67bb539": {

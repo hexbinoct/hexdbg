@@ -16,6 +16,14 @@
       "right": "2 members; only here: Raw View, Total",
       "verdict": "gap"
     },
+    "01473ddc94e82176": {
+      "left": "'IntPtr'",
+      "note": "The type of a watch on a native-sized integer local (2026-12-10, sharpdbg c726bb2). netcoredbg answers 'IntPtr' / 'UIntPtr', the CLR names of nint / nuint. sharpdbg answers 'long' / 'ulong', where its own Locals row for the same variable says 'nint' / 'nuint' and hexdbg's watch says 'nint' / 'nuint'. The cause is in its source: 'ICorDebugEval.CreateValue rejects ELEMENT_TYPE_I/U, so native integers are created at their fixed width' (CilInterpreter.cs, GetCreatablePrimitiveElementType; upstream 789bc4e, 2026-11-07, 'interpreter fixes'), so the result value it formats is an I8 or U8 and takes that type's name. The value is right in a 64-bit process; the type is not the variable's. At 293d77f the watch failed and there was no type. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.highBit.type",
+      "right": "'long'",
+      "verdict": "gap"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -400,6 +408,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "a65e87a5172fc440": {
+      "left": "'IntPtr'",
+      "note": "The type of a watch on a native-sized integer local (2026-12-10, sharpdbg c726bb2). netcoredbg answers 'IntPtr' / 'UIntPtr', the CLR names of nint / nuint. sharpdbg answers 'long' / 'ulong', where its own Locals row for the same variable says 'nint' / 'nuint' and hexdbg's watch says 'nint' / 'nuint'. The cause is in its source: 'ICorDebugEval.CreateValue rejects ELEMENT_TYPE_I/U, so native integers are created at their fixed width' (CilInterpreter.cs, GetCreatablePrimitiveElementType; upstream 789bc4e, 2026-11-07, 'interpreter fixes'), so the result value it formats is an I8 or U8 and takes that type's name. The value is right in a 64-bit process; the type is not the variable's. At 293d77f the watch failed and there was no type. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNint.type",
+      "right": "'long'",
+      "verdict": "gap"
+    },
     "a92b4e51bf58cb1e": {
       "left": "'UIntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same local. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -440,12 +456,28 @@
       "right": "'{Person { First = Ada, Last = Lovelace, Age = 36, Full = Ada Lovelace }}'",
       "verdict": "gap"
     },
+    "c004b9406f54ce70": {
+      "left": "'UIntPtr'",
+      "note": "The type of a watch on a native-sized integer local (2026-12-10, sharpdbg c726bb2). netcoredbg answers 'IntPtr' / 'UIntPtr', the CLR names of nint / nuint. sharpdbg answers 'long' / 'ulong', where its own Locals row for the same variable says 'nint' / 'nuint' and hexdbg's watch says 'nint' / 'nuint'. The cause is in its source: 'ICorDebugEval.CreateValue rejects ELEMENT_TYPE_I/U, so native integers are created at their fixed width' (CilInterpreter.cs, GetCreatablePrimitiveElementType; upstream 789bc4e, 2026-11-07, 'interpreter fixes'), so the result value it formats is an I8 or U8 and takes that type's name. The value is right in a 64-bit process; the type is not the variable's. At 293d77f the watch failed and there was no type. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.type",
+      "right": "'ulong'",
+      "verdict": "gap"
+    },
     "c0d4c806d51be130": {
       "left": "2",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4: a [DebuggerTypeProxy] (a class, no collection view ahead of it) is constructed in the program (NewParameterizedObject with the value) and the expansion is the proxy's PUBLIC members, then 'Raw View' with the object's own: Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum (HiddenOnProxy is Never); Lazy<int> -> LazyDebugView's members; Shapes.Bag -> Total; LinkedList, SortedDictionary, SortedSet -> ICollectionDebugView's Items, an array the proxy's getter builds in the program. Angry's constructor throws: the raw member and a 'Proxy View' row saying so (sharpdbg instead shows the thrown exception's members as the value's). No namedVariables is promised for a proxied object. sharpdbg presents the same proxies; netcoredbg ignores the attribute. Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:bag].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c2f55e1105300c8b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "A watch on a native-sized integer local: highBit, wideNint, wideNuint (2026-12-10, sharpdbg c726bb2). sharpdbg answers the whole value -- 6442450945, 20015998343868, 18364758544493064720 -- the values its own Locals rows and hexdbg give. netcoredbg 3.2.0-1092 prints a native-sized integer from its low 32 bits: -2147483647, 1450744508, 1985229328 (its recorded defect; see this store's Locals entries for the same three locals). At 293d77f sharpdbg failed the watch with 'Value does not fall within the expected range.' and the entries at these paths were gaps on both; upstream 789bc4e (2026-11-07, 'interpreter fixes') creates the result at a fixed width because ICorDebugEval.CreateValue rejects ELEMENT_TYPE_I/U. Recorded on the two width classes, as the harness fingerprints a pointer-sized row whose sides differ in width. Gap on netcoredbg alone now. The type sharpdbg gives the answer is a separate row under a separate note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.highBit.result",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "c35a4f508a4c3ac1": {
@@ -494,6 +526,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:person].value",
       "right": "'{Person { First = Ada, Last = Lovelace, Age = 36, Full = Ada Lovelace }}'",
+      "verdict": "gap"
+    },
+    "da99c1a75b6fa961": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "A watch on a native-sized integer local: highBit, wideNint, wideNuint (2026-12-10, sharpdbg c726bb2). sharpdbg answers the whole value -- 6442450945, 20015998343868, 18364758544493064720 -- the values its own Locals rows and hexdbg give. netcoredbg 3.2.0-1092 prints a native-sized integer from its low 32 bits: -2147483647, 1450744508, 1985229328 (its recorded defect; see this store's Locals entries for the same three locals). At 293d77f sharpdbg failed the watch with 'Value does not fall within the expected range.' and the entries at these paths were gaps on both; upstream 789bc4e (2026-11-07, 'interpreter fixes') creates the result at a fixed width because ICorDebugEval.CreateValue rejects ELEMENT_TYPE_I/U. Recorded on the two width classes, as the harness fingerprints a pointer-sized row whose sides differ in width. Gap on netcoredbg alone now. The type sharpdbg gives the answer is a separate row under a separate note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNint.result",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "decebb91e512921b": {
@@ -559,6 +599,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[5:wideNint].type",
       "right": "'nint'",
       "verdict": "expected"
+    },
+    "fd5fb24689bbc0f5": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "A watch on a native-sized integer local: highBit, wideNint, wideNuint (2026-12-10, sharpdbg c726bb2). sharpdbg answers the whole value -- 6442450945, 20015998343868, 18364758544493064720 -- the values its own Locals rows and hexdbg give. netcoredbg 3.2.0-1092 prints a native-sized integer from its low 32 bits: -2147483647, 1450744508, 1985229328 (its recorded defect; see this store's Locals entries for the same three locals). At 293d77f sharpdbg failed the watch with 'Value does not fall within the expected range.' and the entries at these paths were gaps on both; upstream 789bc4e (2026-11-07, 'interpreter fixes') creates the result at a fixed width because ICorDebugEval.CreateValue rejects ELEMENT_TYPE_I/U. Recorded on the two width classes, as the harness fingerprints a pointer-sized row whose sides differ in width. Gap on netcoredbg alone now. The type sharpdbg gives the answer is a separate row under a separate note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wideNuint.result",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     }
   },
   "rules": [

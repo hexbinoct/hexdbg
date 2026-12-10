@@ -800,6 +800,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "2b7dc70bc03e12b0": {
+      "left": "11 members; only here: Array, Count, Item, Offset, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.Generic.IList<T>.Item, System.Collections.Generic.IReadOnlyList<T>.Item, _array, _count (+1 more)",
+      "note": "A [DebuggerTypeProxy] whose constructor throws fails the whole expansion (2026-12-10, sharpdbg c726bb2). members: Angry's proxy constructor throws InvalidOperationException('proxy refused') by design. nodeviews: ArraySegment<int>'s CoreLib proxy ICollectionDebugView<T> throws ArgumentNullException when sharpdbg constructs it for the struct, for the default segment and the real one alike (at 293d77f the exception's message was \"Value cannot be null. (Parameter 'collection')\"; why sharpdbg hands the constructor a null for a struct is not traced). sharpdbg answers the variables request itself with an error -- 'Failed to get variables: Evaluation threw System.InvalidOperationException' / '...System.ArgumentNullException' -- which the capture records as a single '<error>' child. The value cannot be expanded at all: the request fails as a whole, so no 'Raw View' node comes back either, and the real members (X = 30; the segment's array, offset and count, elements 2, 3, 4) are unreachable. netcoredbg ignores the proxy and lists the raw members. At 293d77f sharpdbg listed the thrown exception's own members as the value's children with 'Raw View' after them (sharpdbg#56, and the 'tenth defect' note in nodeviews); upstream d10a99b (2026-12-07, 'default throwOnException to true in eval helpers') made NewParameterizedObjectAsync throw instead of returning the exception object, and CreateDebuggerProxyInstance's caller does not catch it. The old symptom was misleading; the new one loses the value. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[18:defaultSegment].children",
+      "right": "1 members; only here: <error>",
+      "verdict": "gap"
+    },
     "2b8bf896b698411a": {
       "left": "<absent>",
       "note": "sortedInt[20] and sortedInt[25] on a SortedDictionary<long, string>: the int literal converts implicitly to the long key (C# 10.2.3), and sharpdbg finds 'twenty' and throws KeyNotFoundException for 25, as the program would. netcoredbg answers 'error: 0xADDR' for both -- it does not convert an indexer argument to its parameter's type -- its most common failure message, the recorded 0xADDR class. Gap on netcoredbg.",
@@ -3344,6 +3352,14 @@
       "right": "'Count = 4'",
       "verdict": "gap"
     },
+    "b57cd23612966bed": {
+      "left": "'{System.Collections.Generic.SortedSet<int>.TreeSubSet}'",
+      "note": "An inherited [DebuggerDisplay] (2026-12-10, sharpdbg c726bb2). DebuggerDisplayAttribute is Inherited = true. display: Derived declares none and its base says 'base {Tag,nq}'. nodeviews: GetViewBetween returns SortedSet<int>.TreeSubSet, a SortedSet<T> subclass, and SortedSet<T> carries 'Count = {Count}'. sharpdbg since upstream f383f49 (2026-11-07, 'better DebuggerDisplay 2': TryGetInheritedDebuggerDisplayAttribute walks the base types) renders 'base b' and 'Count = 3'; netcoredbg honours no DebuggerDisplay and renders '{Display.Derived}' and '{System.Collections.Generic.SortedSet<int>.TreeSubSet}'. At 293d77f sharpdbg looked only at the type itself and rendered the braces too, so the two oracles agreed by accident and these paths had no entry (the sixth defect of sharpdbg#51, now fixed). hexdbg renders the same two values (TreeSubSet's under funcEval always; an offer under onRequest). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:between].value",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
     "b57dc134c2586cbf": {
       "left": "9 members; only here: Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.Generic.IList<T>.Item, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item, _root",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. Since 2026-10-24 hexdbg's table also WALKS the node-backed BCL collections (engine/src/walked.rs, no func-eval and no interpreter, so every mode shows it): LinkedList<T>, SortedSet<T>, SortedDictionary<K,V>, ImmutableList<T>, ImmutableDictionary<K,V>, ConcurrentDictionary<K,V>, ConcurrentQueue<T>, ConcurrentStack<T>, plus ArraySegment<T> and ImmutableArray<T> (whose summary is its own display's 'Length = N'); ObservableCollection<T> was already viewed through Collection<T>. Every element agrees with sharpdbg's proxy-made view, in order (checked from the dumps, which the harness does not pair). Elements are indexed children and 'Raw View' a named one, DAP's own split, hence namedVariables/indexedVariables. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): a known collection's view reads its fields with no code run, and step 4 keeps the views the primary path ahead of the type's [DebuggerTypeProxy], so the mode does not move it.",
@@ -3784,6 +3800,14 @@
       "right": "'int {System.Collections.Generic.KeyNotFoundException}'",
       "verdict": "expected"
     },
+    "c6c97c9bbb72a49d": {
+      "left": "'{System.Collections.Generic.SortedSet<int>.TreeSubSet}'",
+      "note": "An inherited [DebuggerDisplay] (2026-12-10, sharpdbg c726bb2). DebuggerDisplayAttribute is Inherited = true. display: Derived declares none and its base says 'base {Tag,nq}'. nodeviews: GetViewBetween returns SortedSet<int>.TreeSubSet, a SortedSet<T> subclass, and SortedSet<T> carries 'Count = {Count}'. sharpdbg since upstream f383f49 (2026-11-07, 'better DebuggerDisplay 2': TryGetInheritedDebuggerDisplayAttribute walks the base types) renders 'base b' and 'Count = 3'; netcoredbg honours no DebuggerDisplay and renders '{Display.Derived}' and '{System.Collections.Generic.SortedSet<int>.TreeSubSet}'. At 293d77f sharpdbg looked only at the type itself and rendered the braces too, so the two oracles agreed by accident and these paths had no entry (the sixth defect of sharpdbg#51, now fixed). hexdbg renders the same two values (TreeSubSet's under funcEval always; an offer under onRequest). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.between.result",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
     "c973e22be42230a2": {
       "left": "11",
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
@@ -4102,6 +4126,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[32:concurrentIgnoreCase].indexedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "d773b0072cad9ba9": {
+      "left": "11 members; only here: Array, Count, Item, Offset, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.Generic.IList<T>.Item, System.Collections.Generic.IReadOnlyList<T>.Item, _array, _count (+1 more)",
+      "note": "A [DebuggerTypeProxy] whose constructor throws fails the whole expansion (2026-12-10, sharpdbg c726bb2). members: Angry's proxy constructor throws InvalidOperationException('proxy refused') by design. nodeviews: ArraySegment<int>'s CoreLib proxy ICollectionDebugView<T> throws ArgumentNullException when sharpdbg constructs it for the struct, for the default segment and the real one alike (at 293d77f the exception's message was \"Value cannot be null. (Parameter 'collection')\"; why sharpdbg hands the constructor a null for a struct is not traced). sharpdbg answers the variables request itself with an error -- 'Failed to get variables: Evaluation threw System.InvalidOperationException' / '...System.ArgumentNullException' -- which the capture records as a single '<error>' child. The value cannot be expanded at all: the request fails as a whole, so no 'Raw View' node comes back either, and the real members (X = 30; the segment's array, offset and count, elements 2, 3, 4) are unreachable. netcoredbg ignores the proxy and lists the raw members. At 293d77f sharpdbg listed the thrown exception's own members as the value's children with 'Raw View' after them (sharpdbg#56, and the 'tenth defect' note in nodeviews); upstream d10a99b (2026-12-07, 'default throwOnException to true in eval helpers') made NewParameterizedObjectAsync throw instead of returning the exception object, and CreateDebuggerProxyInstance's caller does not catch it. The old symptom was misleading; the new one loses the value. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[17:segment].children",
+      "right": "1 members; only here: <error>",
       "verdict": "gap"
     },
     "d7934500b75e45cd": {
@@ -4798,6 +4830,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[31:concurrentInt].value",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "f7fb1e0b7a3c9ccc": {
+      "left": "8 members; only here: Capacity, Comparer, Count, UnorderedItems, _comparer, _nodes, _size, _version",
+      "note": "PriorityQueue<string, int>, whose proxy getter throws under sharpdbg (2026-12-10, sharpdbg c726bb2). The type's proxy, PriorityQueueDebugView, exposes one member, Items. Under sharpdbg its getter raises NullReferenceException (StackTrace: List`1..ctor(IEnumerable`1 collection), from PriorityQueueDebugView`2.get_Items()). Why is not traced; hexdbg's always arm builds the same proxy in the same program and reads Items as the four pairs, so the failure is sharpdbg's. At 293d77f the children were 'Items', with the exception's text as its value, and 'Raw View'. At c726bb2 the exception object is returned as the getter's value (ManagedDebugger_VariableInfo.cs calls a listed getter with throwOnException: false, 'Return thrown exceptions as values') and its members replace the Items node: _message, _stackTrace, TargetSite and the rest of the NullReferenceException are listed as pq's own children, then 'Static members' and 'Raw View'. That splice is what sharpdbg does for a member marked DebuggerBrowsable(RootHidden) (TryAddRootHiddenChildren is the only path that puts a member's children in its place), and it reaches an object since upstream 3b768db (2026-11-07, 'Fix RootHidden'), which before lifted only an array's elements. A user expanding the queue sees what looks like an exception object and nothing says the view failed. netcoredbg lists the raw members (_nodes, _size, Count, ...). Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[20:pq].children",
+      "right": "27 members; only here: Data, HResult, HasBeenThrown, HelpLink, InnerException, Message, Raw View, SerializationStackTraceString, SerializationWatsonBuckets, Source (+17 more)",
       "verdict": "gap"
     },
     "f8175cb4a62e5304": {

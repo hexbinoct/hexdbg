@@ -184,6 +184,14 @@
       "right": "5 members; only here: Raw View, Value",
       "verdict": "gap"
     },
+    "2caba042f6379326": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "Lazy<int>'s CoreLib display, 'ThreadSafetyMode = {Mode}, IsValueCreated = {IsValueCreated}, IsValueFaulted = {IsValueFaulted}, Value = {ValueForDebugDisplay}' (2026-12-10, sharpdbg c726bb2). netcoredbg honours no DebuggerDisplay and renders '{System.Lazy<int>}'. sharpdbg renders 'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'. At 293d77f it rendered 'ThreadSafetyMode = , IsValueCreated = True, IsValueFaulted = False, Value = 99' -- an empty fragment for the null Mode and .NET's 'True' for a bool; upstream 7acd929 (2026-11-07, 'better DebuggerDisplay') formats a fragment with the arm's own value formatter, so the two quirks the older entry at this path describes are fixed. Gap on netcoredbg, the class the display scenario records in full.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lazy.result",
+      "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
     "32c381b5d7843ab8": {
       "left": "2 members; only here: HiddenStatic",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves.",
@@ -304,6 +312,14 @@
       "right": "2 members; Shown, Folded",
       "verdict": "gap"
     },
+    "5236d4ae85757b7f": {
+      "left": "1 members; only here: X",
+      "note": "A [DebuggerTypeProxy] whose constructor throws fails the whole expansion (2026-12-10, sharpdbg c726bb2). members: Angry's proxy constructor throws InvalidOperationException('proxy refused') by design. nodeviews: ArraySegment<int>'s CoreLib proxy ICollectionDebugView<T> throws ArgumentNullException when sharpdbg constructs it for the struct, for the default segment and the real one alike (at 293d77f the exception's message was \"Value cannot be null. (Parameter 'collection')\"; why sharpdbg hands the constructor a null for a struct is not traced). sharpdbg answers the variables request itself with an error -- 'Failed to get variables: Evaluation threw System.InvalidOperationException' / '...System.ArgumentNullException' -- which the capture records as a single '<error>' child. The value cannot be expanded at all: the request fails as a whole, so no 'Raw View' node comes back either, and the real members (X = 30; the segment's array, offset and count, elements 2, 3, 4) are unreachable. netcoredbg ignores the proxy and lists the raw members. At 293d77f sharpdbg listed the thrown exception's own members as the value's children with 'Raw View' after them (sharpdbg#56, and the 'tenth defect' note in nodeviews); upstream d10a99b (2026-12-07, 'default throwOnException to true in eval helpers') made NewParameterizedObjectAsync throw instead of returning the exception object, and CreateDebuggerProxyInstance's caller does not catch it. The old symptom was misleading; the new one loses the value. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:angry].children",
+      "right": "1 members; only here: <error>",
+      "verdict": "gap"
+    },
     "526a032fa62c58b9": {
       "left": "3 members; only here: BaseHidden",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves.",
@@ -374,6 +390,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[4:derived].children",
       "right": "2 members; Own, BaseShown",
+      "verdict": "gap"
+    },
+    "6af84f71ea739dbc": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "Lazy<int>'s CoreLib display, 'ThreadSafetyMode = {Mode}, IsValueCreated = {IsValueCreated}, IsValueFaulted = {IsValueFaulted}, Value = {ValueForDebugDisplay}' (2026-12-10, sharpdbg c726bb2). netcoredbg honours no DebuggerDisplay and renders '{System.Lazy<int>}'. sharpdbg renders 'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'. At 293d77f it rendered 'ThreadSafetyMode = , IsValueCreated = True, IsValueFaulted = False, Value = 99' -- an empty fragment for the null Mode and .NET's 'True' for a bool; upstream 7acd929 (2026-11-07, 'better DebuggerDisplay') formats a fragment with the arm's own value formatter, so the two quirks the older entry at this path describes are fixed. Gap on netcoredbg, the class the display scenario records in full.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].value",
+      "right": "'ThreadSafetyMode = null, IsValueCreated = true, IsValueFaulted = false, Value = 99'",
+      "verdict": "gap"
+    },
+    "6b449ca0f51b8223": {
+      "left": "2 members; only here: Part",
+      "note": "RootHidden over an object (2026-12-10, sharpdbg c726bb2). LiftedObject.Part is [DebuggerBrowsable(RootHidden)] and holds an Inner { A = 4, B = 5 }. sharpdbg since upstream 3b768db (2026-11-07, 'Fix RootHidden') drops Part and lists its members in its place: Label, A, B, as hexdbg does. netcoredbg ignores RootHidden on a field and lists Label, Part (netcoredbg#242). At 293d77f sharpdbg lifted an array's elements and not an object's members, so it listed Part too, the two oracles agreed by accident and this path had no entry (sharpdbg#55, now fixed). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:liftedObject].children",
+      "right": "3 members; only here: A, B",
       "verdict": "gap"
     },
     "6bd5053f5febefbb": {
@@ -766,6 +798,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:liftedObject].namedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "d19e0bcbb6ba82f2": {
+      "left": "3 members; only here: Nothing, Scalar",
+      "note": "RootHidden with nothing to lift (2026-12-10, sharpdbg c726bb2). LiftedNothing has [DebuggerBrowsable(RootHidden)] on Scalar (an int, 6) and on Nothing (a null Inner), then a plain Tail = 7. sharpdbg since upstream 3b768db (2026-11-07, 'Fix RootHidden') lists Tail alone: its rule is now 'a member's children in place of the member, and nothing for a value with no children' (TryAddRootHiddenChildren, ManagedDebugger_VariableInfo.cs), so the int and the null disappear from the expansion, and a type with no proxy has no 'Raw View' to find them under. netcoredbg ignores RootHidden on fields (netcoredbg#242) and lists Scalar, Nothing, Tail; hexdbg honours the attribute and shows a member that has nothing to give as itself. At 293d77f sharpdbg listed all three, so this path had no entry. The corpus records this shape because neither answer is obviously right for the null. For the scalar, sharpdbg's answer leaves a field's value (6) reachable nowhere in the variables tree, a loss netcoredbg avoids only by not implementing the attribute. Gap on sharpdbg, for the scalar; netcoredbg's own RootHidden gap is recorded on liftedArray and liftedObject.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:liftedNothing].children",
+      "right": "1 members; Tail",
       "verdict": "gap"
     },
     "d25edf67dd2ab8d9": {

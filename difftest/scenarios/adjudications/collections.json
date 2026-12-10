@@ -1024,6 +1024,14 @@
       "right": "'991'",
       "verdict": "gap"
     },
+    "ba53018367b7a801": {
+      "left": "'{int[2][]}'",
+      "note": "A jagged array's value text (2026-12-10, sharpdbg c726bb2). 'jagged' is an int[][] of two rows. netcoredbg renders '{int[2][]}' and sharpdbg 'int[2][]': the same text, in braces on netcoredbg, which braces every non-primitive, and bare on sharpdbg. At 293d77f sharpdbg put the length on the wrong rank, 'int[][2]', which the older entry at this path records as a sharpdbg quirk; upstream 93b25ac (2026-09-15, 'fix jagged array value display') fixed it. What is left is the braces, a presentation choice with no worse side: expected. (Its siblings 'int[2, 3]', 'int[0]' and 'string[300]' differ the same way and sit under this store's older, broader value-summary note with verdict gap; that note's reason, a summary against a bare type name, does not apply to an array.)",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:jagged].value",
+      "right": "'int[2][]'",
+      "verdict": "expected"
+    },
     "bcd0a56b02b06f21": {
       "left": "<absent>",
       "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
@@ -1087,6 +1095,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:many].indexedVariables",
       "right": "300",
       "verdict": "expected"
+    },
+    "c825529e2b1a79d8": {
+      "left": "'{System.ReadOnlySpan<char>}'",
+      "note": "A string-valued [DebuggerDisplay] fragment is quoted unless it says ',nq' (2026-12-10, sharpdbg c726bb2). netcoredbg honours no DebuggerDisplay and renders '{Ns.Type}' for every row here. sharpdbg since upstream 7acd929 (2026-11-07, 'better DebuggerDisplay': its own display parser, ManagedDebugger_VariableValues_DebuggerDisplay.cs) renders a fragment as it renders any value, so a string keeps its quotes and only ',nq' removes them. display: '{Amount} {Currency}' gives '12.5 \"USD\"', and '{Describe()}', a method returning a string, gives '\"called 5\"'. collections: Span<int> and ReadOnlySpan<char>, whose CoreLib display is '{ToString(),raw}', give '\"System.Span<Int32>[4]\"' (the text inside is the runtime's own Span<T>.ToString()) and '\"hello\"', because sharpdbg accepts 'raw' as a specifier and only 'nq' drops quotes. At 293d77f no string fragment was quoted ('12.5 USD', 'called 5', 'System.Span<Int32>[4]', 'hello'), which made ',nq' a no-op: the first defect of sharpdbg#51, now fixed. hexdbg renders the same five values (the three that need a call, under funcEval always). Whether ',raw' should also drop the quotes was not checked against Visual Studio. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:chars].value",
+      "right": "'\"hello\"'",
+      "verdict": "gap"
     },
     "c9851d15f53800ae": {
       "left": "False",
@@ -1390,6 +1406,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.span[3].message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f3674735ea622164": {
+      "left": "'{System.Span<int>}'",
+      "note": "A string-valued [DebuggerDisplay] fragment is quoted unless it says ',nq' (2026-12-10, sharpdbg c726bb2). netcoredbg honours no DebuggerDisplay and renders '{Ns.Type}' for every row here. sharpdbg since upstream 7acd929 (2026-11-07, 'better DebuggerDisplay': its own display parser, ManagedDebugger_VariableValues_DebuggerDisplay.cs) renders a fragment as it renders any value, so a string keeps its quotes and only ',nq' removes them. display: '{Amount} {Currency}' gives '12.5 \"USD\"', and '{Describe()}', a method returning a string, gives '\"called 5\"'. collections: Span<int> and ReadOnlySpan<char>, whose CoreLib display is '{ToString(),raw}', give '\"System.Span<Int32>[4]\"' (the text inside is the runtime's own Span<T>.ToString()) and '\"hello\"', because sharpdbg accepts 'raw' as a specifier and only 'nq' drops quotes. At 293d77f no string fragment was quoted ('12.5 USD', 'called 5', 'System.Span<Int32>[4]', 'hello'), which made ',nq' a no-op: the first defect of sharpdbg#51, now fixed. hexdbg renders the same five values (the three that need a call, under funcEval always). Whether ',raw' should also drop the quotes was not checked against Visual Studio. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].value",
+      "right": "'\"System.Span<Int32>[4]\"'",
       "verdict": "gap"
     },
     "f48fef982ef58c81": {

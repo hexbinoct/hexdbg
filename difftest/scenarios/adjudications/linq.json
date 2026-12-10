@@ -928,6 +928,14 @@
       "right": "'string'",
       "verdict": "gap"
     },
+    "0da88ba712323d2a": {
+      "left": "<absent>",
+      "note": "string.Empty and String.Empty (2026-12-10, sharpdbg c726bb2). sharpdbg answers '\"\"' typed 'string', which is right and is hexdbg's answer. netcoredbg answers neither spelling -- \"The name 'Empty' does not exist in the current context\" for the keyword, \"The name 'String.Empty' does not exist in the current context\" for the type name reached through the implicit global usings -- so it has no result and no type. At 293d77f sharpdbg failed both with 'error: Evaluation threw System.ArgumentException' and the entries at these paths were gaps on both oracles; upstream 789bc4e (2026-11-07, 'interpreter fixes') catches the failure of the allocation it uses to run a type's static constructor ('Some types cannot be allocated without a constructor (string, abstract classes); read the field as it is', ManagedDebugger_StaticFields.cs) and reads the field. Gap on netcoredbg alone now.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.result",
+      "right": "'\"\"'",
+      "verdict": "gap"
+    },
     "0dafcc3ec75a247c": {
       "left": "<absent>",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), rows appended 2026-10-31, second round (OrderBy(..) then a quick-select or a full sort, Where(..).Where(..), Select(..).Select(..), a combined predicate that throws, Where(..).ToList().Count). EVALUATOR.md section 8 question 10, func-eval's second slice: in this mode an implicit read -- an evaluate in context 'watch', how the harness asks every row -- never runs program code, so every one of these is OFFERED as a lazy node naming the call it needs made in the program: Environment.CurrentManagedThreadId, which every LINQ iterator's base constructor stores (success, an empty type, presentationHint.lazy). The REPL, or expanding the node, makes the call and the rest is interpreted (tests/built_chains.rs answers them under onRequest in the REPL). The mode's contract: expected.",
@@ -7408,6 +7416,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7747ac0db0f71a39": {
+      "left": "<absent>",
+      "note": "string.Empty and String.Empty (2026-12-10, sharpdbg c726bb2). sharpdbg answers '\"\"' typed 'string', which is right and is hexdbg's answer. netcoredbg answers neither spelling -- \"The name 'Empty' does not exist in the current context\" for the keyword, \"The name 'String.Empty' does not exist in the current context\" for the type name reached through the implicit global usings -- so it has no result and no type. At 293d77f sharpdbg failed both with 'error: Evaluation threw System.ArgumentException' and the entries at these paths were gaps on both oracles; upstream 789bc4e (2026-11-07, 'interpreter fixes') catches the failure of the allocation it uses to run a type's static constructor ('Some types cannot be allocated without a constructor (string, abstract classes); read the field as it is', ManagedDebugger_StaticFields.cs) and reads the field. Gap on netcoredbg alone now.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
     "77822727131986fa": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "hexdbg-always/net10.0 (funcEval always), row appended 2026-10-31 (second round): a combined predicate whose second lambda throws. LINQ's Utilities.CombinePredicates makes a closure delegate over the two lambdas (ldftn, then newobj Func<int, bool>), which the interpreter now makes in its own heap and invokes by interpreting the closure's method; at n = 5 the second lambda divides by zero, and the throw crosses the delegate boundary as the program's DivideByZeroException (EVALUATOR.md section 8 question 4): success, \"'...' threw an exception of type 'System.DivideByZeroException'\", failedEvaluation. The .NET 10.0.13 runtime throws DivideByZeroException there, and sharpdbg reports the same throw. netcoredbg cannot parse a lambda: gap on netcoredbg.",
@@ -8830,6 +8846,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "8f020872d3062a3b": {
+      "left": "<absent>",
+      "note": "string.Empty and String.Empty (2026-12-10, sharpdbg c726bb2). sharpdbg answers '\"\"' typed 'string', which is right and is hexdbg's answer. netcoredbg answers neither spelling -- \"The name 'Empty' does not exist in the current context\" for the keyword, \"The name 'String.Empty' does not exist in the current context\" for the type name reached through the implicit global usings -- so it has no result and no type. At 293d77f sharpdbg failed both with 'error: Evaluation threw System.ArgumentException' and the entries at these paths were gaps on both oracles; upstream 789bc4e (2026-11-07, 'interpreter fixes') catches the failure of the allocation it uses to run a type's static constructor ('Some types cannot be allocated without a constructor (string, abstract classes); read the field as it is', ManagedDebugger_StaticFields.cs) and reads the field. Gap on netcoredbg alone now.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.result",
+      "right": "'\"\"'",
       "verdict": "gap"
     },
     "8f5042ad8f31d4dc": {
@@ -11991,6 +12015,14 @@
       "path": ".stops[0].evaluate.nums.Where(n => n > 2).Where(n => n < 9).Sum().success",
       "right": "True",
       "verdict": "expected"
+    },
+    "c341cd40e7852f1c": {
+      "left": "<absent>",
+      "note": "string.Empty and String.Empty (2026-12-10, sharpdbg c726bb2). sharpdbg answers '\"\"' typed 'string', which is right and is hexdbg's answer. netcoredbg answers neither spelling -- \"The name 'Empty' does not exist in the current context\" for the keyword, \"The name 'String.Empty' does not exist in the current context\" for the type name reached through the implicit global usings -- so it has no result and no type. At 293d77f sharpdbg failed both with 'error: Evaluation threw System.ArgumentException' and the entries at these paths were gaps on both oracles; upstream 789bc4e (2026-11-07, 'interpreter fixes') catches the failure of the allocation it uses to run a type's static constructor ('Some types cannot be allocated without a constructor (string, abstract classes); read the field as it is', ManagedDebugger_StaticFields.cs) and reads the field. Gap on netcoredbg alone now.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.type",
+      "right": "'string'",
+      "verdict": "gap"
     },
     "c3432b8bf7538bb3": {
       "left": "False",

@@ -16,6 +16,22 @@
       "right": "'Breakpoint has not been processed by the debugger.'",
       "verdict": "expected"
     },
+    "0a6c823e4aa6c7a5": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Value summary rendering, the recorded class (ROADMAP 4C), at a stop this pairing had not compared before (2026-12-10, sharpdbg c726bb2). netcoredbg renders a List<T> as its type in braces, '{System.Collections.Generic.List<int>}'; sharpdbg renders CoreLib's own [DebuggerDisplay], 'Count = 3', as hexdbg does. Gap on netcoredbg, which honours no DebuggerDisplay. These rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f (see this store's .stops entries). The two arms are at different iterations of the loop here (netcoredbg at i=0, its hit condition ignored; sharpdbg at i=200), which is why 'big' reads 'Count = 200'; netcoredbg's text does not depend on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "12c0f5501d7e4489": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Value summary rendering, the recorded class (ROADMAP 4C), at a stop this pairing had not compared before (2026-12-10, sharpdbg c726bb2). netcoredbg renders a List<T> as its type in braces, '{System.Collections.Generic.List<int>}'; sharpdbg renders CoreLib's own [DebuggerDisplay], 'Count = 3', as hexdbg does. Gap on netcoredbg, which honours no DebuggerDisplay. These rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f (see this store's .stops entries). The two arms are at different iterations of the loop here (netcoredbg at i=0, its hit condition ignored; sharpdbg at i=200), which is why 'big' reads 'Count = 200'; netcoredbg's text does not depend on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:empty].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
     "16e68a8cdfee4e92": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
@@ -47,6 +63,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:few].value",
       "right": "'Count = 3'",
       "verdict": "gap"
+    },
+    "243525d997edca61": {
+      "left": "'Views.Program.Main()'",
+      "note": "Frame naming convention, the recorded class (a rule in other stores; this store has no rules, so an entry) (2026-12-10, sharpdbg c726bb2). sharpdbg renders 'Views.dll!Views.Program.Main()', with the module; netcoredbg renders 'Views.Program.Main()'. DAP leaves stackFrame.name to the adapter and both are defensible. New, not moved: the frame is in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f. Expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:Views.Program.Main()].name",
+      "right": "'Views.dll!Views.Program.Main()'",
+      "verdict": "expected"
     },
     "2609cf6636580124": {
       "left": "16 members; only here: wrapped5",
@@ -104,6 +128,22 @@
       "right": "1",
       "verdict": "gap"
     },
+    "51398a9d95df5b84": {
+      "left": "1",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does (13 for a List<int>, 1 for a null list). The recorded class, which other stores hold as a rule; this store has no rules, so it is recorded as entries (2026-12-10, sharpdbg c726bb2). The rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f, so this pairing had no Locals to compare. Not a rendering preference: a client that pages a large collection through the hints gets different behaviour. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:nested].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5664b633d2ce64e8": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Value summary rendering, the recorded class (ROADMAP 4C), at a stop this pairing had not compared before (2026-12-10, sharpdbg c726bb2). netcoredbg renders a List<T> as its type in braces, '{System.Collections.Generic.List<int>}'; sharpdbg renders CoreLib's own [DebuggerDisplay], 'Count = 3', as hexdbg does. Gap on netcoredbg, which honours no DebuggerDisplay. These rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f (see this store's .stops entries). The two arms are at different iterations of the loop here (netcoredbg at i=0, its hit condition ignored; sharpdbg at i=200), which is why 'big' reads 'Count = 200'; netcoredbg's text does not depend on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:few].value",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
     "5d0a6c87d7426173": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
@@ -142,6 +182,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:empty].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "6d0b70202f8bfeca": {
+      "left": "'0'",
+      "note": "netcoredbg has neither hit counts nor logpoints, seen in what the first stop and the console hold (2026-12-10, sharpdbg c726bb2). It ignores hitCondition, so its first bigadd stop is the first hit whose condition passes, i=0, where sharpdbg's only bigadd stop is the third, i=200 (hexdbg's answer). It ignores logMessage, so its console is empty where sharpdbg's holds the wrapped5 line, \"count=1 first=4 has5=false missing=<Failed to evaluate 'nosuch': 'error: The name 'nosuch' does not exist in the current context'> <Failed to evaluate '{literal}': ...>\". These rows did not exist at 293d77f, where sharpdbg never stopped at bigadd and had no logpoints (upstream 8e64005 and 8273b38, 2026-11-28). Gap on netcoredbg. One thing in sharpdbg's line is its own choice: it reads '{{literal}}' as the expression '{literal}' and reports a failed evaluation, where hexdbg writes the literal text '{literal}'. The console row is the item count, 0 against 1, so that text is not judged here.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.i.result",
+      "right": "'200'",
+      "verdict": "gap"
+    },
+    "7232c05bbe7941af": {
+      "left": "1",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does (13 for a List<int>, 1 for a null list). The recorded class, which other stores hold as a rule; this store has no rules, so it is recorded as entries (2026-12-10, sharpdbg c726bb2). The rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f, so this pairing had no Locals to compare. Not a rendering preference: a client that pages a large collection through the hints gets different behaviour. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:points].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "73e8dc28e6426b1a": {
@@ -184,6 +240,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "97ab376ed3f546f9": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Value summary rendering, the recorded class (ROADMAP 4C), at a stop this pairing had not compared before (2026-12-10, sharpdbg c726bb2). netcoredbg renders a List<T> as its type in braces, '{System.Collections.Generic.List<int>}'; sharpdbg renders CoreLib's own [DebuggerDisplay], 'Count = 3', as hexdbg does. Gap on netcoredbg, which honours no DebuggerDisplay. These rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f (see this store's .stops entries). The two arms are at different iterations of the loop here (netcoredbg at i=0, its hit condition ignored; sharpdbg at i=200), which is why 'big' reads 'Count = 200'; netcoredbg's text does not depend on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:big].value",
+      "right": "'Count = 200'",
+      "verdict": "gap"
+    },
     "98820ed69bce3091": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
@@ -224,12 +288,36 @@
       "right": "5 members; bigadd, enqueue, enqueue, dequeue1, push1",
       "verdict": "gap"
     },
+    "b8c97f8b7d14e857": {
+      "left": "13",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does (13 for a List<int>, 1 for a null list). The recorded class, which other stores hold as a rule; this store has no rules, so it is recorded as entries (2026-12-10, sharpdbg c726bb2). The rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f, so this pairing had no Locals to compare. Not a rendering preference: a client that pages a large collection through the hints gets different behaviour. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:big].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "bb2cbbbe6c1cf354": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:few].indexedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "bd5bb9d6cf86f13b": {
+      "left": "13",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does (13 for a List<int>, 1 for a null list). The recorded class, which other stores hold as a rule; this store has no rules, so it is recorded as entries (2026-12-10, sharpdbg c726bb2). The rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f, so this pairing had no Locals to compare. Not a rendering preference: a client that pages a large collection through the hints gets different behaviour. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cc97b1918e3167e6": {
+      "left": "17 members; only here: push1, wrapped5",
+      "note": "Hit counts and logpoints (2026-12-10, sharpdbg c726bb2). netcoredbg supports neither -- it advertises neither capability and ignores both fields: bigadd stops ten times (i=0 to 900), enqueue four, wrapped5 stops instead of logging, push1 stops. sharpdbg now stops at bigadd once (i=200, the third hit whose condition holds), at enqueue at i=2 and again at i=4 after the re-sent set, at dequeue1, and writes the wrapped5 logpoint instead of stopping: hexdbg's answers, except at push1. Two of the three sharpdbg defects the 293d77f entry at this path records are fixed upstream: 8e64005 (2026-11-28, 'Count breakpoint hits only when the condition is true') and 8273b38 (2026-11-28, 'logpoints'). The third is unchanged and is the only sharpdbg-side defect left in this row: a hit condition it cannot read ('every other') parses to HitCondition.Invalid, which matches no hit (Breakpoints/HitCondition.cs), so push1 never stops and nothing tells the user, where hexdbg stops and says why. dequeue1 (condition wrapped.Contains(1)) is in both memberships. Gap on netcoredbg for hit counts and logpoints; gap on sharpdbg for push1.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "4 members; bigadd, enqueue, enqueue, dequeue1",
       "verdict": "gap"
     },
     "cf3f5568a3b0a444": {
@@ -246,6 +334,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[4:big].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "d5d39f750719d191": {
+      "left": "13",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does (13 for a List<int>, 1 for a null list). The recorded class, which other stores hold as a rule; this store has no rules, so it is recorded as entries (2026-12-10, sharpdbg c726bb2). The rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f, so this pairing had no Locals to compare. Not a rendering preference: a client that pages a large collection through the hints gets different behaviour. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:few].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "d68dee9f4f2252d9": {
@@ -280,6 +376,22 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "e979dbb8b4432ba6": {
+      "left": "'0'",
+      "note": "netcoredbg has neither hit counts nor logpoints, seen in what the first stop and the console hold (2026-12-10, sharpdbg c726bb2). It ignores hitCondition, so its first bigadd stop is the first hit whose condition passes, i=0, where sharpdbg's only bigadd stop is the third, i=200 (hexdbg's answer). It ignores logMessage, so its console is empty where sharpdbg's holds the wrapped5 line, \"count=1 first=4 has5=false missing=<Failed to evaluate 'nosuch': 'error: The name 'nosuch' does not exist in the current context'> <Failed to evaluate '{literal}': ...>\". These rows did not exist at 293d77f, where sharpdbg never stopped at bigadd and had no logpoints (upstream 8e64005 and 8273b38, 2026-11-28). Gap on netcoredbg. One thing in sharpdbg's line is its own choice: it reads '{{literal}}' as the expression '{literal}' and reports a failed evaluation, where hexdbg writes the literal text '{literal}'. The console row is the item count, 0 against 1, so that text is not judged here.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[18:i].value",
+      "right": "'200'",
+      "verdict": "gap"
+    },
+    "e9ab6a9b32207156": {
+      "left": "1",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does (13 for a List<int>, 1 for a null list). The recorded class, which other stores hold as a rule; this store has no rules, so it is recorded as entries (2026-12-10, sharpdbg c726bb2). The rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f, so this pairing had no Locals to compare. Not a rendering preference: a client that pages a large collection through the hints gets different behaviour. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:missing].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "ea57bc47d3952dd0": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
@@ -302,6 +414,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[4:big].value",
       "right": "'Count = 200'",
+      "verdict": "gap"
+    },
+    "f8cb3ad77292e8f0": {
+      "left": "0 items",
+      "note": "netcoredbg has neither hit counts nor logpoints, seen in what the first stop and the console hold (2026-12-10, sharpdbg c726bb2). It ignores hitCondition, so its first bigadd stop is the first hit whose condition passes, i=0, where sharpdbg's only bigadd stop is the third, i=200 (hexdbg's answer). It ignores logMessage, so its console is empty where sharpdbg's holds the wrapped5 line, \"count=1 first=4 has5=false missing=<Failed to evaluate 'nosuch': 'error: The name 'nosuch' does not exist in the current context'> <Failed to evaluate '{literal}': ...>\". These rows did not exist at 293d77f, where sharpdbg never stopped at bigadd and had no logpoints (upstream 8e64005 and 8273b38, 2026-11-28). Gap on netcoredbg. One thing in sharpdbg's line is its own choice: it reads '{{literal}}' as the expression '{literal}' and reports a failed evaluation, where hexdbg writes the literal text '{literal}'. The console row is the item count, 0 against 1, so that text is not judged here.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".console",
+      "right": "1 items",
+      "verdict": "gap"
+    },
+    "fc83eea5bf9a00a9": {
+      "left": "13",
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does (13 for a List<int>, 1 for a null list). The recorded class, which other stores hold as a rule; this store has no rules, so it is recorded as entries (2026-12-10, sharpdbg c726bb2). The rows are new, not moved: they are in the bigadd stop, the only index where the two arms' stop markers agree, and sharpdbg did not make that stop at 293d77f, so this pairing had no Locals to compare. Not a rendering preference: a client that pages a large collection through the hints gets different behaviour. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:empty].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     }
   },

@@ -16,6 +16,14 @@
       "right": "'{3}'",
       "verdict": "gap"
     },
+    "051ce4b22180a830": {
+      "left": "'{Display.Cycle}'",
+      "note": "A self-referential [DebuggerDisplay] (2026-12-10, sharpdbg c726bb2). Cycle's display is 'cycle {Other}' and Other points back at the same object. netcoredbg honours no DebuggerDisplay: '{Display.Cycle}'. sharpdbg, now that its displays compose (upstream 7acd929, 2026-11-07, 'better DebuggerDisplay'), re-enters the display until its depth cap of ten (MaxDebuggerDisplayDepth) and renders 'cycle ' ten times followed by '<Evaluation of DebuggerDisplay attribute reached max recursion count>'. It terminates and says why. At 293d77f the fragment went through ToString() and read 'cycle Display.Cycle'. hexdbg does not re-enter a type already being rendered and gives 'cycle {Display.Cycle}'. Two ways to stop a recursion, neither a defect; the gap is netcoredbg's, which renders no display at all. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:cycle].value",
+      "right": "'cycle cycle cycle cycle cycle cycle cycle cycle cycle cycle <Evaluation of DebuggerDisplay attribute reached max recursion count>'",
+      "verdict": "gap"
+    },
     "056e0e5493157c12": {
       "left": "'{Display.Missing}'",
       "note": "REVERSE DIRECTION, a sharpdbg defect: a fragment naming a member that does not exist replaces the WHOLE value with the error, rather than the fragment's place in it. Here the display is only '{NoSuchMember}' so the difference is invisible, but the same code path is what loses the good half of 'Name={Name} Bad={Nope}'. hexdbg substitutes '<error: ...>' for the failing fragment and renders the rest. Gap on sharpdbg for the containment; gap on netcoredbg for showing no display at all.",
@@ -70,6 +78,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:cycle].value",
       "right": "'cycle Display.Cycle'",
+      "verdict": "gap"
+    },
+    "1eae1893d0fa3e24": {
+      "left": "'{Display.Box<Display.Money>}'",
+      "note": "A [DebuggerDisplay] fragment holding an object that has a display of its own (2026-12-10, sharpdbg c726bb2). Box<Money>'s display is 'box of {Value}' and Money's is '{Amount} {Currency,nq}'. netcoredbg honours no DebuggerDisplay: '{Display.Box<Display.Money>}'. sharpdbg renders 'box of 1 EUR', as hexdbg does. At 293d77f the fragment went through ToString() and read 'box of Display.Money' (sharpdbg#53); upstream 7acd929 (2026-11-07, 'better DebuggerDisplay') formats a fragment's value with the arm's whole value formatter, its display included. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:box].value",
+      "right": "'box of 1 EUR'",
       "verdict": "gap"
     },
     "204378b301d1d069": {
@@ -280,6 +296,14 @@
       "right": "'derived 10'",
       "verdict": "gap"
     },
+    "56024a4641e29f3b": {
+      "left": "'{Display.Box<Display.Money>}'",
+      "note": "A [DebuggerDisplay] fragment holding an object that has a display of its own (2026-12-10, sharpdbg c726bb2). Box<Money>'s display is 'box of {Value}' and Money's is '{Amount} {Currency,nq}'. netcoredbg honours no DebuggerDisplay: '{Display.Box<Display.Money>}'. sharpdbg renders 'box of 1 EUR', as hexdbg does. At 293d77f the fragment went through ToString() and read 'box of Display.Money' (sharpdbg#53); upstream 7acd929 (2026-11-07, 'better DebuggerDisplay') formats a fragment's value with the arm's whole value formatter, its display included. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.box.result",
+      "right": "'box of 1 EUR'",
+      "verdict": "gap"
+    },
     "57059c2dc0b0d9c1": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -400,6 +424,22 @@
       "right": "'head -> tail'",
       "verdict": "gap"
     },
+    "717225ff7e7022c5": {
+      "left": "'{Display.Called}'",
+      "note": "A string-valued [DebuggerDisplay] fragment is quoted unless it says ',nq' (2026-12-10, sharpdbg c726bb2). netcoredbg honours no DebuggerDisplay and renders '{Ns.Type}' for every row here. sharpdbg since upstream 7acd929 (2026-11-07, 'better DebuggerDisplay': its own display parser, ManagedDebugger_VariableValues_DebuggerDisplay.cs) renders a fragment as it renders any value, so a string keeps its quotes and only ',nq' removes them. display: '{Amount} {Currency}' gives '12.5 \"USD\"', and '{Describe()}', a method returning a string, gives '\"called 5\"'. collections: Span<int> and ReadOnlySpan<char>, whose CoreLib display is '{ToString(),raw}', give '\"System.Span<Int32>[4]\"' (the text inside is the runtime's own Span<T>.ToString()) and '\"hello\"', because sharpdbg accepts 'raw' as a specifier and only 'nq' drops quotes. At 293d77f no string fragment was quoted ('12.5 USD', 'called 5', 'System.Span<Int32>[4]', 'hello'), which made ',nq' a no-op: the first defect of sharpdbg#51, now fixed. hexdbg renders the same five values (the three that need a call, under funcEval always). Whether ',raw' should also drop the quotes was not checked against Visual Studio. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.called.result",
+      "right": "'\"called 5\"'",
+      "verdict": "gap"
+    },
+    "7369b4dc3ce0f63a": {
+      "left": "'{Display.Link}'",
+      "note": "A [DebuggerDisplay] fragment that fails, rendered in its own place (2026-12-10, sharpdbg c726bb2). Link's display is '{_name,nq} -> {Next._name,nq}' and the tail's Next is null. netcoredbg honours no DebuggerDisplay: '{Display.Link}'. sharpdbg renders 'tail -> error: Evaluation threw System.NullReferenceException': the fragment that resolved is kept and the failed one carries its error where it stands (FormatDebuggerDisplayAsync appends each segment's error in place). At 293d77f the whole value was replaced by 'error: CIL execution failed at IL_0011 (ldfld): InvalidOperationException: CorDebugValue is not an CorDebugObjectValue' (the third and fourth defects of sharpdbg#51); upstream 7acd929 and f383f49 (2026-11-07, 'better DebuggerDisplay' and 'better DebuggerDisplay 2') fixed both. hexdbg renders 'tail -> <error: Object reference not set to an instance of an object.>'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:link].children[2:Next].value",
+      "right": "'tail -> error: Evaluation threw System.NullReferenceException'",
+      "verdict": "gap"
+    },
     "76f09a19ce76ac38": {
       "left": "'{Display.Called}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 4 (rendering): a [DebuggerDisplay] fragment naming a member with a body is interpreted, and where the interpretation refuses the nearest enclosing call that takes only program values is MADE in the program (escalation, in the listing's own replay): Display.Summed '{Sum}' 42 and CoreLib's 'Count = {Count}' (LinkedList, SortedDictionary, SortedSet) and Lazy<int>'s display answer with no call; Display.Called's '{Describe()}' is made ('\"called 5\"', quoted: a string fragment without ',nq' keeps its quotes, display.rs). sharpdbg answers the same members; netcoredbg honours no display. Gap on netcoredbg.",
@@ -447,6 +487,14 @@
       "path": ".stops[0].evaluate.called.result",
       "right": "\"<not evaluated: this needs a call to 'Display.Called.Describe' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "8075bcf361b156cc": {
+      "left": "'{Display.Cycle}'",
+      "note": "A self-referential [DebuggerDisplay] (2026-12-10, sharpdbg c726bb2). Cycle's display is 'cycle {Other}' and Other points back at the same object. netcoredbg honours no DebuggerDisplay: '{Display.Cycle}'. sharpdbg, now that its displays compose (upstream 7acd929, 2026-11-07, 'better DebuggerDisplay'), re-enters the display until its depth cap of ten (MaxDebuggerDisplayDepth) and renders 'cycle ' ten times followed by '<Evaluation of DebuggerDisplay attribute reached max recursion count>'. It terminates and says why. At 293d77f the fragment went through ToString() and read 'cycle Display.Cycle'. hexdbg does not re-enter a type already being rendered and gives 'cycle {Display.Cycle}'. Two ways to stop a recursion, neither a defect; the gap is netcoredbg's, which renders no display at all. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:cycle].children[0:Other].value",
+      "right": "'cycle cycle cycle cycle cycle cycle cycle cycle cycle cycle <Evaluation of DebuggerDisplay attribute reached max recursion count>'",
+      "verdict": "gap"
     },
     "809ef5b628385597": {
       "left": "'{Display.Cycle}'",
@@ -568,6 +616,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "a019122eb964ff99": {
+      "left": "'{Display.Called}'",
+      "note": "A string-valued [DebuggerDisplay] fragment is quoted unless it says ',nq' (2026-12-10, sharpdbg c726bb2). netcoredbg honours no DebuggerDisplay and renders '{Ns.Type}' for every row here. sharpdbg since upstream 7acd929 (2026-11-07, 'better DebuggerDisplay': its own display parser, ManagedDebugger_VariableValues_DebuggerDisplay.cs) renders a fragment as it renders any value, so a string keeps its quotes and only ',nq' removes them. display: '{Amount} {Currency}' gives '12.5 \"USD\"', and '{Describe()}', a method returning a string, gives '\"called 5\"'. collections: Span<int> and ReadOnlySpan<char>, whose CoreLib display is '{ToString(),raw}', give '\"System.Span<Int32>[4]\"' (the text inside is the runtime's own Span<T>.ToString()) and '\"hello\"', because sharpdbg accepts 'raw' as a specifier and only 'nq' drops quotes. At 293d77f no string fragment was quoted ('12.5 USD', 'called 5', 'System.Span<Int32>[4]', 'hello'), which made ',nq' a no-op: the first defect of sharpdbg#51, now fixed. hexdbg renders the same five values (the three that need a call, under funcEval always). Whether ',raw' should also drop the quotes was not checked against Visual Studio. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:called].value",
+      "right": "'\"called 5\"'",
+      "verdict": "gap"
+    },
     "a6f8e5710d6d3dc4": {
       "left": "'{Display.Money}'",
       "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against. hexdbg-always/net10.0 (funcEval always), word for word as the onRequest arm answers it and judged under its own pairing (no inheritance): the display renders from fields alone (no member with a body), so step 4 runs nothing for it.",
@@ -598,6 +654,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.box.result",
       "right": "'box of 1 EUR'",
+      "verdict": "gap"
+    },
+    "abb84eff24c72038": {
+      "left": "'{Display.QuotedMoney}'",
+      "note": "A string-valued [DebuggerDisplay] fragment is quoted unless it says ',nq' (2026-12-10, sharpdbg c726bb2). netcoredbg honours no DebuggerDisplay and renders '{Ns.Type}' for every row here. sharpdbg since upstream 7acd929 (2026-11-07, 'better DebuggerDisplay': its own display parser, ManagedDebugger_VariableValues_DebuggerDisplay.cs) renders a fragment as it renders any value, so a string keeps its quotes and only ',nq' removes them. display: '{Amount} {Currency}' gives '12.5 \"USD\"', and '{Describe()}', a method returning a string, gives '\"called 5\"'. collections: Span<int> and ReadOnlySpan<char>, whose CoreLib display is '{ToString(),raw}', give '\"System.Span<Int32>[4]\"' (the text inside is the runtime's own Span<T>.ToString()) and '\"hello\"', because sharpdbg accepts 'raw' as a specifier and only 'nq' drops quotes. At 293d77f no string fragment was quoted ('12.5 USD', 'called 5', 'System.Span<Int32>[4]', 'hello'), which made ',nq' a no-op: the first defect of sharpdbg#51, now fixed. hexdbg renders the same five values (the three that need a call, under funcEval always). Whether ',raw' should also drop the quotes was not checked against Visual Studio. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:quoted].value",
+      "right": "'12.5 \"USD\"'",
+      "verdict": "gap"
+    },
+    "ac462bf6dc8893a9": {
+      "left": "'{Display.Derived}'",
+      "note": "An inherited [DebuggerDisplay] (2026-12-10, sharpdbg c726bb2). DebuggerDisplayAttribute is Inherited = true. display: Derived declares none and its base says 'base {Tag,nq}'. nodeviews: GetViewBetween returns SortedSet<int>.TreeSubSet, a SortedSet<T> subclass, and SortedSet<T> carries 'Count = {Count}'. sharpdbg since upstream f383f49 (2026-11-07, 'better DebuggerDisplay 2': TryGetInheritedDebuggerDisplayAttribute walks the base types) renders 'base b' and 'Count = 3'; netcoredbg honours no DebuggerDisplay and renders '{Display.Derived}' and '{System.Collections.Generic.SortedSet<int>.TreeSubSet}'. At 293d77f sharpdbg looked only at the type itself and rendered the braces too, so the two oracles agreed by accident and these paths had no entry (the sixth defect of sharpdbg#51, now fixed). hexdbg renders the same two values (TreeSubSet's under funcEval always; an offer under onRequest). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:derived].value",
+      "right": "'base b'",
       "verdict": "gap"
     },
     "ad0d0838c06933e4": {
@@ -662,6 +734,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[15:wallet].children[0:[0]].value",
       "right": "'1 GBP'",
+      "verdict": "gap"
+    },
+    "b7e41abd80b7a8ec": {
+      "left": "'{Display.Braced}'",
+      "note": "The documented escape for a literal brace in a [DebuggerDisplay], backslash-brace (2026-12-10, sharpdbg c726bb2). Braced's display is '\\{{Value}\\}' and Value is 3. netcoredbg honours no DebuggerDisplay: '{Display.Braced}'. sharpdbg renders '{3}', as hexdbg does. At 293d77f sharpdbg compiled the display string as a C# interpolated string and failed the whole value on the backslash (\"error: A '{' character may only be escaped by doubling '{{' in an interpolated string.; Unrecognized escape sequence\", the second defect of sharpdbg#51); upstream 7acd929 (2026-11-07, 'better DebuggerDisplay') replaced that with its own parser, which drops the backslash and keeps the brace. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:braced].value",
+      "right": "'{3}'",
       "verdict": "gap"
     },
     "b94f1c29f74413dd": {
@@ -735,6 +815,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[15:wallet].indexedVariables",
       "right": "2",
       "verdict": "expected"
+    },
+    "d744683fb76dc053": {
+      "left": "'{Display.Cycle}'",
+      "note": "A self-referential [DebuggerDisplay] (2026-12-10, sharpdbg c726bb2). Cycle's display is 'cycle {Other}' and Other points back at the same object. netcoredbg honours no DebuggerDisplay: '{Display.Cycle}'. sharpdbg, now that its displays compose (upstream 7acd929, 2026-11-07, 'better DebuggerDisplay'), re-enters the display until its depth cap of ten (MaxDebuggerDisplayDepth) and renders 'cycle ' ten times followed by '<Evaluation of DebuggerDisplay attribute reached max recursion count>'. It terminates and says why. At 293d77f the fragment went through ToString() and read 'cycle Display.Cycle'. hexdbg does not re-enter a type already being rendered and gives 'cycle {Display.Cycle}'. Two ways to stop a recursion, neither a defect; the gap is netcoredbg's, which renders no display at all. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.cycle.result",
+      "right": "'cycle cycle cycle cycle cycle cycle cycle cycle cycle cycle <Evaluation of DebuggerDisplay attribute reached max recursion count>'",
+      "verdict": "gap"
     },
     "d7cfa7ac7ed30a4b": {
       "left": "'{Display.Cycle}'",

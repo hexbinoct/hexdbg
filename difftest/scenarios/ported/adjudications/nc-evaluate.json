@@ -2088,6 +2088,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "189f936218c4a71b": {
+      "left": "<absent>",
+      "note": "TestTimeOut(), a static method that sleeps ten seconds and returns 5 (2026-12-10, sharpdbg c726bb2). Both arms now abort it: netcoredbg answers success:false with message 'Evaluation timed out.'; sharpdbg answers success:true with result 'error: Evaluation timed out after 5 seconds' and presentationHint failedEvaluation -- the same outcome over its usual transport for a failure, the text in `result` and no `message` (the recorded DAP-conformance class of this pairing; the success and message rows at this path still match their older entries, whose note names another cause and is wrong for this row). At 293d77f sharpdbg had no evaluation timeout, waited the sleep out and answered 5 typed 'int'; upstream 722b0a8 (2026-11-07, 'timeout for eval') added a five-second one. A timeout is a refusal, not a thrown exception, and the settled contract for a refusal is success:false with the reason (EVALUATOR.md section 8 question 4). Gap on sharpdbg, for the transport.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[12].evaluate.TestTimeOut().presentationHint",
+      "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
     "189fb1780d99b297": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3958,6 +3966,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[9].evaluate.array1_null?[0].message",
       "right": "\"'array1_null?[0]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "309eb043201ee8dc": {
+      "left": "'{System.NullReferenceException}'",
+      "note": "AN EXPRESSION THAT THROWS, the recorded class (netcoredbg#239), with sharpdbg's new wording for a null receiver (2026-12-10, sharpdbg c726bb2). A call or an indexer on a null reference -- methodCallTest1Null.Calc2(), sinull[0] -- raises NullReferenceException. netcoredbg answers success:true with the exception object as the value: result '{System.NullReferenceException}', type 'System.NullReferenceException', no presentationHint. sharpdbg answers success:true, result 'error: Evaluation threw System.NullReferenceException', presentationHint failedEvaluation. At 293d77f sharpdbg's text for this one exception was its interpreter's own failure, 'error: CIL execution failed at IL_0002 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'; upstream f383f49 (2026-11-07, 'better DebuggerDisplay 2') made the interpreter raise its own EvalException for a null receiver (CilInterpreter.cs, NullReference()), so a NullReferenceException now reads as every other thrown exception does on this arm. No verdict changed: neither arm's contract is the settled one (EVALUATOR.md section 8 question 4, vsdbg's: success:true, a result naming the expression and the exception type, failedEvaluation). netcoredbg's exception-as-the-value is the more dangerous of the two; sharpdbg marks the failure but does not name the expression. Gap on both.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2.nullMember.Calc2().result",
+      "right": "'error: Evaluation threw System.NullReferenceException'",
       "verdict": "gap"
     },
     "30cfa76d2f394441": {
@@ -10528,6 +10544,14 @@
       "right": "\"Operator '??' cannot be applied to operands of type 'int' and 'int'\"",
       "verdict": "expected"
     },
+    "87b3df98406d4be8": {
+      "left": "'{System.NullReferenceException}'",
+      "note": "AN EXPRESSION THAT THROWS, the recorded class (netcoredbg#239), with sharpdbg's new wording for a null receiver (2026-12-10, sharpdbg c726bb2). A call or an indexer on a null reference -- methodCallTest1Null.Calc2(), sinull[0] -- raises NullReferenceException. netcoredbg answers success:true with the exception object as the value: result '{System.NullReferenceException}', type 'System.NullReferenceException', no presentationHint. sharpdbg answers success:true, result 'error: Evaluation threw System.NullReferenceException', presentationHint failedEvaluation. At 293d77f sharpdbg's text for this one exception was its interpreter's own failure, 'error: CIL execution failed at IL_0002 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'; upstream f383f49 (2026-11-07, 'better DebuggerDisplay 2') made the interpreter raise its own EvalException for a null receiver (CilInterpreter.cs, NullReference()), so a NullReferenceException now reads as every other thrown exception does on this arm. No verdict changed: neither arm's contract is the settled one (EVALUATOR.md section 8 question 4, vsdbg's: success:true, a result naming the expression and the exception type, failedEvaluation). netcoredbg's exception-as-the-value is the more dangerous of the two; sharpdbg marks the failure but does not name the expression. Gap on both.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest1Null.Calc2().result",
+      "right": "'error: Evaluation threw System.NullReferenceException'",
+      "verdict": "gap"
+    },
     "87bc594d7cfde3fd": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -15758,6 +15782,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1 & not_var.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "cd7f886c29085ef6": {
+      "left": "<absent>",
+      "note": "TestTimeOut(), a static method that sleeps ten seconds and returns 5 (2026-12-10, sharpdbg c726bb2). Both arms now abort it: netcoredbg answers success:false with message 'Evaluation timed out.'; sharpdbg answers success:true with result 'error: Evaluation timed out after 5 seconds' and presentationHint failedEvaluation -- the same outcome over its usual transport for a failure, the text in `result` and no `message` (the recorded DAP-conformance class of this pairing; the success and message rows at this path still match their older entries, whose note names another cause and is wrong for this row). At 293d77f sharpdbg had no evaluation timeout, waited the sleep out and answered 5 typed 'int'; upstream 722b0a8 (2026-11-07, 'timeout for eval') added a five-second one. A timeout is a refusal, not a thrown exception, and the settled contract for a refusal is success:false with the reason (EVALUATOR.md section 8 question 4). Gap on sharpdbg, for the transport.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[12].evaluate.TestTimeOut().result",
+      "right": "'error: Evaluation timed out after 5 seconds'",
       "verdict": "gap"
     },
     "cd8b0cbfe1fe14dc": {

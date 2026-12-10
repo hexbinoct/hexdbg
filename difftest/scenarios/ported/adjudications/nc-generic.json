@@ -648,6 +648,14 @@
       "right": "'\"test_string4\"'",
       "verdict": "expected"
     },
+    "2cf5059e45db3f19": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_p_i1 = 88888.type",
+      "right": "'int'",
+      "verdict": "expected"
+    },
     "2e7b5625e4101148": {
       "left": "'6666'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -1072,6 +1080,14 @@
       "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
       "verdict": "gap"
     },
+    "45eb27a0841171b2": {
+      "left": "'\"changed_string3\"'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_s1 = \"changed_string3\".readback.value",
+      "right": "'\"changed_string33\"'",
+      "verdict": "gap"
+    },
     "4605afd2d72e1a1c": {
       "left": "'\"changed_string222\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -1126,6 +1142,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.testnested.nested.test3<string>(false,456,\"cde\").result",
       "right": "\"error: Argument 1: cannot convert from 'bool' to 'char'\"",
+      "verdict": "gap"
+    },
+    "46d259b67fed4baa": {
+      "left": "'\"changed_string444\"'",
+      "note": "netcoredbg's response to a setVariable on a string property carries the value from before the assignment (the recorded finding, held by its own self-check entries): Locals/this:p_s1 = \"changed_string222\" answers '\"changed2\"', the previous assignment, while its read-back shows \"changed_string222\". sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs the set (upstream 0da871c, 2026-11-28, 'setVariables support') and answers the value it assigned; the two read-backs agree. Gap on netcoredbg. Under the pin 293d77f sharpdbg refused the set and had no value on this row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_p_s1 = \"changed_string44\".value",
+      "right": "'\"changed_string44\"'",
+      "verdict": "gap"
+    },
+    "476bf40a3ea3d8eb": {
+      "left": "'555'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.ttt.i1 = 555.readback.value",
+      "right": "'55555'",
       "verdict": "gap"
     },
     "477d229f8e070676": {
@@ -1272,6 +1304,14 @@
       "right": "'int'",
       "verdict": "expected"
     },
+    "501b9c6d50c6cecf": {
+      "left": "'\"changed_string1\"'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.ttt.s1 = \"changed_string1\".readback.value",
+      "right": "'\"changed_string111\"'",
+      "verdict": "gap"
+    },
     "5074bc7088c5c3e2": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -1318,6 +1358,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[2].set.ttt.s1 = \"changed_string1\".readback.value",
       "right": "'\"test_string1\"'",
+      "verdict": "gap"
+    },
+    "52c5e2303fc67291": {
+      "left": "'\"changed_string4\"'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_s1 = \"changed_string4\".readback.value",
+      "right": "'\"changed_string44\"'",
       "verdict": "gap"
     },
     "52d5cd259ccd97d5": {
@@ -1432,12 +1480,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5918ad09017f30a7": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:p_s1 = \"changed_string222\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "5940b0ec9b2cf5c0": {
       "left": "'15'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.static_test1(15).result",
       "right": "\"error: Argument 1: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "594a085bac97b46a": {
+      "left": "'777'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_i1 = 777.readback.value",
+      "right": "'7777'",
       "verdict": "gap"
     },
     "5988b8b14952a0d6": {
@@ -1640,6 +1704,14 @@
       "right": "'\\'uninitialized.uninitialized?.test3<string>(\\'c\\',456,\"cde\")\\' threw an exception of type \\'System.NullReferenceException\\''",
       "verdict": "gap"
     },
+    "6662ecb402511b18": {
+      "left": "'\"changed2\"'",
+      "note": "netcoredbg's response to a setVariable on a string property carries the value from before the assignment (the recorded finding, held by its own self-check entries): Locals/this:p_s1 = \"changed_string222\" answers '\"changed2\"', the previous assignment, while its read-back shows \"changed_string222\". sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs the set (upstream 0da871c, 2026-11-28, 'setVariables support') and answers the value it assigned; the two read-backs agree. Gap on netcoredbg. Under the pin 293d77f sharpdbg refused the set and had no value on this row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:p_s1 = \"changed_string222\".value",
+      "right": "'\"changed_string222\"'",
+      "verdict": "gap"
+    },
     "668a484a0cbdbab0": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -1672,6 +1744,14 @@
       "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
       "verdict": "gap"
     },
+    "686ba4a0382d1341": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_p_i1 = 8888.type",
+      "right": "'int'",
+      "verdict": "expected"
+    },
     "68faf5b82867ba32": {
       "left": "'int'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
@@ -1687,6 +1767,14 @@
       "path": ".stops[1].set.Locals/this/Static members:static_i1 = 77777.type",
       "right": "'int'",
       "verdict": "expected"
+    },
+    "6977574bc5153904": {
+      "left": "'\"changed_string2\"'",
+      "note": "netcoredbg's response to a setVariable on a string property carries the value from before the assignment (the recorded finding, held by its own self-check entries): Locals/this:p_s1 = \"changed_string222\" answers '\"changed2\"', the previous assignment, while its read-back shows \"changed_string222\". sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs the set (upstream 0da871c, 2026-11-28, 'setVariables support') and answers the value it assigned; the two read-backs agree. Gap on netcoredbg. Under the pin 293d77f sharpdbg refused the set and had no value on this row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\".value",
+      "right": "'\"changed_string22\"'",
+      "verdict": "gap"
     },
     "69ca5786c8461f27": {
       "left": "'\"changed1\"'",
@@ -1800,6 +1888,14 @@
       "right": "\"error: Argument 1: cannot convert from 'char' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
       "verdict": "gap"
     },
+    "6d6b3a26e558e026": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:s1 = \"changed_string11\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "6da33abea60b52da": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -1855,6 +1951,14 @@
       "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\".success",
       "right": "False",
       "verdict": "gap"
+    },
+    "714b818038b9af03": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_i1 = 77777.type",
+      "right": "'int'",
+      "verdict": "expected"
     },
     "716883fea3f38d0c": {
       "left": "<absent>",
@@ -1920,6 +2024,14 @@
       "right": "\"Request 'setExpression' is not supported.\"",
       "verdict": "gap"
     },
+    "7712384b8521bffd": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "7749a02091a69cb3": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -1975,6 +2087,14 @@
       "path": ".stops[1].set.static_p_s1 = \"changed4\".value",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "790b7270ce86271e": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_i1 = 7777.type",
+      "right": "'int'",
+      "verdict": "expected"
     },
     "7915b2927f3ae281": {
       "left": "'error: 0xADDR'",
@@ -2046,6 +2166,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').type",
       "right": "'char'",
+      "verdict": "gap"
+    },
+    "7d66c0efbd3434b8": {
+      "left": "'\"changed4\"'",
+      "note": "netcoredbg's response to a setVariable on a string property carries the value from before the assignment (the recorded finding, held by its own self-check entries): Locals/this:p_s1 = \"changed_string222\" answers '\"changed2\"', the previous assignment, while its read-back shows \"changed_string222\". sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs the set (upstream 0da871c, 2026-11-28, 'setVariables support') and answers the value it assigned; the two read-backs agree. Gap on netcoredbg. Under the pin 293d77f sharpdbg refused the set and had no value on this row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_p_s1 = \"changed_string444\".value",
+      "right": "'\"changed_string444\"'",
       "verdict": "gap"
     },
     "7ddac2be8fd3ff94": {
@@ -2280,6 +2408,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "8be5b0e6d18b5bd2": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:i1 = 55555.type",
+      "right": "'int'",
+      "verdict": "expected"
+    },
     "8c3a2cd86aaad833": {
       "left": "\"97 'a'\"",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
@@ -2303,6 +2439,14 @@
       "path": ".stops[1].set.Locals/this:i1 = 55555.value",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "8d1841cba368f702": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:p_i1 = 6666.type",
+      "right": "'int'",
+      "verdict": "expected"
     },
     "8d69515174ff7189": {
       "left": "False",
@@ -2358,6 +2502,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\".value",
       "right": "'\"changed_string22\"'",
+      "verdict": "gap"
+    },
+    "8fca7accb20f116f": {
+      "left": "'888'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_i1 = 888.readback.value",
+      "right": "'8888'",
       "verdict": "gap"
     },
     "8fcfad3866f29379": {
@@ -2840,6 +2992,14 @@
       "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
       "verdict": "gap"
     },
+    "aa679779f6034db5": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_p_s1 = \"changed_string444\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "aaf2480bbea1c072": {
       "left": "'\"changed2\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -2967,6 +3127,14 @@
       "path": ".stops[1].evaluate.test41<char,bool,string>('a',true,\"string\", 41).presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
       "verdict": "gap"
+    },
+    "b14785f6cc555543": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:p_i1 = 66666.type",
+      "right": "'int'",
+      "verdict": "expected"
     },
     "b17661ab2e0715d1": {
       "left": "'error: 0xADDR'",
@@ -3135,6 +3303,14 @@
       "path": ".stops[1].set.p_s1 = \"changed2\".readback.value",
       "right": "'\"test_string2\"'",
       "verdict": "gap"
+    },
+    "badabfbc05592586": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this:s1 = \"changed_string111\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "bbd2d5f7f02b878d": {
       "left": "'\"changed_string111\"'",
@@ -3352,6 +3528,14 @@
       "right": "\"error: Argument 1: cannot convert from 'int' to 'char'\"",
       "verdict": "gap"
     },
+    "c92cae0e0d90adf1": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_s1 = \"changed_string33\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "c92efa9f8e7e1dc3": {
       "left": "'\"changed2\"'",
       "note": "A string assigned to a string property (func-eval's step 5 makes the string in the program with NewStringWithLength; before it hexdbg refused every string assignment). netcoredbg's response reports the property's value from BEFORE the assignment -- the recorded netcoredbg finding, which its own self-check entries in this scenario carry -- while hexdbg's response is the assigned value, which is exactly netcoredbg's read-back. Success and read-back agree; the response value is netcoredbg's lag. Gap on netcoredbg.",
@@ -3552,6 +3736,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d1220292bcd8a030": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt:i1 = 5555.type",
+      "right": "'int'",
+      "verdict": "expected"
+    },
     "d2096dd68f0a82db": {
       "left": "<absent>",
       "note": "ttt.static_i1: a static field read through an instance expression. C# forbids it (CS0176) and netcoredbg refuses ('does not exist'); Visual Studio's evaluator allows it and hexdbg does too. Both defensible.",
@@ -3582,6 +3774,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[2].set.Locals/ttt/Static members:static_s1 = \"changed_string33\".readback.value",
       "right": "'\"test_string3\"'",
+      "verdict": "gap"
+    },
+    "d30b8c04e4a3eebc": {
+      "left": "<absent>",
+      "note": "uninitialized.uninitialized?.test3<string>('c',456,\"cde\"): the local uninitialized holds null, so reading its field raises NullReferenceException in the program (the ?. guards only the second access). sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) says so: 'error: Evaluation threw System.NullReferenceException', still success:true with the failedEvaluation hint, its transport for every failure. Under the pin 293d77f it leaked an internal error here ('error: CIL execution failed at IL_0002 (ldfld): InvalidOperationException: CorDebugValue is not an CorDebugObjectValue'); upstream f383f49 (2026-11-07) made a null receiver of a field read throw NullReferenceException. netcoredbg refuses with \"The name 'uninitialized.uninitialized' does not exist in the current context\", which misnames the fault: the name exists and is null. hexdbg answers the same NullReferenceException, as a throw. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").result",
+      "right": "'error: Evaluation threw System.NullReferenceException'",
       "verdict": "gap"
     },
     "d338b36a6b5ceee1": {
@@ -3968,6 +4168,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "edfe8e88e9dbc940": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].set.Locals/this/Static members:static_s1 = \"changed_string333\".type",
+      "right": "'string'",
+      "verdict": "expected"
+    },
     "ee017b620c645ed1": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -4054,6 +4262,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.static_test3<bool>(101,\"string\",'a').presentationHint",
       "right": "{\"attributes\": [\"failedEvaluation\"]}",
+      "verdict": "gap"
+    },
+    "f3d1c37a8234c03e": {
+      "left": "'666'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.ttt.p_i1 = 666.readback.value",
+      "right": "'66666'",
       "verdict": "gap"
     },
     "f3ecc3fbfe8b47d7": {
@@ -4176,6 +4392,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "f7c813a2fb280e00": {
+      "left": "'\"changed_string2\"'",
+      "note": "sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) still refuses setExpression (\"Request 'setExpression' is not supported.\") where netcoredbg performs it; that refusal is the gap recorded under the pin 293d77f, and its success, value and message rows still match those entries. What moved is this read-back. sharpdbg now performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'), so after the refused setExpression it shows what its own last setVariable stored -- '55555' for ttt.i1 = 555 (set at the previous stop through Locals/this), '7777' for TestGeneric<int,string>.static_i1 = 777 (set a few steps earlier through Locals/ttt/Static members) -- where under 293d77f it showed the initial value ('123', '345'). netcoredbg shows what its setExpression assigned ('555', '777'). Gap on sharpdbg: it cannot set through an expression.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.ttt.p_s1 = \"changed_string2\".readback.value",
+      "right": "'\"changed_string222\"'",
+      "verdict": "gap"
+    },
     "f81473909f4f5f18": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -4255,6 +4479,14 @@
       "path": ".stops[2].set.TestGeneric<int,string>.static_i1 = 777.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "fcc999f93ce6ec47": {
+      "left": "<absent>",
+      "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals/this:i1 = 55555 answers '55555' on both arms and sharpdbg adds type 'int'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_p_s1 = \"changed_string44\".type",
+      "right": "'string'",
+      "verdict": "expected"
     },
     "fcd2fe4a709902dd": {
       "left": "\"error: The name 'ttt.static_p_i1' does not exist in the current context\"",

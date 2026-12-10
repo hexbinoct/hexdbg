@@ -176,6 +176,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "1e52394934ca29b9": {
+      "left": "argVar, localVar, mainVar2, mainVar, arg_i, lambda2, lambda3",
+      "note": "The order of a lambda's lifted captures (2026-12-10, sharpdbg c726bb2). Both arms list the same names once each with the same values: argVar, localVar, mainVar2 (the closure created in the lambda's own frame), mainVar, arg_i (the enclosing method's closure, the lambda's 'this'), then the plain locals lambda2, lambda3. netcoredbg lists the frame's own closure first and the enclosing one second; sharpdbg walks the 'this' closure chain first (AddLocalVariables, ManagedDebugger_VariableInfo.cs) and lists mainVar, arg_i before argVar, localVar, mainVar2. None of these is a slot of the frame, so there is no declared order between the two closures to get wrong; hexdbg's order is netcoredbg's. At 293d77f sharpdbg listed a captured parameter twice and an outer closure's names again (ten names for seven; sharpdbg#58, the gap entry at this path); upstream f8b4479 (2026-11-07, 'fix captured params listed twice') fixed that, and what remains is the order. Expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables",
+      "right": "mainVar, arg_i, argVar, localVar, mainVar2, lambda2, lambda3",
+      "verdict": "expected"
+    },
     "1fb55502f8fa7bb3": {
       "left": "<absent>",
       "note": "presentationHint, recorded since 2026-10-26. The hint follows its row: sharpdbg answers this evaluation as a failure -- success:true, an 'error: ...' result and presentationHint.attributes [\"failedEvaluation\"], the mark it puts on every failure, a refusal included -- where netcoredbg refused (no body, so no hint) or answered. That disagreement is already judged on this row's success/result entry under this pairing (a gap in every row recorded here); the hint is the same cause seen once more and adds none. Recorded with that entry's verdict, gap.",
@@ -1342,6 +1350,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[1].frames[9:System.Threading.Thread.StartCallback()].name",
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "f213fd149b1a4da1": {
+      "left": "this, argVar, localVar, mainVar2, mainVar, arg_i, lambda2, lambda3, lambda4",
+      "note": "The order of a lambda's lifted captures (2026-12-10, sharpdbg c726bb2). Both arms list the same names once each with the same values: argVar, localVar, mainVar2 (the closure created in the lambda's own frame), mainVar, arg_i (the enclosing method's closure, the lambda's 'this'), then the plain locals lambda2, lambda3. netcoredbg lists the frame's own closure first and the enclosing one second; sharpdbg walks the 'this' closure chain first (AddLocalVariables, ManagedDebugger_VariableInfo.cs) and lists mainVar, arg_i before argVar, localVar, mainVar2. None of these is a slot of the frame, so there is no declared order between the two closures to get wrong; hexdbg's order is netcoredbg's. At 293d77f sharpdbg listed a captured parameter twice and an outer closure's names again (ten names for seven; sharpdbg#58, the gap entry at this path); upstream f8b4479 (2026-11-07, 'fix captured params listed twice') fixed that, and what remains is the order. Expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables",
+      "right": "this, mainVar, arg_i, argVar, localVar, mainVar2, lambda2, lambda3, lambda4",
       "verdict": "expected"
     },
     "f3de6165f01375b6": {

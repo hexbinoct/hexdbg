@@ -1,11 +1,43 @@
 {
   "entries": {
+    "032a1368b456f510": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[7].frames[1:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".breakpoints[0].message",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "042bf7785e98ceae": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func1|0_0()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames[0:VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func1|0_0()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func1|0_0()'",
+      "verdict": "expected"
+    },
+    "0af2482d39543229": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_12()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[19].frames[0:VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_12()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_12(string number)'",
+      "verdict": "expected"
+    },
+    "0cee03ab8ad45794": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames[0:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
       "verdict": "expected"
     },
     "0f68bb818d70beae": {
@@ -16,12 +48,52 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "138142c7a309d24b": {
+      "left": "1 members; only here: Locals",
+      "note": "sharpdbg returns no scopes for a frame that has no locals or arguments (the local functions nested_func1, nested_func2 and nested_func3), where netcoredbg returns a Locals scope with zero variables. The class recorded in nc-funcbreak and nc-nojmcbreakpoint: a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes'. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[7].scopes",
+      "right": "0 members; ",
+      "verdict": "gap"
+    },
+    "16cb49baf88716f7": {
+      "left": "13",
+      "note": "Consequence of the two arms' stop sequences differing (the .stops entry of the same date names the causes). Stops are paired by position where the markers agree. At stop 17, bp20_1 on both, netcoredbg's is its one stop on the 'numbers.ForEach((string number) => {' call in Main (line 120 column 13, one frame, Main's five locals) and sharpdbg's is its second stop in the lambda's opening brace (column 48, three frames, the one local 'number'): sharpdbg binds line 120 in the lambda and stops there once per element. At stops 18, 19 and 24 (bp21_1, bp22_1, bp22_2) the two arms are in the same lambda or delegate on the same line, netcoredbg in the first iteration and sharpdbg in the second, so 'number' reads '\"1\"' against '\"2\"'; neither value is wrong for the iteration it was read in. gap on sharpdbg, for the binding that causes it. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[17].frames[0:VSCodeTestSrcBreakpointResolve.Program.Main()].column",
+      "right": "48",
+      "verdict": "gap"
+    },
     "16e68a8cdfee4e92": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".breakpoints[2].message",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "186b2e1d08a1892c": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[1:numbers].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "19d0b5cf9f8ead0b": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C), the class recorded in the other ported stores. netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. On this row the two differ by the braces only; recorded as gap like every other instance of the class, as entries, so a changed value re-opens the judgement. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[8].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "1af8349d6d1e4a3f": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func2|0_1()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[7].frames[0:VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func2|0_1()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func2|0_1()'",
       "verdict": "expected"
     },
     "1b679ad5957ea9bd": {
@@ -39,6 +111,38 @@
       "path": ".breakpoints[0].line",
       "right": "47",
       "verdict": "expected"
+    },
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C), the class recorded in the other ported stores. netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. On this row the two differ by the braces only; recorded as gap like every other instance of the class, as entries, so a changed value re-opens the judgement. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "20fab443ac80a56d": {
+      "left": "1",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "21f446f86d509477": {
+      "left": "1",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[8].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "22af43f42985cc18": {
+      "left": "1",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "2658a9894375a00b": {
       "left": "False",
@@ -71,6 +175,22 @@
       "path": ".stops",
       "right": "4 members; only here: line 379",
       "verdict": "gap"
+    },
+    "3827b34aea560018": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[24].frames[2:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "3d29a80b08dc5798": {
+      "left": "'System.Collections.Generic.List<string>.ForEach()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[19].frames[1:System.Collections.Generic.List<string>.ForEach()].name",
+      "right": "'System.Private.CoreLib.dll!System.Collections.Generic.List<string>.ForEach(System.Action<string> action)'",
+      "verdict": "expected"
     },
     "3d9d0baf2b834cd2": {
       "left": "48",
@@ -112,6 +232,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "403e7173b96a62ed": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[19].frames[2:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
     "431790034ddd0c34": {
       "left": "<absent>",
       "note": "An answer to a breakpoint set under a path spelling, before launch: sharpdbg echoes the spelling back as the answer's source (nothing is bound yet; the echo is the request), netcoredbg's pending answer carries no source at all and names the document only once it has bound. Both are unverified answers to the same request; expected.",
@@ -136,6 +264,38 @@
       "right": "True",
       "verdict": "expected"
     },
+    "4d727618d2def997": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C), the class recorded in the other ported stores. netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. On this row the two differ by the braces only; recorded as gap like every other instance of the class, as entries, so a changed value re-opens the judgement. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "4f125f6925cbc270": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[6].frames[1:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "504566c9c3c7e378": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[18].frames[2:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "511646372d06fa51": {
+      "left": "5 members; only here: args, bp, numbers, test_constr1, test_constr2",
+      "note": "Consequence of the two arms' stop sequences differing (the .stops entry of the same date names the causes). Stops are paired by position where the markers agree. At stop 17, bp20_1 on both, netcoredbg's is its one stop on the 'numbers.ForEach((string number) => {' call in Main (line 120 column 13, one frame, Main's five locals) and sharpdbg's is its second stop in the lambda's opening brace (column 48, three frames, the one local 'number'): sharpdbg binds line 120 in the lambda and stops there once per element. At stops 18, 19 and 24 (bp21_1, bp22_1, bp22_2) the two arms are in the same lambda or delegate on the same line, netcoredbg in the first iteration and sharpdbg in the second, so 'number' reads '\"1\"' against '\"2\"'; neither value is wrong for the iteration it was read in. gap on sharpdbg, for the binding that causes it. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables",
+      "right": "1 members; only here: number",
+      "verdict": "gap"
+    },
     "5d0a6c87d7426173": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
@@ -144,12 +304,52 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "611da04eb3789086": {
+      "left": "33 members; only here: bp16, bp17, bp18, bp21_2_resolved",
+      "note": "At the old pin 293d77f this chain never started: sharpdbg bound every breakpoint into the second Program.cs under folder/ and stopped four times at its line 379. Fixed upstream (1d3331d 'fix same named bp file resolution', 89dd7d8 'Don't bind a breakpoint to a different file with the same name'): at c726bb2 every spelling of the path resolves to the right Program.cs, the wrong_folder spellings stay unbound, several breakpoints bound to one location stop once, and sharpdbg walks the chain, 30 stops to netcoredbg's 33 (the upstream test's, and hexdbg's). What is left is where on a line it binds, three differences, all in ModuleMetadataReader_ResolveBreakpoint.cs. (1) Of the methods with code on the requested line it takes the one whose sequence point starts latest, column included. 'void nested_func4() { }; void nested_func5() { };' (bp16, line 93) binds in nested_func5, which the program never calls, and so do bp17 (line 97, nested_func7) and bp18 (line 101, nested_func10): answered verified:true and never hit, where netcoredbg stops in nested_func4, nested_func6 and nested_func9. The capture keeps no column for an answer, so this is by elimination: a verified breakpoint on those lines that is never hit can only be in the function nobody calls. The same rule puts bp20 (line 111, a statement followed by 'void nested_func14() {') in the local function's opening brace at column 73 and not on the statement at column 13, and bp22 (line 113, '};') on Main's empty statement at column 14 and not on the function's closing brace at column 13, so the three stop in the order bp22, bp21, bp20 against netcoredbg's bp20, bp21, bp22; and it puts bp20_1 (line 120, 'numbers.ForEach((string number) => {') and bp20_2 (line 124, the same with 'delegate(string number) {') in the lambda's opening brace, hit once per element, and not on the call, hit once. Its own containment check for a lambda passed as an argument, taken from netcoredbg and cited in the source, is reached only when two methods' points start at the same line and column, which a lambda and the call it is passed to never do. (2) A breakpoint on a line with no code inside a delegate (bp21_2, line 125) binds back to the enclosing call's statement, line 124 in Main, whose span covers it, where netcoredbg moves it forward to the delegate's next statement, line 126 (bp21_2_resolved, twice): sharpdbg stops once more at 124 in Main and never at 126. (3) A field initialiser (manual_287, line 24) binds in one constructor where netcoredbg binds it in both: sharpdbg does not stop when 'new test_constructors(5)' runs it. gap on sharpdbg, for an upstream report. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "30 members; resolved_bp1, resolved_bp2, resolved_bp3, resolved_bp4, resloved_bp10, resloved_bp11, resloved_bp12, bp13, resloved_bp14, bp15 (+20 more)",
+      "verdict": "gap"
+    },
+    "633963f2573e923c": {
+      "left": "126",
+      "note": "A breakpoint requested on line 125, a comment line inside the anonymous delegate passed to numbers.ForEach (bp21_2). netcoredbg answers line 126, the delegate's next statement, and stops there once per element (hexdbg the same; the upstream marker is bp21_2_resolved). sharpdbg answers line 124 and stops once in Main on the ForEach call: the call's sequence point spans lines 124 to 127, so it is the only one that covers line 125 in ModuleMetadataReader_ResolveBreakpoint.cs (a point covers a line when it starts at or above it and has not ended before it), and a covering point is preferred to the next point below. The breakpoint moves up and out of the delegate the user put it in, to a statement that runs once before the body does. gap on sharpdbg. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached this stop (everything was bound into folder/Program.cs).",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].breakpoints_set[0].breakpoints[18].line",
+      "right": "124",
+      "verdict": "gap"
+    },
     "65aad62b8d0acc7e": {
       "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
       "note": "A breakpoint under a spelling that names no document (../wrong_folder/./Program.cs, ./wrong_folder/Program.cs): both answer verified:false and neither ever stops for it; netcoredbg says 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', hexdbg 'No symbols have been loaded for this document yet.'. The wording is the adapter's; the answer is the same. expected.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].breakpoints_set[2].breakpoints[5].message",
       "right": "'No symbols have been loaded for this document yet.'",
+      "verdict": "expected"
+    },
+    "65e33a78e47c7c63": {
+      "left": "1 members; only here: Locals",
+      "note": "sharpdbg returns no scopes for a frame that has no locals or arguments (the local functions nested_func1, nested_func2 and nested_func3), where netcoredbg returns a Locals scope with zero variables. The class recorded in nc-funcbreak and nc-nojmcbreakpoint: a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes'. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].scopes",
+      "right": "0 members; ",
+      "verdict": "gap"
+    },
+    "663ca2517f67d5ed": {
+      "left": "'\"1\"'",
+      "note": "Consequence of the two arms' stop sequences differing (the .stops entry of the same date names the causes). Stops are paired by position where the markers agree. At stop 17, bp20_1 on both, netcoredbg's is its one stop on the 'numbers.ForEach((string number) => {' call in Main (line 120 column 13, one frame, Main's five locals) and sharpdbg's is its second stop in the lambda's opening brace (column 48, three frames, the one local 'number'): sharpdbg binds line 120 in the lambda and stops there once per element. At stops 18, 19 and 24 (bp21_1, bp22_1, bp22_2) the two arms are in the same lambda or delegate on the same line, netcoredbg in the first iteration and sharpdbg in the second, so 'number' reads '\"1\"' against '\"2\"'; neither value is wrong for the iteration it was read in. gap on sharpdbg, for the binding that causes it. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[18].scopes[0:Locals].variables[0:number].value",
+      "right": "'\"2\"'",
+      "verdict": "gap"
+    },
+    "6a2504ffc47c9e69": {
+      "left": "'System.Collections.Generic.List<string>.ForEach()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[24].frames[1:System.Collections.Generic.List<string>.ForEach()].name",
+      "right": "'System.Private.CoreLib.dll!System.Collections.Generic.List<string>.ForEach(System.Action<string> action)'",
       "verdict": "expected"
     },
     "6d83cdde71a3bf3c": {
@@ -176,6 +376,22 @@
       "right": "2",
       "verdict": "gap"
     },
+    "7483164aae09c3c2": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[8].frames[0:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "7a2f489159adc867": {
+      "left": "'\"1\"'",
+      "note": "Consequence of the two arms' stop sequences differing (the .stops entry of the same date names the causes). Stops are paired by position where the markers agree. At stop 17, bp20_1 on both, netcoredbg's is its one stop on the 'numbers.ForEach((string number) => {' call in Main (line 120 column 13, one frame, Main's five locals) and sharpdbg's is its second stop in the lambda's opening brace (column 48, three frames, the one local 'number'): sharpdbg binds line 120 in the lambda and stops there once per element. At stops 18, 19 and 24 (bp21_1, bp22_1, bp22_2) the two arms are in the same lambda or delegate on the same line, netcoredbg in the first iteration and sharpdbg in the second, so 'number' reads '\"1\"' against '\"2\"'; neither value is wrong for the iteration it was read in. gap on sharpdbg, for the binding that causes it. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[24].scopes[0:Locals].variables[0:number].value",
+      "right": "'\"2\"'",
+      "verdict": "gap"
+    },
     "7ad11e6490d4150a": {
       "left": "<absent>",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
@@ -184,12 +400,28 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "80b08396db8a92bc": {
+      "left": "'\"1\"'",
+      "note": "Consequence of the two arms' stop sequences differing (the .stops entry of the same date names the causes). Stops are paired by position where the markers agree. At stop 17, bp20_1 on both, netcoredbg's is its one stop on the 'numbers.ForEach((string number) => {' call in Main (line 120 column 13, one frame, Main's five locals) and sharpdbg's is its second stop in the lambda's opening brace (column 48, three frames, the one local 'number'): sharpdbg binds line 120 in the lambda and stops there once per element. At stops 18, 19 and 24 (bp21_1, bp22_1, bp22_2) the two arms are in the same lambda or delegate on the same line, netcoredbg in the first iteration and sharpdbg in the second, so 'number' reads '\"1\"' against '\"2\"'; neither value is wrong for the iteration it was read in. gap on sharpdbg, for the binding that causes it. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:number].value",
+      "right": "'\"2\"'",
+      "verdict": "gap"
+    },
     "834f4b085be5fc21": {
       "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[27].scopes[0:Locals].variables[1:numbers].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "88c2d4738ab66f3e": {
+      "left": "1 members; only here: Locals",
+      "note": "sharpdbg returns no scopes for a frame that has no locals or arguments (the local functions nested_func1, nested_func2 and nested_func3), where netcoredbg returns a Locals scope with zero variables. The class recorded in nc-funcbreak and nc-nojmcbreakpoint: a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes'. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[6].scopes",
+      "right": "0 members; ",
       "verdict": "gap"
     },
     "8a4434b64b2afa0a": {
@@ -200,12 +432,44 @@
       "right": "47",
       "verdict": "expected"
     },
+    "8c90efd5d2b7709c": {
+      "left": "1 members; only here: Locals",
+      "note": "sharpdbg returns no scopes for a frame that has no locals or arguments (the local functions nested_func1, nested_func2 and nested_func3), where netcoredbg returns a Locals scope with zero variables. The class recorded in nc-funcbreak and nc-nojmcbreakpoint: a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes'. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[9].scopes",
+      "right": "0 members; ",
+      "verdict": "gap"
+    },
+    "8d065ab62c2ab3c3": {
+      "left": "<absent>",
+      "note": "The answer to a breakpoint set under a spelling that names no document ('../wrong_folder/./Program.cs', './wrong_folder/Program.cs'), sent at a stop. Both arms leave it unbound with the same message ('The breakpoint will not currently be hit. No symbols have been loaded for this document.'); sharpdbg's answer carries the request's path back as its source (DebugAdapter.HandleSetBreakpointsAsync sets Source.Path on every answer, bound or not), netcoredbg's unverified answer carries no source. The class the entries at .breakpoints[1-3].source recorded before launch, now also at a stop; DAP leaves source optional and the breakpoint is unbound either way. expected. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].breakpoints_set[1].breakpoints[5].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
     "8d69515174ff7189": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".breakpoints[2].verified",
       "right": "True",
+      "verdict": "expected"
+    },
+    "8d8ea3dcbb9b1510": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "8e39a4a76c88dcb5": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func3|0_2()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[9].frames[0:VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func3|0_2()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func3|0_2()'",
       "verdict": "expected"
     },
     "8ef5dc3054acb5b9": {
@@ -232,6 +496,54 @@
       "right": "True",
       "verdict": "expected"
     },
+    "a0530a82d6e213a8": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[8].scopes[0:Locals].variables[1:numbers].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a1650c7fcf48a2ec": {
+      "left": "<absent>",
+      "note": "The answer to a breakpoint set under a spelling that names no document ('../wrong_folder/./Program.cs', './wrong_folder/Program.cs'), sent at a stop. Both arms leave it unbound with the same message ('The breakpoint will not currently be hit. No symbols have been loaded for this document.'); sharpdbg's answer carries the request's path back as its source (DebugAdapter.HandleSetBreakpointsAsync sets Source.Path on every answer, bound or not), netcoredbg's unverified answer carries no source. The class the entries at .breakpoints[1-3].source recorded before launch, now also at a stop; DAP leaves source optional and the breakpoint is unbound either way. expected. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].breakpoints_set[2].breakpoints[5].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "a30c862816b81c3c": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames[1:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "a69f8cc8f8d9375c": {
+      "left": "1",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a6ba65a4ea5f70f4": {
+      "left": "1",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "adf1b91e16bf76fb": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C), the class recorded in the other ported stores. netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. On this row the two differ by the braces only; recorded as gap like every other instance of the class, as entries, so a changed value re-opens the judgement. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
     "ae11db964ad9242d": {
       "left": "<absent>",
       "note": "An answer to a breakpoint set under a path spelling, before launch: sharpdbg echoes the spelling back as the answer's source (nothing is bound yet; the echo is the request), netcoredbg's pending answer carries no source at all and names the document only once it has bound. Both are unverified answers to the same request; expected.",
@@ -248,6 +560,30 @@
       "right": "1",
       "verdict": "gap"
     },
+    "b11f1c5c029bf523": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].frames[0:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "b6b527a2b6579393": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[9].frames[1:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "b9996d13c50cbe99": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].frames[0:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
     "bb524dffcfd213ff": {
       "left": "13",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -262,6 +598,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[27].scopes[0:Locals].variables[1:numbers].indexedVariables",
       "right": "2",
+      "verdict": "gap"
+    },
+    "c1a267ff95c0ae0a": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:numbers].children",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "c6f757df866e3d26": {
@@ -280,12 +624,52 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "d094d9d0a9a74442": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Consequence of the two arms' stop sequences differing (the .stops entry of the same date names the causes). Stops are paired by position where the markers agree. At stop 17, bp20_1 on both, netcoredbg's is its one stop on the 'numbers.ForEach((string number) => {' call in Main (line 120 column 13, one frame, Main's five locals) and sharpdbg's is its second stop in the lambda's opening brace (column 48, three frames, the one local 'number'): sharpdbg binds line 120 in the lambda and stops there once per element. At stops 18, 19 and 24 (bp21_1, bp22_1, bp22_2) the two arms are in the same lambda or delegate on the same line, netcoredbg in the first iteration and sharpdbg in the second, so 'number' reads '\"1\"' against '\"2\"'; neither value is wrong for the iteration it was read in. gap on sharpdbg, for the binding that causes it. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[17].frames[0:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_12(string number)'",
+      "verdict": "gap"
+    },
+    "d2c3c52e5d2f23da": {
+      "left": "'System.Collections.Generic.List<string>.ForEach()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[18].frames[1:System.Collections.Generic.List<string>.ForEach()].name",
+      "right": "'System.Private.CoreLib.dll!System.Collections.Generic.List<string>.ForEach(System.Action<string> action)'",
+      "verdict": "expected"
+    },
+    "d5cf4582e41e3b27": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames[1:VSCodeTestSrcBreakpointResolve.Program.Main()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "d985c170984dfb82": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func1|0_0()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames[0:VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func1|0_0()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func1|0_0()'",
+      "verdict": "expected"
+    },
     "da5c03b75f3400fc": {
       "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[32].scopes[0:Locals].variables[1:numbers].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "dc8b840b9969a12d": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[1:numbers].children",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "e08ae1a50b9d5c94": {
@@ -295,6 +679,22 @@
       "path": ".stops[31].scopes[0:Locals].variables[1:numbers].value",
       "right": "'Count = 2'",
       "verdict": "gap"
+    },
+    "e11d23a03270b924": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
+      "note": "A null reference: 'numbers', a List<string> not yet assigned at these stops (value 'null' on both arms). netcoredbg still offers one child, the synthetic 'Static members' node holding the type's statics, and counts it (namedVariables: 1); sharpdbg offers no children and no count (it sends namedVariables nowhere in the suite at c726bb2, the class the other stores hold as a rule). The class recorded in views and nc-evaluate: the statics of a type are readable whether or not this reference is null. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[1:numbers].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e4aa1d768bdb95e5": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_12()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[18].frames[0:VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_12()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_12(string number)'",
+      "verdict": "expected"
     },
     "e8f3a8a506af834d": {
       "left": "'{System.Collections.Generic.List<string>}'",
@@ -320,12 +720,36 @@
       "right": "'No symbols have been loaded for this document yet.'",
       "verdict": "expected"
     },
+    "eadebc065c729656": {
+      "left": "1 members; only here: Locals",
+      "note": "sharpdbg returns no scopes for a frame that has no locals or arguments (the local functions nested_func1, nested_func2 and nested_func3), where netcoredbg returns a Locals scope with zero variables. The class recorded in nc-funcbreak and nc-nojmcbreakpoint: a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes'. gap on sharpdbg. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].scopes",
+      "right": "0 members; ",
+      "verdict": "gap"
+    },
+    "ed0edf8fcbb9666e": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_13()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[24].frames[0:VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_13()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<>c.<Main>b__0_13(string number)'",
+      "verdict": "expected"
+    },
     "ed1ab7738848f910": {
       "left": "59",
       "note": "An unverified answer for a spelling that names no document (wrong_folder/Program.cs): netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].breakpoints_set[1].breakpoints[5].line",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f1253e9a5ca52ad2": {
+      "left": "'VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func2|0_1()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)', e.g. 'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.Main(string[] args)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible. The same frame on both sides in every one of these rows, local functions and lambdas included (the one name row that is a different frame, stop 17, is recorded with its own cause). The class every other ported store holds as a rule on '*.frames[*].name' for this pairing; this store never had the rule, because at 293d77f sharpdbg's four stops were in folder/Program.cs and no stop was paired, so here the rows are entries. expected. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[6].frames[0:VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func2|0_1()].name",
+      "right": "'VSCodeTestSrcBreakpointResolve.dll!VSCodeTestSrcBreakpointResolve.Program.<Main>g__nested_func2|0_1()'",
       "verdict": "expected"
     },
     "f2f1e1e946ec6a2f": {
@@ -342,6 +766,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[22].scopes[0:Locals].variables[1:numbers].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "fcbcad846092ed76": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C), the class recorded in the other ported stores. netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. On this row the two differ by the braces only; recorded as gap like every other instance of the class, as entries, so a changed value re-opens the judgement. New in this store: at 293d77f sharpdbg never reached these stops. 2026-12-10, sharpdbg c726bb2.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "fdad288547a5ba16": {
+      "left": "1 items",
+      "note": "Consequence of the two arms' stop sequences differing (the .stops entry of the same date names the causes). Stops are paired by position where the markers agree. At stop 17, bp20_1 on both, netcoredbg's is its one stop on the 'numbers.ForEach((string number) => {' call in Main (line 120 column 13, one frame, Main's five locals) and sharpdbg's is its second stop in the lambda's opening brace (column 48, three frames, the one local 'number'): sharpdbg binds line 120 in the lambda and stops there once per element. At stops 18, 19 and 24 (bp21_1, bp22_1, bp22_2) the two arms are in the same lambda or delegate on the same line, netcoredbg in the first iteration and sharpdbg in the second, so 'number' reads '\"1\"' against '\"2\"'; neither value is wrong for the iteration it was read in. gap on sharpdbg, for the binding that causes it. 2026-12-10, sharpdbg c726bb2; at 293d77f sharpdbg never reached these stops.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[17].frames",
+      "right": "3 items",
       "verdict": "gap"
     }
   },
