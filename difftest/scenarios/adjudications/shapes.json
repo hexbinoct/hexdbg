@@ -368,6 +368,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "9cea9f33c6085f67": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].children[2:m_handle].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",

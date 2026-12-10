@@ -528,6 +528,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "067988319744cb84": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "067f44734160c186": {
       "left": "'string'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -583,6 +591,14 @@
       "path": ".stops[6].exception_breakpoints[0].breakpoints",
       "right": "[{\"verified\": true}]",
       "verdict": "expected"
+    },
+    "06d371c64e95bd2a": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "06dcba1880a5a72a": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
@@ -696,6 +712,14 @@
       "right": "'{Void throw_Exception()}'",
       "verdict": "gap"
     },
+    "0787a91c16d964db": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "07b08752ed071127": {
       "left": "\"Exception thrown: 'System.NullReferenceException' in VSCodeTestNoJMCExceptionBreakpoint.dll\"",
       "note": "sharpdbg's stopped event for an exception carries no text (and no description): the client's stop banner has nothing to show but the reason. netcoredbg sends vsdbg's one-liner (\"Exception thrown: 'T' in M.dll\", \"An exception of type 'T' occurred in M.dll but was not handled in user code\", \"An unhandled exception of type 'T' occurred in M.dll\"), which hexdbg also sends. Optional in DAP, but a user-visible loss. Gap on sharpdbg.",
@@ -807,6 +831,14 @@
       "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[27:Source].value",
       "right": "\"<not evaluated: this needs a call to 'System.Exception.GetExceptionMethodFromStackTrace' run in the program; expand to run it>\"",
       "verdict": "expected"
+    },
+    "0917592c873707b8": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "09251c65021d691d": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
@@ -1200,6 +1232,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "0e14b2b5f37e6725": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "0e3ebb486247c745": {
       "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -1326,6 +1366,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "0f632e3430e67ef9": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[21].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "0f769fc9079c6cb1": {
@@ -1808,6 +1856,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "14490853b2978095": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "146d3617c171126f": {
       "left": "False",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -1838,6 +1894,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "14e9daf48cd644d3": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "14f34f09905dc492": {
@@ -2040,6 +2104,14 @@
       "right": "'<unavailable: an evaluation does not write to the debuggee; the interpreter reached a field store>'",
       "verdict": "gap"
     },
+    "172182862c07de69": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "1731fb4ab330f5ef": {
       "left": "26",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: The child count that the missing 'Static members' node accounts for: netcoredbg 26 against hexdbg 25 on System.Exception, and 32 against 31 where the exception type adds members of its own. Same cause as the membership entry recorded on the .children path of these same objects -- netcoredbg lists const fields under Static members (EXCEPTION_COMPLUS, InnerExceptionPrefix) and hexdbg skips fdLiteral because a const has no storage in the running program, which leaves the node empty and therefore omitted. Exactly one member of difference, which is what the counts say. Recorded separately from the membership entry only because difftest keys on the path; it is one finding, and the .children note is the one that carries the reasoning.",
@@ -2078,6 +2150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "1815b33eece20811": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "181c9543dba71abc": {
@@ -2248,6 +2328,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "19ee04e6da72c385": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "1a3ba61d0ea6fba5": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 216\"'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -2310,6 +2398,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[19:InnerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1b1dcbaa60b1d098": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "1b24454979336047": {
@@ -2976,6 +3072,14 @@
       "right": "'Void throw_Exception_NullReferenceException_with_catch()'",
       "verdict": "gap"
     },
+    "233d6a5677ba1025": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "2349e83ac33f63c6": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A listing's rows after the first that needs a call: one call is recorded a round, and since 36a5e49 the rows after it name the nearest enclosing call they need too, as a leaf call's rows always did, instead of showing the raw wall (Unsafe.AsPointer, Monitor's lock). So the row is OFFERED as a lazy node naming that call -- the StackTrace constructor for StackTrace and SerializationStackTraceString, Exception.GetExceptionMethodFromStackTrace for Source (which reads TargetSite), the generated SR property behind the lock for Message -- and expanding it makes it. An implicit read never runs program code in this mode; the oracles always do. Each arm right for its own mode: expected. (An offer cannot promise: Source's expansion ends at TargetSite's store, the writing-call refusal.)",
@@ -3030,6 +3134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "23a16f31af7e2c52": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "23b4bb31fac52fd8": {
@@ -3126,6 +3238,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "24b4c1ec5c960391": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "24c2f87737d274a7": {
@@ -3480,6 +3600,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "29039e6ae62b24fc": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "2915093929e8a894": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
@@ -3704,6 +3832,14 @@
       "right": "[]",
       "verdict": "expected"
     },
+    "2b6603b8d401ec26": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "2b72a88fbf4be23d": {
       "left": "11",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -3718,6 +3854,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "2b83cc1d20f6e950": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "2b875f85f8944ba2": {
@@ -4110,6 +4254,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "30c0759c09990787": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "30d468335f1951be": {
@@ -4607,6 +4759,14 @@
       "path": ".stops[30].frames[0:VSCodeTestNoJMCExceptionBreakpoint.Program.Main()].name",
       "right": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main(string[] args)'",
       "verdict": "expected"
+    },
+    "35349b5b6c8774dd": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "3540f05e447868a5": {
       "left": "'UIntPtr'",
@@ -5208,6 +5368,14 @@
       "right": "\"<unavailable: 'System.Exception.IsImmutableAgileException' has no IL body to interpret, and running it would be a func-eval>\"",
       "verdict": "gap"
     },
+    "3d0cfbcb7b1d2c48": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "3d1b9cb1a95ff2de": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -5326,6 +5494,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[3:_innerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3e8758abe6699ef1": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "3ece7116288da56f": {
@@ -5510,6 +5686,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[0:_exceptionMethod].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "410d2ec2a5df60a0": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "41392c6eaa462702": {
@@ -6032,6 +6216,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "4613a1f0405bfdf0": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "461da8d56f197f8a": {
       "left": "\"Exception thrown: 'System.NullReferenceException' in VSCodeTestNoJMCExceptionBreakpoint.dll\"",
       "note": "sharpdbg's stopped event for an exception carries no text (and no description): the client's stop banner has nothing to show but the reason. netcoredbg sends vsdbg's one-liner (\"Exception thrown: 'T' in M.dll\", \"An exception of type 'T' occurred in M.dll but was not handled in user code\", \"An unhandled exception of type 'T' occurred in M.dll\"), which hexdbg also sends. Optional in DAP, but a user-visible loss. Gap on sharpdbg.",
@@ -6496,6 +6688,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "4aa5c507c3a74b22": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "4ac5d0baef4a53bf": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. The evaluation stops at a method only a call could run -- an FCall, a JIT placeholder, a body the runtime provides. The first slice runs type initializers only; calls are the second slice (EVALUATOR.md section 8 question 10), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -6550,6 +6750,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "4b7895eda18d5735": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "4b7b43ac91d0239b": {
@@ -6840,6 +7048,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "4f2e64416c975d3f": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "4f3b700e2a2c3455": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -7032,6 +7248,14 @@
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
       "verdict": "gap"
     },
+    "5182f829fb203b90": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "51bc07d50947e276": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. The evaluation stops at a method only a call could run -- an FCall, a JIT placeholder, a body the runtime provides. The first slice runs type initializers only; calls are the second slice (EVALUATOR.md section 8 question 10), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -7144,6 +7368,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "52ccccfec30a56f5": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "52f2a403faeb1648": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
@@ -7214,6 +7446,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[18:Data].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "53d4d506f2e5f8fd": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "53dfa7e3b58bb4ea": {
@@ -7880,6 +8120,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "5c92d0b9c219a00b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "5c98ea29bb63493b": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 210\"'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -8000,6 +8248,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "5dc5f309716fa034": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "5ddf0da3ea0ad5ea": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setExceptionBreakpoints answer: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: The setExceptionBreakpoints response's breakpoints array is optional in DAP. netcoredbg omits it (its source says vsdbg does too); hexdbg answers one verified entry per filter, in the order of the request's filters then filterOptions, as the specification describes. Both legal.",
@@ -8072,6 +8328,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5f08eeec7c4ed8be": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "5f0b9211fd20a309": {
       "left": "76",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -8102,6 +8366,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "5f5c6ffc15c9e540": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "5f63f36517e54d18": {
@@ -8432,6 +8704,14 @@
       "right": "'<unavailable: an evaluation does not write to the debuggee; the interpreter reached a field store>'",
       "verdict": "gap"
     },
+    "64938944c297f631": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "64ab85efcb49e3d5": {
       "left": "26",
       "note": "netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
@@ -8446,6 +8726,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "6542d92e9b2ce0a3": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "655607a50ad93d2d": {
@@ -8486,6 +8774,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[45].scopes[0:Locals].variables[2:e1].children",
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
+      "verdict": "gap"
+    },
+    "660568c52e0a91f7": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[23].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "661177c8096a3ca0": {
@@ -8799,6 +9095,14 @@
       "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].type",
       "right": "'nuint'",
       "verdict": "expected"
+    },
+    "69184f3937daa8fd": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "6971b2de63676f3f": {
       "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
@@ -9136,6 +9440,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "6cc1e3a69877dd31": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "6ceb9c6700778a50": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setExceptionBreakpoints answer: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: The setExceptionBreakpoints response's breakpoints array is optional in DAP. netcoredbg omits it (its source says vsdbg does too); hexdbg answers one verified entry per filter, in the order of the request's filters then filterOptions, as the specification describes. Both legal.",
@@ -9406,6 +9718,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "70995f2e81d8bc61": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "70a532ad2554bb86": {
@@ -10616,6 +10936,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "7e3df4df44994947": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "7e6e128a23ce1d93": {
       "left": "'UIntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -10784,6 +11112,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "80fdfd9a4cf54e8b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "810304ecfbbdc3a6": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 216\"'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. The evaluation stops at a method only a call could run -- an FCall, a JIT placeholder, a body the runtime provides. The first slice runs type initializers only; calls are the second slice (EVALUATOR.md section 8 question 10), so the mode leaves the row as it was. The onRequest pairing's note for the same row: Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -10822,6 +11158,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[18:Data].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "817e681fefaafd25": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "8180f55738ea8d4c": {
@@ -11424,6 +11768,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "89e6ed97f92a2b7d": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[44].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "89f1e4e30fa570dc": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
@@ -11520,6 +11872,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8adcb1bb03e03227": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "8ae14f8c421086ea": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "hexdbg-always/net10.0 (funcEval always), an exception's TargetSite and _exceptionMethod (a RuntimeMethodInfo), rendered by its ToString() override since 2026-10-20 (EVALUATOR.md section 8 question 10, \"Built ... the bugs the two slices found\": the fixed virtual dispatch and value-type resolution let RuntimeMethodInfo.ToString's interpretation reach the calls it needs, where it used to stop at a refusal no call could be made past and the row fell back to the type in braces): '{Void throw_Exception()}', in Visual Studio's braces -- sharpdbg's text (step 4's rendering rule); netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'. The recorded rendering class; gap on netcoredbg.",
@@ -11590,6 +11950,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[0:_exceptionMethod].value",
       "right": "'Void throw_Exception()'",
+      "verdict": "gap"
+    },
+    "8bfacba465373f46": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "8c0b9124cbbf8cf1": {
@@ -12480,6 +12848,14 @@
       "right": "'System.Reflection.MethodBase'",
       "verdict": "gap"
     },
+    "94d33efd6965453c": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "9524446115ce59c0": {
       "left": "32",
       "note": "The child count that the missing 'Static members' node accounts for, on the exception types that declare members of their own: netcoredbg 32 against hexdbg 31. Same single cause as the 26-against-25 entries and the .children membership entry on these objects: netcoredbg lists const fields under Static members and hexdbg skips fdLiteral, a const having no storage to read. One member of difference.",
@@ -12502,6 +12878,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "956b643d9f67105f": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "9570ef89691a0009": {
@@ -13272,6 +13656,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "9ebf3a727f23c5ed": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "9ed93500d4afa4e1": {
       "left": "26",
       "note": "The child count that the missing 'Static members' node accounts for: netcoredbg 26 against hexdbg 25 on System.Exception, and 32 against 31 where the exception type adds members of its own. Same cause as the membership entry recorded on the .children path of these same objects -- netcoredbg lists const fields under Static members (EXCEPTION_COMPLUS, InnerExceptionPrefix) and hexdbg skips fdLiteral because a const has no storage in the running program, which leaves the node empty and therefore omitted. Exactly one member of difference, which is what the counts say. Recorded separately from the membership entry only because difftest keys on the path; it is one finding, and the .children note is the one that carries the reasoning.",
@@ -13359,6 +13751,14 @@
       "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].type",
       "right": "'nuint'",
       "verdict": "expected"
+    },
+    "9f9f5c16106722f2": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "9fb667a5cc500921": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
@@ -13488,6 +13888,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "a1be67e4bfbd6693": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "a1cd7a4f7795a19f": {
       "left": "76",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -13608,12 +14016,28 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "a2c806e5d1f84bd2": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "a2cbdd7f742578e7": {
       "left": "76",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[14:TargetSite].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a2e8afeb091a0f8b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "a306a01dc446caf2": {
@@ -13790,6 +14214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[17:Message].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "a52e0e55016a928e": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "a54c518457e737df": {
@@ -14128,6 +14560,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "a882cd2e8128a341": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "a8bf8d6d3cfc9480": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -14302,6 +14742,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "'{Void throw_Exception_with_catch()}'",
+      "verdict": "gap"
+    },
+    "aa7537868e50141b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "aa79f9b1acb7dd0a": {
@@ -14488,6 +14936,14 @@
       "right": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main(string[] args)'",
       "verdict": "expected"
     },
+    "abd72940dfb20614": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "abe1709cd7f94ff8": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "netcoredbg's own property func-evals have written to these private fields, and hexdbg reads them as the program actually has them: null. Not a hexdbg gap - the opposite - and recorded here because the value difference is evidence rather than a defect.\n\nThe already-recorded form of this is the delegate note in nc-evaluate: \"in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.\" M2b makes the same thing visible on System.Exception, on _exceptionMethod (written by TargetSite), _data (written by Data, which also ALLOCATES a ListDictionaryInternal to have something to return) and _source (written by Source).\n\nTwo details this run adds that are worth keeping.\n\nThe effect ACCUMULATES ACROSS STOPS. In graphs, netcoredbg's own capture shows _source as null and Source as \"Graphs\" in the same tree, because the field row is serialised before the property row that writes it. In nc-exceptionbreakpoint, where the suite stops repeatedly on the same exception object, netcoredbg's _source already reads \"VSCodeTestExceptionBreakpoint\" when the field row is captured - the write from an earlier stop is still there. So a debugger doing this does not merely report a computed value, it leaves the object changed for everything that looks at it afterwards, including the user.\n\nThe type rows carry the same evidence independently: netcoredbg reports the RUNTIME type of the object its func-eval put there (RuntimeMethodInfo, ListDictionaryInternal) where hexdbg reports the field's DECLARED type (MethodBase, IDictionary, object), which is what a null field has. Recorded on the same note because it is one cause seen in two columns, not two findings.\n\nThis is netcoredbg#238, which we filed. Verdict gap, on the hexdbg pairing, value-fingerprinted so it re-opens if either arm's answer moves.",
@@ -14503,6 +14959,14 @@
       "path": ".stops[10].frames[0:VSCodeTestNoJMCExceptionBreakpoint.Program.Main()].name",
       "right": "'VSCodeTestNoJMCExceptionBreakpoint.Program.Main(string[] args)'",
       "verdict": "expected"
+    },
+    "abfd0bfdf3fe7f2b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "ac0018ad413f0b6d": {
       "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
@@ -14768,6 +15232,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "b08d24c914d57186": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "b0bbb2e46c198508": {
       "left": "\"Exception thrown: 'System.Exception' in VSCodeTestNoJMCExceptionBreakpoint.dll\"",
       "note": "sharpdbg's stopped event for an exception carries no text (and no description): the client's stop banner has nothing to show but the reason. netcoredbg sends vsdbg's one-liner (\"Exception thrown: 'T' in M.dll\", \"An exception of type 'T' occurred in M.dll but was not handled in user code\", \"An unhandled exception of type 'T' occurred in M.dll\"), which hexdbg also sends. Optional in DAP, but a user-visible loss. Gap on sharpdbg.",
@@ -14856,6 +15328,14 @@
       "right": "'{Void throw_Exception_with_catch()}'",
       "verdict": "gap"
     },
+    "b19b7d891b55e96f": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[40].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "b1f26db3c3c6f1ed": {
       "left": "1",
       "note": "netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
@@ -14918,6 +15398,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[35].exceptionInfo.details.message",
       "right": "\"Exception of type 'System.Exception' was thrown.\"",
+      "verdict": "gap"
+    },
+    "b27692ae3e04a25e": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "b28c4787c461380d": {
@@ -14984,6 +15472,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Exception.GetExceptionMethodFromStackTrace' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "b334b4a170272d46": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "b372225acdf10561": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.outside_user_code.throw_Exception() in Program.cs:line 59\"'",
       "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -15000,6 +15496,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
       "verdict": "gap"
     },
+    "b391eef11f91f440": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[21].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "b3bd0ed2baa07ffb": {
       "left": "'UIntPtr'",
       "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. Re-opened at a new child index by M2b, which added property rows above these fields and shifted every later one; same cause, same verdict, and the note is the one already recorded on this class.",
@@ -15007,6 +15511,14 @@
       "path": ".stops[48].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].type",
       "right": "'nuint'",
       "verdict": "expected"
+    },
+    "b3dd07f3cabeffe2": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[15].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "b43511be750b2142": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 210\"'",
@@ -15134,6 +15646,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
+      "verdict": "gap"
+    },
+    "b5efed29d414c02f": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "b625978c26f59948": {
@@ -15358,6 +15878,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[3:_innerException].namedVariables",
       "right": "25",
+      "verdict": "gap"
+    },
+    "b8d87b8b402dd813": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "b8f0365e064d293d": {
@@ -16032,6 +16560,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "bf55a7cb32b09832": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "bf6698d11ceb9107": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -16110,6 +16646,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program>\"",
+      "verdict": "gap"
+    },
+    "bffee51952de939d": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
+    "c02ccf3d7aea635b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "c0317f2fed471f00": {
@@ -16408,6 +16960,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "c43652c2b7da3ba1": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "c43cd87d05cf8d08": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 213\"'",
       "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. A call that cannot be made in the program is refused by name, and the refusal now says why after the placeholder's own sentence ('; it is not run in the program instead: ...'): Unsafe.AsPointer is handed a managed pointer the interpretation holds (the Exception and Delegate getters: StackTrace, Source, TargetSite, SerializationStackTraceString, Method), Unsafe.Add and MemoryMarshal.GetArrayDataReference return a managed pointer, which a func-eval cannot hand back (String.get_Chars, Span indexing, List<T>.Contains). Still refused, the same verdict as before: a reader wants the value. The design's 'func-eval the placeholder itself' holds only for the placeholders with no pointer in or out; these are step 3's (the enclosing getter, made whole). gap on hexdbg.",
@@ -16510,6 +17070,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[0:_exceptionMethod].value",
       "right": "'null'",
+      "verdict": "gap"
+    },
+    "c4ed1fbb56142d14": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[21].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "c4fa1b8f691ee4c9": {
@@ -16646,6 +17214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[47].scopes[0:Locals].variables[3:e2].children[0:_exceptionMethod].value",
       "right": "'null'",
+      "verdict": "gap"
+    },
+    "c71bfcd3d1a6c52b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "c71ce3aa6628becb": {
@@ -17272,6 +17848,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "cec75c7b73b63c21": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
+    "cf073afb5b3bd8de": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[35].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "cf43d8816e31710f": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -17390,6 +17982,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[35].text",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d1b2283932e8f837": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "d1cd6eeada786a9b": {
@@ -17655,6 +18255,14 @@
       "path": ".breakpoints[8].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "d485d22d8bb4a2c6": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "d48ba5130969015c": {
       "left": "48",
@@ -18014,6 +18622,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "d8f8af9b9ad33f8b": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "d91f8cdebd94a1a6": {
@@ -18440,6 +19056,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "de6ab217f3e167f4": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "de945c1387d0f668": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "hexdbg-always/net10.0 (funcEval always), the user's decision on writing calls (2026-10-20): Exception.Data is now made under always, as the oracles make it, so the arms agree the exception holds a ListDictionaryInternal (in the property and, once written, in _data). They differ only in its presentation: hexdbg shows the type's [DebuggerDisplay] ('Count = 0'), netcoredbg the type in braces -- the recorded rendering class (netcoredbg renders no [DebuggerDisplay], ROADMAP 4C). Gap on netcoredbg.",
@@ -18847,6 +19471,14 @@
       "path": ".breakpoints[6].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "e2bc35c2deca9955": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
     },
     "e2f493680c7d4f6f": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
@@ -19472,6 +20104,14 @@
       "right": "'Void Main(System.String[])'",
       "verdict": "gap"
     },
+    "ea6df5b41b7fe1f1": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[19].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "ea7a3d5cd685583d": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -19872,6 +20512,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f0daf6832983dd45": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "f0dcde74e48073c6": {
       "left": "1",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
@@ -20254,6 +20902,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[18:Data].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f4c6ed8375bfac2e": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
       "verdict": "gap"
     },
     "f4d040361156cd29": {
@@ -21056,6 +21712,14 @@
       "right": "\"<not evaluated: this needs a call to 'System.Exception.GetExceptionMethodFromStackTrace' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
+    "fde020d5b85d8046": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "fdef865b5d078ef4": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -21256,6 +21920,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "ffeb15647f10fc74": {
+      "left": "<pointer-sized: non-zero, fits in 32 bits>",
+      "note": "netcoredbg 3.2.0-1092 prints a native-sized integer (IntPtr / UIntPtr, ELEMENT_TYPE_I / ELEMENT_TYPE_U) from its low 32 bits -- PrintValue reads it through *(int*) and *(unsigned int*), src/debugger/valueprint.cpp -- so this field, a process address above 2^32, is shown as a number that fits in 32 bits where the other arm shows all of it (win-x64, one stop: netcoredbg 1563251774 = 0x5d2d543e for the field's 140726166574142 = 0x7ffd5d2d543e). Gap on netcoredbg, one cause in every store; shapes pins it with constants and difftest/upstream-drafts-2026-11-13.md (f) is the report, not filed. The address differs in every process, so this entry is keyed on the two width classes and not on the values: it matches in every run, and goes stale the day netcoredbg prints the whole value, when the row becomes an address that moved and the path rule's again. Until 2026-11-13 that rule judged these rows expected. hexdbg-always/net10.0 (funcEval always): a field read, which the mode cannot move; the same answer as hexdbg/net10.0 gives, judged under its own pairing (no inheritance).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[51].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value",
+      "right": "<pointer-sized: needs more than 32 bits>",
+      "verdict": "gap"
+    },
     "ffefe955e5d1686f": {
       "left": "26 members; only here: Static members",
       "note": "hexdbg offers no 'Static members' node on System.Exception where netcoredbg does, and the cause is const fields. netcoredbg's node holds exactly two entries -- EXCEPTION_COMPLUS (-532462766) and InnerExceptionPrefix (\" ---> \") -- and both are declared const, not static readonly. hexdbg's static walk skips fdLiteral deliberately: a const has no storage, it is a metadata constant the compiler inlined into every call site, and there is no static field in the running program to read. System.Exception happens to declare nothing else static, so skipping the literals leaves the node empty and hexdbg then omits it entirely, which is why the divergence shows up as a missing member rather than as a differing count inside the node.\n\nTwo defensible readings and the choice is open. A const IS a static member of the type in C#, a user may reasonably want to see it, and hexdbg already reads literal values out of metadata (FieldProps::constant) so it could show them. Against that: everything else under 'Static members' is storage that can change as the program runs, and a const never can, so listing them together tells a reader less than it looks.\n\nRecorded as a gap on hexdbg rather than expected, because netcoredbg shows a member we do not and that is a real difference to a reader -- but this is PRE-EXISTING and not M2b's. It became visible now only because M2b added property rows, which changed the surrounding counts and re-opened the entries that used to cover it. Left as a decision for a person, the way the 16 stale rules were.",
@@ -21293,18 +21965,6 @@
     {
       "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one.",
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
-      "pattern": "*_ipForWatsonBuckets].value",
-      "verdict": "expected"
-    },
-    {
-      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address (the instruction pointer Watson bucketing records), rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "pattern": "*_ipForWatsonBuckets].value",
-      "verdict": "expected"
-    },
-    {
-      "note": "_ipForWatsonBuckets is a pointer-sized field of System.Exception holding a code address, rendered as a decimal integer, so it differs between any two processes and cannot be folded the way a 0x address is. Both arms read the same field the same way; the value is volatile, not disagreed about. A rule, since every exception stop carries one; the same rule the two oracle pairings have.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "pattern": "*_ipForWatsonBuckets].value",
       "verdict": "expected"
     }
