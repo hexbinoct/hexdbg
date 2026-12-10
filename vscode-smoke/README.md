@@ -104,8 +104,9 @@ Since the second slice (§8 question 10, 2026-10-19) the session also watches `C
 P/Invoke the interpreter cannot run: a lazy node naming the call, whose expansion makes it in
 the program and answers `7`. 90 checks. Since step 3 (escalation, 2026-10-19) it also watches
 `Escalation.Outer(holder)`, which stops at a lock the interpreter will not take alone: the lazy
-node names the nearest enclosing call that takes only program values, `Escalation.Locked` (not
-the `Outer` the watch named), and the expansion makes it and answers `40`. 92 checks.
+node names the outermost enclosing call that takes only program values -- `Escalation.Outer`,
+the call the watch named, since 2026-12-10 (outermost escalation; until then the nearest,
+`Escalation.Locked`) -- and the expansion makes it and answers `40`. 92 checks.
 Since step 4 (rendering, 2026-10-20) it also lists `Rendering.Sample` in a watch (a Debug
 Console evaluation runs its type's initializer first): a `ToString` override the interpreter
 answers alone shows as `{plain one}`; one behind a lock is a lazy row naming
