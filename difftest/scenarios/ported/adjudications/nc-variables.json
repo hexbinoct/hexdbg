@@ -114,11 +114,11 @@
     },
     "00d0640e9cc0d93e": {
       "left": "'3001'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.TestSetVarStruct.static_field_i.result",
       "right": "'1001'",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "00fb81ce957c4672": {
       "left": "<absent>",
@@ -2466,11 +2466,11 @@
     },
     "18f89ff78ef65d27": {
       "left": "'3001'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_field_i = 3001.value",
       "right": "<absent>",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "193655f4949de321": {
       "left": "''",
@@ -5906,11 +5906,11 @@
     },
     "3f93926653b36e17": {
       "left": "'3002'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_prop_i = 3002.readback.value",
       "right": "'1002'",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "3f9e69c802ee5422": {
       "left": "<absent>",
@@ -7498,11 +7498,11 @@
     },
     "4ec4304906bc8658": {
       "left": "'3002'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.TestSetVarStruct.static_prop_i.result",
       "right": "'1002'",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "4eded826d468b8d5": {
       "left": "''",
@@ -13914,7 +13914,7 @@
     },
     "905abe930c7ae73e": {
       "left": "'4002'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "The read-back of Locals/setVarStruct:prop_i = 4002. netcoredbg's variables request on the struct's reference lists 4002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performed the set and answered '4002' (upstream 0da871c, 2026-11-28, 'setVariables support'), and BREAK3 evaluates 4002, but a variables request on the same reference still lists '2002': the listing of a struct is stale after a set on one of its members. The same defect its self-check rows record for field_i and prop_i (the pairing 'sharpdbg/net10.0 (self)'); why the listing is stale is not traced. Gap on sharpdbg. Re-noted 2026-12-10 by hand: recorded against the pin 293d77f, which refused the set as not supported and so also read back 2002; the values are unchanged and the entry still matches, the cause is this one now.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:prop_i = 4002.readback.value",
       "right": "'2002'",
@@ -17298,11 +17298,11 @@
     },
     "b137988d41420b75": {
       "left": "True",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_field_i = 3001.success",
       "right": "False",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "b151b63f8cea6f42": {
       "left": "''",
@@ -17674,7 +17674,7 @@
     },
     "b407985b693795bc": {
       "left": "'{System.TimeSpan}'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "Value summary rendering (ROADMAP 4C), the recorded class: netcoredbg renders a non-primitive as its type in braces ('{System.Guid}', '{System.TimeSpan}'), sharpdbg as its ToString() ('00000000-0000-0000-0000-000000000000', '00:00:42'). The same value on both arms; a gap on netcoredbg as recorded for the class. Re-noted 2026-12-10 by hand: this entry had been filed under the 'setVariable is not supported' note, which never described it -- no set touches this local.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.nullable_ts1.result",
       "right": "'00:00:42'",
@@ -19426,11 +19426,11 @@
     },
     "c46e2a2eb2e3158f": {
       "left": "'3001'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_field_i = 3001.readback.value",
       "right": "'1001'",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "c4922eeae30d12e7": {
       "left": "<absent>",
@@ -19506,11 +19506,11 @@
     },
     "c52e2070966af7c7": {
       "left": "'3002'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_prop_i = 3002.value",
       "right": "<absent>",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "c52e8c0e5a2f005f": {
       "left": "''",
@@ -20290,11 +20290,11 @@
     },
     "cddc1e5a93b0b0ff": {
       "left": "True",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "A consequence of a setVariable sent against the reference of the struct local setVarStruct that names one of its type's static members (static_field_i = 3001, static_prop_i = 3002): netcoredbg resolves the name among the type's members and performs the set, so its response succeeds with the new value, the read-back shows it and BREAK3 evaluates 3001 / 3002; sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) refuses with the compiler's CS0176, because the name is not a child of the container it was given (both arms list statics under 'Static members'), so its response fails with no value and the static keeps 1001 / 1002. The judgement is the one on the two .message rows of these sets, where the reasoning is: the request names a variable that is not in the container, one arm is lenient about it and the other says what is wrong with it. Expected. Re-noted 2026-12-10 by hand: this entry was recorded as gap against the pin 293d77f, which refused every setVariable as not supported, and it still matches because the values on both sides are what they were; only the cause moved, and with it the verdict.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_prop_i = 3002.success",
       "right": "False",
-      "verdict": "gap"
+      "verdict": "expected"
     },
     "cdf243831b080568": {
       "left": "'-2'",
@@ -20498,7 +20498,7 @@
     },
     "cfddc36896ddaa9c": {
       "left": "'{System.Guid}'",
-      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "note": "Value summary rendering (ROADMAP 4C), the recorded class: netcoredbg renders a non-primitive as its type in braces ('{System.Guid}', '{System.TimeSpan}'), sharpdbg as its ToString() ('00000000-0000-0000-0000-000000000000', '00:00:42'). The same value on both arms; a gap on netcoredbg as recorded for the class. Re-noted 2026-12-10 by hand: this entry had been filed under the 'setVariable is not supported' note, which never described it -- no set touches this local.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.nullable_guid3.result",
       "right": "'00000000-0000-0000-0000-000000000000'",
