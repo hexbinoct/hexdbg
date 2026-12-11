@@ -42,7 +42,14 @@ the shape of the fix if one does.
    the innermost exception's message) -- all presentation choices, none a wrong answer; the
    leaf-call decision above.
 3. The user's open calls, unchanged (2026-12-10 list, item 3).
-4. The `Headers` rows on `bench_web` (12 ms against sharpdbg's 5): not started.
+4. The `Headers` rows on `bench_web` (12 ms against sharpdbg's 5) **are the `Isa.IsSupported`
+   decision, not a separate item** (traced 2026-12-11): each evaluation still makes
+   `Popcnt.X64.get_IsSupported` and `Popcnt.X64.PopCount` in the program, two round trips, as
+   on 2026-11-02. `wip/isa-issupported-2026-11-02/isa-issupported.patch` still applies cleanly
+   to this tree (`git apply --check`, 2026-12-11); its measurement then was `Headers.Count`
+   13.0 -> 2.9 ms and `Headers.Any()` 16.7 -> 6.1, same answers. Taking it would make hexdbg
+   the fastest arm on both rows. The user's call, as recorded; after taking it, run the whole
+   suite (only seven scenarios ran with it) and `cargo test`.
 
 ## Cloud session, 2026-12-10 (linux-x64) -- start here
 
