@@ -5,6 +5,16 @@
 The 2026-12-10 section below is the state this continues; its block about the .NET 11 SDK
 still applies to every machine.
 
+**Done, later the same day: the `Isa.IsSupported` family is in** (the user's decision;
+`wip/isa-issupported-2026-11-02`, marked taken; `EVALUATOR.md`, the `IsHardwareAccelerated`
+entry). `cargo test --release` **650 passed** (two tests moved one wall on); whole suite live,
+6 rows re-opened in four scenarios, judged in two classes, **46 of 46**. `bench_web`:
+`Headers.Count` 12.3 -> **3.7** ms, `Headers.Any()` 12.1 -> **3.6** -- hexdbg is now the fastest
+arm on both. **`FriendlyName` got slower, 6.5 -> 8.7**: it now makes `SetErrNo` at the leaf and
+then `get_FriendlyName` whole, the leaf-call case below, now on two rows. vscode-smoke not run
+(nothing under `crates/hexdbg` changed). Not run on the Mac (arm64: `AdvSimd.Arm64.IsSupported`
+is the getter there).
+
 **Done: the one wrong refusal the sharpdbg re-pin exposed.** `double? d = testClass` (a type
 with `implicit operator int`) was refused by hexdbg; C# accepts it and stores 12 (compiled and
 run, .NET 10 SDK; `int?`, `long?`, `decimal?` targets too). `eval/conversion.rs` `standard()`
@@ -31,7 +41,9 @@ intrinsics) or harmless (`SetErrNo` sets `errno` to 0). Two ways:
   calls). This needs a new fallback in `Memory::escalate` -- "nothing outward was taken, so
   make the leaf after all" -- which today ends in a refusal; not designed in detail.
 Recommendation: (a) until a P/Invoke with a visible effect shows up in a measurement; (b) is
-the shape of the fix if one does.
+the shape of the fix if one does. **Weigh it again after the `IsSupported` change:** that change
+exposed the same case on `FriendlyName` (6.5 -> 8.7 ms), so (b) would now win back time on two
+`bench_web` rows (`MachineName` ~5 -> ~3, `FriendlyName` ~8.7 -> ~4), still with no effect seen.
 
 **Next, in order** (the 2026-12-10 list, with item 2's first half done):
 1. The other two machines (the 2026-12-10 block): .NET 11 SDK, `get_sharpdbg.py`, the suite,
@@ -42,7 +54,8 @@ the shape of the fix if one does.
    the innermost exception's message) -- all presentation choices, none a wrong answer; the
    leaf-call decision above.
 3. The user's open calls, unchanged (2026-12-10 list, item 3).
-4. The `Headers` rows on `bench_web` (12 ms against sharpdbg's 5) **are the `Isa.IsSupported`
+4. ~~The `Headers` rows on `bench_web`~~ **Done the same day: the user took the patch** (above).
+   As written before: the `Headers` rows (12 ms against sharpdbg's 5) **are the `Isa.IsSupported`
    decision, not a separate item** (traced 2026-12-11): each evaluation still makes
    `Popcnt.X64.get_IsSupported` and `Popcnt.X64.PopCount` in the program, two round trips, as
    on 2026-11-02. `wip/isa-issupported-2026-11-02/isa-issupported.patch` still applies cleanly

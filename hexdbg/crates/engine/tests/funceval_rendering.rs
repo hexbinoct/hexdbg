@@ -224,13 +224,16 @@ fn never_renders_as_before_and_the_other_modes_interpret_first() {
     // `"called "` (a string the evaluation holds). That address is a pointer the interpreter
     // represents now, so the interpretation runs on into `int`'s formatting and stops at
     // the first call it cannot answer -- a JIT placeholder that takes no arguments, which
-    // is offered itself, as the innermost call always is. On x64 that is `Lzcnt.IsSupported`
-    // (`BitOperations.Log2`, under `FormattingHelpers.CountDigits`); another architecture
-    // asks its own, so the name is pinned only here.
+    // is offered itself, as the innermost call always is. On x64 that was `Lzcnt.IsSupported`
+    // (`BitOperations.Log2`, under `FormattingHelpers.CountDigits`) until 2026-12-11, when the
+    // `Isa.IsSupported` family began to be answered `false` for the runtime's own code
+    // (`EVALUATOR.md`, the `IsHardwareAccelerated` entry): the scalar branch runs on to the
+    // next call, `RuntimeHelpers.IsReferenceOrContainsReferences`. Pinned on x64 only; the
+    // expansion's answer is the check that matters on every architecture.
     let called = row(&locals, "called");
     assert!(called.lazy && called.value.starts_with("<not evaluated: this needs a call to '") && called.value.ends_with("' run in the program; expand to run it>"), "{}", called.value);
     #[cfg(target_arch = "x86_64")]
-    assert!(called.value.contains("'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported'"), "{}", called.value);
+    assert!(called.value.contains("'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences'"), "{}", called.value);
     assert_eq!(s.expand(called.reference)[0].value, "\"called 5\"");
     drop(s);
 

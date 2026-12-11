@@ -17736,6 +17736,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "e88c66f1c5cbe9b3": {
+      "left": "'null'",
+      "note": "nc-evaluate stop 9, hexdbg-always/net10.0 (funcEval always): lambda1's Method and _methodBase rendered by RuntimeMethodInfo.ToString(), '{Void <Main>b__1(System.String)}', where at this stop the row fell back to the type in braces until 2026-12-11. The recorded rendering class (this store's entries at the other stops, 'rendered by its ToString() override since 2026-10-20'; sharpdbg's text; netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'), now reached at stop 9 too, after the Isa.IsSupported family began to be answered false for the runtime's own code (2026-12-11): the getters it no longer makes as calls are the probable reason the listing reaches this ToString within its call budget -- not traced. _methodBase is non-null here because the listing's own Method getter caches it, the order class this store records ('netcoredbg reads the field first and runs the getter after'). Gap on netcoredbg, for the rendering.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
+      "verdict": "gap"
+    },
     "e88d8b25e44bc322": {
       "left": "'302'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -19454,6 +19462,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
       "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
+    "ff66dd20782cddb9": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "nc-evaluate stop 9, hexdbg-always/net10.0 (funcEval always): lambda1's Method and _methodBase rendered by RuntimeMethodInfo.ToString(), '{Void <Main>b__1(System.String)}', where at this stop the row fell back to the type in braces until 2026-12-11. The recorded rendering class (this store's entries at the other stops, 'rendered by its ToString() override since 2026-10-20'; sharpdbg's text; netcoredbg calls no ToString and shows '{System.Reflection.RuntimeMethodInfo}'), now reached at stop 9 too, after the Isa.IsSupported family began to be answered false for the runtime's own code (2026-12-11): the getters it no longer makes as calls are the probable reason the listing reaches this ToString within its call budget -- not traced. _methodBase is non-null here because the listing's own Method getter caches it, the order class this store records ('netcoredbg reads the field first and runs the getter after'). Gap on netcoredbg, for the rendering.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'{Void <Main>b__1(System.String)}'",
       "verdict": "gap"
     },
     "ff71e8973d74ec9c": {

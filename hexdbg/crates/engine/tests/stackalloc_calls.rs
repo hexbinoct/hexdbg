@@ -227,8 +227,10 @@ fn what_lies_past_the_walls_is_a_jit_placeholder_and_is_named() {
         ("string.Join(\",\", vi, vd)", "'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"),
         ("string.Format(\"{0}{1}{2}{3}\", 1, 2, 3, 4)", "'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"),
         ("System.IO.Path.Combine(\"a\", \"b\", \"c\", \"d\", \"e\")", "'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"),
-        // More than three separators: `ProbabilisticMap`, read as `uint`s.
-        ("\"a,b;c d.e\".Split(',', ';', ' ', '.').Length", "'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"),
+        // More than three separators: `ProbabilisticMap`, read as `uint`s. Since 2026-12-11 its
+        // `Sse41`/`AdvSimd` checks answer `false` (the `Isa.IsSupported` family), so the
+        // scalar branch is taken and stops at `Unsafe.Add`, where the vector one stopped at `As`.
+        ("\"a,b;c d.e\".Split(',', ';', ' ', '.').Length", "'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"),
         // `new ReadOnlySpan<char>(in separator)`.
         ("string.Join('-', \"a\", \"b\")", "'System.Runtime.CompilerServices.Unsafe.AsRef' is a placeholder"),
     ] {

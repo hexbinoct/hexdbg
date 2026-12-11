@@ -136,6 +136,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "12cd45b3215a9818": {
+      "left": "'{System.Span<int>}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), the offer's name, moved by the Isa.IsSupported family (taken by the user 2026-12-11; EVALUATOR.md, the IsHardwareAccelerated entry, 'Extended to the Isa.IsSupported family'). These rows offered 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported', the first call int's formatting needed (BitOperations.Log2 under FormattingHelpers.CountDigits). That getter is now answered false when the runtime's own code asks, so the scalar branch is interpreted and the evaluation stops at the next call it cannot answer, 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences', which is offered instead. A refusal changing its sentence: the same row, still an offer, still made on expansion (tests/funceval_rendering.rs checks that 'called' expands to \"called 5\"). netcoredbg shows the type in braces or runs the call, as before. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:span].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "12ef825cbc858b4e": {
       "left": "'{System.Span<int>}'",
       "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), 2026-11-13: the offer class, re-opened by the call the offer names. The interpreter now runs localloc and represents a pointer along a string's characters (EVALUATOR.md, 'three pointer walls'), so the interpretation of this row's ToString or call goes past the wall at which the enclosing call used to be offered (or the row refused) and stops at the first call it cannot answer itself, which is offered in its place, innermost first as every offer is: a JIT placeholder that takes no arguments (Lzcnt.get_IsSupported under BitOperations.Log2 on x64; RuntimeHelpers.IsReferenceOrContainsReferences under a Span<T>(void*, int) constructor), the type initializer of ArrayPool<char> (an interpolation handler's first static), or an interface call. Expanding such an offer still ends in the row's value (measured in engine tests for display's called, a struct's ToString and a KeyValuePair); netcoredbg func-evaluates on its own or shows the type's name.",

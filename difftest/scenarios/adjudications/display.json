@@ -40,6 +40,14 @@
       "right": "\"<error: 'Display.Missing' does not contain a field named 'NoSuchMember' (properties and methods are not evaluated in Phase 1)>\"",
       "verdict": "gap"
     },
+    "0c1e1470c09e311a": {
+      "left": "'{Display.Called}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), the offer's name, moved by the Isa.IsSupported family (taken by the user 2026-12-11; EVALUATOR.md, the IsHardwareAccelerated entry, 'Extended to the Isa.IsSupported family'). These rows offered 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported', the first call int's formatting needed (BitOperations.Log2 under FormattingHelpers.CountDigits). That getter is now answered false when the runtime's own code asks, so the scalar branch is interpreted and the evaluation stops at the next call it cannot answer, 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences', which is offered instead. A refusal changing its sentence: the same row, still an offer, still made on expansion (tests/funceval_rendering.rs checks that 'called' expands to \"called 5\"). netcoredbg shows the type in braces or runs the call, as before. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.called.result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "0eaf4337d1bdcfd0": {
       "left": "'{Display.Labelled}'",
       "note": "'Type =' on the attribute names the type column, so Labelled reports 'RetypedThing' and its value is the display string's '{Value}', 11. 'Name =' is read past and deliberately not applied: a local's name is the name the source gave it and the name a client sends back in setVariable, and renaming it from an attribute on the value's type would break that round trip for a presentation nicety. sharpdbg folds Name into the value instead ('renamed = 11') and drops Type. Gap on netcoredbg, which honours neither.",
@@ -623,6 +631,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[8:called].value",
       "right": "'\"called 5\"'",
       "verdict": "gap"
+    },
+    "a69809df38fecad8": {
+      "left": "'{Display.Called}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), the offer's name, moved by the Isa.IsSupported family (taken by the user 2026-12-11; EVALUATOR.md, the IsHardwareAccelerated entry, 'Extended to the Isa.IsSupported family'). These rows offered 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported', the first call int's formatting needed (BitOperations.Log2 under FormattingHelpers.CountDigits). That getter is now answered false when the runtime's own code asks, so the scalar branch is interpreted and the evaluation stops at the next call it cannot answer, 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences', which is offered instead. A refusal changing its sentence: the same row, still an offer, still made on expansion (tests/funceval_rendering.rs checks that 'called' expands to \"called 5\"). netcoredbg shows the type in braces or runs the call, as before. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:called].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "a6f8e5710d6d3dc4": {
       "left": "'{Display.Money}'",

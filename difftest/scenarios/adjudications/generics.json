@@ -536,6 +536,14 @@
       "right": "'5'",
       "verdict": "gap"
     },
+    "3be2cd3a1a76f91e": {
+      "left": "'\"(2,3)\"'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), the offer's name, moved by the Isa.IsSupported family (taken by the user 2026-12-11; EVALUATOR.md, the IsHardwareAccelerated entry, 'Extended to the Isa.IsSupported family'). These rows offered 'System.Runtime.Intrinsics.X86.Lzcnt.get_IsSupported', the first call int's formatting needed (BitOperations.Log2 under FormattingHelpers.CountDigits). That getter is now answered false when the runtime's own code asks, so the scalar branch is interpreted and the evaluation stops at the next call it cannot answer, 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences', which is offered instead. A refusal changing its sentence: the same row, still an offer, still made on expansion (tests/funceval_rendering.rs checks that 'called' expands to \"called 5\"). netcoredbg shows the type in braces or runs the call, as before. Expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().result",
+      "right": "\"<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "3c2150a9703f4e41": {
       "left": "False",
       "note": "generics, a cast to a C# primitive's T? (C# 10.6, the nullable conversions; hexdbg built 2026-10-26, EVALUATOR.md 'a cast to a nullable type'): (long?)someInt 7, (int?)5 5, (int?)null and (long?)noneInt null, each typed T?, and (bool?)someInt the compiler's CS0030 'Cannot convert type 'int?' to 'bool?'' -- every value and sentence checked against a .NET 10 SDK build and run. netcoredbg parses no nullable type in a cast and answers every row 'SyntaxKindNotImplementedException: NullableType not implemented!' (success:false), on net10.0 and net9.0 alike; sharpdbg gives the same values and types as hexdbg and the same CS0030 sentence (in its own failure form). One cause, netcoredbg's: gap on netcoredbg.",

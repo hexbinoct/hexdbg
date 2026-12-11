@@ -91,6 +91,12 @@ in a refused set, a tuple's elements rendered as values, the innermost exception
 (`difftest/upstream-drafts-2026-12-10.md`), the worst of them a `setVariable` that writes 254
 for -2 and reports success.
 
+**2026-12-11, the `Isa.IsSupported` family in** (`EVALUATOR.md`): `HttpContext.Request.Headers.Count`
+12.3 -> **3.7** ms and `Request.Headers.Any()` 12.1 -> **3.6**, now the fastest of the three arms
+(netcoredbg 9.8 and 22.8, sharpdbg 8.0 and 7.1 in the same, noisier run); `_appHost.FriendlyName`
+6.5 -> **8.7**, slower, one more call made (a leaf call later enclosed; `NEXT.md`). The other rows
+make the same calls as above.
+
 ### This morning's measurements (sharpdbg `293d77f`, hexdbg before outermost escalation)
 
 hexdbg at `1148883` (the engine is `4777529`'s code), netcoredbg 3.2.0-1092, sharpdbg `293d77f`;

@@ -1884,6 +1884,22 @@ netcoredbg#239.
    `BitOperations.PopCount` of a bit field and every evaluation made `Popcnt.X64.get_IsSupported`
    and `Popcnt.X64.PopCount` in the program -- two round trips, interpreted now
    (`tests/isa_supported.rs`; under `never`, `BitOperations.PopCount(7UL)` is 3, refused before).
+   *Measured with it in (linux-x64, .NET 10.0.13):* `cargo test --release` 650 passed, after two
+   tests that pin which wall an interpretation stops at were moved one wall on (`Display`'s
+   `called` offers `RuntimeHelpers.IsReferenceOrContainsReferences` where it offered
+   `Lzcnt.get_IsSupported`, and still expands to `"called 5"`; `Split` with four separators
+   stops at the placeholder `Unsafe.Add` where it stopped at `As`). The whole suite live: 6 rows
+   re-opened in four scenarios, no wrong answer -- 4 `onRequest` offers renamed the same way
+   (`expected`) and 2 `always` rows in `nc-evaluate` where a `RuntimeMethodInfo` is now rendered
+   by its `ToString()` at one more stop (the recorded rendering class, `gap` on netcoredbg);
+   then 46 of 46. `bench_web`, median ms: `HttpContext.Request.Headers.Count` 12.3 -> **3.7**,
+   `Request.Headers.Any()` 12.1 -> **3.6** (netcoredbg 9.8 and 22.8, sharpdbg 8.0 and 7.1 in the
+   same run). **One row got slower: `_appHost.FriendlyName` 6.5 -> 8.7.** Its getter reads
+   `Environment.MachineName`; with the `IsSupported` walls gone the interpretation reaches
+   `Interop.Sys.SetErrNo`, makes it at the leaf, then meets the P/Invoke wall and makes
+   `AppHost.get_FriendlyName` whole -- two calls where there was one (`HEXDBG_TRACE`). The same
+   answer; the leaf call made twice that the outermost-escalation entry leaves uncovered, now on
+   one more row.
 
    **And `Environment.CurrentManagedThreadId` (same day, same decision-maker): admitted as a
    named read of debuggee state, not as an intrinsic.** It is program state, so
