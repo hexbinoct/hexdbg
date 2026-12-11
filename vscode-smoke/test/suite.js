@@ -90,6 +90,15 @@ function eventAfter(kind, from) {
   return null;
 }
 
+/** The first response to `command` at or after traffic index `from`, as `{ index, m }`. */
+function responseAfter(command, from) {
+  for (let i = from; i < ext.traffic.length; i++) {
+    const t = ext.traffic[i];
+    if (t.dir === "<-" && t.m.type === "response" && t.m.command === command) return { index: i, m: t.m };
+  }
+  return null;
+}
+
 /** Every stdout the debuggee wrote at or after `from`, joined. */
 function outputAfter(from) {
   return ext.traffic
@@ -557,6 +566,22 @@ async function attachSession(check) {
   }
 
   // The same, by `processName` (2026-10-24): `dotnet Smoke.dll attach` answers to "Smoke".
+  // Built for Linux and macOS only (`engine/src/procs.rs`): on Windows the adapter refuses the
+  // attach and says to give a processId, so there the refusal is the check. (Until 2026-12-11
+  // this ran on Windows too: the attach was refused, the wait for a stop timed out, and the
+  // cleanup's rmSync of the still-held copy threw from `finally`, hiding that timeout.)
+  if (process.platform === "win32") {
+    const from = ext.traffic.length;
+    // A failed attach is shown to the user in a dialog, which the test host refuses to show:
+    // startDebugging rejects with that refusal. The adapter's own response is what is checked.
+    await vscode.debug
+      .startDebugging(vscode.workspace.workspaceFolders[0], { type: "hexdbg", request: "attach", name: "hexdbg smoke: attach by name", processName: `Smoke${process.pid}`, justMyCode: true })
+      .catch(() => false);
+    const refusal = (await until("the attach-by-name response", () => responseAfter("attach", from), 15000)).m;
+    check("attach by processName is refused on Windows, naming processId instead", refusal.success === false && /processId/.test(refusal.message || ""), refusal);
+    await until("no active session", () => !vscode.debug.activeDebugSession, 15000);
+    return;
+  }
   // Run as a copy named for this run, so another run's Smoke on the same machine (another
   // checkout's smoke test) is not a second match: the copy answers to its own name only.
   const unique = `Smoke${process.pid}`;
@@ -1153,7 +1178,9 @@ async function sourceMapSession(check) {
   await session.customRequest("continue", { threadId: stop.threadId });
   await waitForEnd(beforeContinue);
   clearBreakpoints();
-  fs.rmSync(local, { recursive: true, force: true });
+  // VS Code still has the mapped copy open in an editor: on Windows its delete is pending for a
+  // moment, so the folder is not yet empty (ENOTEMPTY, 2026-12-11). Retried, as attach's is.
+  fs.rmSync(local, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 
 // ---- session 10: a program in VS Code's terminal (console: integratedTerminal) -------------

@@ -248,6 +248,14 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "460171d1d4beac02": {
+      "left": "'Program.cs'",
+      "note": "nc-srcbreakpointresolve, win-x64 only (2026-12-11, sharpdbg c726bb2): the breakpoint set by './VSCodeTestSrcBreakpointResolve/PROGRAM.CS' (the scenario spells it in upper case on Windows only, capture.py, because the file system's case rule decides whether it binds). All three debuggers bind it, verified, at line 60. They differ only in the name the response gives the source: netcoredbg and hexdbg name the PDB's document ('Program.cs'); sharpdbg names the path the client sent ('PROGRAM.CS'), because its breakpoint response builds Source from the breakpoint's own FilePath (src/SharpDbg.Application/DebugAdapter.cs, Path.GetFileName(source.FilePath)). Same file on a case-insensitive file system, same line, both legitimate DAP answers; new on Windows with the re-pin because the September build did not bind breakpoints by path at all. Expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].breakpoints_set[1].breakpoints[4].source",
+      "right": "'PROGRAM.CS'",
+      "verdict": "expected"
+    },
     "48728b898292231a": {
       "left": "'{System.Collections.Generic.List<string>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",

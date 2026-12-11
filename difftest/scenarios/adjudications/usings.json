@@ -240,6 +240,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "246cd4ce87c4b9a4": {
+      "left": "'{System.DateTime}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest), outermost escalation (taken by the user 2026-12-10; EVALUATOR.md section 8 question 10, 'Taken 2026-12-10: outermost escalation'), the Windows twin of the linux-x64 entries recorded that day. The offer names the outermost call the request can make in the program, here the ToString that renders the row, where on Windows until this change it named the call nearest the wall the interpretation stopped at (RuntimeType.get_Cache for ReflectedTypeInternal in graphs; TextInfo.ToLowerAsciiInvariant for usings' touched, a DateTime). The path is Windows' own because on runtime 10.0.1 the statics Linux stops at are already initialised at the stop, so the interpretation reaches a later wall (the 2026-11-13 Windows triage); the offer is the same call on both platforms. The row, the mode and the contract are unchanged: an implicit read runs nothing in the program and offers the call by name, and expanding the row makes it; netcoredbg func-evaluates. Expected for this mode (win-x64, 2026-12-11).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "\"<not evaluated: this needs a call to 'System.DateTime.ToString' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "24d6a64b7a6c3d4c": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",

@@ -1,5 +1,59 @@
 # Resume here
 
+## Windows session, 2026-12-11 (win-x64) -- start here
+
+`main` at `3e00e43` (the cloud's `Isa.IsSupported` commit), pulled. Item 1 of the list below,
+for this box: done. Runtime here 10.0.1. Box not freshly booted and on battery
+(`tools/bench_ready.py`: DIRTY, 41 resumes): no timings taken.
+
+- **.NET 11 SDK 11.0.101 installed** beside 10.0.101 (winget, `Microsoft.DotNet.SDK.11`; it
+  brings runtime 11.0.1). The repo root still resolves SDK 10.0.101 (`global.json`).
+  `get_sharpdbg.py` built sharpdbg `c726bb2`.
+- **Option 1 confirmed on Windows, before the re-pin's run**: the 2026-11-13 archive
+  (`captures-win-x64-2026-11-13-dir` now) re-diffs to exactly the 5 predicted
+  `nc-nojmcasyncstepping` rows, plus 2 `nc-variables` rows (`varNullableDouble = testClass`,
+  the refusal entries this morning's nullable-target change retired: that archive is the old
+  engine's). Nothing under `_ipForWatsonBuckets` re-opened.
+- **`cargo test --release --no-fail-fast`: 629 passed, 1 failed, 1 ignored** (Linux runs 650;
+  the difference is the unix-only tests). The failure is the recorded
+  `preloaded::a_null_from_an_uninitialised_static...` (10.0.1 has `EqualityComparer<int>.Default`
+  initialised at the stop). **`funceval_dispatch::a_value_type_named_by_a_typedef...` passes
+  now**: of the two Windows failures on record, one is left. Not traced which commit fixed it;
+  outermost escalation is the likely one (the 2026-11-13 note put it on the replay limit).
+- **Whole suite live, new sharpdbg: 42 of 46**, then **46 of 46** after 4 rows in 3 classes and
+  one re-run. The re-pin's judgements hold on Windows: no sharpdbg row re-opened but the two
+  below.
+  - `graphs` (2, `ReflectedTypeInternal` under `TargetSite`/`_exceptionMethod`) and `usings` (1,
+    `touched`), hexdbg onRequest: the offer now names `RuntimeType.ToString` /
+    `DateTime.ToString`, where on Windows it named `RuntimeType.get_Cache` /
+    `TextInfo.ToLowerAsciiInvariant`. The outermost-escalation offer class, at Windows' own
+    paths; `expected`, the Linux note's Windows twin.
+  - `nc-srcbreakpointresolve` (1), sharpdbg: the breakpoint set by `PROGRAM.CS` (Windows-only
+    spelling, `capture.py`) binds at line 60 on all three; sharpdbg's response names the source
+    as the client spelled it (`DebugAdapter.cs`, `Path.GetFileName(source.FilePath)`), the others
+    the PDB's document. `expected`.
+  - `nc-nojmcasyncstepping` (5), sharpdbg's step 7 got no stop in 30 s: the recorded cold
+    decompile class. Re-run alone, green; nothing recorded; the scenario re-dumped.
+  - `captures-win-x64` is the new archive (46 scenarios, re-diffs 46 of 46), packed as
+    `difftest/captures-win-x64.zip` (0.5 MB, gitignored; the user carries it to the other boxes
+    for the prune). `test_diffing`: 227 controls pass.
+- **vscode-smoke 217 of 217** (`terminal`, `children` not run on Windows, as designed); the
+  first clean Windows run. Before the fix 216 of 218, both the test's:
+  - `attach`: attach by `processName` is refused on Windows by design (`engine/src/procs.rs`),
+    the wait for a stop timed out, and `finally`'s `rmSync` of the copy (still held by the
+    killed program) threw over that timeout, so the report showed EPERM. The by-name block now
+    checks the refusal on win32 (the adapter's response names `processId`).
+  - `sourcemap`: its three checks pass (the frame's `e:\Temp\...` path; the 2026-11-13 drive-letter
+    fix holds); its cleanup hit ENOTEMPTY while VS Code still had the mapped copy open. Retried.
+- **Unpacked `captures-linux-x64.zip`** (2026-12-11 05:40, before the `IsSupported` change) to
+  `difftest/captures-linux-x64`. `crossdiff captures-linux-x64 captures-win-x64`, read only:
+  **463 untriaged platform rows in 30 pairings** (Watson fields, `ConcurrentDictionary`
+  internals, culture text, CoreLib frame lines; the runtimes differ, 10.0.1 against 10.0.13).
+  Not triaged: the platform axis was last triaged in September and is its own piece of work.
+
+**Next, for this box:** the Mac's turn (the list below, item 1); then the prune from all three
+archives; the platform-axis triage above if the user wants it; and the user's calls, below.
+
 ## Cloud session, 2026-12-11 (linux-x64) -- start here
 
 The 2026-12-10 section below is the state this continues; its block about the .NET 11 SDK
