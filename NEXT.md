@@ -1,5 +1,28 @@
 # Resume here
 
+## ON THE MAC, NEXT SESSION -- do this first, unprompted (written 2026-12-11 on Windows)
+
+Windows and linux-x64 have both run on the new sharpdbg pin; the Mac has not. When a session
+opens on the Mac (osx-arm64), do these in order without waiting to be asked:
+
+1. **Install a .NET 11 SDK beside the .NET 10 one** (sharpdbg targets .NET 11 since
+   2026-11-06). Without it step 2 fails with NETSDK1045 and the suite diffs the *September*
+   sharpdbg: about a thousand false red rows. Do not delete the root `global.json`.
+2. `git pull`, then `python tools/get_sharpdbg.py` (expect pin `c726bb2`).
+3. `cd hexdbg && cargo build --release`, then `cargo test --release --no-fail-fast`.
+4. Move the old archive aside (`captures-osx-arm64` -> `captures-osx-arm64-<date>-dir`), then run
+   the whole suite with `--dump captures-osx-arm64`. Expect rows Linux and Windows did not show
+   wherever a value differs by platform or by arm64: the outermost-escalation offer names at the
+   Mac's own paths (as Windows had, `graphs`/`usings`), anything that named `Lzcnt` or another
+   x64 intrinsic, decompiled line numbers on runtime frames. If a no-JMC stepping scenario times
+   out on sharpdbg's first step (its cold decompile), re-run that scenario alone before
+   recording anything. Triage per class, one cause one note one verdict.
+5. `cd vscode-smoke && npm test`.
+6. Pack `captures-osx-arm64.zip`. Then the **prune of stale entries from all three archives**
+   can happen: the user carries `difftest/captures-win-x64.zip` (packed 2026-12-11 on Windows)
+   and `captures-linux-x64.zip` to the Mac; unzip both into `difftest/` and prune over the three.
+7. Write a "Mac session" section here and push.
+
 ## Windows session, 2026-12-11 (win-x64) -- start here
 
 `main` at `3e00e43` (the cloud's `Isa.IsSupported` commit), pulled. Item 1 of the list below,
