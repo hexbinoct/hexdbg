@@ -2248,6 +2248,14 @@
       "right": "\"Request 'setExpression' is not supported.\"",
       "verdict": "gap"
     },
+    "16a24da7577e04a7": {
+      "left": "<absent>",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.type",
+      "right": "'double?'",
+      "verdict": "gap"
+    },
     "16adb7c3faee00db": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
@@ -3288,14 +3296,6 @@
       "right": "\"cannot convert 'uint' to 'char'\"",
       "verdict": "gap"
     },
-    "22633635b52e2d36": {
-      "left": "''",
-      "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:varNullableDouble = testClass.message",
-      "right": "\"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\"",
-      "verdict": "gap"
-    },
     "22a3022411c692af": {
       "left": "''",
       "note": "Both arms refuse the assignment, as C# does, and only netcoredbg's refusal says nothing: its message is '' (the recorded finding, 280 of its 286 refusals). sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) compiles 'target = value' with Roslyn (upstream 0da871c, 2026-11-28, 'setVariables support') and answers the compiler's diagnostic behind a fixed prefix: Locals:varChar = testSByte answers \"Failed to set variable: error: Cannot implicitly convert type 'sbyte' to 'char'. An explicit conversion exists (are you missing a cast?)\" (CS0266); the others are CS0029 (the same sentence where no explicit conversion exists either, e.g. from bool or string), CS0031 (\"Constant value '-103' cannot be converted to a 'byte'\") and CS0664 (a double literal for a float or a decimal). Neither arm changes the variable. Gap on netcoredbg: a client cannot tell a type mismatch from an unsupported target. hexdbg refuses each of these sets too, in its own words. Under the pin 293d77f sharpdbg's message here was \"Request 'setVariable' is not supported.\" and the row was recorded under that refusal's note.",
@@ -4326,6 +4326,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litClass = 'A'.readback.value",
       "right": "'65'",
+      "verdict": "gap"
+    },
+    "2e1b1314c60b9ce1": {
+      "left": "''",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "2e23546321b4fbdd": {
@@ -6320,6 +6328,14 @@
       "right": "5",
       "verdict": "expected"
     },
+    "443421dad79be1c0": {
+      "left": "''",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "443f7cc77f6a02c5": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -6350,6 +6366,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varClass = testString.readback.value",
       "right": "'{11}'",
+      "verdict": "gap"
+    },
+    "4492727c7fb9c3b0": {
+      "left": "'10.1'",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.readback.value",
+      "right": "'12'",
       "verdict": "gap"
     },
     "44a67e117a676f27": {
@@ -7552,6 +7576,14 @@
       "right": "'0'",
       "verdict": "gap"
     },
+    "4f65b2152b4601cd": {
+      "left": "<absent>",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.type",
+      "right": "'double?'",
+      "verdict": "gap"
+    },
     "4f8162505350c069": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -7822,6 +7854,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litDouble = 310L.readback.value",
       "right": "'2010.1'",
+      "verdict": "gap"
+    },
+    "52b6c58dbda01f70": {
+      "left": "False",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.success",
+      "right": "True",
       "verdict": "gap"
     },
     "52bc820c0b850690": {
@@ -9304,14 +9344,6 @@
       "right": "\"1060 '\u0424'\"",
       "verdict": "gap"
     },
-    "6254ff78f8254dc1": {
-      "left": "''",
-      "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg. hexdbg-always/net10.0 (funcEval always; the arm added to this scenario 2026-10-20, when func-eval's step 5 -- struct values for made calls, strings made for them -- made the mode reach it): answered word for word as hexdbg/net10.0 answers it under onRequest and judged under its own pairing (no inheritance). Nothing in the row waits on a type initializer or on a call this mode makes (the onRequest arm's answer here is not an offer), so the mode leaves it as it was.",
-      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
-      "path": ".stops[0].set.Locals:varNullableDouble = testClass.message",
-      "right": "\"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\"",
-      "verdict": "gap"
-    },
     "6281948d0f9ca3c7": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -9350,6 +9382,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varUInt = testULong.message",
       "right": "\"cannot convert 'ulong' to 'uint'\"",
+      "verdict": "gap"
+    },
+    "62f78b7c0bc9f508": {
+      "left": "<absent>",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.value",
+      "right": "'12'",
       "verdict": "gap"
     },
     "62fb4a5f02574607": {
@@ -13231,6 +13271,14 @@
       "path": ".stops[0].set.Locals:litInt = -305.type",
       "right": "'int'",
       "verdict": "expected"
+    },
+    "89ec7d5b95b6e066": {
+      "left": "False",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.success",
+      "right": "True",
+      "verdict": "gap"
     },
     "89eeddb67ccf99ed": {
       "left": "<absent>",
@@ -18312,6 +18360,14 @@
       "right": "'VSCodeTestVariables.TestImplicitCast3'",
       "verdict": "expected"
     },
+    "bb8019e3951df284": {
+      "left": "'10.1'",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.readback.value",
+      "right": "'12'",
+      "verdict": "gap"
+    },
     "bb8c06e682fb33ca": {
       "left": "<absent>",
       "note": "The response's type field. sharpdbg c726bb2 (2026-12-07; re-pinned 2026-12-10) performs setVariable (upstream 0da871c, 2026-11-28, 'setVariables support'; its initialize now says supportsSetVariable=true) and its response carries the new value's type, which DAP's SetVariableResponse allows; netcoredbg performs the same set and omits the field: Locals:varByte = testByte answers '1' on both arms and sharpdbg adds type 'byte'. On every such row sharpdbg's type is the type both arms' read-backs report. One more field, neither arm wrong; the same judgement as the hexdbg pairing's type rows. Under the pin 293d77f sharpdbg refused every set (\"Request 'setVariable' is not supported.\"), so it had no type here and this path had no row.",
@@ -22214,6 +22270,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litUInt = 306f.readback.value",
       "right": "'206'",
+      "verdict": "gap"
+    },
+    "e1919864ad023c87": {
+      "left": "<absent>",
+      "note": "Locals:varNullableDouble = testClass: a double? assigned from a TestImplicitCast1. C# accepts it (10.2.6 inside 10.5.4: op_Implicit(TestImplicitCast1) : int applies because int converts implicitly to double?) and stores 12 -- compiled and run with the .NET 10 SDK on 2026-12-11, which also accepts int?, long? and decimal? targets. hexdbg performs it since 2026-12-11 (eval/conversion.rs standard() knows the implicit nullable conversions; EVALUATOR.md, 'Extended 2026-12-11: a nullable target'), answers '12' typed double? and reads 12 back, as sharpdbg c726bb2 does; until then it refused with \"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'double'\" (found by sharpdbg's re-pin). netcoredbg refuses with message '' and leaves 10.1. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varNullableDouble = testClass.value",
+      "right": "'12'",
       "verdict": "gap"
     },
     "e19c0ec82101bf7b": {

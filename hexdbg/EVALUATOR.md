@@ -2954,10 +2954,14 @@ netcoredbg#239.
    standard conversions include the implicit nullable ones (10.2.6: for each identity or
    implicit numeric conversion from `S` to `T`, also `S` to `T?` and `S?` to `T?`), so
    `op_Implicit(TestImplicitCast1) : int` is in `U` for a `double?` target and the `int` it
-   returns is widened and wrapped -- 12. `conversion::standard` now knows them; the store of
+   returns is widened and wrapped -- 12 (compiled and run with the .NET 10 SDK on 2026-12-11: `double?`
+   12, and `int?`, `long?`, `decimal?` targets accepted too). `conversion::standard` now knows them; the store of
    the result already lifted (`values::assign_from`, a `Nullable<T>` target). The binder's
    other uses of `standard` (better conversion target, an operand's operator) ask the same
-   question and now answer it as C# does for `T?`. Still not considered: a nullable *source*
+   question and now answer it as C# does for `T?`. `cargo test --release` 649 passed (the new
+   `a_set_converts_out_of_a_class_into_a_nullable` and a unit test with it); `nc-variables`
+   re-opened exactly the set's five rows under each hexdbg arm, judged `gap` on netcoredbg
+   (it refuses with `''`). Still not considered: a nullable *source*
    of the program's own struct type (`S0`, lifted operators) and interfaces.
 
    *2. A struct in place passed where an object is taken* (the "found, not fixed" of the
