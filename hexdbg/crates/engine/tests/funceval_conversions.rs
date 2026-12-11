@@ -117,6 +117,17 @@ fn a_set_converts_out_of_a_class_and_on() {
     assert_eq!(s.converted("varDecimal", "testClass", "varDecimal"), "12");
 }
 
+/// Out of a class into a nullable target (C# 10.2.6 inside 10.5.4): `int` reaches `double?`
+/// by an implicit nullable conversion, so `op_Implicit(TestImplicitCast1) : int` applies and
+/// its result is widened and wrapped -- C# stores 12. Refused as "cannot convert" until
+/// 2026-12-11; sharpdbg's re-pin showed it (it compiles the assignment with Roslyn).
+#[test]
+fn a_set_converts_out_of_a_class_into_a_nullable() {
+    let s = Stop::at("onRequest");
+    assert_eq!(s.converted("varNullableDouble", "testClass", "varNullableDouble"), "12");
+    assert_eq!(s.value("varNullableDouble.HasValue"), "true");
+}
+
 /// What C# refuses stays refused, with the target unchanged: no implicit conversion from
 /// `float`, `double`, `bool` or `string` reaches any operator.
 #[test]

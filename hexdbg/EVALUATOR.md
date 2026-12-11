@@ -2948,6 +2948,18 @@ netcoredbg#239.
    Interfaces and nullable lifting are not considered; generic types' operators are not
    looked at.
 
+   **Extended 2026-12-11 (linux-x64): a nullable target.** sharpdbg's re-pin performed
+   `varNullableDouble = testClass` (a `double?` from a `TestImplicitCast1`), which the 24
+   above did not include and hexdbg refused ("cannot convert ... to 'double'"). C#'s
+   standard conversions include the implicit nullable ones (10.2.6: for each identity or
+   implicit numeric conversion from `S` to `T`, also `S` to `T?` and `S?` to `T?`), so
+   `op_Implicit(TestImplicitCast1) : int` is in `U` for a `double?` target and the `int` it
+   returns is widened and wrapped -- 12. `conversion::standard` now knows them; the store of
+   the result already lifted (`values::assign_from`, a `Nullable<T>` target). The binder's
+   other uses of `standard` (better conversion target, an operand's operator) ask the same
+   question and now answer it as C# does for `T?`. Still not considered: a nullable *source*
+   of the program's own struct type (`S0`, lifted operators) and interfaces.
+
    *2. A struct in place passed where an object is taken* (the "found, not fixed" of the
    pass above). `myInts[1].GetHashCode()` (`always`) threw `NullReferenceException`: the
    binder takes `ValueType.GetHashCode` with the struct in place as `this`, and its

@@ -18,9 +18,14 @@
 //!
 //! Standard implicit conversions are identity, the implicit numeric ones (10.2.3, `decimal`
 //! included), an implicit constant conversion of an `int` literal (10.2.11), an implicit
-//! reference conversion to a base class or `object`, and boxing to `object`. Interfaces and
-//! nullable lifting are not considered: an operator that needs either is not found, and the
-//! assignment keeps the sentence it had.
+//! reference conversion to a base class or `object`, boxing to `object`, and the implicit
+//! nullable conversions over identity and the numeric ones (10.2.6: `S` to `T?` and `S?` to
+//! `T?`), so an operator's result reaches a nullable target -- `double? d = testClass` runs
+//! `op_Implicit(TestImplicitCast1) : int` and wraps the `int` widened to `double` (added
+//! 2026-12-11; refused before, where C# accepts it). Not considered: interfaces, and a nullable
+//! *source* of the program's own struct type (`S0` of the specification, with its lifted
+//! operators) -- an operator that needs either is not found, and the assignment keeps the
+//! sentence it had.
 
 use icordebug::*;
 
@@ -151,6 +156,19 @@ pub fn standard(from: &SourceType, to: &str) -> bool {
     if from.name == to || to == "object" {
         return true;
     }
+    // 10.2.6, the implicit nullable conversions: for each predefined implicit identity or
+    // numeric conversion from a non-nullable value type `S` to `T`, both `S` to `T?` and
+    // `S?` to `T?`. Never `S?` to `T`, and never a reference conversion into a `T?`.
+    if let Some(under) = to.strip_suffix('?') {
+        let inner = match from.name.strip_suffix('?') {
+            Some(s) => SourceType { name: s.to_string(), bases: Vec::new(), constant: None },
+            None => SourceType { name: from.name.clone(), bases: Vec::new(), constant: from.constant },
+        };
+        return inner.name == under || ((numeric_et(under).is_some() || under == "decimal") && standard(&inner, under));
+    }
+    if from.name.ends_with('?') {
+        return false;
+    }
     if from.bases.iter().any(|b| b == to) {
         return true;
     }
@@ -251,6 +269,31 @@ mod tests {
     fn two_unrelated_sources_are_ambiguous() {
         let ops = [("short", "N.T"), ("ushort", "N.T")];
         assert!(pick(&ops, SourceType { name: "byte".into(), bases: vec![], constant: None }, "N.T").is_err());
+    }
+
+    /// 10.2.6 inside 10.5.4: a user-defined conversion's result reaches a nullable target
+    /// through an implicit nullable conversion. `nc-variables`' `varNullableDouble =
+    /// testClass` (C# stores 12; refused here until 2026-12-11), and the lifts that are and
+    /// are not standard.
+    #[test]
+    fn an_operators_result_reaches_a_nullable_target() {
+        let ops = [("char", C1), ("int", C1), ("decimal", C1), (C1, "int"), (C1, "decimal")];
+        let from = |target: &str| pick(&ops, SourceType { name: C1.into(), bases: vec![], constant: None }, target).unwrap().map(|(_, t)| t);
+        assert_eq!(from("double?").as_deref(), Some("int"));
+        assert_eq!(from("int?").as_deref(), Some("int"));
+        assert_eq!(from("long?").as_deref(), Some("int"));
+        // Both apply; `decimal` encompasses `int`, as for a plain `decimal` target.
+        assert_eq!(from("decimal?").as_deref(), Some("decimal"));
+        assert_eq!(from("short?"), None);
+        let n = |name: &str| SourceType { name: name.into(), bases: vec![], constant: None };
+        assert!(standard(&n("int"), "double?"));
+        assert!(standard(&n("int?"), "double?"));
+        assert!(standard(&n("N.S"), "N.S?"));
+        assert!(!standard(&n("int?"), "int"));
+        assert!(!standard(&n("double"), "int?"));
+        assert!(!standard(&n("int?"), "object?"));
+        assert!(standard(&SourceType { name: "int".into(), bases: vec![], constant: Some(5) }, "byte?"));
+        assert!(!standard(&SourceType { name: "int".into(), bases: vec![], constant: Some(300) }, "byte?"));
     }
 
     #[test]
