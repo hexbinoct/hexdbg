@@ -1,5 +1,10 @@
 # The `Isa.IsSupported` family answered `false` for the runtime's own code -- built, measured, not merged (2026-11-02)
 
+**Taken on 2026-12-11** (the user's decision): the patch is applied and in the engine -- **do not
+apply it again**. What the whole suite, `cargo test` and `bench_web` said with it in is in
+`hexdbg/EVALUATOR.md` (the `IsHardwareAccelerated` entry, "Extended to the `Isa.IsSupported`
+family") and at the top of `NEXT.md`; everything below is as written on 2026-11-02.
+
 Handoff item 4 (NEXT.md, the Mac's list item 4) is **the user's call**, so this is parked, not
 landed. `f49151a` answers `Vector*.IsHardwareAccelerated` `false` when the runtime's own code
 asks (a module beside `System.Private.CoreLib` that is not the user's), so CoreLib takes the

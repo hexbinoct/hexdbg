@@ -1865,11 +1865,25 @@ netcoredbg#239.
    expression or the user's method the value is observable, and there the program's answer
    stands, `true`, as before. The getter is its own caller (`get => IsHardwareAccelerated;`), so
    the asker is the nearest frame that is not the getter -- a live test found the first version
-   answering `false` to `Vector.IsHardwareAccelerated` typed in the REPL. The `Isa.IsSupported`
-   family (`Sse2`, `AdvSimd`, ...) is **not** answered: an ISA branch can end in
-   `PlatformNotSupportedException` where a scalar one does not, which would be a wrong answer,
-   not a refusal. Not reached live on x64: the corpus has no program list of eight, and a list
-   the expression builds stops first at `GetMethodTable` (`cil` tests the mechanism).
+   answering `false` to `Vector.IsHardwareAccelerated` typed in the REPL. Not reached live on
+   x64: the corpus has no program list of eight, and a list the expression builds stops first
+   at `GetMethodTable` (`cil` tests the mechanism).
+
+   **Extended to the `Isa.IsSupported` family, taken by the user 2026-12-11**
+   (`wip/isa-issupported-2026-11-02`, built and measured on 2026-11-02 and parked until then).
+   `get_IsSupported` of any class under `System.Runtime.Intrinsics.{X86,Arm,Wasm,LoongArch,
+   RISCV}.` (`Sse2`, `Popcnt.X64`, `AdvSimd.Arm64`, ...) is the same `NotHardwareAccelerated`,
+   under the same asker rule: `false` only when the nearest frame that is not the getter is the
+   runtime's own code; typed by the user, or asked by the user's method, the program's `true`
+   stands. This entry first left the family out, on the worry that "an ISA branch can end in
+   `PlatformNotSupportedException` where a scalar one does not". The answer to it is the same
+   argument as above: `DOTNET_EnableHWIntrinsic=0` turns every ISA off too, and the framework is
+   written to work under it, so a `false` takes a branch the runtime supports. **Evidence of
+   absence only** for code the measurements reached: no `PlatformNotSupportedException` was
+   met. Found by `bench_web`'s `Headers` rows, where Kestrel's header count is
+   `BitOperations.PopCount` of a bit field and every evaluation made `Popcnt.X64.get_IsSupported`
+   and `Popcnt.X64.PopCount` in the program -- two round trips, interpreted now
+   (`tests/isa_supported.rs`; under `never`, `BitOperations.PopCount(7UL)` is 3, refused before).
 
    **And `Environment.CurrentManagedThreadId` (same day, same decision-maker): admitted as a
    named read of debuggee state, not as an intrinsic.** It is program state, so

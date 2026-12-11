@@ -1688,6 +1688,12 @@ impl Memory for DebuggeeMemory<'_> {
                 0,
                 Some(0),
             ) => Some(JitIntrinsic::NotHardwareAccelerated),
+            // The `Isa.IsSupported` family (`Sse2`, `Popcnt.X64`, `AdvSimd.Arm64`, ...): the same
+            // self-calling getter the JIT answers, `false` under `DOTNET_EnableHWIntrinsic=0`
+            // as `IsHardwareAccelerated` is -- and, like it, answered `false` only when the
+            // runtime's own code asks (`interp.rs`), so CoreLib takes the branch it takes on a
+            // machine without the instructions.
+            (Some(owner), "get_IsSupported", 0, Some(0)) if is_isa_class(owner) => Some(JitIntrinsic::NotHardwareAccelerated),
             _ => None,
         })
     }
@@ -4919,4 +4925,12 @@ fn rendered_arguments(name: &str) -> Option<Vec<String>> {
 pub(super) fn zeroed_copy(ty: &ComPtr<ICorDebugType>, modules: &Modules, frame: &crate::frames::FrameInfo) -> std::result::Result<Option<values::StructCopy>, String> {
     let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
     memory.zeroed_copy_of(ty).map_err(|e| e.0)
+}
+
+/// An instruction-set class of `System.Runtime.Intrinsics` (`X86.Sse2`, `X86.Popcnt.X64`,
+/// `Arm.AdvSimd.Arm64`, `Wasm.PackedSimd`, ...): one whose `IsSupported` the JIT answers.
+fn is_isa_class(owner: &str) -> bool {
+    ["System.Runtime.Intrinsics.X86.", "System.Runtime.Intrinsics.Arm.", "System.Runtime.Intrinsics.Wasm.", "System.Runtime.Intrinsics.LoongArch.", "System.Runtime.Intrinsics.RISCV."]
+        .iter()
+        .any(|ns| owner.starts_with(ns))
 }
