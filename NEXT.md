@@ -4,9 +4,8 @@
 
 Three things were done this day, all on the user's decisions: the pointer rules (option 1) and
 a fresh comparison, both merged to `main` (`53f12b6`); and then -- **read this block first** --
-the sharpdbg re-pin and outermost escalation, **on branch `claude/tender-fermi-3bhv0i`, pushed,
-not merged to `main`** (merging it makes the .NET 11 SDK a requirement on every machine that
-pulls, so it waits for the user's word). The 2026-11-13 sections below are the state this
+the sharpdbg re-pin and outermost escalation, **merged to `main` on 2026-12-11 at the user's
+word** (fast-forward) -- so every machine that pulls needs the .NET 11 SDK first. The 2026-11-13 sections below are the state this
 continues.
 
 **EVERY MACHINE, BEFORE ITS NEXT SUITE RUN: install a .NET 11 SDK beside the .NET 10 one, then
