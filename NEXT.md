@@ -13,8 +13,8 @@ now knows C#'s implicit nullable conversions (10.2.6: `S` to `T?`, `S?` to `T?`)
 0 failed; `nc-variables` re-opened exactly that set's five rows under each hexdbg arm, judged
 `gap` on netcoredbg (it refuses with `''`), and the two refusal entries they retired were
 removed. The binder's other uses of `standard()` (better conversion target, an operand's
-operator) now answer `T?` as C# does; the whole-suite run below is the check that nothing else
-moved. Not run: vscode-smoke (nothing under `crates/hexdbg` changed).
+operator) now answer `T?` as C# does; the whole suite live afterwards: **46 of 46 green**,
+nothing else moved. Not run: vscode-smoke (nothing under `crates/hexdbg` changed).
 
 **Looked at, not built -- a decision for the user: the leaf call made twice.** With outermost
 escalation, a method with no IL (an FCall or P/Invoke) is still made *at the leaf* in its own
