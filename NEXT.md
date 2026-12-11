@@ -1,5 +1,49 @@
 # Resume here
 
+## Cloud session, 2026-12-11 (linux-x64) -- start here
+
+The 2026-12-10 section below is the state this continues; its block about the .NET 11 SDK
+still applies to every machine.
+
+**Done: the one wrong refusal the sharpdbg re-pin exposed.** `double? d = testClass` (a type
+with `implicit operator int`) was refused by hexdbg; C# accepts it and stores 12 (compiled and
+run, .NET 10 SDK; `int?`, `long?`, `decimal?` targets too). `eval/conversion.rs` `standard()`
+now knows C#'s implicit nullable conversions (10.2.6: `S` to `T?`, `S?` to `T?`).
+`EVALUATOR.md`, "Extended 2026-12-11: a nullable target". `cargo test --release` **649 passed**,
+0 failed; `nc-variables` re-opened exactly that set's five rows under each hexdbg arm, judged
+`gap` on netcoredbg (it refuses with `''`), and the two refusal entries they retired were
+removed. The binder's other uses of `standard()` (better conversion target, an operand's
+operator) now answer `T?` as C# does; the whole-suite run below is the check that nothing else
+moved. Not run: vscode-smoke (nothing under `crates/hexdbg` changed).
+
+**Looked at, not built -- a decision for the user: the leaf call made twice.** With outermost
+escalation, a method with no IL (an FCall or P/Invoke) is still made *at the leaf* in its own
+round, and a later round can then make an enclosing frame whole, which runs that leaf again
+inside it. `Environment.MachineName` is the measured case: `Interop.Sys.SetErrNo`, then
+`get_MachineName` whole (5.0 ms where one call would be ~3). Every such leaf seen so far is
+read-only (the prototype's count: 105 enclosed leaves in seven scenarios, all FCalls and
+intrinsics) or harmless (`SetErrNo` sets `errno` to 0). Two ways:
+- **(a) Leave it.** The cost is time; a leaf with an effect would repeat its effect, and none
+  has been seen.
+- **(b) Offer a P/Invoke leaf outward first**: where an enclosing frame is eligible, make that
+  frame whole instead of the leaf; make the leaf only when none is. FCalls and intrinsics stay
+  leaves (they are the read-only bulk; escalating them would turn most property reads into whole
+  calls). This needs a new fallback in `Memory::escalate` -- "nothing outward was taken, so
+  make the leaf after all" -- which today ends in a refusal; not designed in detail.
+Recommendation: (a) until a P/Invoke with a visible effect shows up in a measurement; (b) is
+the shape of the fix if one does.
+
+**Next, in order** (the 2026-12-10 list, with item 2's first half done):
+1. The other two machines (the 2026-12-10 block): .NET 11 SDK, `get_sharpdbg.py`, the suite,
+   `cargo test`, vscode-smoke; triage what is per platform; then prune stale entries from all
+   three archives.
+2. The user: the sixteen sharpdbg drafts (file or drop); whether to build the other three
+   "sharpdbg is ahead" items (CS-coded diagnostics in a refused set, a tuple's value text,
+   the innermost exception's message) -- all presentation choices, none a wrong answer; the
+   leaf-call decision above.
+3. The user's open calls, unchanged (2026-12-10 list, item 3).
+4. The `Headers` rows on `bench_web` (12 ms against sharpdbg's 5): not started.
+
 ## Cloud session, 2026-12-10 (linux-x64) -- start here
 
 Three things were done this day, all on the user's decisions: the pointer rules (option 1) and
