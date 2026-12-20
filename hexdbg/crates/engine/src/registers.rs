@@ -263,7 +263,7 @@ pub(crate) fn hex128(value: u128) -> String {
 }
 
 fn row(name: impl Into<String>, value: String, type_name: &str) -> Variable {
-    Variable { name: name.into(), value, type_name: type_name.into(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, thrown: None, memory_reference: None, value_location: None }
+    Variable { name: name.into(), value, type_name: type_name.into(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, thrown: None, memory_reference: None, value_location: None, evaluate_name: None }
 }
 
 /// The rows of one group. `readable` says whether a byte at an address can be read, which
