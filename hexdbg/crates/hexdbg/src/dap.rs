@@ -204,10 +204,48 @@ pub(crate) fn protocol_handles() -> std::io::Result<(File, File)> {
     }
 }
 
+/// The key a hangup's `disconnect` carries (`hangup`): the request no client sent.
+const HANGUP: &str = "hexdbg.hangup";
+
+/// The `disconnect` a session is ended with when its client goes without sending one: its
+/// input closed, or this process was asked to end by a signal. It takes DAP's default --
+/// terminate what was launched, detach from what was attached -- through the same handler a
+/// client's `disconnect` does, after every request already read; nothing answers it.
+fn hangup(why: &str) -> Value {
+    json!({ "type": "request", "seq": 0, "command": "disconnect", "arguments": {}, HANGUP: why })
+}
+
+/// The queue of the session being served, for a signal to end it through.
+static SERVING: Mutex<Option<std::sync::mpsc::Sender<Value>>> = Mutex::new(None);
+/// The signal this process was asked to end by; 0 for none.
+static SIGNALLED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+/// `SIGTERM`, `SIGINT` or `SIGHUP` (`engine::lifeline::on_termination_signals`): the session
+/// being served is ended as a hangup, and this process exits once it has. With no session,
+/// or on a second signal (the first's ending is stuck), it exits at once; a program it
+/// launched is then ended by its watchdog (`watchdog.rs`).
+pub fn on_signal(sig: i32) {
+    let first = SIGNALLED.swap(sig, Ordering::SeqCst) == 0;
+    let session = SERVING.lock().unwrap().clone();
+    match session {
+        Some(queue) if first && queue.send(hangup(&format!("signal {sig}"))).is_ok() => {}
+        _ => std::process::exit(128 + sig),
+    }
+}
+
+/// What this process exits with once its sessions are over: 128 and the signal it was ended
+/// by, as a shell reports a process a signal ended, or `code`.
+fn exit_code(code: i32) -> i32 {
+    match SIGNALLED.load(Ordering::SeqCst) {
+        0 => code,
+        sig => 128 + sig,
+    }
+}
+
 /// DAP over this process's stdin and stdout: what launch.json spawns.
 pub fn serve(log: Option<&str>) -> i32 {
     match protocol_handles() {
-        Ok((input, output)) => serve_on(Box::new(input), Box::new(output), log),
+        Ok((input, output)) => exit_code(serve_on(Box::new(input), Box::new(output), log)),
         Err(e) => {
             eprintln!("hexdbg: the protocol's stdin and stdout could not be duplicated: {e}");
             1
@@ -252,8 +290,11 @@ pub fn serve_tcp(port: u16, log: Option<&str>) -> i32 {
         if let Some(c) = closer {
             let _ = c.shutdown(std::net::Shutdown::Both);
         }
+        if SIGNALLED.load(Ordering::SeqCst) != 0 {
+            break;
+        }
     }
-    0
+    exit_code(0)
 }
 
 /// One DAP session over `input` and `output`, until the client disconnects or hangs up.
@@ -287,6 +328,7 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
         invalidated_event: std::sync::atomic::AtomicBool::new(false),
         plain_pending: Mutex::new(None),
         plain: Mutex::new(None),
+        watchdog: Mutex::new(None),
     });
 
     // Engine events → DAP events, until the engine hangs up.
@@ -309,6 +351,11 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
     // still reach.
     let pending: Arc<Mutex<HashMap<i64, String>>> = Arc::default();
     let (queue, queued) = std::sync::mpsc::channel::<Value>();
+    *SERVING.lock().unwrap() = Some(queue.clone());
+    // A signal that came before the session could be reached ends it now.
+    if SIGNALLED.load(Ordering::SeqCst) != 0 {
+        let _ = queue.send(hangup("signal"));
+    }
     {
         let adapter = engine.clone();
         let pending = pending.clone();
@@ -336,9 +383,14 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
                         pending.lock().unwrap().insert(seq, request["command"].as_str().unwrap_or("").to_string());
                     }
                     if queue.send(request).is_err() {
-                        break;
+                        return;
                     }
                 }
+                // The input ended (or stopped being DAP) without a `disconnect`: the client
+                // has gone, and the session ends as its `disconnect` would have ended it.
+                // Until 2026-12-20 this process exited here, leaving a launched program
+                // running -- suspended, at a stop -- with its debugger gone.
+                let _ = queue.send(hangup("the client's input closed"));
             })
             .expect("spawn reader thread");
     }
@@ -363,6 +415,7 @@ fn serve_on(input: Box<dyn std::io::Read + Send>, output: Box<dyn Write + Send>,
             break;
         }
     }
+    *SERVING.lock().unwrap() = None;
     0
 }
 
@@ -429,6 +482,9 @@ struct Adapter {
     /// program running without the debugger.
     plain_pending: Mutex<Option<LaunchConfig>>,
     plain: Mutex<Option<Arc<crate::nodebug::Run>>>,
+    /// The watchdog of the program this session launched (`watchdog.rs`), whose stdin this
+    /// adapter alone holds the write end of.
+    watchdog: Mutex<Option<std::process::Child>>,
 }
 
 /// One file, one key: Windows paths compare without case and with either separator;
@@ -1246,6 +1302,9 @@ impl Adapter {
                 // was attached"; the engine knows which this session was, so the default
                 // here follows how it began.
                 let terminate = args["terminateDebuggee"].as_bool().unwrap_or(!self.attached_by_pid.load(Ordering::Relaxed));
+                if let Some(why) = request[HANGUP].as_str() {
+                    eprintln!("hexdbg: the session ends without a disconnect ({why}); {}", if terminate { "the program it launched is terminated" } else { "the program it attached to is detached from and left running" });
+                }
                 if let Some(run) = self.plain.lock().unwrap().clone() {
                     // Run without the debugger: ended here, its exit reported by its waiter.
                     if terminate {
@@ -1253,7 +1312,12 @@ impl Adapter {
                     }
                 }
                 let _ = self.engine.request(Request::Disconnect { terminate });
-                self.writer.respond(request, None);
+                if command == "disconnect" {
+                    self.end_watchdog(!terminate);
+                }
+                if request.get(HANGUP).is_none() {
+                    self.writer.respond(request, None);
+                }
                 command == "disconnect"
             }
             "completions" => {
@@ -1600,6 +1664,20 @@ impl Adapter {
             }
             // Taken by the events thread before `forward` (`open_child_session`).
             DebugEvent::ChildProcess(child) => child.abandon(),
+            // DAP's `process`: the pid a client can end the program by if this adapter
+            // dies first, and, for a program this session launched, its watchdog.
+            DebugEvent::Process { pid, launched } => {
+                let configuration = self.configuration.lock().unwrap().clone().unwrap_or(Value::Null);
+                let name = match (launched, configuration["program"].as_str(), configuration["processName"].as_str()) {
+                    (true, Some(program), _) => program.to_string(),
+                    (false, _, Some(name)) => name.to_string(),
+                    _ => format!("process {pid}"),
+                };
+                self.writer.event("process", json!({ "name": name, "systemProcessId": pid, "isLocalProcess": true, "startMethod": if launched { "launch" } else { "attach" } }));
+                if launched {
+                    self.arm_watchdog(pid);
+                }
+            }
             DebugEvent::ModuleRemoved(m) => self.writer.event("module", json!({ "reason": "removed", "module": { "id": m.id, "name": m.name } })),
             DebugEvent::LoadedSource(source) => {
                 if let Some(r) = source.reference {
@@ -1612,6 +1690,44 @@ impl Adapter {
 }
 
 impl Adapter {
+    /// A watchdog for the program this session just launched (`watchdog.rs`), in place of the
+    /// last one's: a `restart` ended that program, so its watchdog is told nothing and goes
+    /// once the program has. Without one -- Windows, or a start that failed -- a killed adapter
+    /// leaves its program as before, and the console says so once.
+    fn arm_watchdog(&self, pid: u32) {
+        self.end_watchdog(false);
+        let started = engine::lifeline::process_identity(pid).ok_or_else(|| "this system does not say when a process started".to_string()).and_then(|identity| {
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            // Nothing of the debuggee's transport reaches the watchdog: it would hold the
+            // FIFOs open past this process.
+            engine::lifeline::inherit_only_stdio();
+            std::process::Command::new(exe)
+                .args(["--watchdog", &pid.to_string(), &identity.to_string()])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::inherit())
+                .spawn()
+                .map_err(|e| e.to_string())
+        });
+        match started {
+            Ok(child) => *self.watchdog.lock().unwrap() = Some(child),
+            Err(why) => self.writer.event("output", json!({ "category": "console", "output": format!("hexdbg: no watchdog for process {pid} ({why}); if this debugger is killed outright, the program is left as it is.\n") })),
+        }
+    }
+
+    /// The session is over: the watchdog is told to leave the program running (`release`),
+    /// or its stdin is closed with nothing said, which ends the program if it is somehow
+    /// still there. Reaped either way.
+    fn end_watchdog(&self, release: bool) {
+        let Some(mut child) = self.watchdog.lock().unwrap().take() else { return };
+        if let Some(mut stdin) = child.stdin.take() {
+            if release {
+                let _ = stdin.write_all(crate::watchdog::RELEASE);
+            }
+        }
+        let _ = child.wait();
+    }
+
     fn variable_json(&self, v: &engine::Variable) -> Value {
         let mut out = variable_json(v);
         self.memory_reference(&mut out, v);

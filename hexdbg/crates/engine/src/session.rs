@@ -119,6 +119,10 @@ pub enum DebugEvent {
     /// watch for them (`Request::AutoAttachChildren`): caught at its runtime's startup and
     /// held there until [`crate::ChildProcess::release`], or found already running.
     ChildProcess(crate::children::ChildProcess),
+    /// The session has a process (DAP's `process` event): `launched` when this session
+    /// started it, false when it attached to it. Sent once the process is attached, before
+    /// it runs any managed code; again after a `restart`, for the new one.
+    Process { pid: u32, launched: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2989,6 +2993,9 @@ impl Controller {
             None => launch::launch(&self.shim, &cfg, sink, otx)?,
         };
         self.watch_children_of(&attached);
+        if let Some(pid) = pid_of(&attached.process) {
+            self.emit(DebugEvent::Process { pid, launched: true });
+        }
         self.launch_cfg = Some(cfg.clone());
         self.state = State::Running(Process {
             attached,
@@ -3036,6 +3043,7 @@ impl Controller {
         });
         let attached = launch::attach(&self.shim, pid, sink)?;
         self.watch_children_of(&attached);
+        self.emit(DebugEvent::Process { pid, launched: false });
         let cfg = LaunchConfig {
             program: std::path::PathBuf::new(),
             args: Vec::new(),

@@ -9,6 +9,7 @@
 //! hexdbg --version
 //! hexdbg mcp                   an MCP server over stdio for agents (experimental; `mcp.rs`)
 //! hexdbg --launch-held ADDR TOKEN -- PROGRAM ARGS...   (internal: the terminal launcher)
+//! hexdbg --watchdog PID IDENTITY                       (internal: `watchdog.rs`)
 //! ```
 
 mod children;
@@ -19,6 +20,7 @@ mod nodebug;
 mod settings;
 mod srcmap;
 mod terminal;
+mod watchdog;
 
 fn main() {
     let mut log: Option<String> = std::env::var("HEXDBG_LOG").ok();
@@ -27,6 +29,10 @@ fn main() {
     // The launcher a `console: integratedTerminal` launch runs in the terminal (`terminal.rs`).
     if all.first().map(String::as_str) == Some("--launch-held") {
         std::process::exit(terminal::launcher(&all[1..]));
+    }
+    // The process that ends a launched program if its adapter is killed (`watchdog.rs`).
+    if all.first().map(String::as_str) == Some("--watchdog") {
+        std::process::exit(watchdog::run(&all[1..]));
     }
     // The agent surface's front door (`ROADMAP.md` section 5): MCP, not DAP.
     if all.first().map(String::as_str) == Some("mcp") {
@@ -59,6 +65,11 @@ fn main() {
                 std::process::exit(2);
             }
         }
+    }
+    // A signal to end is a hangup: the session ends as `disconnect` would end it (`dap.rs`).
+    #[cfg(unix)]
+    if let Err(e) = engine::lifeline::on_termination_signals(dap::on_signal) {
+        eprintln!("hexdbg: no handler for SIGTERM/SIGINT/SIGHUP ({e}); a signal ends this process without ending its session");
     }
     let code = match server {
         Some(port) => dap::serve_tcp(port, log.as_deref()),

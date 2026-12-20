@@ -23,6 +23,7 @@ mod funceval;
 mod goto;
 mod hitcount;
 mod launch;
+pub mod lifeline;
 mod logpoint;
 mod locations;
 mod memory;

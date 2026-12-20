@@ -48,6 +48,11 @@ Framework, no Mono.
   Cursor"), restart the current method ("Restart Frame", top frame only), restart the whole
   program in the same session, pause, and instruction-level stepping in the disassembly.
 - Return values after a step: `$returnValue` and a row per call the step returned from.
+- A client that goes away without a `disconnect` ends the session as `disconnect` would: a
+  launched program is terminated, an attached one detached and left running -- when the
+  adapter's stdin closes or it gets `SIGTERM`, `SIGINT` or `SIGHUP`. A launched program also
+  outlives no `SIGKILL` of the adapter: a watchdog process ends it (Linux and macOS; not on
+  Windows, where only the stdin case is covered). The `process` event names the program's pid.
 
 ## Stacks, threads, modules
 

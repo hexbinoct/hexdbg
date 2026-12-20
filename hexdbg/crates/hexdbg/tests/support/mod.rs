@@ -22,7 +22,7 @@ pub fn repo_root() -> PathBuf {
 /// The engine's live tests' corpus build, under the lock they build under.
 #[path = "../../../engine/tests/common/build.rs"]
 mod build;
-pub use build::built;
+pub use build::{built, built_smoke};
 
 pub fn marker_line(source: &Path, name: &str) -> u32 {
     let text = std::fs::read_to_string(source).unwrap();
@@ -37,7 +37,8 @@ pub fn line_containing(source: &Path, text: &str) -> u32 {
 /// A DAP client over the binary's stdio: requests answered in order, events kept.
 pub struct Dap {
     child: Child,
-    stdin: ChildStdin,
+    /// `None` once the test has closed it ([`Dap::close_input`]).
+    stdin: Option<ChildStdin>,
     incoming: Receiver<Value>,
     pub events: Vec<Value>,
     seq: u64,
@@ -75,7 +76,7 @@ impl Dap {
                 return;
             }
         });
-        Dap { child, stdin, incoming, events: Vec::new(), seq: 0, _one: one }
+        Dap { child, stdin: Some(stdin), incoming, events: Vec::new(), seq: 0, _one: one }
     }
 
     fn next(&mut self, deadline: Instant) -> Value {
@@ -88,8 +89,9 @@ impl Dap {
         self.seq += 1;
         let seq = self.seq;
         let text = json!({ "seq": seq, "type": "request", "command": command, "arguments": arguments }).to_string();
-        write!(self.stdin, "Content-Length: {}\r\n\r\n{text}", text.len()).unwrap();
-        self.stdin.flush().unwrap();
+        let stdin = self.stdin.as_mut().expect("the adapter's input is open");
+        write!(stdin, "Content-Length: {}\r\n\r\n{text}", text.len()).unwrap();
+        stdin.flush().unwrap();
         let deadline = Instant::now() + Duration::from_secs(90);
         loop {
             let msg = self.next(deadline);
@@ -156,9 +158,38 @@ impl Dap {
     }
 }
 
+impl Dap {
+    /// The adapter's process.
+    pub fn adapter(&mut self) -> &mut Child {
+        &mut self.child
+    }
+
+    /// Close the adapter's stdin, as a client that goes away without a `disconnect` does.
+    pub fn close_input(&mut self) {
+        self.stdin = None;
+    }
+
+    /// The adapter's exit, within `wait`; `None` if it is still running then.
+    pub fn exit_within(&mut self, wait: Duration) -> Option<std::process::ExitStatus> {
+        let deadline = Instant::now() + wait;
+        loop {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return Some(status);
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
 impl Drop for Dap {
     fn drop(&mut self) {
-        let _ = self.request("disconnect", json!({ "terminateDebuggee": true }));
+        if self.stdin.is_some() && self.child.try_wait().ok().flatten().is_none() {
+            let _ = self.request("disconnect", json!({ "terminateDebuggee": true }));
+        }
+        self.stdin = None;
         let _ = self.child.wait();
     }
 }
