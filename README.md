@@ -25,6 +25,7 @@ went.
 | `vscode-smoke/` | **The real VS Code debug client against the release build**, as an integration test: a throwaway extension registers the `hexdbg` debug type and records every DAP message, and fifteen sessions (232 checks, 2026-10-25) check what a user does -- among them (breakpoints, conditional, hit-count and function breakpoints, logpoints, stack, locals, watch/hover/REPL evaluate, `setVariable` and `setExpression`, step over/in/out and over an `await`, a first-chance exception, pause, two threads stopping on one breakpoint, restart, attach by pid, exit code). `npm test` downloads a portable VS Code once and never touches the installed one. **Not the Phase 8 extension.** See `vscode-smoke/README.md`. | tracked |
 | `vscode-extension/` | **The Phase 8 extension, first cut (2026-10-25).** The `hexdbg` debug type for VS Code and the Open VSX editors: the launch/attach schema (checked against the adapter's own settings list), the adapter found from a setting, the bundle or `PATH`, a process picker, F5 with no launch.json, a provided `hexdbg: build` task, and `pipeTransport` (ssh / docker exec) with a remote process picker. `npm run package` makes a one-platform `.vsix` with the stripped adapter and dbgshim. Its own VS Code test drives F5, the build task and a pipe session to a breakpoint. Not published. See `vscode-extension/README.md`. | tracked |
 | `wip/` | Work built and parked for a decision of the user's, one dated folder each: a README saying what is decided and what is not, and the patches, not applied. `NEXT.md` names each where it matters. | tracked |
+| [hexdbg-ui](https://github.com/hexbinoct/hexdbg-ui) | **A separate repo, not a folder here.** A standalone debugger window (Rust + egui) for Windows, Linux and macOS, for debugging without an IDE. It runs the `hexdbg` binary over DAP like any editor and pins a hexdbg commit; what it needs is added to hexdbg as a capability (the `showRegisters` Registers scope was the first), never as UI. | separate repo |
 | `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` ran on the M4 on 2026-08-31 and the arm64 ABI question is answered** — same checksum as Windows and Linux; see `NEXT.md` and `ROADMAP.md` §6.9. | tracked |
 
 ## License
@@ -104,7 +105,7 @@ osx-arm64, linux-amd64, linux-arm64) into `tools/netcoredbg/`. Currently 3.2.0-1
 version ROADMAP §3 baselines against.
 
 **`get_sharpdbg.py`** — the second oracle. sharpdbg publishes no plain zip, so this clones
-it into `refs/sharpdbg` and builds it (needs a .NET 10 SDK); the exact commit is recorded in
+it into `refs/sharpdbg` and builds it (needs a .NET 11 SDK beside the .NET 10 one); the exact commit is recorded in
 `refs/sharpdbg-version.txt`, which difftest reports.
 
 **`netcoredbg_control.py`** — drives that netcoredbg against the spike debuggee, both
