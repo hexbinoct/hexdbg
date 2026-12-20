@@ -3,11 +3,29 @@
 **An open-source debugger for .NET, written in Rust.** hexdbg is a Debug Adapter Protocol
 (DAP) adapter built directly on the runtime's ICorDebug API, with its own C# expression
 evaluator. It debugs .NET 9 and .NET 10 programs on Windows x64, Linux x64 and arm64, and
-macOS arm64, from VS Code and the editors that install from Open VSX, from any other DAP client, and from
-AI agents over MCP.
+macOS arm64. You can drive it from VS Code and the editors that install from Open VSX, from
+any other DAP client, from AI agents over MCP, or from its own debugger window,
+[hexdbg-ui](https://github.com/hexbinoct/hexdbg-ui).
 
 > **Status: pre-release, under active development.** Nothing is published yet: no
 > marketplace extension and no signed binaries. Build it from source (below).
+
+## A debugger window, for when there is no IDE
+
+**[hexdbg-ui](https://github.com/hexbinoct/hexdbg-ui) is a GUI for hexdbg.** It is a
+standalone, WinDbg-style debugger window for Windows, Linux and macOS, written in Rust with
+egui. Use it to debug on a machine with no IDE installed, or where the project was never
+built. You open a built program, set breakpoints in its source, and step through it, with
+panes for:
+- locals and watches;
+- registers;
+- the call stack and threads;
+- memory as hex;
+- the program's output and an evaluation console.
+
+It is a separate project that runs hexdbg over DAP, exactly as an editor does.
+
+[![hexdbg-ui stopped at a breakpoint: source, locals, call stack and the hex view](https://raw.githubusercontent.com/hexbinoct/hexdbg-ui/main/docs/screenshots/stopped.png)](https://github.com/hexbinoct/hexdbg-ui)
 
 ## What it does
 
@@ -84,9 +102,8 @@ Then connect a client:
 - **Any other DAP client** (nvim-dap, Helix, Emacs dap-mode, and others): run
   `hexdbg --interpreter=vscode`. `tools/package_release.py` makes an archive of the adapter,
   dbgshim and the licence notices for this.
-- **No IDE at all:** [hexdbg-ui](https://github.com/hexbinoct/hexdbg-ui) is a standalone
-  debugger window (Rust + egui) for Windows, Linux and macOS, a separate project that drives
-  hexdbg over DAP.
+- **No IDE at all:** [hexdbg-ui](https://github.com/hexbinoct/hexdbg-ui), the debugger window
+  described above. Clone it beside this repository and it finds the hexdbg you built.
 - **Agents:** run `hexdbg mcp` as an MCP server over stdio.
 
 Every launch and attach setting is in [hexdbg/CONFIGURATION.md](hexdbg/CONFIGURATION.md). The
@@ -130,6 +147,8 @@ configuration over is mostly a matter of changing `"type"`.
 | `tools/` | Build, test and measurement utilities ([tools/README.md](tools/README.md)). |
 | `spike-s0/` | The measured C#-versus-Rust spike behind [WHY-RUST.md](WHY-RUST.md). |
 | `wip/` | Patches parked for a decision, each with a README. |
+
+The GUI, [hexdbg-ui](https://github.com/hexbinoct/hexdbg-ui), lives in its own repository.
 
 ## Developing
 
