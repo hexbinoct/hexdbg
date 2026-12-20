@@ -208,6 +208,7 @@ pub const FILE_KEYS: &[&str] = &[
     "enableSetElementWrites",
     "enableDebugConsoleAssignment",
     "enableWriteMemory",
+    "showRegisters",
     "logging",
 ];
 
@@ -299,6 +300,9 @@ pub struct Preferences {
     pub debug_console_assignment: bool,
     /// `enableWriteMemory` (question 2: offered). The protocol layer's.
     pub write_memory: bool,
+    /// `showRegisters` (2026-12-20: off, so the scopes every client and difftest see do not
+    /// move unless asked). True adds a `Registers` scope to each frame (`registers.rs`).
+    pub show_registers: bool,
     /// `logging.exceptions` (vsdbg's, on). The protocol layer's.
     pub log_exceptions: bool,
     /// `logging.moduleLoad` (question 5: off). The protocol layer's.
@@ -324,6 +328,7 @@ impl Default for Preferences {
             set_element_writes: true,
             debug_console_assignment: false,
             write_memory: true,
+            show_registers: false,
             log_exceptions: true,
             log_module_load: false,
             log_failed_conditions: false,
@@ -368,6 +373,7 @@ impl Preferences {
             set_element_writes: flag("enableSetElementWrites", d.set_element_writes)?,
             debug_console_assignment: flag("enableDebugConsoleAssignment", d.debug_console_assignment)?,
             write_memory: flag("enableWriteMemory", d.write_memory)?,
+            show_registers: flag("showRegisters", d.show_registers)?,
             log_exceptions: flag("logging.exceptions", d.log_exceptions)?,
             log_module_load: flag("logging.moduleLoad", d.log_module_load)?,
             log_failed_conditions: flag("logging.failedBreakpointConditions", d.log_failed_conditions)?,
@@ -505,6 +511,7 @@ mod tests {
         assert!(p.box_struct_copies, "question 3: allowed");
         assert!(p.set_element_writes, "question 15: writable");
         assert!(!p.debug_console_assignment, "question 9: not routed");
+        assert!(!p.show_registers, "2026-12-20: no Registers scope unless asked");
         assert!(p.log_exceptions && !p.log_module_load, "logging as before");
         let empty = file("empty.json", "{}");
         assert_eq!(Preferences::resolve(&serde_json::Value::Null, Some(&empty)).unwrap(), Preferences::default());
@@ -517,7 +524,7 @@ mod tests {
         let launch = serde_json::json!({
             "showCompilerGeneratedMembers": true, "throwTypeFormat": "thrown", "funcEvalMakeExceptions": false,
             "funcEvalCallBudget": 200, "funcEvalBoxStructCopies": false, "enableSetElementWrites": false,
-            "enableDebugConsoleAssignment": true, "enableWriteMemory": false,
+            "enableDebugConsoleAssignment": true, "enableWriteMemory": false, "showRegisters": true,
             "logging": { "exceptions": false, "moduleLoad": true, "failedBreakpointConditions": true },
         });
         let p = Preferences::resolve(&launch, None).unwrap();
@@ -532,6 +539,7 @@ mod tests {
                 set_element_writes: false,
                 debug_console_assignment: true,
                 write_memory: false,
+                show_registers: true,
                 log_exceptions: false,
                 log_module_load: true,
                 log_failed_conditions: true,

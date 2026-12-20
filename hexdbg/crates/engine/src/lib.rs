@@ -30,6 +30,7 @@ mod metadata;
 mod module;
 mod pe;
 mod procs;
+mod registers;
 mod render;
 mod returns;
 mod session;

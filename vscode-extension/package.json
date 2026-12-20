@@ -294,6 +294,11 @@
                 "default": true,
                 "description": "Offer writing memory (inside a primitive value this stop has shown). Off: the capability is withdrawn and a write is refused."
               },
+              "showRegisters": {
+                "type": "boolean",
+                "default": false,
+                "description": "Add a Registers scope to each frame: the machine registers in hex, an address linked to its memory. A caller's set lists only what an unwind restores (the instruction and stack pointers and the callee-saved registers). Read-only."
+              },
               "pipeTransport": {
                 "type": "object",
                 "description": "Start the debugger on another machine or in a container, through a program whose stdin and stdout reach it (ssh, docker exec, kubectl exec): pipeProgram pipeArgs debuggerPath --interpreter=vscode. Paths in the configuration are the far side's; sourceFileMap maps its source paths to yours.",
@@ -523,6 +528,11 @@
                 "type": "boolean",
                 "default": true,
                 "description": "Offer writing memory (inside a primitive value this stop has shown). Off: the capability is withdrawn and a write is refused."
+              },
+              "showRegisters": {
+                "type": "boolean",
+                "default": false,
+                "description": "Add a Registers scope to each frame: the machine registers in hex, an address linked to its memory. A caller's set lists only what an unwind restores (the instruction and stack pointers and the callee-saved registers). Read-only."
               },
               "pipeTransport": {
                 "type": "object",

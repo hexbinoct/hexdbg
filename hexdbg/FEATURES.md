@@ -56,6 +56,10 @@ Framework, no Mono.
 - Modules (symbol status, optimized or not, path), loaded sources, and sources embedded in the
   PDB or fetched by SourceLink (off unless allowed, checked against the PDB's checksum), and PDBs
   fetched from symbol servers (off unless configured).
+- A frame's machine registers, with `showRegisters: true` (off by default): a `Registers` scope
+  (DAP's `registers` hint) in hex, addresses linked to their memory, the flags as bits, the vector
+  registers full width; a caller's set lists only what an unwind restores, and says it is partial.
+  Read-only.
 - Disassembly of the JIT's code (x64 and arm64, a call's target named on both), and the bytes behind a value
   (read memory; write memory only inside a primitive value the stop has shown, and not at all
   with `enableWriteMemory: false`).

@@ -1112,9 +1112,20 @@ impl Adapter {
                 let frame_id = args["frameId"].as_u64().unwrap_or(0) as u32;
                 self.reply(request, self.engine.request(Request::Scopes { frame_id }), |r| match r {
                     Reply::Scopes(scopes) => Some(json!({
-                        "scopes": scopes.iter().map(|s| json!({
-                            "name": s.name, "variablesReference": s.reference, "expensive": s.expensive, "namedVariables": s.named,
-                        })).collect::<Vec<_>>()
+                        "scopes": scopes.iter().map(|s| {
+                            let mut scope = json!({
+                                "name": s.name, "variablesReference": s.reference, "expensive": s.expensive, "namedVariables": s.named,
+                            });
+                            // `registers` (`showRegisters`), DAP's own hint; and hexdbg's
+                            // extension for a set that lists only what an unwind restores.
+                            if let Some(hint) = s.presentation_hint {
+                                scope["presentationHint"] = json!(hint);
+                            }
+                            if s.partial {
+                                scope["hexdbgPartial"] = json!(true);
+                            }
+                            scope
+                        }).collect::<Vec<_>>()
                     })),
                     _ => None,
                 });

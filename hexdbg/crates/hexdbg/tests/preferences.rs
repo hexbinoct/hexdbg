@@ -149,3 +149,56 @@ fn a_preference_of_the_wrong_shape_refuses_the_launch() {
     assert_eq!(refused["success"], false, "{refused}");
     assert_eq!(refused["message"], "funcEvalCallBudget \"lots\" in the launch configuration is not a whole number of calls from 1 to 1000", "{refused}");
 }
+
+/// `showRegisters: true`: each frame's scopes gain `Registers` after `Locals`, with DAP's
+/// `presentationHint: "registers"`; its rows are hex, an address carries a `memoryReference`
+/// a `readMemory` takes, and a caller's set is marked `hexdbgPartial` and named so. A register
+/// is not set. By default the scopes are `Locals` alone, with no hint, as before.
+#[test]
+fn a_registers_scope_is_offered_when_asked() {
+    let source = repo_root().join("difftest/corpus/Disasm/Program.cs");
+    let add = vec![json!({ "line": marker_line(&source, "add") })];
+    let (mut dap, frame, _) = Dap::launch_with("Disasm", json!({ "supportsMemoryReferences": true }), json!({ "showRegisters": true }), add.clone());
+    let scopes = dap.request("scopes", json!({ "frameId": frame }));
+    let listed = scopes["body"]["scopes"].as_array().unwrap().clone();
+    assert_eq!(listed.len(), 2, "{scopes}");
+    assert_eq!(listed[0]["name"], "Locals");
+    assert!(listed[0].get("presentationHint").is_none(), "Locals is as it was: {scopes}");
+    let registers = &listed[1];
+    assert_eq!((registers["name"].clone(), registers["presentationHint"].clone()), (json!("Registers"), json!("registers")), "{scopes}");
+    assert!(registers.get("hexdbgPartial").is_none(), "the leaf's set is whole: {scopes}");
+    let rows = rows_of(&mut dap, &registers["variablesReference"]);
+    assert_eq!(rows.len() as u64, registers["namedVariables"].as_u64().unwrap());
+    let (pc, sp) = if cfg!(target_arch = "x86_64") { ("rip", "rsp") } else { ("pc", "sp") };
+    // The stopped thread's top two frames: the one whose top frame is `frame`.
+    let threads = dap.request("threads", json!({}))["body"]["threads"].as_array().unwrap().clone();
+    let frames = threads
+        .iter()
+        .map(|t| dap.request("stackTrace", json!({ "threadId": t["id"], "startFrame": 0, "levels": 2 }))["body"]["stackFrames"].as_array().cloned().unwrap_or_default())
+        .find(|f| f.first().is_some_and(|top| top["id"] == frame))
+        .expect("the stopped thread");
+    let ip = frames[0]["instructionPointerReference"].as_str().unwrap();
+    let pc_row = named(&rows, pc);
+    assert_eq!(u64::from_str_radix(pc_row["value"].as_str().unwrap().trim_start_matches("0x"), 16).unwrap(), u64::from_str_radix(ip.trim_start_matches("0x"), 16).unwrap(), "{pc_row} vs {ip}");
+    assert_eq!(pc_row["value"].as_str().unwrap().len(), 18, "0x and sixteen digits: {pc_row}");
+    let read = dap.request("readMemory", json!({ "memoryReference": named(&rows, sp)["memoryReference"], "count": 16 }));
+    assert_eq!(read["success"], true, "{read}");
+    assert!(read["body"].get("unreadableBytes").is_none() && read["body"]["data"].as_str().is_some_and(|d| d.len() == 24), "the stack reads, all 16 bytes: {read}");
+    // The client's hex toggle changes nothing: a register is hex already.
+    let hex = dap.request("variables", json!({ "variablesReference": registers["variablesReference"], "format": { "hex": true } }));
+    assert_eq!(hex["body"]["variables"].as_array().unwrap()[0]["value"], rows[0]["value"]);
+    let set = dap.request("setVariable", json!({ "variablesReference": registers["variablesReference"], "name": sp, "value": "0" }));
+    assert_eq!((set["success"].clone(), set["message"].clone()), (json!(false), json!(format!("'{sp}' is a register, and this version of hexdbg does not set registers"))), "{set}");
+    // The caller's: partial, and said so twice -- for a person and for a program.
+    let caller = dap.request("scopes", json!({ "frameId": frames[1]["id"] }));
+    let caller = &caller["body"]["scopes"][1];
+    assert_eq!((caller["name"].clone(), caller["presentationHint"].clone(), caller["hexdbgPartial"].clone()), (json!("Registers (partial)"), json!("registers"), json!(true)), "{caller}");
+    let caller_rows = rows_of(&mut dap, &caller["variablesReference"]);
+    assert!(caller_rows.iter().all(|r| !["rax", "rcx", "x0", "x1", "lr", "cpsr", "eflags"].contains(&r["name"].as_str().unwrap())), "{caller_rows:?}");
+    drop(dap);
+
+    let (mut dap, frame, _) = Dap::launch_with("Disasm", json!({ "supportsMemoryReferences": true }), json!({}), add);
+    let scopes = dap.request("scopes", json!({ "frameId": frame }));
+    assert_eq!(scopes["body"]["scopes"].as_array().unwrap().len(), 1, "by default, Locals alone: {scopes}");
+    assert!(scopes["body"]["scopes"][0].get("presentationHint").is_none(), "{scopes}");
+}

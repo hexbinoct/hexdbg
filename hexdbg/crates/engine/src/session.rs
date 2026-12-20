@@ -29,6 +29,7 @@ pub use crate::goto::GotoTarget;
 use crate::settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings};
 use crate::logpoint;
 use crate::memory::{self, MemoryRead};
+use crate::registers;
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
 use crate::module::{Module, ModuleSummary, Modules, SourceSummary};
 use crate::render;
@@ -291,6 +292,13 @@ pub struct Scope {
     pub reference: u32,
     pub expensive: bool,
     pub named: u32,
+    /// DAP's `Scope.presentationHint`: `registers` on the `Registers` scope
+    /// (`registers.rs`, `showRegisters`); `None` on `Locals`, which has never sent one.
+    pub presentation_hint: Option<&'static str>,
+    /// A `Registers` scope of a frame whose volatile registers are not known (a caller, or a
+    /// frame above native code): only what an unwind restores is listed. hexdbg's own DAP
+    /// extension, `hexdbgPartial: true`; always false elsewhere.
+    pub partial: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -1250,6 +1258,7 @@ impl Stopped {
                 Err(Error::Message(format!("'{name}' is the debugger's own variable and cannot be set")))
             }
             Some(Node::Locals { frame }) => Ok(Source::Local { frame, name: name.to_string() }),
+            Some(Node::Registers { .. }) => Err(registers::refuse_set(name)),
             Some(Node::Object { source, .. }) => {
                 // If this node is presented as a collection view, its children are not its
                 // fields, and the path a set follows has to be the one the read came back
@@ -2253,7 +2262,21 @@ impl Controller {
                 let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
                 let count = frames::locals(&s.frames[idx].1, &s.process.modules).map(|l| l.len()).unwrap_or(0) as u32;
                 let reference = s.values.add(Node::Locals { frame: idx });
-                Ok(Reply::Scopes(vec![Scope { name: "Locals".into(), reference, expensive: false, named: count }]))
+                let mut scopes = vec![Scope { name: "Locals".into(), reference, expensive: false, named: count, presentation_hint: None, partial: false }];
+                // `showRegisters` (off by default, so the scopes are exactly what they were). An
+                // `[Async]` caller is rebuilt from the heap, not a live frame: it has no
+                // registers, and its `frame` is the physical frame it was found from.
+                if crate::settings::preferences(|p| p.show_registers) && s.frames[idx].1.logical.is_none() {
+                    let read = registers::read(&s.frames[idx].1.frame);
+                    let reference = s.values.add(Node::Registers { frame: idx, group: registers::Group::All });
+                    let (name, named, partial) = match &read {
+                        Ok(r) => (r.scope_name(), r.rows() as u32, !r.complete),
+                        // Offered anyway: its expansion says why it cannot be read.
+                        Err(_) => ("Registers", 0, false),
+                    };
+                    scopes.push(Scope { name: name.into(), reference, expensive: false, named, presentation_hint: Some("registers"), partial });
+                }
+                Ok(Reply::Scopes(scopes))
             }
             Request::Variables { reference, start, count } => {
                 // Taken out of the state for the request: a func-eval (`always`, or the
@@ -3373,7 +3396,8 @@ impl Stopped {
                 }
                 Ok(out)
             }
-            Node::Lazy { .. } => Ok(Vec::new()),
+            // Answered by `variables` before it comes here.
+            Node::Lazy { .. } | Node::Registers { .. } => Ok(Vec::new()),
             Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } => {
                 // The value is fetched fresh, along its path: a read a call may serve, since
                 // the path may run a getter (section 8 question 10).
@@ -3604,6 +3628,21 @@ impl Controller {
 
     fn variables(&mut self, s: &mut Stopped, reference: u32, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
         let node = s.values.get(reference).cloned().ok_or_else(|| Error::State("unknown or stale variablesReference".into()))?;
+        // Registers are read from the frame's register set, nothing evaluated: re-read at
+        // each expansion, as every node re-reads its path.
+        if let Node::Registers { frame, group } = node {
+            let regs = registers::read(&s.frames[frame].1.frame)?;
+            let process = s.process.attached.process.clone();
+            let readable = |address: u64| {
+                let mut byte = [0u8; 1];
+                let mut read = 0usize;
+                com_call!(process, ReadMemory, address, 1, byte.as_mut_ptr(), &mut read).is_ok() && read == 1
+            };
+            let values = &mut s.values;
+            let mut rows = registers::rows(&regs, group, readable, |group| values.add(Node::Registers { frame, group }));
+            let end = count.map_or(rows.len(), |c| (start + c).min(rows.len()));
+            return Ok(rows.drain(start.min(end)..end).collect());
+        }
         let _replay = funceval::ReplayGuard::open();
         if let Node::Lazy { source, name, pending } = node {
             // The user's request, in any mode that offered it: run what the value was
@@ -3634,7 +3673,7 @@ impl Controller {
         // Listing a tree is never the user asking for program code to run -- unless it
         // lists the parts of a value the user did ask for (`ValueTable::authorise`).
         let (frame, source) = match &node {
-            Node::Locals { frame } => (*frame, None),
+            Node::Locals { frame } | Node::Registers { frame, .. } => (*frame, None),
             Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } | Node::Lazy { source, .. } => (source.frame(), Some(source)),
         };
         let asked = source.is_some_and(|source| s.values.authorised(source));

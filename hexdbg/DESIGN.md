@@ -229,6 +229,19 @@ whose bytes hold no object reference and no runtime header (ROADMAP §4E lists w
 refused and why); `engine/tests/memory.rs` checks each class, and that a write after a
 func-eval is refused until the variable is read again.
 
+**Registers are read, not held (2026-12-20, `showRegisters`, `registers.rs`).** A
+`Registers` scope's node names a frame of the stop by its index and a group (the scope, its
+flags, its vectors) -- no `ICorDebugRegisterSet`. Each expansion asks the frame for a fresh
+set and drops it before answering, so the node dies with the value table at a resume or a
+`goto` like every other and a stale reference answers "stale". A register's
+`memoryReference` is an address offered for reading only: it is not a region the value table
+records (`note_region`), so `writeMemory` there is refused unless some value of the stop
+names the same bytes. Which registers a frame has is decided by the runtime's own answer to
+"is this the leaf" (whether `GetThreadContext` copied the leaf context in), not by the
+frame's position, and a caller is cut to the registers an unwind restores, because
+`GetRegistersAvailable` claims the volatile ones too (measured on osx-arm64: `0xffff...ffff`
+for the leaf and its caller alike, and the caller's `x0`-`x18` equal to the leaf's).
+
 ## 5. Launch, attach, and `stopAtEntry`
 
 The spike started the debuggee as an ordinary child and attached once `coreclr` was mapped.

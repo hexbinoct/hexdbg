@@ -49,6 +49,7 @@ pub const INHERITED: &[&str] = &[
     "enableSetElementWrites",
     "enableDebugConsoleAssignment",
     "enableWriteMemory",
+    "showRegisters",
 ];
 
 /// The configuration key that carries the rendezvous from the parent's adapter to the

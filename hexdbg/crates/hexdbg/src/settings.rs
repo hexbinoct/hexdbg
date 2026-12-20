@@ -37,6 +37,7 @@ pub const SHARED: &[&str] = &[
     "enableSetElementWrites",
     "enableDebugConsoleAssignment",
     "enableWriteMemory",
+    "showRegisters",
 ];
 
 /// The keys of `logging` this adapter reads (`engine::settings::FILE_LOGGING_KEYS`, the same

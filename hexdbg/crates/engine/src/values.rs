@@ -196,6 +196,10 @@ pub enum Node {
     /// initializers `pending` names, then reads `source` and answers that one value under
     /// `name`.
     Lazy { source: Source, name: String, pending: Vec<crate::funceval::Pending> },
+    /// A frame's `Registers` scope, or one of its groups (`registers.rs`); expanded by the
+    /// session, which owns the frames. Holds no handle: the set is read again at each
+    /// expansion.
+    Registers { frame: usize, group: crate::registers::Group },
 }
 
 /// A struct copy the evaluation holds (2026-10-24): an answer of a value type the
@@ -569,7 +573,7 @@ impl ValueTable {
                         *frame = Some(f);
                     }
                 }
-                Node::Locals { .. } | Node::Array { .. } | Node::Lazy { .. } => {}
+                Node::Locals { .. } | Node::Array { .. } | Node::Lazy { .. } | Node::Registers { .. } => {}
             }
         }
     }
@@ -981,7 +985,7 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
 /// value (`resolved`, the session's job). `start`/`count` page an array.
 pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
     match node {
-        Node::Locals { .. } => Ok(Vec::new()),
+        Node::Locals { .. } | Node::Registers { .. } => Ok(Vec::new()),
         Node::Object { source, frame } => {
             let peeled = peel(resolved)?;
             // A collection is presented as its elements; its fields live under `Raw View`.
