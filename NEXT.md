@@ -27,6 +27,64 @@ opens on the Mac (osx-arm64), do these in order without waiting to be asked:
 re-dump without `LANG`, the archive 46 of 46 and packed. **The prune is held**: the carried
 linux-x64 zip predates `IsSupported`; it needs a linux-x64 re-dump first. Step 7 (push) is the user's.
 
+## Easy install for a new user, 2026-12-20 (Mac) -- and what Windows and Linux still owe
+
+The README's Getting started was build-it-yourself with a dbgshim step that had no command,
+so a new user stalled there. Now:
+
+- **`tools/get_dbgshim.py`** fetches `Microsoft.Diagnostics.DbgShim.<rid>` **9.0.661903** (the
+  version every test has run with), checks a pinned SHA-512 per rid, and unpacks it into the
+  NuGet cache where `dotnet restore` would (hexdbg, the extension bundle and
+  `package_release.py` all look there). All six rids fetched and hash-checked against
+  nuget.org; win-x64, linux-x64 and osx-arm64 byte-identical to the cached copies the tests
+  used. Uses certifi or `/etc/ssl/cert.pem` when Python has no CA roots (python.org's macOS
+  build), as `get_netcoredbg.py` does.
+- **`npm run package` and `package_release.py` take the pinned version and run the fetcher
+  when it is missing.** Found doing it: **dbgshim 10.0.750501 is published** (it reached this
+  Mac's NuGet cache 2026-12-20, with sharpdbg's build), and the bundle sorted versions
+  numerically, so a `.vsix` built that day would have shipped the untested 10.0. hexdbg itself
+  sorts version folders as *text* ("9.0..." > "10.0..."), which keeps 9.0 -- now said in
+  `shim.rs`'s comments instead of "newest first". Taking 10.x is a decision: harness first.
+- The bundle's and archive's notices name the package and version, not the path they were
+  copied from (a build machine's home folder would have gone into a public release).
+- **README Getting started**: prerequisites, four commands each for macOS/Linux and Windows
+  (PowerShell), the `.vsix` names, "Install from VSIX..." when `code` is not on PATH, and
+  choosing hexdbg if F5 offers several debuggers (that prompt is expected with Microsoft's C#
+  extension installed, **not measured**).
+- **`.github/workflows/release.yml`, never run**: on a `v*` tag or by hand, builds on
+  ubuntu-24.04, ubuntu-24.04-arm, macos-15 and windows-2025, runs `package_release.py --check`,
+  packages the `.vsix`, and attaches everything to a **draft** release. Run it only once the
+  repo is public (free runners; difftest.yml has the private-repo prices).
+
+**Measured on the Mac, from a fresh clone of GitHub main** (empty HOME, so no NuGet or npm
+cache; Rust and .NET installed): `cargo build --release`, `npm install`, `npm run package`
+fetched dbgshim by itself and made `hexdbg-darwin-arm64.vsix` (3.4 MB, dbgshim 9.0.661903);
+the `.vsix` installed into a clean VS Code 1.138; the extension's own test against the
+bundled build **22/22** (F5 with no launch.json builds and stops, the build task, the process
+list, a pipeTransport session, debugServer); `package_release.py --check` launched Basics
+with only the archive's dbgshim. Two things about *this* Mac, not a user's: a VS Code started
+with an empty HOME stalls on a keychain dialog (answer Cancel; the F5 test then ran with the
+real HOME), and VS Code takes the login shell's PATH, whose `dotnet` here is
+`/usr/local/share/dotnet` with SDK 8 only -- the test gave it a `ZDOTDIR` profile with
+`~/.dotnet` first. A user who installs .NET 10 with Microsoft's installer has it there.
+
+**On Windows and on Linux, next session there** (not run on either):
+1. `git pull`; from a fresh clone if possible, or with dbgshim moved out of the NuGet cache:
+   `cd hexdbg && cargo build --release`, `cd ../vscode-extension && npm install && npm run
+   package` -- dbgshim must arrive by itself (`win-x64` / `linux-x64`).
+2. `code --install-extension` the `.vsix` (PowerShell: `(Get-Item hexdbg-*.vsix).FullName`).
+3. `$env:HEXDBG_ADAPTER=""; npm test` (Linux: `HEXDBG_ADAPTER= xvfb-run -a npm test`) -- the
+   bundled build through F5. Then `python tools/package_release.py --check`.
+4. Open a real project folder in the installed VS Code, with Microsoft's C# extension also
+   installed, and press F5: record whether VS Code asks which debugger, and fix the README if
+   what it says is wrong.
+
+The extension itself is the same JavaScript everywhere; the `.vsix` is per platform only
+because it carries the native adapter and dbgshim. Platform differences are the adapter's
+(FEATURES.md): the integrated-terminal console, attaching to a process paused at startup,
+child processes, the real exit code, the SIGKILL watchdog and `pickRemoteProcess`'s far side
+are Linux and macOS only.
+
 ## Mac session, 2026-12-20 (osx-arm64) -- start here
 
 `main` at `19ae2d7`, pulled by the user. Runtime here 10.0.11 (`~/.dotnet`; the PATH `dotnet`

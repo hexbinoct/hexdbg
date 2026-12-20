@@ -45,6 +45,13 @@ guarantee a developer box cannot give: that `get_netcoredbg.py` and `get_sharpdb
 work from a bare checkout. `--pack` zips a capture archive for the trip between machines,
 since `captures-*/` is gitignored.
 
+**`get_dbgshim.py`** — dbgshim, the runtime's debugger shim, which hexdbg loads and does not
+ship in source: the NuGet package `Microsoft.Diagnostics.DbgShim.<rid>` at the version every
+test has run with (9.0.661903), SHA-512 checked, unpacked into the NuGet cache where `dotnet
+restore` would put it, which is where hexdbg, `vscode-extension`'s `npm run package` and
+`package_release.py` look. The last two run it themselves when dbgshim is missing.
+`--rid` for another platform, `--dest DIR` to also copy the library beside a binary.
+
 **`get_netcoredbg.py`** — downloads the official netcoredbg release for the host (win64,
 osx-arm64, linux-amd64, linux-arm64) into `tools/netcoredbg/`. Currently 3.2.0-1092, the
 version ROADMAP §3 baselines against.

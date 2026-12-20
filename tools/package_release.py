@@ -7,7 +7,8 @@ per platform, named `hexdbg-<version>-<rid>.tar.gz` (`.zip` on Windows).
     python tools/package_release.py [--out DIR] [--check]
 
 dbgshim (dotnet/diagnostics, MIT) comes from $HEXDBG_DBGSHIM, else the NuGet cache's
-Microsoft.Diagnostics.DbgShim.<rid> package -- where the adapter itself looks
+Microsoft.Diagnostics.DbgShim.<rid> package at the version tools/get_dbgshim.py pins (fetched
+by it when missing) -- where the adapter itself looks
 (crates/icordebug/src/shim.rs) -- and the adapter finds it beside itself once unpacked.
 
 `--check` unpacks the archive into an empty folder and runs the unpacked adapter through a DAP
@@ -50,17 +51,28 @@ def version() -> str:
 
 
 def find_shim(r: str) -> Path | None:
+    """$HEXDBG_DBGSHIM, else the NuGet cache's package at the version get_dbgshim.py pins (the
+    one every test ran with; a newer one in the cache is not taken over it), fetched by that
+    script when it is missing."""
     explicit = os.environ.get("HEXDBG_DBGSHIM")
     if explicit and Path(explicit).is_file():
         return Path(explicit)
-    root = Path.home() / ".nuget" / "packages" / f"microsoft.diagnostics.dbgshim.{r}"
-    if not root.is_dir():
-        return None
-    for v in sorted(root.iterdir(), key=lambda p: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", p.name)], reverse=True):
-        candidate = v / "runtimes" / r / "native" / SHIM
-        if candidate.is_file():
-            return candidate
-    return None
+    sys.path.insert(0, str(REPO / "tools"))
+    from get_dbgshim import VERSION
+
+    pinned = Path.home() / ".nuget" / "packages" / f"microsoft.diagnostics.dbgshim.{r}" / VERSION / "runtimes" / r / "native" / SHIM
+    if not pinned.is_file():
+        subprocess.run([sys.executable, str(REPO / "tools" / "get_dbgshim.py"), "--rid", r], check=False)
+    return pinned if pinned.is_file() else None
+
+
+def shim_from(shim: Path, r: str) -> str:
+    """The package and version, not the path it was copied from (a build machine's home)."""
+    from get_dbgshim import VERSION
+
+    if os.environ.get("HEXDBG_DBGSHIM") and Path(os.environ["HEXDBG_DBGSHIM"]) == shim:
+        return "from HEXDBG_DBGSHIM"
+    return f"Microsoft.Diagnostics.DbgShim.{r} {VERSION}"
 
 
 NOTICE = """hexdbg {version} ({rid}), built from {commit}.
@@ -68,7 +80,7 @@ NOTICE = """hexdbg {version} ({rid}), built from {commit}.
 hexdbg is licensed under either of the MIT License or the Apache License, Version 2.0, at
 your option (LICENSE-MIT and LICENSE-APACHE, in this archive).
 
-{shim} is from the Microsoft.Diagnostics.DbgShim NuGet package ({shim_from}), built from
+{shim} is from the NuGet package {shim_from}, built from
 https://github.com/dotnet/diagnostics and licensed under the MIT License, Copyright (c) .NET
 Foundation and Contributors. The full text: https://github.com/dotnet/diagnostics/blob/main/LICENSE.TXT
 
@@ -84,7 +96,7 @@ def build_archive(out: Path) -> Path:
         sys.exit(f"no {adapter}: run cargo build --release in hexdbg/ first")
     shim = find_shim(r)
     if shim is None:
-        sys.exit(f"dbgshim ({SHIM}) not found: set HEXDBG_DBGSHIM, or restore Microsoft.Diagnostics.DbgShim.{r} into the NuGet cache")
+        sys.exit(f"dbgshim ({SHIM}) not found: run python tools/get_dbgshim.py, or set HEXDBG_DBGSHIM")
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip() or "unknown"
     name = f"hexdbg-{version()}-{r}"
     with tempfile.TemporaryDirectory() as tmp:
@@ -98,7 +110,7 @@ def build_archive(out: Path) -> Path:
         shutil.copy2(REPO / "hexdbg" / "CONFIGURATION.md", stage / "CONFIGURATION.md")
         for licence in ("LICENSE-MIT", "LICENSE-APACHE"):
             shutil.copy2(REPO / licence, stage / licence)
-        (stage / "NOTICE.txt").write_text(NOTICE.format(version=version(), rid=r, commit=commit, shim=SHIM, shim_from=shim))
+        (stage / "NOTICE.txt").write_text(NOTICE.format(version=version(), rid=r, commit=commit, shim=SHIM, shim_from=shim_from(shim, r)))
         out.mkdir(parents=True, exist_ok=True)
         if WIN:
             archive = out / f"{name}.zip"

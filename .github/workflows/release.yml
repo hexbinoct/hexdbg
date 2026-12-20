@@ -1,0 +1,98 @@
+# Release packages for the four platforms hexdbg is tested on: the VS Code extension (.vsix)
+# and the archive for other DAP clients (tools/package_release.py), one of each per platform,
+# attached to a DRAFT GitHub release. Nothing is published until a person reads the draft and
+# presses Publish.
+#
+# Runs only when asked: a pushed tag `v*` (the release's name), or workflow_dispatch with a
+# tag. On a public repository the runners are free; on a private one a macOS job costs 10x
+# minutes (difftest.yml has the numbers), so do not run it before the repo is public.
+#
+# Each job builds on its own platform, because the packages carry a native binary: the
+# adapter, and dbgshim fetched at the version tools/get_dbgshim.py pins (SHA-512 checked).
+# Every package is smoke-checked before upload: `package_release.py --check` unpacks the
+# archive and launches a program with only the archive's own dbgshim to find.
+
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create or update as a draft (for example v0.1.0)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, rid: linux-x64 }
+          - { os: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { os: macos-15, rid: osx-arm64 }
+          - { os: windows-2025, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: dbgshim
+        run: python tools/get_dbgshim.py
+      - name: build
+        working-directory: hexdbg
+        run: cargo build --release --locked
+      - name: corpus program for the archive check
+        run: dotnet build difftest/corpus/Basics -c Debug
+      - name: archive for other DAP clients
+        run: python tools/package_release.py --out dist --check
+      - name: VS Code extension
+        working-directory: vscode-extension
+        run: |
+          npm ci
+          npm run package
+      - name: collect
+        shell: bash
+        run: cp vscode-extension/*.vsix dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hexdbg-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          ls -la dist
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* --draft --title "hexdbg $TAG" --target "$GITHUB_SHA" \
+              --notes "Draft: built by .github/workflows/release.yml from $GITHUB_SHA. Write the notes before publishing." \
+              --repo "$GITHUB_REPOSITORY"
+          fi

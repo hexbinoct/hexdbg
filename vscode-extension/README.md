@@ -50,7 +50,8 @@ code --install-extension hexdbg-linux-x64.vsix
 
 `npm run bundle` (part of `package`) copies this host's release build, stripped of its debug
 info, and dbgshim into `bin/<platform>-<arch>/`. dbgshim comes from `$HEXDBG_DBGSHIM`, or the
-NuGet cache's `Microsoft.Diagnostics.DbgShim.<rid>` package, as the adapter itself finds it;
+NuGet cache's `Microsoft.Diagnostics.DbgShim.<rid>` package at the version
+`tools/get_dbgshim.py` pins, which it runs to fetch the package when it is missing;
 its MIT notice goes beside it. One `.vsix` holds one platform, so `tools/package.js` packages
 it for this host's VS Code target (`--target linux-x64`, `darwin-arm64`, `win32-x64`, ...;
 measured: the manifest says `TargetPlatform="linux-x64"`, 3.4 MB). Open VSX and the Marketplace

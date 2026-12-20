@@ -1,9 +1,10 @@
 //! dbgshim: plain C-ABI exports, so `libloading` is all this needs.
 //!
 //! dbgshim stopped shipping inside the shared runtime after .NET 6. It comes from the NuGet
-//! package `Microsoft.Diagnostics.DbgShim.<rid>`; the newest published version is 9.0.661903
-//! (there is no 10.x) and the 9.0 shim drives a .NET 10 target correctly — verified on
-//! Windows, Linux and macOS (`NEXT.md` hard-won fact 3).
+//! package `Microsoft.Diagnostics.DbgShim.<rid>`. Every test has run with 9.0.661903, which
+//! drives a .NET 10 target correctly — verified on Windows, Linux and macOS (`NEXT.md` hard-won
+//! fact 3); `tools/get_dbgshim.py` pins and fetches it. 10.0.750501 has since been published
+//! (sharpdbg's build restores it) and has not been through the harness.
 //!
 //! Two paths in:
 //!
@@ -392,7 +393,10 @@ fn find_file(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
             subdirs.push(path);
         }
     }
-    // Newest version directory first, so a stale package does not shadow a newer one.
+    // Version directories in reverse *text* order, which is not newest first: "9.0.661903"
+    // sorts above "10.0.750501", so a cache holding both serves the tested 9.0 one. Kept so
+    // (tools/get_dbgshim.py pins 9.0.661903; the extension's bundle prefers it too) until 10.x
+    // has been through the harness.
     subdirs.sort();
     subdirs.iter().rev().find_map(|d| find_file(d, name, depth - 1))
 }

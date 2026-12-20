@@ -60,31 +60,58 @@ ASP.NET Core application (Jellyfin).
 
 ## Getting started
 
-You need a recent stable Rust toolchain and a .NET 10 SDK (add the .NET 9 runtime to debug
-`net9.0` programs).
+Until there are published releases, you build hexdbg and its VS Code extension from source.
+It takes four commands; the first build takes a few minutes.
+
+**You need:**
+- [Rust](https://rustup.rs). On Windows, rustup also asks for the Visual Studio C++ Build
+  Tools. On Linux you need a C compiler (`build-essential`, or your distribution's `gcc`).
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download). Add the .NET 9 runtime as well to
+  debug `net9.0` programs.
+- [Node.js](https://nodejs.org) 20 or later.
+- Python 3.
+- Git.
+
+### VS Code (and VSCodium, Cursor, Windsurf, Kiro)
+
+macOS and Linux:
 
 ```
 git clone https://github.com/hexbinoct/hexdbg
-cd hexdbg/hexdbg
-cargo build --release          # target/release/hexdbg (hexdbg.exe on Windows)
+cd hexdbg/hexdbg && cargo build --release
+cd ../vscode-extension && npm install && npm run package
+code --install-extension hexdbg-*.vsix
 ```
 
-hexdbg also needs **dbgshim**, the runtime's debugger shim, which ships as the NuGet package
-`Microsoft.Diagnostics.DbgShim.<rid>` (for example `linux-x64`, `osx-arm64`, `win-x64`;
-version 9.0.661903 serves .NET 10 as well). hexdbg looks for it at `$HEXDBG_DBGSHIM`, then
-beside the binary, then in the NuGet package cache. Without a package cache, download the
-`.nupkg` from nuget.org (it is a zip) and copy `runtimes/<rid>/native/`'s library beside
-`hexdbg`.
+Windows (PowerShell):
 
-Then connect a client:
+```
+git clone https://github.com/hexbinoct/hexdbg
+cd hexdbg\hexdbg; cargo build --release
+cd ..\vscode-extension; npm install; npm run package
+code --install-extension (Get-Item hexdbg-*.vsix).FullName
+```
 
-- **VS Code, VSCodium, Cursor, Windsurf, Kiro:** build the extension in
-  [vscode-extension/](vscode-extension/README.md) (`npm run package` makes a `.vsix` with the
-  adapter and dbgshim inside). F5 in a folder with one project builds and debugs it, with no
-  `launch.json` needed.
-- **Any other DAP client** (nvim-dap, Helix, Emacs dap-mode, and others): run
-  `hexdbg --interpreter=vscode`. `tools/package_release.py` makes an archive of the adapter,
-  dbgshim and the licence notices for this.
+`npm run package` builds a `.vsix` for your platform: `hexdbg-darwin-arm64.vsix`,
+`hexdbg-linux-x64.vsix`, `hexdbg-linux-arm64.vsix` or `hexdbg-win32-x64.vsix`. It contains
+the debugger and **dbgshim**, the runtime's debugging library, which the build downloads
+from nuget.org on first use (`tools/get_dbgshim.py`). If `code` is not on your PATH (on
+macOS, run "Shell Command: Install 'code' command in PATH" from VS Code's command palette),
+install the file from the Extensions view instead: the `...` menu, then "Install from
+VSIX...".
+
+Then open a folder containing a .NET project and press **F5**. The extension builds the
+project and starts debugging it, with no `launch.json` needed; Ctrl+F5 runs it without the
+debugger. If VS Code asks which debugger to use (it can when Microsoft's C# extension is
+also installed), choose **hexdbg**. "Add Configuration..." writes a `launch.json` with launch
+and attach entries. [vscode-extension/README.md](vscode-extension/README.md) covers attaching,
+remote machines and containers.
+
+### Other ways to use it
+
+- **Any other DAP client** (nvim-dap, Helix, Emacs dap-mode, and others): build as above,
+  then `python tools/package_release.py` makes an archive with the adapter, dbgshim and the
+  licence notices. The client runs `hexdbg --interpreter=vscode`.
 - **Agents:** run `hexdbg mcp` as an MCP server over stdio.
 
 Every launch and attach setting is in [hexdbg/CONFIGURATION.md](hexdbg/CONFIGURATION.md). The
@@ -135,6 +162,7 @@ Several things are fetched rather than committed. A fresh checkout needs these b
 test harness runs:
 
 ```
+python tools/get_dbgshim.py        # the runtime's debugger shim, which hexdbg loads
 python tools/get_netcoredbg.py     # the first comparison debugger, for this host
 python tools/get_sharpdbg.py       # the second; built from source, needs a .NET 11 SDK too
 python tools/fetch_idl.py          # the ICorDebug headers, for the binding generator
