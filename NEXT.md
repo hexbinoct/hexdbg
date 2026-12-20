@@ -23,6 +23,55 @@ opens on the Mac (osx-arm64), do these in order without waiting to be asked:
    and `captures-linux-x64.zip` to the Mac; unzip both into `difftest/` and prune over the three.
 7. Write a "Mac session" section here and push.
 
+**Steps 1 to 5 done 2026-12-20** (the section below); 6 and 7 are left, and the Mac archive
+holds 10 untriaged rows in one open class (the debuggee's culture) that the user decides first.
+
+## Mac session, 2026-12-20 (osx-arm64) -- start here
+
+`main` at `19ae2d7`, pulled by the user. Runtime here 10.0.11 (`~/.dotnet`; the PATH `dotnet`
+is still the 8.0 one). Steps 1 to 5 of the list above, run by an agent while the user was in
+another discussion; no timings taken.
+
+- **.NET 11 SDK 11.0.101 installed** beside 10.0.400 in `~/.dotnet` (`dotnet-install.sh
+  --channel 11.0`; it brings runtimes 11.0.1 and ASP.NET 11.0.1). The repo root still resolves
+  SDK 10.0.400 (`global.json` untouched). `get_sharpdbg.py` built sharpdbg `c726bb2`
+  (`net11.0`, no NETSDK1045).
+- **`cargo test --release --no-fail-fast`: 641 passed, 0 failed, 1 ignored** (the
+  `compiler_sweep` one). Linux runs 650: the 9 are Linux-only tests (`inherited.rs` 4,
+  `launch_failures.rs` 4, `children.rs`' `/proc` one). No Mac failure on record any more.
+- **Whole suite live, new sharpdbg, `--dump captures-osx-arm64`: 43 of 46** (19 min). The old
+  archive is `difftest/captures-osx-arm64-2026-11-01-dir`. Of the three classes NEXT.md
+  predicted, **only one showed**: no outermost-escalation offer re-opened (`graphs` and `usings`'
+  hexdbg rows matched the Linux entries: the Mac stops at Linux's walls, not Windows'), and
+  nothing named an x64 or arm64 intrinsic.
+  - `nc-nojmcasyncstepping` (11), sharpdbg, steps 7 to 9 and 12: decompiled lines on runtime
+    frames, the Mac's own values (`ExecutionContext.cs` 174:3 where linux-x64 reads 168:4;
+    `RunOrScheduleAction` 485 where Linux reads 470). `gap` on sharpdbg, the Mac twin of the
+    2026-12-10 Linux entries, one note. No first-step timeout this time.
+  - **Left open, the user's call -- the debuggee's culture.** `linq` (4 rows, sharpdbg and
+    hexdbg-always each: `dates.Select(d => d).Last()`, `trips.Select(t => t.Start).First()` /
+    `.Last()`, `trips.Select(t => t.Start.AddDays(1)).First()`) and `usings` (`touched`,
+    sharpdbg and hexdbg-always, 1 each). netcoredbg is `<absent>` / `{System.DateTime}` as
+    recorded; the other arm now writes `'1/2/2026 12:00:00\u202fAM'` and
+    `'12/31/9999 11:59:59\u202fPM'` (en-US) where the Mac's entries hold
+    `'02/01/2026 12:00:00\u202fAM'` and `'31/12/9999 11:59:59\u202fPM'` (en-PK). **Cause, measured:
+    the debuggee takes its culture from `LANG`**; this session's shell has `LANG=en_US.UTF-8`,
+    and with `LANG` unset .NET falls back to macOS's `AppleLocale` (`en_US@rg=pkzzzz`, so
+    en-PK). A probe program printed `en-US | 1/2/2026` with `LANG=en_US.UTF-8` and
+    `en-PK | 02/01/2026` with it unset; `linq` and `usings` re-run with `env -u LANG -u LC_ALL`
+    (dumped to a scratch directory, not the archive) are **green**. Nothing is wrong in any
+    arm: the earlier Mac sessions simply ran without `LANG`. Ways: (a) record the en-US values
+    as a second Mac shape under the existing culture notes (`gap` on netcoredbg); (b) re-dump
+    those two scenarios with `LANG` unset so the archive matches the recorded en-PK entries;
+    (c) have the harness pin the corpus's culture (`LANG`, or invariant as the engine tests
+    already do since 2026-11-01), which retires the per-platform culture entries on every box
+    and re-opens them once. Not done: the user's call. Until then the archive re-diffs 44 of 46.
+- `test_diffing`: 227 controls pass.
+- **vscode-smoke 244 of 244** (the portable VS Code 1.138.0 already unpacked; about a minute).
+
+**Next, for this box:** the culture decision above; then step 6 (pack, unzip the Windows and
+linux-x64 zips, prune over the three archives) and step 7 (push). Nothing was pushed.
+
 ## Windows session, 2026-12-11 (win-x64) -- start here
 
 `main` at `3e00e43` (the cloud's `Isa.IsSupported` commit), pulled. Item 1 of the list below,

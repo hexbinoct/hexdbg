@@ -2104,6 +2104,14 @@
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
+    "4ee24ce22c48f459": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[5:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].line",
+      "right": "174",
+      "verdict": "gap"
+    },
     "4f26327390fd9e1b": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
@@ -2335,6 +2343,14 @@
       "path": ".stops[0].steps[9].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Threading.ExecutionContext.RunInternal()'",
       "verdict": "expected"
+    },
+    "5893353d278b6a86": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[5:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].column",
+      "right": "3",
+      "verdict": "gap"
     },
     "58dd0c0e9ba17ab8": {
       "left": "0",
@@ -3312,6 +3328,14 @@
       "right": "'TimerQueueTimer.cs'",
       "verdict": "gap"
     },
+    "81f906a46d27e855": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[11:System.Threading.Tasks.Task.RunContinuations()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "820fba3753f96879": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -3615,6 +3639,14 @@
       "path": ".stops[0].steps[3].frames[12:System.Threading.Tasks.Task.TrySetResult()].name",
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
       "verdict": "expected"
+    },
+    "8cf5f9ca60dfefb4": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[12:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<VSCodeTestNoJMCAsyncStepping.ctest_attr1.<test_func>d__0>.MoveNext()].column",
+      "right": "3",
+      "verdict": "gap"
     },
     "8d10b2ccaacbb8a3": {
       "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
@@ -3958,6 +3990,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[8].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].source",
       "right": "'AsyncTaskMethodBuilder.cs'",
+      "verdict": "gap"
+    },
+    "9cc566a56e476d9f": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[4:System.Threading.Tasks.Task.RunContinuations()].line",
+      "right": "174",
       "verdict": "gap"
     },
     "9ceab98be4c8fa0d": {
@@ -4504,6 +4544,14 @@
       "right": "'Task.cs'",
       "verdict": "gap"
     },
+    "b25ca054d4c82fae": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[4:System.Threading.Tasks.Task.RunContinuations()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "b2fdeb77bdbe319e": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<VSCodeTestNoJMCAsyncStepping.Program.<test_attr_func3>d__3>.MoveNext()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -4582,6 +4630,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[7].frames[10:VSCodeTestNoJMCAsyncStepping.ctest_attr1.<test_func>d__0.MoveNext()].line",
       "right": "56",
+      "verdict": "gap"
+    },
+    "b5a13834faa9f21a": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[11:System.Threading.Tasks.Task.RunContinuations()].line",
+      "right": "174",
       "verdict": "gap"
     },
     "b5c251b8f4265f5a": {
@@ -4926,6 +4982,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[8].frames[11:System.Threading.Tasks.Task.RunContinuations()].source",
       "right": "'ExecutionContext.cs'",
+      "verdict": "gap"
+    },
+    "c1e2c12ab0c7f1b0": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[1:System.Threading.ExecutionContext.RunInternal()].line",
+      "right": "174",
       "verdict": "gap"
     },
     "c1ef1f852307b717": {
@@ -5592,6 +5656,14 @@
       "right": "3270",
       "verdict": "gap"
     },
+    "de81f62731a34d7c": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[10:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].line",
+      "right": "485",
+      "verdict": "gap"
+    },
     "de894dc9170985f6": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -5775,6 +5847,14 @@
       "path": ".stops[0].steps[3].frames",
       "right": "19 items",
       "verdict": "expected"
+    },
+    "e6f7c8e4723229a8": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[1:System.Threading.ExecutionContext.RunInternal()].column",
+      "right": "3",
+      "verdict": "gap"
     },
     "e7de9656bd86cc91": {
       "left": "0",
@@ -6158,6 +6238,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[8].frames",
       "right": "19 items",
+      "verdict": "gap"
+    },
+    "f25d5ecc3962eaaf": {
+      "left": "0",
+      "note": "sharpdbg c726bb2 (2026-12-20, osx-arm64, just-my-code off): PLATFORM osx-arm64, the Mac twin of the linux-x64 entries recorded 2026-12-10 on the same rows (steps 7 to 9, the consequence rows of step 1's landing in the [DebuggerStepThrough] method; step 12, both arms at the Program.cs:47 breakpoint), same cause and same verdict. From step 7 (its stepIn into Task.Delay, the session's first stop whose active frame is in a module without symbols) sharpdbg generates a PDB for System.Private.CoreLib by decompiling it, and every runtime frame in its stack carries a decompiled line and column where netcoredbg reports line 0, column 0 and no source. Only the values differ from Linux's, because CoreLib's IL is per platform and so are the decompiled lines (difftest/README.md, 'sharpdbg's line numbers for runtime frames are per platform, because it decompiles'): the rows that read ExecutionContext.cs:168:4 on linux-x64 read 174:3 here (174 is the line the September osx-arm64 entries already record for ExecutionContext.RunInternal), and AwaitTaskContinuation.RunOrScheduleAction 470 reads 485 (column 3 on both). The location is of no use to a standard client (a generated document name sent with sourceReference 0), as the Linux note says. The decompiled lines were not checked against a decompilation. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[12:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<VSCodeTestNoJMCAsyncStepping.ctest_attr1.<test_func>d__0>.MoveNext()].line",
+      "right": "174",
       "verdict": "gap"
     },
     "f2bfdf7f367197a1": {
