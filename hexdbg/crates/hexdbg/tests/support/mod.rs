@@ -22,6 +22,7 @@ pub fn repo_root() -> PathBuf {
 /// The engine's live tests' corpus build, under the lock they build under.
 #[path = "../../../engine/tests/common/build.rs"]
 mod build;
+#[allow(unused_imports)]
 pub use build::{built, built_smoke};
 
 pub fn marker_line(source: &Path, name: &str) -> u32 {

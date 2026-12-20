@@ -84,6 +84,11 @@ Framework, no Mono.
 - Collection views without running program code: arrays, `List`, `Dictionary`, `HashSet`,
   `Queue`, `Stack`, `SortedList`, `LinkedList`, `SortedSet`, `SortedDictionary`, the concurrent
   and immutable collections, `ArraySegment`, `Keys`/`Values` -- paged, with a "Raw View".
+- "Add to Watch" and "Copy as Expression" on a row: its `evaluateName`, an expression that reads
+  the same value back -- `holder.Count`, `grid[1, 2]`, a static as `Ns.Type.Field`, a view's
+  element by the route it was read (`list._items[2]`). A row with no C# spelling has none: `Raw
+  View`, `Static members`, a `[DebuggerTypeProxy]`'s rows, a base member qualified by its type,
+  an explicit interface implementation, a returned value.
 - Hex display (the client's toggle, or `, h` in a watch); set a value (`setVariable`,
   `setExpression`), including through a property's setter under the `funcEval` rules; with
   `enableDebugConsoleAssignment: true`, also by typing `x = 5` in the Debug Console (the same

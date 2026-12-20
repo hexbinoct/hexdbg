@@ -142,3 +142,36 @@ fn an_evaluate_answer_carries_the_memory_reference_its_variable_does() {
     let count = dap.evaluate(frame, "count", "watch");
     assert!(count["body"].get("memoryReference").is_none(), "{count}");
 }
+
+/// `evaluateName` on the wire (`engine::Variable::evaluate_name`; the engine's
+/// `tests/evaluate_names.rs` sweeps whole trees): a client's "Add to Watch" puts it in a watch,
+/// and the watch reads what the row showed.
+#[test]
+fn a_rows_evaluate_name_is_a_watch_that_reads_the_row() {
+    let (mut dap, frame) = at_look(true);
+    let rows = locals(&mut dap, frame);
+    let mut watched = vec![];
+    for row in &rows {
+        assert_eq!(row["evaluateName"], row["name"], "a local is its own name: {row}");
+        watched.push(row.clone());
+    }
+    let holder = named(&rows, "holder").clone();
+    for row in rows_of(&mut dap, &holder["variablesReference"]) {
+        if row["name"] == "Static members" || row["name"] == "Raw View" {
+            assert!(row.get("evaluateName").is_none(), "{row}");
+            continue;
+        }
+        assert_eq!(row["evaluateName"], json!(format!("holder.{}", row["name"].as_str().unwrap())), "{row}");
+        watched.push(row);
+    }
+    let numbers = named(&rows, "numbers").clone();
+    let elements = rows_of(&mut dap, &numbers["variablesReference"]);
+    assert_eq!(elements[1]["evaluateName"], "numbers[1]", "{elements:?}");
+    watched.extend(elements);
+    for row in watched {
+        let expression = row["evaluateName"].as_str().unwrap();
+        let answer = dap.evaluate(frame, expression, "watch");
+        assert_eq!(answer["success"], true, "{expression}: {answer}");
+        assert_eq!((&answer["body"]["result"], &answer["body"]["type"]), (&row["value"], &row["type"]), "{expression}");
+    }
+}

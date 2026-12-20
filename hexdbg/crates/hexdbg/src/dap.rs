@@ -1882,6 +1882,10 @@ fn variable_json(v: &engine::Variable) -> Value {
     if let Some(hint) = presentation_hint(v) {
         out["presentationHint"] = hint;
     }
+    // VS Code's "Add to Watch" and "Copy as Expression" (`engine::Variable::evaluate_name`).
+    if let Some(expression) = &v.evaluate_name {
+        out["evaluateName"] = json!(expression);
+    }
     out
 }
 

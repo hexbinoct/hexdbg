@@ -1010,7 +1010,7 @@ impl Stopped {
             }
             None => (0, None),
         };
-        Variable { name, value, type_name, reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: Some(thrown.type_name) }
+        Variable { name, value, type_name, reference, named, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, evaluate_name: None, thrown: Some(thrown.type_name) }
     }
 
     /// A source as the *target of a write*. The same as `resolve` for everything but a
@@ -3524,7 +3524,7 @@ impl Controller {
         let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
             let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
             let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
-            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, thrown: None }
+            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true, memory_reference: None, value_location: None, evaluate_name: None, thrown: None }
         };
         match result {
             // Offered for its presentation (step 4): the value is in hand, its rendering is
@@ -3540,7 +3540,7 @@ impl Controller {
                 Ok(v)
             }
             Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, evaluate_name: None, thrown: None }),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
             // offered instead of refused, and expanding the offer runs it. A refusal grown
             // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
@@ -3570,7 +3570,7 @@ impl Controller {
                     }
                 }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
-                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
+                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, evaluate_name: None, thrown: None })
             }
             // `onRequest`, implicitly: the answer is a call in the program away (a JIT
             // placeholder, a method with no IL body), so it is offered; expanding the offer
@@ -3579,7 +3579,7 @@ impl Controller {
             // shown with the wall the last call left it at.
             Err(_) if (allow == Allow::Offer || s.values.offer_calls) && !calls.is_empty() => {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
-                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, thrown: None })
+                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true, memory_reference: None, value_location: None, evaluate_name: None, thrown: None })
             }
             // It ran and the program's semantics raised: the throw is the answer (section 8
             // question 4). After the offers above, so a read that is a call or an
@@ -3671,11 +3671,11 @@ impl Controller {
             s.values.offer_calls = false;
             return Ok(vec![match read {
                 Ok(v) => v,
-                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
+                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, evaluate_name: None, thrown: None },
                 // The offer taken, and what it ran threw: answered as the evaluation that
                 // made the offer would answer a throw under `always`.
                 Err(Error::Thrown(thrown)) => s.thrown_answer(name, source, *thrown),
-                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None },
+                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, evaluate_name: None, thrown: None },
             }]);
         }
         // Listing a tree is never the user asking for program code to run -- unless it
@@ -4329,7 +4329,7 @@ impl Controller {
         }
         match read {
             // A property whose getter computes its value answers with no live value behind it.
-            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, thrown: None }),
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false, memory_reference: None, value_location: None, evaluate_name: None, thrown: None }),
             // The write was made; reading it back threw (a getter that throws on what was
             // set): the read-back's answer is that throw, not a refusal of the set.
             Err(Error::Thrown(thrown)) => Ok(s.thrown_answer(name, source, *thrown)),
