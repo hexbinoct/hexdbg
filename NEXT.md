@@ -23,8 +23,9 @@ opens on the Mac (osx-arm64), do these in order without waiting to be asked:
    and `captures-linux-x64.zip` to the Mac; unzip both into `difftest/` and prune over the three.
 7. Write a "Mac session" section here and push.
 
-**Steps 1 to 5 done 2026-12-20** (the section below); 6 and 7 are left, and the Mac archive
-holds 10 untriaged rows in one open class (the debuggee's culture) that the user decides first.
+**Steps 1 to 6's pack done 2026-12-20** (the section below): the culture class settled by a
+re-dump without `LANG`, the archive 46 of 46 and packed. **The prune is held**: the carried
+linux-x64 zip predates `IsSupported`; it needs a linux-x64 re-dump first. Step 7 (push) is the user's.
 
 ## Mac session, 2026-12-20 (osx-arm64) -- start here
 
@@ -69,8 +70,23 @@ another discussion; no timings taken.
 - `test_diffing`: 227 controls pass.
 - **vscode-smoke 244 of 244** (the portable VS Code 1.138.0 already unpacked; about a minute).
 
-**Next, for this box:** the culture decision above; then step 6 (pack, unzip the Windows and
-linux-x64 zips, prune over the three archives) and step 7 (push). Nothing was pushed.
+- **Culture: (b), the user's decision.** `linq` and `usings` re-dumped into
+  `captures-osx-arm64` with `env -u LANG -u LC_ALL -u LC_CTYPE`: both green. The whole archive
+  re-diffs **46 of 46** (`--from-dump`). **Run the Mac suite without `LANG`** until (c) is
+  decided: the shell that starts a run silently picks the debuggee's culture. (c) stays open --
+  pin the corpus's culture in the harness; re-opens the culture entries on every box once.
+- **Packed `captures-osx-arm64.zip`** (46 scenarios, 248 files, all taken 2026-12-20); the
+  previous generation kept as `captures-osx-arm64-2026-11-01.zip`.
+- **The three-archive prune: not done, and must not be from these zips.** The carried
+  `captures-win-x64.zip` is current (taken 2026-12-11 10:02 on `3e00e43`, after `IsSupported`).
+  The carried `captures-linux-x64.zip` is **not**: taken 2026-12-11 05:40, before `e268e83`
+  (the Windows section above says so), so it still holds the old `IsSupported` answers and a
+  prune over it would match the very entries that change made stale and report success.
+  Neither zip unpacked here.
+
+**Next, for this box:** nothing of the checklist left but the prune, which waits on a
+linux-x64 re-dump on current `main` (the cloud box); then carry that zip here, unzip it and
+`captures-win-x64.zip` into `difftest/`, and prune over the three. Nothing was pushed.
 
 ## Windows session, 2026-12-11 (win-x64) -- start here
 
