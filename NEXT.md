@@ -51,10 +51,18 @@ so a new user stalled there. Now:
   (PowerShell), the `.vsix` names, "Install from VSIX..." when `code` is not on PATH, and
   choosing hexdbg if F5 offers several debuggers (that prompt is expected with Microsoft's C#
   extension installed, **not measured**).
-- **`.github/workflows/release.yml`, never run**: on a `v*` tag or by hand, builds on
-  ubuntu-24.04, ubuntu-24.04-arm, macos-15 and windows-2025, runs `package_release.py --check`,
-  packages the `.vsix`, and attaches everything to a **draft** release. Run it only once the
-  repo is public (free runners; difftest.yml has the private-repo prices).
+- **`.github/workflows/release.yml`**: on a `v*` tag or by hand, builds on ubuntu-24.04,
+  ubuntu-24.04-arm, macos-15 and windows-2025, runs `package_release.py --check`, packages the
+  `.vsix`, and attaches everything to a **draft** release.
+
+**v0.1.0 is published, as a pre-release (2026-12-20).** The repo went public, Actions was
+switched on (it had been disabled on the repo), and the tag's push did not start the workflow
+(Actions was off then), so it was run by hand on the tag: all four package jobs and the draft
+passed on the first run, eight files. The CI-built `hexdbg-darwin-arm64.vsix`'s bin (hexdbg
+sha256 `1d1c03e5...`) passed the extension test **22/22** in the fresh clone's VS Code; the
+Linux and Windows `.vsix` have been built and `--check`ed on CI but never installed and run.
+The README now leads with the download; building from source is its second section. A
+pre-release is not GitHub's "Latest", so link `/releases` or the tag, never `/releases/latest`.
 
 **Measured on the Mac, from a fresh clone of GitHub main** (empty HOME, so no NuGet or npm
 cache; Rust and .NET installed): `cargo build --release`, `npm install`, `npm run package`
@@ -68,7 +76,9 @@ real HOME), and VS Code takes the login shell's PATH, whose `dotnet` here is
 `/usr/local/share/dotnet` with SDK 8 only -- the test gave it a `ZDOTDIR` profile with
 `~/.dotnet` first. A user who installs .NET 10 with Microsoft's installer has it there.
 
-**On Windows and on Linux, next session there** (not run on either):
+**On Windows and on Linux, next session there** (not run on either). First, the released
+`.vsix` from the v0.1.0 page: install it, F5 in a real project (step 4 below) -- that is what a
+user gets. Then the source path:
 1. `git pull`; from a fresh clone if possible, or with dbgshim moved out of the NuGet cache:
    `cd hexdbg && cargo build --release`, `cd ../vscode-extension && npm install && npm run
    package` -- dbgshim must arrive by itself (`win-x64` / `linux-x64`).

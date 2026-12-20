@@ -40,6 +40,9 @@ separate test fixture that drives the adapter through VS Code and is not shipped
 
 ## Building the .vsix
 
+Each [release](https://github.com/hexbinoct/hexdbg/releases) has a ready-made `.vsix` per
+platform. To build one yourself:
+
 ```
 cd hexdbg && cargo build --release
 cd ../vscode-extension
@@ -55,8 +58,10 @@ NuGet cache's `Microsoft.Diagnostics.DbgShim.<rid>` package at the version
 its MIT notice goes beside it. One `.vsix` holds one platform, so `tools/package.js` packages
 it for this host's VS Code target (`--target linux-x64`, `darwin-arm64`, `win32-x64`, ...;
 measured: the manifest says `TargetPlatform="linux-x64"`, 3.4 MB). Open VSX and the Marketplace
-serve each editor its own target's package, so a release builds one on each platform; nothing is
-published from here.
+serve each editor its own target's package, so a release builds one on each platform:
+`.github/workflows/release.yml` does, and attaches them to a
+[GitHub release](https://github.com/hexbinoct/hexdbg/releases). Nothing is published to a
+marketplace yet.
 
 ## Testing it
 
@@ -83,6 +88,6 @@ VS Code is shared with vscode-smoke through a `.vscode-test` link when one is th
 
 ## Not yet
 
-Per-platform packages and publishing (the publisher name `hexdbg` is a placeholder until an
+Publishing to Open VSX and the Marketplace (the publisher name `hexdbg` is a placeholder until an
 Open VSX namespace is claimed); copying hexdbg to the far side for a `pipeTransport` (vsdbg's
 `getvsdbg.sh` does this for vsdbg).

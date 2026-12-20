@@ -7,8 +7,10 @@ macOS arm64. You can drive it from VS Code and the editors that install from Ope
 any other DAP client, from AI agents over MCP, or from its own debugger window,
 [hexdbg-ui](https://github.com/hexbinoct/hexdbg-ui).
 
-> **Status: pre-release, under active development.** Nothing is published yet: no
-> marketplace extension and no signed binaries. Build it from source (below).
+> **Status: pre-release, under active development.** The first pre-release,
+> [v0.1.0](https://github.com/hexbinoct/hexdbg/releases/tag/v0.1.0), has the VS Code extension
+> and an archive for other editors for each platform. It is not on a marketplace yet, and the
+> binaries are not signed.
 
 ## What it does
 
@@ -60,10 +62,27 @@ ASP.NET Core application (Jellyfin).
 
 ## Getting started
 
-Until there are published releases, you build hexdbg and its VS Code extension from source.
-It takes four commands; the first build takes a few minutes.
+### VS Code (and VSCodium, Cursor, Windsurf, Kiro)
 
-**You need:**
+1. Download the `.vsix` for your machine from the
+   [Releases page](https://github.com/hexbinoct/hexdbg/releases):
+   `hexdbg-darwin-arm64.vsix` (macOS, Apple Silicon), `hexdbg-linux-x64.vsix`,
+   `hexdbg-linux-arm64.vsix` or `hexdbg-win32-x64.vsix`.
+2. In the Extensions view, open the `...` menu, choose **Install from VSIX...** and pick the
+   file (or run `code --install-extension` with the file).
+3. Open a folder containing a .NET project and press **F5**.
+
+The extension carries the debugger and **dbgshim**, the runtime's debugging library, so you
+need only the .NET SDK your project uses. F5 builds the project and starts debugging it, with
+no `launch.json` needed; Ctrl+F5 runs it without the debugger. If VS Code asks which debugger
+to use (it can when Microsoft's C# extension is also installed), choose **hexdbg**. "Add
+Configuration..." writes a `launch.json` with launch and attach entries.
+[vscode-extension/README.md](vscode-extension/README.md) covers attaching, remote machines and
+containers.
+
+### Building from source
+
+For a platform the release does not cover, or to work on hexdbg. **You need:**
 - [Rust](https://rustup.rs). On Windows, rustup also asks for the Visual Studio C++ Build
   Tools. On Linux you need a C compiler (`build-essential`, or your distribution's `gcc`).
 - The [.NET 10 SDK](https://dotnet.microsoft.com/download). Add the .NET 9 runtime as well to
@@ -71,8 +90,6 @@ It takes four commands; the first build takes a few minutes.
 - [Node.js](https://nodejs.org) 20 or later.
 - Python 3.
 - Git.
-
-### VS Code (and VSCodium, Cursor, Windsurf, Kiro)
 
 macOS and Linux:
 
@@ -92,26 +109,17 @@ cd ..\vscode-extension; npm install; npm run package
 code --install-extension (Get-Item hexdbg-*.vsix).FullName
 ```
 
-`npm run package` builds a `.vsix` for your platform: `hexdbg-darwin-arm64.vsix`,
-`hexdbg-linux-x64.vsix`, `hexdbg-linux-arm64.vsix` or `hexdbg-win32-x64.vsix`. It contains
-the debugger and **dbgshim**, the runtime's debugging library, which the build downloads
-from nuget.org on first use (`tools/get_dbgshim.py`). If `code` is not on your PATH (on
-macOS, run "Shell Command: Install 'code' command in PATH" from VS Code's command palette),
-install the file from the Extensions view instead: the `...` menu, then "Install from
-VSIX...".
-
-Then open a folder containing a .NET project and press **F5**. The extension builds the
-project and starts debugging it, with no `launch.json` needed; Ctrl+F5 runs it without the
-debugger. If VS Code asks which debugger to use (it can when Microsoft's C# extension is
-also installed), choose **hexdbg**. "Add Configuration..." writes a `launch.json` with launch
-and attach entries. [vscode-extension/README.md](vscode-extension/README.md) covers attaching,
-remote machines and containers.
+`npm run package` builds the `.vsix` for your platform, with the debugger you just built and
+dbgshim, which it downloads from nuget.org on first use (`tools/get_dbgshim.py`). If `code`
+is not on your PATH (on macOS, run "Shell Command: Install 'code' command in PATH" from VS
+Code's command palette), use "Install from VSIX..." as above.
 
 ### Other ways to use it
 
-- **Any other DAP client** (nvim-dap, Helix, Emacs dap-mode, and others): build as above,
-  then `python tools/package_release.py` makes an archive with the adapter, dbgshim and the
-  licence notices. The client runs `hexdbg --interpreter=vscode`.
+- **Any other DAP client** (nvim-dap, Helix, Emacs dap-mode, and others): the release's
+  `hexdbg-<version>-<rid>` archive holds the adapter, dbgshim and the licence notices
+  (`python tools/package_release.py` makes one from a source build). The client runs
+  `hexdbg --interpreter=vscode`.
 - **Agents:** run `hexdbg mcp` as an MCP server over stdio.
 
 Every launch and attach setting is in [hexdbg/CONFIGURATION.md](hexdbg/CONFIGURATION.md). The
