@@ -97,6 +97,27 @@ another discussion; no timings taken.
   merge: `cargo test --release` **649 passed, 0 failed**; the whole suite **46 of 46, nothing to
   triage** (off is byte-identical) and re-dumped into `captures-osx-arm64`; `test_diffing` pass;
   vscode-smoke **244 of 244**.
+- **Five DAP gaps hexdbg-ui's client found -- integrated (`c977680`, `ace19c9`, `d42fb9e`, seam
+  `e639680`).** (1) **A launched program outlived its adapter** on stdin EOF, SIGTERM and SIGKILL
+  (measured: all three left it running, suspended). Now EOF/TERM/INT/HUP inject a `disconnect`
+  (`hexdbg.hangup`, `engine/src/lifeline.rs`: handlers, not a blocked mask, which the debuggee
+  would inherit), so a launch is terminated and an attach detached; SIGKILL is answered by
+  `hexdbg --watchdog PID IDENTITY` (`crates/hexdbg/src/watchdog.rs`: a pipe only the adapter
+  writes; kills only a pid whose start time still matches). Gone in 0.02-0.07 s. `PR_SET_PDEATHSIG`
+  rejected: dbgshim forks inside the PAL with no hook, it fires on the forking thread, Linux only.
+  hexdbg now sends the DAP `process` event (it never did). **Not done:** Windows beyond EOF
+  (CTRL_CLOSE; a Job Object would be its watchdog); an attached program under a SIGKILLed adapter
+  stays stopped; `noDebug` and child sessions have no watchdog. (2) **`evaluateName`** on every row
+  with a C# spelling (`Source::evaluate_name`), none on Raw View, Static members, proxy rows, a
+  qualified base member; `engine/tests/evaluate_names.rs` reads back ~1,190 rows in eleven trees.
+  **difftest is blind to it** (`capture.py` keeps evaluateName on exception details only): that
+  test is its gate. (3) `evaluate`'s memoryReference: **not reproduced** -- a local already has it;
+  only computed values have none. A test pins it. (4) **One address spelling**, `0x` + lowercase,
+  unpadded, everywhere (only `disassemble` padded). (5) `evaluate`'s `null` counts now absent.
+  Gates after the merge: `cargo test --release` **663 passed, 0 failed**; suite **46 of 46, nothing
+  to triage**; `test_diffing` pass; vscode-smoke **244 of 244**; hexdbg-ui's live tests 3 + 5 + 3,
+  its `known_gap_kill...` now passing. Run under `caffeinate -i` (the Mac slept through an
+  earlier chain).
 - **A harness gap, not new: hexdbg's preferences are not pinned.** The hexdbg arm always sends
   `funcEval` (`adapters.py`), but every other preference (`showCompilerGeneratedMembers`,
   `throwTypeFormat`, ..., now `showRegisters`) follows whatever `~/.config/hexdbg/settings.json`
