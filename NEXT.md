@@ -84,6 +84,25 @@ another discussion; no timings taken.
   prune over it would match the very entries that change made stale and report success.
   Neither zip unpacked here.
 
+- **Registers, for hexdbg-ui -- integrated (`5463217`).** A `Registers` scope per frame
+  (`presentationHint: "registers"`), opt-in by the preference setting `showRegisters`, off by
+  default (`engine/src/registers.rs`; CONFIGURATION.md, DESIGN.md §4, FEATURES.md). The leaf: every
+  general register, flags as bits, full 128-bit vectors (from `GetThreadContext`; `GetRegisters`
+  gives only their low 64). A caller: `Registers (partial)`, `hexdbgPartial: true`, cut **by the
+  ABI** (arm64 pc, sp, fp, x19-x28), because **`GetRegistersAvailable` cannot say** -- measured on
+  arm64 it answers all-ones for leaf and caller alike, and a caller's x0-x18 came back equal to the
+  leaf's. Read-only (`setVariable` refused). **x64 built from the runtime source, unit-tested, not
+  run live**: the Linux or Windows box runs `engine/tests/registers.rs` once (`DT_CONTEXT`
+  offsets: ContextFlags 0x30, EFlags 0x44, Xmm0 0x1a0, size 0x4d0). Gates on this box after the
+  merge: `cargo test --release` **649 passed, 0 failed**; the whole suite **46 of 46, nothing to
+  triage** (off is byte-identical) and re-dumped into `captures-osx-arm64`; `test_diffing` pass;
+  vscode-smoke **244 of 244**.
+- **A harness gap, not new: hexdbg's preferences are not pinned.** The hexdbg arm always sends
+  `funcEval` (`adapters.py`), but every other preference (`showCompilerGeneratedMembers`,
+  `throwTypeFormat`, ..., now `showRegisters`) follows whatever `~/.config/hexdbg/settings.json`
+  (`%APPDATA%\hexdbg\settings.json`) a box has. None exists on this Mac. Fix: point the arm at an
+  empty settings file, or send every preference's default. Not done.
+
 **Next, for this box:** nothing of the checklist left but the prune, which waits on a
 linux-x64 re-dump on current `main` (the cloud box); then carry that zip here, unzip it and
 `captures-win-x64.zip` into `difftest/`, and prune over the three. Nothing was pushed.
