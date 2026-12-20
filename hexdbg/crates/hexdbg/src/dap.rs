@@ -35,7 +35,7 @@ fn module_json(m: &ModuleSummary) -> Value {
         out["symbolFilePath"] = json!(pdb);
     }
     if m.size > 0 {
-        out["addressRange"] = json!(format!("0x{:x}-0x{:x}", m.base, m.base + u64::from(m.size)));
+        out["addressRange"] = json!(format!("{}-{}", memory_reference_text(m.base), memory_reference_text(m.base + u64::from(m.size))));
     }
     out
 }
@@ -1157,14 +1157,7 @@ impl Adapter {
                         let wrote = self.engine.request(Request::SetExpression { expression: target, value, frame_id });
                         let written = wrote.is_ok();
                         self.reply(request, wrote, |r| match r {
-                            Reply::Evaluate(v) => {
-                                let mut body = json!({ "result": v.value, "type": v.type_name, "variablesReference": v.reference, "namedVariables": v.named, "indexedVariables": v.indexed });
-                                if let Some(hint) = presentation_hint(v) {
-                                    body["presentationHint"] = hint;
-                                }
-                                self.memory_reference(&mut body, v);
-                                Some(body)
-                            }
+                            Reply::Evaluate(v) => Some(self.evaluate_json(v)),
                             _ => None,
                         });
                         // The client re-reads its variables after a `setExpression`; after an
@@ -1177,20 +1170,7 @@ impl Adapter {
                 }
                 let inner = Request::Evaluate { expression, frame_id, context };
                 self.reply(request, self.engine.request(formatted(args, inner)), |r| match r {
-                    Reply::Evaluate(v) => {
-                        let mut body = json!({
-                            "result": v.value,
-                            "type": v.type_name,
-                            "variablesReference": v.reference,
-                            "namedVariables": v.named,
-                            "indexedVariables": v.indexed,
-                        });
-                        if let Some(hint) = presentation_hint(v) {
-                            body["presentationHint"] = hint;
-                        }
-                        self.memory_reference(&mut body, v);
-                        Some(body)
-                    }
+                    Reply::Evaluate(v) => Some(self.evaluate_json(v)),
                     _ => None,
                 });
                 false
@@ -1638,12 +1618,30 @@ impl Adapter {
         out
     }
 
-    /// `memoryReference` on a variable, an evaluation or a set: where the value's bytes are,
-    /// for a client that said it understands one.
+    /// DAP's `EvaluateResponse` body: a variable's fields under `evaluate`'s names
+    /// (`result` for `value`), by the same rules -- `namedVariables` and `indexedVariables`
+    /// only when there are some (the specification's type is a number, and `null` is not
+    /// one), the presentation hint, the memory reference.
+    fn evaluate_json(&self, v: &engine::Variable) -> Value {
+        let mut body = json!({ "result": v.value, "type": v.type_name, "variablesReference": v.reference });
+        if let Some(n) = v.named {
+            body["namedVariables"] = json!(n);
+        }
+        if let Some(n) = v.indexed {
+            body["indexedVariables"] = json!(n);
+        }
+        if let Some(hint) = presentation_hint(v) {
+            body["presentationHint"] = hint;
+        }
+        self.memory_reference(&mut body, v);
+        body
+    }
+
     /// DAP's `DisassembledInstruction`: an undecodable row is `??` with `presentationHint`
-    /// `invalid`, and carries its address only.
+    /// `invalid`, and carries its address only. The address is spelled as every address
+    /// this adapter sends is ([`memory_reference_text`]).
     fn instruction_json(&self, i: &engine::Instruction) -> Value {
-        let mut row = json!({ "address": format!("0x{:016x}", i.address), "instruction": i.text });
+        let mut row = json!({ "address": memory_reference_text(i.address), "instruction": i.text });
         if !i.bytes.is_empty() {
             row["instructionBytes"] = json!(i.bytes.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" "));
         }
@@ -1665,6 +1663,8 @@ impl Adapter {
         row
     }
 
+    /// `memoryReference` on a variable, an evaluation or a set: where the value's bytes are,
+    /// for a client that said it understands one.
     fn memory_reference(&self, body: &mut Value, v: &engine::Variable) {
         if let Some(address) = v.memory_reference.filter(|_| self.memory_references.load(Ordering::Relaxed)) {
             body["memoryReference"] = json!(memory_reference_text(address));
@@ -1676,8 +1676,16 @@ impl Adapter {
     }
 }
 
-/// A memory reference as the wire carries it: the address in hex, `0x`-prefixed, which is
-/// also how DAP says a `readMemory` response's `address` is read.
+/// Every address this adapter sends, in one spelling: lowercase hex, `0x`-prefixed, no
+/// leading zeros -- a value's `memoryReference`, a frame's `instructionPointerReference`, a
+/// `readMemory` response's `address`, a disassembled row's `address`, an instruction
+/// breakpoint's `instructionReference`, a module's `addressRange`. DAP reads an address as
+/// hex when it is `0x`-prefixed, so the spelling is the protocol's; one spelling per number
+/// is ours, so that a client comparing two of them as strings finds the same instruction.
+/// VS Code 1.138 compares them as numbers (`BigInt`, its disassembly view) and did not
+/// always; a client that does not is not wrong. The width is not padded, because a padded
+/// width says how wide the target's pointers are, and that is the client's column to lay
+/// out (until 2026-12-20 `disassemble` alone padded to 16 digits).
 fn memory_reference_text(address: u64) -> String {
     format!("0x{address:x}")
 }
